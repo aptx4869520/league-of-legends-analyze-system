@@ -10,6 +10,7 @@
 - 使用者將申請 Riot personal key（ADR-015）：解除 I-08 單排趨勢的阻擋；key 只放本機 `.env`，不得提交或貼到對話。LPL 單排覆蓋預期受限，待實測。
 - A-02 模組邊界：UI 只能透過 `src/server/services` 存取伺服器；provider 不可碰資料庫；禁止 `../` 跨資料夾 import（ARCHITECTURE §3.1）。
 - I-01 全站框架：頂部列（依功能開關顯示分頁、資料時間、⚙ 主題／字級）、三欄式 `PageShell`／`Panel`、近黑中性 token；設定存於瀏覽器並在繪製前套用。
+- H-01／H-02：`npm run check` exit 0（134 測試）；合成 CSV 預覽：84 列 → 72 列（濾掉 LEC）→ 6 局 2 系列賽，Wukong 列為無法對應，賽事併入既有 LCK／Worlds 不重複，重複匯入全為未變。
 - I-05：`npm run check` exit 0（128 測試）；Playwright 驗證艾希 16.20.1 → 16.21.1 攻擊力 61 → 59、阿璃無差異、最舊版本顯示需先同步。
 - I-06：`npm run check` exit 0（124 測試）；Playwright 驗證規則切換、Enter 輸入與略過、Fearless 鎖定與原因、已禁用英雄停用、復原、最近一手選手數據、英雄池矩陣、手機無溢出、無 console error。
 - E：`npm run check` exit 0（114 測試）；Playwright 驗證快速鍵、復原最後一筆（依記錄順序）、龍種更正、經濟差、第二視窗 3 秒內同步、攔截 API 後顯示過期且保留比分並自動恢復、判定勝利更新系列賽 1:1、開始第 3 局、模擬重播至終局、手機無溢出、無 console error。
@@ -28,6 +29,7 @@
 - E 觀賽控制台：`/series/[id]/games/[n]` 手動記錄（快速鍵 1–4／7–0、Z 復原）、龍種更正、經濟差、判定勝利自動更新系列賽比分；系列賽頁「開始第 N 局」；第二視窗輪詢同步、斷線顯示過期且保留資料；模擬重播（自製時間軸，不寫入資料庫）。
 - I-06 BP 看板：`/draft` 列表、`/series/[id]/games/[n]/draft`；規則可在第一步前切換（標準／Fearless），Fearless 鎖定同系列賽先前選過的英雄；選角評分與禁用預測尚未提供（不顯示假數字）。
 - I-05：英雄詳情頁「版本變更」與前一個已同步版本比較（Data Dragon 欄位）；沒有前一版時明示需先同步。
+- H-01：`npm run import:oracles` 匯入 Oracle's Elixir 格式 CSV（只讀必要欄位、缺欄位明列、LCK／LPL／Worlds 代碼在設定、英雄名稱對應與無法對應清單、BO 與縮寫推定提示）；首版賽事不論來源都併入同一 id；匯入格式 schema 移至 `src/lib/esports/`。
 - 顯示名稱規則：選手用遊戲內 ID、隊伍用英文名＋縮寫（ADR-012）。
 - Gate 0 決策已確認：Next.js＋SQLite、LCK＋LPL＋世界賽、live 關閉、AI 用 Claude、Riot personal key 將申請（ADR-008、ADR-009、ADR-010、ADR-015）。
 - 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）。
@@ -38,6 +40,8 @@
 - MVP 基線是 Data Dragon＋手動賽程／名單＋手動／模擬事件；每筆狀態標示來源、時間、可信度與 `dataMode`。
 
 ## 已知問題
+
+- Oracle's Elixir 欄位對應依公開 CSV 常見欄位撰寫，尚未用真實檔案驗證；格式不符時會列出缺少的欄位。
 
 - 不存在的英雄／道具頁顯示 404 內容但 HTTP 狀態為 200（串流已開始，Next 限制；頁面含 noindex）。
 - 雲端開發環境無法連線 Data Dragon，真實同步只在本機或放行網域後驗證。
@@ -74,7 +78,7 @@
 
 ## 下一步
 
-1. **H-01／H-02 歷史職業賽 CSV 匯入**：以 Oracle's Elixir 格式為第一個 adapter（欄位對應、聯賽篩選 LCK／LPL／Worlds、預覽後寫入、資料不入庫）＋自製合成 CSV fixture → 預期英雄池與 BP 看板可用真實歷史資料；實際下載與條款確認由使用者在本機進行（ADR-007）。
+1. **H-03 英雄職業賽統計**：依賽事／版本計算 Pick／Ban／Presence、勝率（附樣本數與信賴區間），顯示在英雄詳情與 Tier 表 hover → 預期以合成 CSV 與 demo 資料驗證；BAN 資料需 CSV 的 ban 欄位或 BP 看板紀錄。
 
 ## 驗證方式
 

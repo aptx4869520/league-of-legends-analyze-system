@@ -57,8 +57,8 @@
 
 ## Epic H：分析與 AI（詳見 `AI_ANALYSIS.md`）
 
-- [ ] H-01 歷史職業賽 CSV 本機匯入 adapter（條款審查表 → preview → 確認寫入）；資料不入庫。
-- [ ] H-02 自製合成歷史資料 fixture，供 CI 與公開 demo 使用。
+- [x] H-01 歷史職業賽 CSV 本機匯入（Oracle's Elixir 格式 adapter：欄位名稱讀取、聯賽代碼設定、英雄名稱對應、BO 推定提示、隊伍縮寫覆寫檔；預覽 → `--confirm` 寫入；資料不入庫）。條款確認由使用者在本機進行。
+- [x] H-02 自製合成 CSV fixture（虛構隊伍與選手），供測試使用。
 - [ ] H-03 英雄 Pick/Ban/Presence、選手英雄池、組合／對位統計 API（附樣本數、信賴區間）。
 - [ ] H-04 特徵建置 `asOf` 與資料洩漏測試。
 - [ ] H-05 Elo／Bradley–Terry 基準、時間序列回測、Log Loss／Brier、校準圖、模型卡。

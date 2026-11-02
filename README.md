@@ -73,7 +73,16 @@ npm run import:esports -- path/to/file.json
 npm run import:esports -- path/to/file.json --confirm
 ```
 
-格式見 `src/server/services/esports/import-schema.ts`，範例見 `data/fixtures/esports/demo.json`。
+格式見 `src/lib/esports/import-schema.ts`，範例見 `data/fixtures/esports/demo.json`。
+
+歷史職業賽資料（Oracle's Elixir 格式 CSV，使用者自行下載並確認條款，只存本機，ADR-007）：
+
+```bash
+npm run import:oracles -- path/to/match_data.csv            # 預覽
+npm run import:oracles -- path/to/match_data.csv --confirm  # 寫入
+```
+
+隊伍英文縮寫可在 `data/team-codes.json` 指定（例如 `{ "Bilibili Gaming": "BLG" }`）。
 
 英雄與道具資料：
 
