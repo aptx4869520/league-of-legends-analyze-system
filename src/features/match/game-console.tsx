@@ -9,6 +9,7 @@ import {
 import { DATA_MODE_LABELS } from "@/lib/domain/data-mode";
 import {
   buildScoreboard,
+  goldTimeline,
   describeEvent,
   DRAGON_LABELS,
   DRAGON_TYPES,
@@ -231,7 +232,12 @@ function ManualConsole({
         stale={stale}
         lastEvent={state.meta.observedAt}
       />
-      <ScoreboardView board={board} blueName={blueName} redName={redName} />
+      <ScoreboardView
+        board={board}
+        blueName={blueName}
+        redName={redName}
+        timeline={goldTimeline(state.events)}
+      />
 
       <section
         aria-labelledby="input-heading"
@@ -429,7 +435,12 @@ function ReplayConsole({
         stale={false}
         lastEvent={null}
       />
-      <ScoreboardView board={board} blueName={blueName} redName={redName} />
+      <ScoreboardView
+        board={board}
+        blueName={blueName}
+        redName={redName}
+        timeline={goldTimeline(shown)}
+      />
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-4 text-sm">
         <EventButton
           onClick={() =>

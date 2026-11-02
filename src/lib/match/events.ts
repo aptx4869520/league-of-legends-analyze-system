@@ -142,6 +142,32 @@ export function buildScoreboard(
   return board;
 }
 
+export interface GoldPoint {
+  gameTimeMs: number;
+  /** 藍 − 紅。 */
+  diff: number;
+}
+
+/**
+ * 經濟差時間序列：只取有遊戲時間、未作廢的經濟差事件，依時間排序。
+ * 同一時間多筆時以最後一筆為準；開場一律從 0 起算（雙方起始經濟相同）。
+ * 沒有任何經濟差紀錄時回傳空陣列（不可畫成一條 0 的線）。
+ */
+export function goldTimeline(
+  events: ReadonlyArray<Pick<GameEventRecord, "payload" | "voided" | "gameTimeMs">>,
+): GoldPoint[] {
+  const byTime = new Map<number, number>();
+  for (const e of events) {
+    if (e.voided || e.gameTimeMs === null || e.payload.type !== "gold") continue;
+    byTime.set(e.gameTimeMs, e.payload.diff);
+  }
+  if (byTime.size === 0) return [];
+  const points = [...byTime.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([gameTimeMs, diff]) => ({ gameTimeMs, diff }));
+  return points[0].gameTimeMs === 0 ? points : [{ gameTimeMs: 0, diff: 0 }, ...points];
+}
+
 /** "12:34" → 毫秒；空字串為 null；格式錯誤丟例外。 */
 export function parseGameClock(text: string): number | null {
   const t = text.trim();

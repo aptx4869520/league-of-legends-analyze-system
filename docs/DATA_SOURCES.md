@@ -108,4 +108,5 @@ Sheep 官方產品頁公開描述：
 
 - GRID／League of Legends Data Portal：Riot 官方頁已確認現行 live／fixture／A/V 為商業用途；個人非商用資格、費用、合約、區域與非商用 LDP 開放日期仍需直接取得現行條款／回覆。來源：[Riot Esports Data](https://riotesportsdata.com/en-us/league-of-legends/)。
 - 任何 LoL Esports 非文件化端點：只可做隔離研究，不得寫入 production adapter 或提交第三方 key。
+- Polymarket 預測市場盤口（使用者 2026-11-02 提出）：Polymarket 對外有公開的市場資料 API，可不登入讀取市場與價格；本專案只考慮**唯讀顯示盤口價格作為參考**，與模型估計並列，不提供下注入口、不串接錢包或交易。接入前需確認：資料使用條款與署名要求、使用者所在地區的法規與平台限制、比賽 ↔ 市場的對應方式（手動對照表優先）、價格的時間戳與流動性（交易量過低時標示）。在完成審查前維持 `review-required`。
 - Leaguepedia、Games of Legends 等社群資料：若未來評估，需分別查 API／授權、更新頻率、署名與再散布限制。
