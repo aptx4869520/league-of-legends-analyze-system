@@ -2,8 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
 import { FEATURES, FEATURE_LABELS, type FeatureKey } from "@/lib/config/features";
-import { getDatabase } from "@/server/db/client";
-import { checkHealth } from "@/server/health/health-service";
+import { getHealthReport } from "@/server/services/health/health-service";
 
 export default function Home() {
   return (
@@ -75,7 +74,7 @@ export default function Home() {
 async function DatabaseStatus() {
   // 同步資料庫查詢必須在請求時執行，不可被預先渲染。
   await connection();
-  const report = checkHealth(getDatabase);
+  const report = getHealthReport();
   const db = report.database;
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">

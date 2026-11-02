@@ -15,7 +15,7 @@
 ## Epic A：專案骨架
 
 - [x] A-01 初始化 Git、選定 package manager、runtime 版本與 formatter；驗證乾淨 clone 可啟動（Next.js 16＋SQLite＋Vitest，ADR-011）。
-- [ ] A-02 建立 domain/provider/api/ui 模組邊界與禁止反向依賴的 lint/test 規則。
+- [x] A-02 建立 domain/provider/api/ui 模組邊界與禁止反向依賴的 lint/test 規則（`eslint.config.mjs`、`src/architecture.test.ts`）。
 - [ ] A-03 建立環境變數範例與秘密掃描；範例不可含真 key。
 - [ ] A-04 建立 CI：lint、typecheck、unit、contract、build；每個步驟保留真實 exit code。
 
