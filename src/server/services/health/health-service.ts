@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { getDatabase } from "@/server/db/client";
 import { currentSchemaVersion, MIGRATIONS } from "@/server/db/migrations";
 
 export interface DatabaseHealth {
@@ -57,4 +58,9 @@ export function checkHealth(
       },
     };
   }
+}
+
+/** UI 與 route 使用的入口：以應用程式資料庫產生健康報告。 */
+export function getHealthReport(): HealthReport {
+  return checkHealth(getDatabase);
 }

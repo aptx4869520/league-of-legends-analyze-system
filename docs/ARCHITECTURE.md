@@ -34,6 +34,26 @@ Fixture feed ┘                                                  └─> Event 
 | `ai-analyst` | `LLMProvider` 介面、白名單工具、回答數字檢查 | 任意 SQL、直接存取 provider |
 | `api` | 對 UI 提供穩定契約 | 洩漏 provider schema |
 
+### 3.1 程式目錄與依賴方向（A-02，由 ESLint 強制）
+
+```text
+src/app ─┐
+         ├─> src/server/services ─> src/server/repositories ─> src/server/db
+src/features ┘          │
+                        └─> src/server/providers（外部資料 adapter）
+所有層 ─> src/lib（共用純邏輯：domain 型別、設定）
+```
+
+| 目錄 | 可依賴 | 不可依賴 |
+|---|---|---|
+| `src/lib` | 第三方純函式庫 | `@/server`、`@/features`、`@/app` |
+| `src/app`、`src/features` | `@/lib`、`@/features`、`@/server/services` | `@/server/db`、`@/server/repositories`、`@/server/providers`、`better-sqlite3` |
+| `src/server`（providers 以外） | `@/lib`、其他 server 模組 | `@/features`、`@/app` |
+| `src/server/providers` | `@/lib` | `@/server/db`、`@/server/repositories`、`@/server/services`、UI |
+
+- 跨資料夾 import 一律用 `@/` 別名；`../` 會被 lint 擋下，避免繞過規則。
+- 規則本身有測試（`src/architecture.test.ts`），改規則時必須同步改測試。
+
 ## 4. 資料模型
 
 ```text
