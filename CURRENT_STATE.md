@@ -40,6 +40,7 @@
 - `DECISIONS.md`：append-only 決策；ADR-008（Next.js＋SQLite）、ADR-009（live 關閉、Claude）、ADR-010（LCK＋LPL＋世界賽）已接受。
 - `docs/AI_ANALYSIS.md`：勝率、BP、AI 分析師設計。
 - `docs/SPEC_REVIEW.md`：規格審核與修正紀錄。
+- `docs/UI_DESIGN.md`：UI 規劃草案（參考 Sheep Esports，簡潔為主）；Sheep 實際畫面待校正。
 
 ## 注意事項
 

@@ -22,6 +22,7 @@
 - `DECISIONS.md`：只新增的決策紀錄，不改寫歷史決策。
 - `CURRENT_STATE.md`：約 60 行內的最新交接狀態，不寫流水帳。
 - `docs/HANDOFF.md`：跨代理操作 SOP，不重複專案現況。
+- `docs/UI_DESIGN.md`：資訊架構、版面、元件與視覺語言；UI 變更須符合其原則（簡潔優先、`dataMode` 可見）。
 
 ## Git 與安全
 
