@@ -1,0 +1,85 @@
+gameid,datacompleteness,url,league,year,split,playoffs,date,game,patch,participantid,side,position,playername,playerid,teamname,teamid,champion,ban1,ban2,ban3,ban4,ban5,gamelength,result,kills,deaths,assists
+SYN-1,complete,,LCK,2026,Split 2,0,2026-10-10 08:00:00,1,16.21,,Blue,top,Ash,oe:player:ash,Northwind Ravens,oe:team:nwr,Lee Sin,,,,,,1900,1,2,1,3
+SYN-1,complete,,LCK,2026,Split 2,0,2026-10-10 08:00:00,1,16.21,,Blue,jng,Birch,oe:player:birch,Northwind Ravens,oe:team:nwr,Ahri,,,,,,1900,1,2,1,3
+SYN-1,complete,,LCK,2026,Split 2,0,2026-10-10 08:00:00,1,16.21,,Blue,mid,Cedar,oe:player:cedar,Northwind Ravens,oe:team:nwr,Ashe,,,,,,1900,1,2,1,3
+SYN-1,complete,,LCK,2026,Split 2,0,2026-10-10 08:00:00,1,16.21,,Blue,bot,Dusk,oe:player:dusk,Northwind Ravens,oe:team:nwr,Orianna,,,,,,1900,1,2,1,3
+SYN-1,complete,,LCK,2026,Split 2,0,2026-10-10 08:00:00,1,16.21,,Blue,sup,Elm,oe:player:elm,Northwind Ravens,oe:team:nwr,Wukong,,,,,,1900,1,2,1,3
+SYN-1,complete,,LCK,2026,Split 2,0,2026-10-10 08:00:00,1,16.21,,Blue,team,,,Northwind Ravens,oe:team:nwr,,,,,,,1900,1,10,5,20
+SYN-1,complete,,LCK,2026,Split 2,0,2026-10-10 08:00:00,1,16.21,,Red,top,Flint,oe:player:flint,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-1,complete,,LCK,2026,Split 2,0,2026-10-10 08:00:00,1,16.21,,Red,jng,Grove,oe:player:grove,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-1,complete,,LCK,2026,Split 2,0,2026-10-10 08:00:00,1,16.21,,Red,mid,Heron,oe:player:heron,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-1,complete,,LCK,2026,Split 2,0,2026-10-10 08:00:00,1,16.21,,Red,bot,Iris,oe:player:iris,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-1,complete,,LCK,2026,Split 2,0,2026-10-10 08:00:00,1,16.21,,Red,sup,Juno,oe:player:juno,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-1,complete,,LCK,2026,Split 2,0,2026-10-10 08:00:00,1,16.21,,Red,team,,,Solar Foxes,oe:team:sfk,,Ashe,,,,,1900,0,10,5,20
+SYN-2,complete,,LCK,2026,Split 2,0,2026-10-10 08:50:00,2,16.21,,Blue,top,Flint,oe:player:flint,Solar Foxes,oe:team:sfk,Lee Sin,,,,,,1900,1,2,1,3
+SYN-2,complete,,LCK,2026,Split 2,0,2026-10-10 08:50:00,2,16.21,,Blue,jng,Grove,oe:player:grove,Solar Foxes,oe:team:sfk,Ahri,,,,,,1900,1,2,1,3
+SYN-2,complete,,LCK,2026,Split 2,0,2026-10-10 08:50:00,2,16.21,,Blue,mid,Heron,oe:player:heron,Solar Foxes,oe:team:sfk,Ashe,,,,,,1900,1,2,1,3
+SYN-2,complete,,LCK,2026,Split 2,0,2026-10-10 08:50:00,2,16.21,,Blue,bot,Iris,oe:player:iris,Solar Foxes,oe:team:sfk,Orianna,,,,,,1900,1,2,1,3
+SYN-2,complete,,LCK,2026,Split 2,0,2026-10-10 08:50:00,2,16.21,,Blue,sup,Juno,oe:player:juno,Solar Foxes,oe:team:sfk,Wukong,,,,,,1900,1,2,1,3
+SYN-2,complete,,LCK,2026,Split 2,0,2026-10-10 08:50:00,2,16.21,,Blue,team,,,Solar Foxes,oe:team:sfk,,,,,,,1900,1,10,5,20
+SYN-2,complete,,LCK,2026,Split 2,0,2026-10-10 08:50:00,2,16.21,,Red,top,Ash,oe:player:ash,Northwind Ravens,oe:team:nwr,,,,,,,1900,0,2,1,3
+SYN-2,complete,,LCK,2026,Split 2,0,2026-10-10 08:50:00,2,16.21,,Red,jng,Birch,oe:player:birch,Northwind Ravens,oe:team:nwr,,,,,,,1900,0,2,1,3
+SYN-2,complete,,LCK,2026,Split 2,0,2026-10-10 08:50:00,2,16.21,,Red,mid,Cedar,oe:player:cedar,Northwind Ravens,oe:team:nwr,,,,,,,1900,0,2,1,3
+SYN-2,complete,,LCK,2026,Split 2,0,2026-10-10 08:50:00,2,16.21,,Red,bot,Dusk,oe:player:dusk,Northwind Ravens,oe:team:nwr,,,,,,,1900,0,2,1,3
+SYN-2,complete,,LCK,2026,Split 2,0,2026-10-10 08:50:00,2,16.21,,Red,sup,Elm,oe:player:elm,Northwind Ravens,oe:team:nwr,,,,,,,1900,0,2,1,3
+SYN-2,complete,,LCK,2026,Split 2,0,2026-10-10 08:50:00,2,16.21,,Red,team,,,Northwind Ravens,oe:team:nwr,,Ashe,,,,,1900,0,10,5,20
+SYN-3,complete,,LCK,2026,Split 2,0,2026-10-10 09:40:00,3,16.21,,Blue,top,Ash,oe:player:ash,Northwind Ravens,oe:team:nwr,Lee Sin,,,,,,1900,1,2,1,3
+SYN-3,complete,,LCK,2026,Split 2,0,2026-10-10 09:40:00,3,16.21,,Blue,jng,Birch,oe:player:birch,Northwind Ravens,oe:team:nwr,Ahri,,,,,,1900,1,2,1,3
+SYN-3,complete,,LCK,2026,Split 2,0,2026-10-10 09:40:00,3,16.21,,Blue,mid,Cedar,oe:player:cedar,Northwind Ravens,oe:team:nwr,Ashe,,,,,,1900,1,2,1,3
+SYN-3,complete,,LCK,2026,Split 2,0,2026-10-10 09:40:00,3,16.21,,Blue,bot,Dusk,oe:player:dusk,Northwind Ravens,oe:team:nwr,Orianna,,,,,,1900,1,2,1,3
+SYN-3,complete,,LCK,2026,Split 2,0,2026-10-10 09:40:00,3,16.21,,Blue,sup,Elm,oe:player:elm,Northwind Ravens,oe:team:nwr,Wukong,,,,,,1900,1,2,1,3
+SYN-3,complete,,LCK,2026,Split 2,0,2026-10-10 09:40:00,3,16.21,,Blue,team,,,Northwind Ravens,oe:team:nwr,,,,,,,1900,1,10,5,20
+SYN-3,complete,,LCK,2026,Split 2,0,2026-10-10 09:40:00,3,16.21,,Red,top,Flint,oe:player:flint,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-3,complete,,LCK,2026,Split 2,0,2026-10-10 09:40:00,3,16.21,,Red,jng,Grove,oe:player:grove,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-3,complete,,LCK,2026,Split 2,0,2026-10-10 09:40:00,3,16.21,,Red,mid,Heron,oe:player:heron,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-3,complete,,LCK,2026,Split 2,0,2026-10-10 09:40:00,3,16.21,,Red,bot,Iris,oe:player:iris,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-3,complete,,LCK,2026,Split 2,0,2026-10-10 09:40:00,3,16.21,,Red,sup,Juno,oe:player:juno,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-3,complete,,LCK,2026,Split 2,0,2026-10-10 09:40:00,3,16.21,,Red,team,,,Solar Foxes,oe:team:sfk,,Ashe,,,,,1900,0,10,5,20
+SYN-4,complete,,WLDs,2026,Split 2,1,2026-10-20 10:00:00,1,16.21,,Blue,top,Kale,oe:player:kale,Marble Lynx,oe:team:mrl,Lee Sin,,,,,,1900,0,2,1,3
+SYN-4,complete,,WLDs,2026,Split 2,1,2026-10-20 10:00:00,1,16.21,,Blue,jng,Loam,oe:player:loam,Marble Lynx,oe:team:mrl,Ahri,,,,,,1900,0,2,1,3
+SYN-4,complete,,WLDs,2026,Split 2,1,2026-10-20 10:00:00,1,16.21,,Blue,mid,Moss,oe:player:moss,Marble Lynx,oe:team:mrl,Ashe,,,,,,1900,0,2,1,3
+SYN-4,complete,,WLDs,2026,Split 2,1,2026-10-20 10:00:00,1,16.21,,Blue,bot,Nectar,oe:player:nectar,Marble Lynx,oe:team:mrl,Orianna,,,,,,1900,0,2,1,3
+SYN-4,complete,,WLDs,2026,Split 2,1,2026-10-20 10:00:00,1,16.21,,Blue,sup,Oak,oe:player:oak,Marble Lynx,oe:team:mrl,Wukong,,,,,,1900,0,2,1,3
+SYN-4,complete,,WLDs,2026,Split 2,1,2026-10-20 10:00:00,1,16.21,,Blue,team,,,Marble Lynx,oe:team:mrl,,,,,,,1900,0,10,5,20
+SYN-4,complete,,WLDs,2026,Split 2,1,2026-10-20 10:00:00,1,16.21,,Red,top,Ash,oe:player:ash,Northwind Ravens,oe:team:nwr,,,,,,,1900,1,2,1,3
+SYN-4,complete,,WLDs,2026,Split 2,1,2026-10-20 10:00:00,1,16.21,,Red,jng,Birch,oe:player:birch,Northwind Ravens,oe:team:nwr,,,,,,,1900,1,2,1,3
+SYN-4,complete,,WLDs,2026,Split 2,1,2026-10-20 10:00:00,1,16.21,,Red,mid,Cedar,oe:player:cedar,Northwind Ravens,oe:team:nwr,,,,,,,1900,1,2,1,3
+SYN-4,complete,,WLDs,2026,Split 2,1,2026-10-20 10:00:00,1,16.21,,Red,bot,Dusk,oe:player:dusk,Northwind Ravens,oe:team:nwr,,,,,,,1900,1,2,1,3
+SYN-4,complete,,WLDs,2026,Split 2,1,2026-10-20 10:00:00,1,16.21,,Red,sup,Elm,oe:player:elm,Northwind Ravens,oe:team:nwr,,,,,,,1900,1,2,1,3
+SYN-4,complete,,WLDs,2026,Split 2,1,2026-10-20 10:00:00,1,16.21,,Red,team,,,Northwind Ravens,oe:team:nwr,,Ashe,,,,,1900,1,10,5,20
+SYN-5,complete,,WLDs,2026,Split 2,1,2026-10-20 10:45:00,2,16.21,,Blue,top,Ash,oe:player:ash,Northwind Ravens,oe:team:nwr,Lee Sin,,,,,,1900,1,2,1,3
+SYN-5,complete,,WLDs,2026,Split 2,1,2026-10-20 10:45:00,2,16.21,,Blue,jng,Birch,oe:player:birch,Northwind Ravens,oe:team:nwr,Ahri,,,,,,1900,1,2,1,3
+SYN-5,complete,,WLDs,2026,Split 2,1,2026-10-20 10:45:00,2,16.21,,Blue,mid,Cedar,oe:player:cedar,Northwind Ravens,oe:team:nwr,Ashe,,,,,,1900,1,2,1,3
+SYN-5,complete,,WLDs,2026,Split 2,1,2026-10-20 10:45:00,2,16.21,,Blue,bot,Dusk,oe:player:dusk,Northwind Ravens,oe:team:nwr,Orianna,,,,,,1900,1,2,1,3
+SYN-5,complete,,WLDs,2026,Split 2,1,2026-10-20 10:45:00,2,16.21,,Blue,sup,Elm,oe:player:elm,Northwind Ravens,oe:team:nwr,Wukong,,,,,,1900,1,2,1,3
+SYN-5,complete,,WLDs,2026,Split 2,1,2026-10-20 10:45:00,2,16.21,,Blue,team,,,Northwind Ravens,oe:team:nwr,,,,,,,1900,1,10,5,20
+SYN-5,complete,,WLDs,2026,Split 2,1,2026-10-20 10:45:00,2,16.21,,Red,top,Kale,oe:player:kale,Marble Lynx,oe:team:mrl,,,,,,,1900,0,2,1,3
+SYN-5,complete,,WLDs,2026,Split 2,1,2026-10-20 10:45:00,2,16.21,,Red,jng,Loam,oe:player:loam,Marble Lynx,oe:team:mrl,,,,,,,1900,0,2,1,3
+SYN-5,complete,,WLDs,2026,Split 2,1,2026-10-20 10:45:00,2,16.21,,Red,mid,Moss,oe:player:moss,Marble Lynx,oe:team:mrl,,,,,,,1900,0,2,1,3
+SYN-5,complete,,WLDs,2026,Split 2,1,2026-10-20 10:45:00,2,16.21,,Red,bot,Nectar,oe:player:nectar,Marble Lynx,oe:team:mrl,,,,,,,1900,0,2,1,3
+SYN-5,complete,,WLDs,2026,Split 2,1,2026-10-20 10:45:00,2,16.21,,Red,sup,Oak,oe:player:oak,Marble Lynx,oe:team:mrl,,,,,,,1900,0,2,1,3
+SYN-5,complete,,WLDs,2026,Split 2,1,2026-10-20 10:45:00,2,16.21,,Red,team,,,Marble Lynx,oe:team:mrl,,Ashe,,,,,1900,0,10,5,20
+SYN-6,complete,,WLDs,2026,Split 2,1,2026-10-20 11:30:00,3,16.21,,Blue,top,Kale,oe:player:kale,Marble Lynx,oe:team:mrl,Lee Sin,,,,,,1900,0,2,1,3
+SYN-6,complete,,WLDs,2026,Split 2,1,2026-10-20 11:30:00,3,16.21,,Blue,jng,Loam,oe:player:loam,Marble Lynx,oe:team:mrl,Ahri,,,,,,1900,0,2,1,3
+SYN-6,complete,,WLDs,2026,Split 2,1,2026-10-20 11:30:00,3,16.21,,Blue,mid,Moss,oe:player:moss,Marble Lynx,oe:team:mrl,Ashe,,,,,,1900,0,2,1,3
+SYN-6,complete,,WLDs,2026,Split 2,1,2026-10-20 11:30:00,3,16.21,,Blue,bot,Nectar,oe:player:nectar,Marble Lynx,oe:team:mrl,Orianna,,,,,,1900,0,2,1,3
+SYN-6,complete,,WLDs,2026,Split 2,1,2026-10-20 11:30:00,3,16.21,,Blue,sup,Oak,oe:player:oak,Marble Lynx,oe:team:mrl,Wukong,,,,,,1900,0,2,1,3
+SYN-6,complete,,WLDs,2026,Split 2,1,2026-10-20 11:30:00,3,16.21,,Blue,team,,,Marble Lynx,oe:team:mrl,,,,,,,1900,0,10,5,20
+SYN-6,complete,,WLDs,2026,Split 2,1,2026-10-20 11:30:00,3,16.21,,Red,top,Ash,oe:player:ash,Northwind Ravens,oe:team:nwr,,,,,,,1900,1,2,1,3
+SYN-6,complete,,WLDs,2026,Split 2,1,2026-10-20 11:30:00,3,16.21,,Red,jng,Birch,oe:player:birch,Northwind Ravens,oe:team:nwr,,,,,,,1900,1,2,1,3
+SYN-6,complete,,WLDs,2026,Split 2,1,2026-10-20 11:30:00,3,16.21,,Red,mid,Cedar,oe:player:cedar,Northwind Ravens,oe:team:nwr,,,,,,,1900,1,2,1,3
+SYN-6,complete,,WLDs,2026,Split 2,1,2026-10-20 11:30:00,3,16.21,,Red,bot,Dusk,oe:player:dusk,Northwind Ravens,oe:team:nwr,,,,,,,1900,1,2,1,3
+SYN-6,complete,,WLDs,2026,Split 2,1,2026-10-20 11:30:00,3,16.21,,Red,sup,Elm,oe:player:elm,Northwind Ravens,oe:team:nwr,,,,,,,1900,1,2,1,3
+SYN-6,complete,,WLDs,2026,Split 2,1,2026-10-20 11:30:00,3,16.21,,Red,team,,,Northwind Ravens,oe:team:nwr,,Ashe,,,,,1900,1,10,5,20
+SYN-7,complete,,LEC,2026,Split 2,0,2026-10-11 17:00:00,1,16.21,,Blue,top,Kale,oe:player:kale,Marble Lynx,oe:team:mrl,Lee Sin,,,,,,1900,1,2,1,3
+SYN-7,complete,,LEC,2026,Split 2,0,2026-10-11 17:00:00,1,16.21,,Blue,jng,Loam,oe:player:loam,Marble Lynx,oe:team:mrl,Ahri,,,,,,1900,1,2,1,3
+SYN-7,complete,,LEC,2026,Split 2,0,2026-10-11 17:00:00,1,16.21,,Blue,mid,Moss,oe:player:moss,Marble Lynx,oe:team:mrl,Ashe,,,,,,1900,1,2,1,3
+SYN-7,complete,,LEC,2026,Split 2,0,2026-10-11 17:00:00,1,16.21,,Blue,bot,Nectar,oe:player:nectar,Marble Lynx,oe:team:mrl,Orianna,,,,,,1900,1,2,1,3
+SYN-7,complete,,LEC,2026,Split 2,0,2026-10-11 17:00:00,1,16.21,,Blue,sup,Oak,oe:player:oak,Marble Lynx,oe:team:mrl,Wukong,,,,,,1900,1,2,1,3
+SYN-7,complete,,LEC,2026,Split 2,0,2026-10-11 17:00:00,1,16.21,,Blue,team,,,Marble Lynx,oe:team:mrl,,,,,,,1900,1,10,5,20
+SYN-7,complete,,LEC,2026,Split 2,0,2026-10-11 17:00:00,1,16.21,,Red,top,Flint,oe:player:flint,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-7,complete,,LEC,2026,Split 2,0,2026-10-11 17:00:00,1,16.21,,Red,jng,Grove,oe:player:grove,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-7,complete,,LEC,2026,Split 2,0,2026-10-11 17:00:00,1,16.21,,Red,mid,Heron,oe:player:heron,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-7,complete,,LEC,2026,Split 2,0,2026-10-11 17:00:00,1,16.21,,Red,bot,Iris,oe:player:iris,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-7,complete,,LEC,2026,Split 2,0,2026-10-11 17:00:00,1,16.21,,Red,sup,Juno,oe:player:juno,Solar Foxes,oe:team:sfk,,,,,,,1900,0,2,1,3
+SYN-7,complete,,LEC,2026,Split 2,0,2026-10-11 17:00:00,1,16.21,,Red,team,,,Solar Foxes,oe:team:sfk,,Ashe,,,,,1900,0,10,5,20

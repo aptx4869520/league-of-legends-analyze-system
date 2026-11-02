@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type Database from "better-sqlite3";
 import { openDatabase } from "@/server/db/client";
 import { EsportsRepository } from "@/server/repositories/esports-repository";
-import type { ImportBundle } from "./import-schema";
+import type { ImportBundle } from "@/lib/esports/import-schema";
 import { applyImport, parseImportFile, previewImport } from "./import-service";
 
 const demoText = readFileSync(path.join(process.cwd(), "data/fixtures/esports/demo.json"), "utf8");

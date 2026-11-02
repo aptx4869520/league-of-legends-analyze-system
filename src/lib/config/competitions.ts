@@ -13,6 +13,8 @@ export interface CompetitionConfig {
   region: string | null;
   /** 預設 BP 規則（`src/lib/draft/rules.ts`）；可在 BP 看板開始前切換。 */
   rulesetId?: string;
+  /** 各資料來源的賽事代碼（例如 Oracle's Elixir 的 league 欄位）。 */
+  sourceCodes?: Record<string, string[]>;
 }
 
 export const SUPPORTED_COMPETITIONS: readonly CompetitionConfig[] = [
@@ -22,7 +24,22 @@ export const SUPPORTED_COMPETITIONS: readonly CompetitionConfig[] = [
     code: "LCK",
     kind: "league",
     region: "KR",
+    sourceCodes: { "oracles-elixir": ["LCK"] },
   },
-  { id: "lpl", name: "League of Legends Pro League", code: "LPL", kind: "league", region: "CN" },
-  { id: "worlds", name: "World Championship", code: "Worlds", kind: "international", region: null },
+  {
+    id: "lpl",
+    name: "League of Legends Pro League",
+    code: "LPL",
+    kind: "league",
+    region: "CN",
+    sourceCodes: { "oracles-elixir": ["LPL"] },
+  },
+  {
+    id: "worlds",
+    name: "World Championship",
+    code: "Worlds",
+    kind: "international",
+    region: null,
+    sourceCodes: { "oracles-elixir": ["WLDs", "Worlds"] },
+  },
 ];

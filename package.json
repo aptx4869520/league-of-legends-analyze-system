@@ -15,7 +15,8 @@
     "secrets": "node scripts/check-secrets.mjs",
     "sync:catalog": "tsx scripts/sync-catalog.mts",
     "import:esports": "tsx scripts/import-esports.mts",
-    "demo:seed": "npm run sync:catalog -- --source fixture && npm run import:esports -- data/fixtures/esports/demo.json --provider esports-fixture --confirm"
+    "demo:seed": "npm run sync:catalog -- --source fixture && npm run import:esports -- data/fixtures/esports/demo.json --provider esports-fixture --confirm",
+    "import:oracles": "tsx scripts/import-oracles-elixir.mts"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",

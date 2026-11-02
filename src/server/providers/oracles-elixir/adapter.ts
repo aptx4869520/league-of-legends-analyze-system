@@ -1,0 +1,319 @@
+import type { ImportBundle } from "@/lib/esports/import-schema";
+
+/**
+ * Oracle's Elixir 格式 CSV → 賽事匯入檔（H-01，ADR-007）。
+ * 只依欄位名稱讀取，只要求本專案用到的欄位；格式變動時明確列出缺少的欄位。
+ * 本 adapter 不連網、不寫資料庫（A-02）；寫入走既有匯入流程（預覽 → 確認）。
+ */
+export const OE_PROVIDER_ID = "oracles-elixir";
+
+export const REQUIRED_COLUMNS = [
+  "gameid",
+  "league",
+  "date",
+  "game",
+  "patch",
+  "side",
+  "position",
+  "playername",
+  "teamname",
+  "champion",
+  "result",
+] as const;
+
+const POSITION_ROLE: Record<string, "top" | "jungle" | "mid" | "bot" | "support"> = {
+  top: "top",
+  jng: "jungle",
+  jungle: "jungle",
+  mid: "mid",
+  bot: "bot",
+  adc: "bot",
+  sup: "support",
+  support: "support",
+};
+
+/** 英文英雄名 → Data Dragon id 的例外（其餘以去除符號後比對）。 */
+const CHAMPION_NAME_EXCEPTIONS: Record<string, string> = {
+  wukong: "MonkeyKing",
+  nunuwillump: "Nunu",
+  renataglasc: "Renata",
+};
+
+export const normalizeName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** 由英雄 slug 清單建立名稱解析器；回傳 Data Dragon 數字 id 或 null。 */
+export function championResolver(champions: Array<{ id: string; slug: string }>) {
+  const bySlug = new Map(champions.map((c) => [normalizeName(c.slug), c.id]));
+  return (name: string): string | null => {
+    const n = normalizeName(name);
+    const slug = CHAMPION_NAME_EXCEPTIONS[n];
+    return bySlug.get(slug ? normalizeName(slug) : n) ?? null;
+  };
+}
+
+export interface OeConvertResult {
+  bundle: ImportBundle | null;
+  missingColumns: string[];
+  /** 不影響匯入、但需讓使用者知道的事項（例如推定 BO、無法對應的英雄）。 */
+  warnings: string[];
+  stats: { rowsRead: number; rowsKept: number; games: number; series: number };
+}
+
+interface GameRows {
+  id: string;
+  league: string;
+  date: string;
+  ordinal: number;
+  patch: string | null;
+  playoffs: boolean;
+  lengthSec: number | null;
+  sides: Partial<Record<"Blue" | "Red", { teamId: string; teamName: string; win: boolean }>>;
+  players: Array<{
+    side: "Blue" | "Red";
+    teamId: string;
+    playerId: string;
+    handle: string;
+    role: "top" | "jungle" | "mid" | "bot" | "support";
+    champion: string;
+  }>;
+}
+
+/** 解析 OE 日期（"2026-10-12 08:15:03"，視為 UTC）。 */
+function toIso(date: string): string | null {
+  const m = date.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)/);
+  if (!m) return null;
+  const iso = `${m[1]}T${m[2].length === 5 ? `${m[2]}:00` : m[2]}+00:00`;
+  return Number.isNaN(Date.parse(iso)) ? null : iso;
+}
+
+export function convertOracleCsv(
+  headers: string[],
+  rows: Array<Record<string, string>>,
+  options: {
+    /** OE league 代碼 → 本專案賽事 id。 */
+    leagues: Record<string, string>;
+    resolveChampion: (name: string) => string | null;
+    competitionInfo: Record<
+      string,
+      { name: string; code: string; kind: "league" | "international"; region: string | null }
+    >;
+    /** 隊名 → 英文縮寫（ADR-012）；未指定者以規則推定並提示。 */
+    teamCodes?: Record<string, string>;
+  },
+): OeConvertResult {
+  const missingColumns = REQUIRED_COLUMNS.filter((c) => !headers.includes(c));
+  const stats = { rowsRead: rows.length, rowsKept: 0, games: 0, series: 0 };
+  if (missingColumns.length > 0) return { bundle: null, missingColumns, warnings: [], stats };
+
+  const warnings: string[] = [];
+  const games = new Map<string, GameRows>();
+  const unmapped = new Set<string>();
+  const badDates = new Set<string>();
+
+  for (const r of rows) {
+    const competitionId = options.leagues[r.league];
+    if (!competitionId) continue;
+    stats.rowsKept++;
+    const date = toIso(r.date);
+    if (!date) {
+      badDates.add(r.gameid);
+      continue;
+    }
+    const teamId = r.teamid || `team:${r.teamname}`;
+    const side = r.side === "Blue" || r.side === "Red" ? r.side : null;
+    if (!side) continue;
+    const game =
+      games.get(r.gameid) ??
+      ({
+        id: r.gameid,
+        league: competitionId,
+        date,
+        ordinal: Number(r.game) || 1,
+        patch: r.patch || null,
+        playoffs: r.playoffs === "1",
+        lengthSec: r.gamelength ? Number(r.gamelength) : null,
+        sides: {},
+        players: [],
+      } satisfies GameRows);
+    games.set(r.gameid, game);
+    game.sides[side] = { teamId, teamName: r.teamname, win: r.result === "1" };
+
+    const role = POSITION_ROLE[r.position?.toLowerCase()];
+    if (!role) continue; // 隊伍列（position = team）
+    const championId = r.champion ? options.resolveChampion(r.champion) : null;
+    if (r.champion && !championId) unmapped.add(r.champion);
+    game.players.push({
+      side,
+      teamId,
+      playerId: r.playerid || `${teamId}:${r.playername}`,
+      handle: r.playername,
+      role,
+      champion: championId ?? "",
+    });
+  }
+
+  if (badDates.size > 0) warnings.push(`${badDates.size} 場比賽日期格式無法解析，已略過`);
+  if (unmapped.size > 0) {
+    warnings.push(`無法對應的英雄名稱（出賽英雄將留空）：${[...unmapped].sort().join("、")}`);
+  }
+
+  // 系列賽：同賽事、同日、同一組隊伍。
+  const seriesMap = new Map<string, GameRows[]>();
+  for (const g of games.values()) {
+    const blue = g.sides.Blue?.teamId;
+    const red = g.sides.Red?.teamId;
+    if (!blue || !red) continue;
+    const key = `${g.league}|${g.date.slice(0, 10)}|${[blue, red].sort().join("|")}`;
+    seriesMap.set(key, [...(seriesMap.get(key) ?? []), g]);
+  }
+
+  const teams = new Map<string, { name: string }>();
+  const players = new Map<string, { handle: string }>();
+  const roster = new Map<
+    string,
+    { team: string; player: string; roles: Map<string, number>; first: string }
+  >();
+  let inferred = 0;
+  const series: ImportBundle["series"] = [];
+
+  for (const [key, list] of seriesMap) {
+    list.sort((a, b) => a.ordinal - b.ordinal || a.date.localeCompare(b.date));
+    const [league, day] = key.split("|");
+    const first = list[0];
+    const [t1, t2] = [first.sides.Blue!.teamId, first.sides.Red!.teamId];
+    const wins = (team: string) =>
+      list.filter((g) => (g.sides.Blue?.teamId === team ? g.sides.Blue.win : g.sides.Red?.win))
+        .length;
+    const maxOrdinal = Math.max(...list.map((g) => g.ordinal));
+    // 原始資料沒有 BO 欄位：依局數與是否季後賽推定，並在預覽中提示。
+    const bestOf: 1 | 3 | 5 =
+      maxOrdinal >= 4 ? 5 : maxOrdinal === 1 && list.length === 1 ? 1 : first.playoffs ? 5 : 3;
+    if (!(maxOrdinal >= 4)) inferred++;
+    const w1 = wins(t1);
+    const w2 = wins(t2);
+
+    for (const g of list) {
+      for (const s of ["Blue", "Red"] as const)
+        teams.set(g.sides[s]!.teamId, { name: g.sides[s]!.teamName });
+      for (const p of g.players) {
+        players.set(p.playerId, { handle: p.handle });
+        const rk = `${p.teamId}|${p.playerId}`;
+        const entry = roster.get(rk) ?? {
+          team: p.teamId,
+          player: p.playerId,
+          roles: new Map(),
+          first: g.date.slice(0, 10),
+        };
+        entry.roles.set(p.role, (entry.roles.get(p.role) ?? 0) + 1);
+        if (g.date.slice(0, 10) < entry.first) entry.first = g.date.slice(0, 10);
+        roster.set(rk, entry);
+      }
+    }
+
+    series.push({
+      externalId: `${league}-${day}-${[t1, t2].sort().join("-vs-")}`,
+      competition: league,
+      stage: first.playoffs ? "Playoffs" : null,
+      scheduledAt: first.date,
+      bestOf,
+      team1: t1,
+      team2: t2,
+      team1Score: w1,
+      team2Score: w2,
+      // 歷史資料一律視為已結束；比分未達勝場數時仍保留原始比分。
+      status: "completed",
+      games: list.map((g, i) => {
+        const end = g.lengthSec
+          ? new Date(Date.parse(g.date) + g.lengthSec * 1000).toISOString()
+          : null;
+        const winner = g.sides.Blue!.win
+          ? g.sides.Blue!.teamId
+          : g.sides.Red!.win
+            ? g.sides.Red!.teamId
+            : null;
+        return {
+          ordinal: i + 1,
+          patch: g.patch,
+          status: "completed" as const,
+          blue: g.sides.Blue!.teamId,
+          red: g.sides.Red!.teamId,
+          winner,
+          startedAt: g.date,
+          endedAt: end,
+          participants: g.players.map((p) => ({
+            player: p.playerId,
+            team: p.teamId,
+            role: p.role,
+            champion: p.champion || null,
+          })),
+        };
+      }),
+    });
+  }
+  if (inferred > 0) warnings.push(`${inferred} 個系列賽的 BO 數為推定值（原始資料沒有 BO 欄位）`);
+
+  stats.games = [...seriesMap.values()].reduce((n, l) => n + l.length, 0);
+  stats.series = series.length;
+  const usedCompetitions = [...new Set(series.map((s) => s.competition))];
+
+  const guessed: string[] = [];
+  const teamCode = (name: string) => {
+    const given = options.teamCodes?.[name];
+    if (given) return given.slice(0, 8);
+    guessed.push(name);
+    return inferTeamCode(name);
+  };
+  const teamList = [...teams.entries()].map(([externalId, t]) => ({
+    externalId,
+    name: t.name,
+    code: teamCode(t.name),
+    aliases: [],
+  }));
+  if (guessed.length > 0) {
+    warnings.push(
+      `${guessed.length} 支隊伍的縮寫為推定值（例如 ${guessed
+        .slice(0, 3)
+        .map((n) => `${n}→${inferTeamCode(n)}`)
+        .join("、")}），可在 data/team-codes.json 指定`,
+    );
+  }
+  return {
+    missingColumns,
+    warnings,
+    stats,
+    bundle: {
+      dataMode: "historical",
+      competitions: usedCompetitions.map((id) => ({
+        externalId: id,
+        ...options.competitionInfo[id],
+        season: null,
+      })),
+      teams: teamList,
+      players: [...players.entries()].map(([externalId, p]) => ({
+        externalId,
+        handle: p.handle,
+        aliases: [],
+      })),
+      rosters: [...roster.values()].map((r) => ({
+        team: r.team,
+        player: r.player,
+        role: [...r.roles.entries()].sort((a, b) => b[1] - a[1])[0][0] as "top",
+        startDate: r.first,
+      })),
+      series,
+    },
+  };
+}
+
+/** 隊伍縮寫推定：短名（≤5）直接大寫；多字取字首；其餘取前 3 字母。 */
+export function inferTeamCode(name: string): string {
+  const clean = name.replace(/[^A-Za-z0-9 ]/g, "").trim();
+  if (!clean) return "TBD";
+  const words = clean.split(/\s+/);
+  if (words.length === 1) return (clean.length <= 5 ? clean : clean.slice(0, 3)).toUpperCase();
+  return words
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 4)
+    .toUpperCase();
+}

@@ -1,4 +1,6 @@
 import type Database from "better-sqlite3";
+import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
+import type { SourceProvider } from "@/lib/domain/provenance";
 import type {
   Competition,
   Game,
@@ -10,7 +12,7 @@ import type {
 } from "@/lib/domain/esports";
 import { EsportsRepository } from "@/server/repositories/esports-repository";
 import { ProvenanceRepository } from "@/server/repositories/provenance-repository";
-import { importBundleSchema, type ImportBundle } from "./import-schema";
+import { importBundleSchema, type ImportBundle } from "@/lib/esports/import-schema";
 
 /**
  * 賽事匯入（AGENTS：parse → map → preview → validate → confirm → write）。
@@ -152,17 +154,26 @@ export function previewImport(
 
   const competitionIds = new Map<string, string>();
   const competitions = bundle.competitions.map((c) => {
-    const { id } = resolve("competition", c.externalId, (x) => !!repo.competition(x));
+    // 首版賽事（LCK／LPL／Worlds）是全系統共用的實體：不論來源都對應到同一個 id。
+    const canonical = SUPPORTED_COMPETITIONS.some((x) => x.id === c.externalId);
+    const { id } = canonical
+      ? { id: c.externalId }
+      : resolve("competition", c.externalId, (x) => !!repo.competition(x));
+    if (canonical && !provenance.resolveExternalId(providerId, "competition", c.externalId)) {
+      links.push({ entityType: "competition", externalId: c.externalId, internalId: c.externalId });
+    }
     competitionIds.set(c.externalId, id);
+    const existing = repo.competition(id);
+    // 來源沒提供的欄位（null）不覆蓋既有值。
     const next: Competition = {
       id,
       name: c.name,
       code: c.code,
       kind: c.kind,
-      region: c.region ?? null,
-      season: c.season ?? null,
+      region: c.region ?? existing?.region ?? null,
+      season: c.season ?? existing?.season ?? null,
     };
-    tally("competition", repo.competition(id), next);
+    tally("competition", existing, next);
     return next;
   });
 
@@ -302,19 +313,22 @@ export function applyImport(
   db: Database.Database,
   preview: ImportPreview,
   now: () => Date = () => new Date(),
+  provider?: SourceProvider,
 ): { runId: number } {
   if (!preview.ok || !preview.plan) throw new Error("預覽有錯誤，不可寫入");
   const plan = preview.plan;
   const repo = new EsportsRepository(db);
   const provenance = new ProvenanceRepository(db, now);
-  provenance.upsertProvider({
-    id: preview.providerId,
-    name: preview.providerId === "esports-fixture" ? "賽事示範資料（自製）" : "手動匯入",
-    kind: preview.providerId === "esports-fixture" ? "fixture" : "manual",
-    licenseStatus: "approved",
-    termsUrl: null,
-    checkedAt: null,
-  });
+  provenance.upsertProvider(
+    provider ?? {
+      id: preview.providerId,
+      name: preview.providerId === "esports-fixture" ? "賽事示範資料（自製）" : "手動匯入",
+      kind: preview.providerId === "esports-fixture" ? "fixture" : "manual",
+      licenseStatus: "approved",
+      termsUrl: null,
+      checkedAt: null,
+    },
+  );
   const runId = provenance.startSyncRun(preview.providerId, "esports");
   try {
     repo.transaction(() => {
