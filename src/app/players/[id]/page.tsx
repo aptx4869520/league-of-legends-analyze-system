@@ -2,8 +2,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { PageShell } from "@/features/shell/page-shell";
-import { RateText } from "@/features/teams/rate-text";
+import { GameImage } from "@/features/catalog/game-image";
+import {
+  BarRow,
+  RateValue,
+  ResultMark,
+  RoleIcon,
+  SplitBar,
+  StatTile,
+  resultBorder,
+} from "@/features/common/viz";
+import { TeamMark } from "@/features/schedule/team-mark";
+import { PageShell, Panel } from "@/features/shell/page-shell";
+import { formatDateTime } from "@/lib/format";
 import { ROLE_LABELS, type Role } from "@/lib/domain/esports";
 import { getTeamService } from "@/server/services/esports/team-service";
 
@@ -26,77 +37,187 @@ async function PlayerView({ params }: PageProps<"/players/[id]">) {
   const { id } = await params;
   const p = getTeamService().player(id);
   if (!p) notFound();
+  const roleName = p.role && (p.role in ROLE_LABELS ? ROLE_LABELS[p.role as Role] : p.role);
+  const maxGames = Math.max(1, ...p.champions.map((c) => c.games));
 
   return (
-    <PageShell>
+    <PageShell
+      left={
+        <Panel label="近期對局" id="recent-games-heading">
+          {p.recentGames.length === 0 ? (
+            <p className="text-sm text-muted">尚無出賽紀錄</p>
+          ) : (
+            <ul className="-m-4 divide-y divide-border">
+              {p.recentGames.map((g) => (
+                <li key={g.gameId}>
+                  <Link
+                    href={`/series/${g.seriesId}`}
+                    className={`flex items-center gap-2.5 border-l-2 px-3 py-2 hover:bg-surface-raised ${resultBorder(g.result)}`}
+                  >
+                    {g.championImage ? (
+                      <GameImage
+                        src={g.championImage}
+                        alt=""
+                        label={g.championName ?? "?"}
+                        size={32}
+                      />
+                    ) : (
+                      <span className="h-8 w-8 shrink-0 rounded bg-surface-raised" />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 text-sm">
+                        <ResultMark result={g.result} />
+                        <span className="text-xs text-muted">vs</span>
+                        <span className="truncate">{g.opponent?.name ?? "待定"}</span>
+                      </span>
+                      <span className="block text-xs text-muted tabular-nums">
+                        {formatDateTime(g.scheduledAt)}
+                        {g.minutes !== null && ` · ${g.minutes}min`}
+                        {g.championName && ` · ${g.championName}`}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      }
+    >
       {p.team && (
         <Link href={`/teams/${p.team.id}`} className="text-sm text-muted hover:text-foreground">
           ← {p.team.name}
         </Link>
       )}
       <header className="mt-4 rounded-lg border border-border bg-surface p-6">
-        <h1 className="text-3xl font-bold tracking-tight">{p.player.handle}</h1>
-        <p className="mt-1 text-sm text-muted">
-          {[
-            p.team?.code,
-            p.role && (p.role in ROLE_LABELS ? ROLE_LABELS[p.role as Role] : p.role),
-            p.player.realName,
-            p.player.nationality,
-          ]
-            .filter(Boolean)
-            .join(" · ") || "無其他資料"}
-        </p>
-        <p className="mt-3 text-sm">
-          戰績 <RateText value={p.record} />
+        {p.team && (
+          <p className="flex items-center gap-2 text-sm text-muted">
+            <TeamMark team={p.team} size={20} />
+            {p.team.code}
+          </p>
+        )}
+        <h1 className="mt-1 flex items-center gap-3 text-4xl font-bold tracking-tight">
+          {p.role && <RoleIcon role={p.role} size={28} />}
+          {p.player.handle}
+        </h1>
+        <p className="mt-2 text-sm text-muted">
+          {[roleName, p.player.realName, p.player.nationality].filter(Boolean).join(" · ") ||
+            "無其他資料"}
         </p>
       </header>
 
+      <section aria-labelledby="highlights-heading" className="mt-6">
+        <h2 id="highlights-heading" className="mb-2 text-sm text-muted">
+          概覽（已匯入的比賽）
+        </h2>
+        <dl className="grid grid-cols-1 divide-y divide-border rounded-lg border border-border bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <StatTile
+            label="出賽局數"
+            value={p.record.games}
+            sub={
+              p.record.games > 0 ? (
+                <span className="flex flex-col gap-1.5">
+                  <span className="tabular-nums">
+                    {p.record.wins}W – {p.record.games - p.record.wins}L
+                  </span>
+                  <SplitBar left={p.record.wins} right={p.record.games - p.record.wins} />
+                </span>
+              ) : (
+                "無資料"
+              )
+            }
+          />
+          <StatTile
+            label="勝率"
+            value={<RateValue rate={p.record.rate} games={p.record.games} />}
+            sub={p.record.games > 0 && p.record.games < 10 ? "樣本不足（未滿 10 局）" : null}
+          />
+          <StatTile
+            label="使用英雄數"
+            value={p.champions.length}
+            sub={
+              p.champions[0]?.name
+                ? `最常用：${p.champions[0].name}（${p.champions[0].games} 局）`
+                : null
+            }
+          />
+        </dl>
+      </section>
+
+      <section aria-labelledby="history-heading" className="mt-6">
+        <h2 id="history-heading" className="mb-2 text-sm text-muted">
+          出賽歷程
+        </h2>
+        {p.competitions.length === 0 ? (
+          <p className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
+            尚無出賽紀錄
+          </p>
+        ) : (
+          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+            {p.competitions.map((c) => (
+              <li key={`${c.competition.id}-${c.teamCode}`}>
+                <BarRow ratio={c.rate ?? 0} className="flex items-center gap-3 px-4 py-3 text-sm">
+                  <span className="w-16 font-semibold">{c.competition.code}</span>
+                  <span className="text-muted">{c.competition.season ?? ""}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted">· {c.teamCode ?? "—"}</span>
+                  <span className="w-10 text-right text-muted tabular-nums">{c.games}局</span>
+                  <span className="w-14 text-right">
+                    <RateValue rate={c.rate} games={c.games} />
+                  </span>
+                </BarRow>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section aria-labelledby="pool-heading" className="mt-6">
         <h2 id="pool-heading" className="mb-2 text-sm text-muted">
-          英雄池（已匯入的比賽）
+          英雄池
         </h2>
         {p.champions.length === 0 ? (
           <p className="rounded-lg border border-border bg-surface p-6 text-sm text-muted">
             尚無出賽英雄資料
           </p>
         ) : (
-          <table className="w-full overflow-hidden rounded-lg border border-border bg-surface text-sm">
-            <thead>
-              <tr className="text-xs text-muted">
-                <th scope="col" className="px-4 py-2 text-left font-normal">
-                  英雄
-                </th>
-                <th scope="col" className="px-4 py-2 text-right font-normal">
-                  場數
-                </th>
-                <th scope="col" className="px-4 py-2 text-right font-normal">
-                  勝率
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+          <div className="overflow-hidden rounded-lg border border-border bg-surface text-sm">
+            <div className="flex justify-between px-4 py-2 text-xs text-muted">
+              <span>英雄</span>
+              <span className="flex gap-6">
+                <span>場數</span>
+                <span className="w-14 text-right">勝率</span>
+              </span>
+            </div>
+            <ul className="divide-y divide-border border-t border-border">
               {p.champions.map((c) => (
-                <tr key={c.championId} className="border-t border-border">
-                  <td className="px-4 py-2">
-                    {c.slug ? (
-                      <Link href={`/champions/${c.slug}`} className="hover:underline">
-                        {c.name}
-                      </Link>
+                <li key={c.championId}>
+                  <BarRow ratio={c.games / maxGames} className="flex items-center gap-3 px-4 py-2">
+                    {c.image ? (
+                      <GameImage src={c.image} alt="" label={c.name ?? "?"} size={28} />
                     ) : (
-                      <span className="text-muted">英雄 #{c.championId}</span>
+                      <span className="h-7 w-7 shrink-0 rounded bg-surface-raised" />
                     )}
-                  </td>
-                  <td className="px-4 py-2 text-right tabular-nums">{c.games}</td>
-                  <td className="px-4 py-2 text-right">
-                    <RateText value={c} />
-                  </td>
-                </tr>
+                    <span className="min-w-0 flex-1 truncate">
+                      {c.slug ? (
+                        <Link href={`/champions/${c.slug}`} className="hover:underline">
+                          {c.name}
+                        </Link>
+                      ) : (
+                        <span className="text-muted">英雄 #{c.championId}</span>
+                      )}
+                    </span>
+                    <span className="text-muted tabular-nums">{c.games}</span>
+                    <span className="w-14 text-right">
+                      <RateValue rate={c.rate} games={c.games} />
+                    </span>
+                  </BarRow>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          </div>
         )}
         <p className="mt-2 text-xs text-muted">
-          KDA 與評分需匯入賽後統計；單排資料待 Riot key（ADR-015）。
+          底色長度代表使用場數。KDA、分均傷害等需匯入賽後統計；單排資料待 Riot key（ADR-015）。
         </p>
       </section>
     </PageShell>

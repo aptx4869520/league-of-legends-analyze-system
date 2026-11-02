@@ -65,7 +65,15 @@ describe("TeamService.player", () => {
     expect(p.role).toBe("top");
     expect(p.record).toEqual({ wins: 1, games: 1, rate: 1 });
     expect(p.champions).toEqual([
-      { championId: "64", name: "李星", slug: "LeeSin", wins: 1, games: 1, rate: 1 },
+      {
+        championId: "64",
+        name: "李星",
+        slug: "LeeSin",
+        image: expect.stringMatching(/\/img\/champion\/LeeSin\.png$/),
+        wins: 1,
+        games: 1,
+        rate: 1,
+      },
     ]);
   });
 
@@ -73,5 +81,41 @@ describe("TeamService.player", () => {
     const s = new TeamService(db, now, "zh_TW");
     expect(s.profile("nope")).toBeNull();
     expect(s.player("nope")).toBeNull();
+  });
+});
+
+describe("TeamService history views", () => {
+  it("aggregates game record per competition", () => {
+    const p = new TeamService(db, now, "zh_TW").profile("scm")!;
+    expect(p.competitions.map((c) => [c.competition.code, c.wins, c.games])).toEqual([
+      ["Worlds", 3, 4],
+    ]);
+  });
+
+  it("computes head-to-head from both perspectives and excludes later series", () => {
+    const service = new TeamService(db, now, "zh_TW");
+    const h = service.headToHead("scm", "hbl");
+    expect(h.series).toEqual({ team1: 1, team2: 0 });
+    expect(h.games).toEqual({ team1: 3, team2: 1 });
+    expect(service.headToHead("hbl", "scm").games).toEqual({ team1: 1, team2: 3 });
+    // 只看比賽開始前，避免洩漏該場結果。
+    expect(service.headToHead("scm", "hbl", "2026-11-01T09:00:00+00:00").meetings).toEqual([]);
+  });
+
+  it("returns recent form with scores from the team's perspective", () => {
+    const form = new TeamService(db, now, "zh_TW").form("hbl");
+    expect(form.map((f) => [f.result, f.score, f.opponent?.code])).toEqual([["L", [1, 3], "SCM"]]);
+  });
+
+  it("lists a player's recent games with champion, opponent and duration", () => {
+    const service = new TeamService(db, now, "zh_TW");
+    const mid = service.profile("scm")!.roster.find((r) => r.role === "mid")!;
+    const p = service.player(mid.playerId)!;
+    expect(p.recentGames).toHaveLength(1);
+    expect(p.recentGames[0]).toMatchObject({ result: "W", minutes: 32, ordinal: 1 });
+    expect(p.recentGames[0].opponent?.code).toBe("HBL");
+    expect(p.competitions.map((c) => [c.competition.code, c.teamCode, c.wins, c.games])).toEqual([
+      ["Worlds", "SCM", 1, 1],
+    ]);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  goldTimeline,
   buildScoreboard,
   describeEvent,
   formatGameClock,
@@ -73,5 +74,35 @@ describe("describeEvent", () => {
     );
     expect(describeEvent({ type: "gold", diff: -2400 }, name)).toBe("經濟差 GEN +2,400");
     expect(describeEvent({ type: "end", winner: "blue" }, name)).toBe("T1 獲勝");
+  });
+});
+
+describe("goldTimeline", () => {
+  const ev = (t: number | null, diff: number, voided = false) => ({
+    gameTimeMs: t,
+    voided,
+    payload: { type: "gold" as const, diff },
+  });
+
+  it("returns nothing when no gold diff was recorded", () => {
+    expect(
+      goldTimeline([{ gameTimeMs: 1000, voided: false, payload: { type: "kill", side: "blue" } }]),
+    ).toEqual([]);
+  });
+
+  it("sorts by time, starts at zero, skips voided/untimed and keeps the last value per time", () => {
+    expect(
+      goldTimeline([
+        ev(600000, 1500),
+        ev(300000, -200),
+        ev(600000, 1800),
+        ev(null, 9999),
+        ev(900000, 5000, true),
+      ]),
+    ).toEqual([
+      { gameTimeMs: 0, diff: 0 },
+      { gameTimeMs: 300000, diff: -200 },
+      { gameTimeMs: 600000, diff: 1800 },
+    ]);
   });
 });

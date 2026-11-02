@@ -12,6 +12,8 @@ import { getScheduleService, type GameDetail } from "@/server/services/esports/s
 import { startNextGameAction } from "./actions";
 import { PredictionPanel } from "@/features/predict/prediction-panel";
 import { getPredictionService } from "@/server/services/predict/prediction-service";
+import { ResultChip, RoleIcon, SplitBar, formatPct } from "@/features/common/viz";
+import { getTeamService, type FormEntry } from "@/server/services/esports/team-service";
 
 export default function SeriesPage(props: PageProps<"/series/[id]">) {
   return (
@@ -36,18 +38,24 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
   if (!detail) notFound();
   const { series: s, games, updatedAt } = detail;
   const teams = new Map([s.team1, s.team2].filter((t): t is Team => !!t).map((t) => [t.id, t]));
+  const prediction =
+    s.status !== "completed" && s.team1 && s.team2
+      ? getPredictionService().predictSeries(s.id)
+      : null;
+  const teamService = getTeamService();
+  // 交手與近況只看本場開賽前，避免洩漏本場結果。
+  const h2h =
+    s.team1 && s.team2 ? teamService.headToHead(s.team1.id, s.team2.id, s.scheduledAt) : null;
+  const form1 = s.team1 ? teamService.form(s.team1.id, s.scheduledAt) : [];
+  const form2 = s.team2 ? teamService.form(s.team2.id, s.scheduledAt) : [];
 
   return (
     <PageShell
       right={
         <>
-          {s.status !== "completed" && s.team1 && s.team2 && (
+          {prediction && s.team1 && s.team2 && (
             <Panel label="勝率估計" id="prediction-heading">
-              <PredictionPanel
-                prediction={getPredictionService().predictSeries(s.id)!}
-                team1={s.team1.code}
-                team2={s.team2.code}
-              />
+              <PredictionPanel prediction={prediction} team1={s.team1.code} team2={s.team2.code} />
             </Panel>
           )}
           <Panel label="資料來源" id="provenance-heading">
@@ -84,7 +92,111 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
           </p>
           <TeamHeader team={s.team2} align="right" />
         </div>
+        {prediction?.sufficient && s.team1 && s.team2 && (
+          <div className="mt-5 border-t border-border pt-4">
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+              <p
+                className={`text-3xl font-bold tabular-nums ${prediction.team1SeriesProbability > 0.5 ? "" : "text-muted"}`}
+              >
+                {formatPct(prediction.team1SeriesProbability, 0)}
+              </p>
+              <p className="text-center text-xs text-muted">模型估計勝率</p>
+              <p
+                className={`text-right text-3xl font-bold tabular-nums ${prediction.team1SeriesProbability < 0.5 ? "" : "text-muted"}`}
+              >
+                {formatPct(1 - prediction.team1SeriesProbability, 0)}
+              </p>
+            </div>
+            <div className="mt-2">
+              <SplitBar
+                left={prediction.team1SeriesProbability}
+                right={1 - prediction.team1SeriesProbability}
+                leftClass="bg-blue-side"
+                rightClass="bg-red-side"
+              />
+            </div>
+            <p className="mt-2 text-center text-xs text-muted">非預言，詳見右欄說明與比分分布。</p>
+          </div>
+        )}
       </header>
+
+      {h2h && s.team1 && s.team2 && (
+        <section aria-labelledby="h2h-heading" className="mt-6">
+          <h2 id="h2h-heading" className="mb-2 text-sm text-muted">
+            交手紀錄（本場之前）
+          </h2>
+          <div className="rounded-lg border border-border bg-surface p-5">
+            {h2h.meetings.length === 0 ? (
+              <p className="text-sm text-muted">已匯入的資料中兩隊尚未交手。</p>
+            ) : (
+              <>
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+                  <div>
+                    <p className="font-semibold">{s.team1.name}</p>
+                    <p className="text-xs text-muted tabular-nums">{h2h.games.team1} 局勝</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-3xl font-bold tabular-nums">
+                      <span className={h2h.games.team1 >= h2h.games.team2 ? "text-win" : ""}>
+                        {h2h.games.team1}
+                      </span>
+                      <span className="mx-2 text-muted">–</span>
+                      <span className={h2h.games.team2 >= h2h.games.team1 ? "text-loss" : ""}>
+                        {h2h.games.team2}
+                      </span>
+                    </p>
+                    <p className="text-xs text-muted tabular-nums">
+                      {h2h.games.team1 + h2h.games.team2} 局 · 系列賽 {h2h.series.team1}–
+                      {h2h.series.team2}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-semibold">{s.team2.name}</p>
+                    <p className="text-xs text-muted tabular-nums">{h2h.games.team2} 局勝</p>
+                  </div>
+                </div>
+                <div className="mt-4 flex items-center gap-3 text-xs text-muted tabular-nums">
+                  <span>
+                    {formatPct(h2h.games.team1 / Math.max(1, h2h.games.team1 + h2h.games.team2), 0)}
+                  </span>
+                  <div className="flex-1">
+                    <SplitBar left={h2h.games.team1} right={h2h.games.team2} />
+                  </div>
+                  <span>
+                    {formatPct(h2h.games.team2 / Math.max(1, h2h.games.team1 + h2h.games.team2), 0)}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+      )}
+
+      {s.team1 && s.team2 && (form1.length > 0 || form2.length > 0) && (
+        <section aria-labelledby="form-heading" className="mt-6">
+          <h2 id="form-heading" className="mb-2 text-sm text-muted">
+            近期戰績（本場之前）
+          </h2>
+          <div className="overflow-hidden rounded-lg border border-border bg-surface">
+            <div className="flex justify-between border-b border-border px-4 py-2 text-sm font-semibold">
+              <span>{s.team1.name}</span>
+              <span>{s.team2.name}</span>
+            </div>
+            <ol className="divide-y divide-border text-sm">
+              {Array.from({ length: Math.max(form1.length, form2.length) }, (_, i) => (
+                <li key={i} className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2">
+                  <FormCell entry={form1[i]} align="right" />
+                  <span className="flex gap-1">
+                    <ResultChip result={form1[i]?.result ?? null} />
+                    <ResultChip result={form2[i]?.result ?? null} />
+                  </span>
+                  <FormCell entry={form2[i]} align="left" />
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      )}
 
       {canStartNextGame(s, games) && s.team1 && s.team2 && (
         <form
@@ -203,7 +315,10 @@ function GameCard({ game, teams }: { game: GameDetail; teams: Map<string, Team> 
                 .filter((p) => p.teamId === side.teamId)
                 .map((p) => (
                   <li key={p.playerId} className="flex items-center gap-2">
-                    <span className="w-10 text-xs text-muted">{ROLE_LABELS[p.role]}</span>
+                    <span className="flex w-6 justify-center" title={ROLE_LABELS[p.role]}>
+                      <RoleIcon role={p.role} />
+                      <span className="sr-only">{ROLE_LABELS[p.role]}</span>
+                    </span>
                     <span className="font-medium">{p.handle}</span>
                     <span className="ml-auto text-muted">
                       {p.championSlug ? (
@@ -224,6 +339,35 @@ function GameCard({ game, teams }: { game: GameDetail; teams: Map<string, Team> 
         </div>
       )}
     </li>
+  );
+}
+
+function FormCell({ entry, align }: { entry?: FormEntry; align: "left" | "right" }) {
+  if (!entry) return <span />;
+  const score = entry.score ? `${entry.score[0]}–${entry.score[1]}` : "–";
+  const name = (
+    <Link
+      href={`/series/${entry.series.id}`}
+      className="min-w-0 truncate text-muted hover:text-foreground"
+    >
+      {entry.opponent?.name ?? "待定"}
+    </Link>
+  );
+  const scoreEl = <span className="shrink-0 tabular-nums">{score}</span>;
+  return (
+    <span className={`flex min-w-0 items-center gap-2 ${align === "right" ? "justify-end" : ""}`}>
+      {align === "right" ? (
+        <>
+          {name}
+          {scoreEl}
+        </>
+      ) : (
+        <>
+          {scoreEl}
+          {name}
+        </>
+      )}
+    </span>
   );
 }
 

@@ -34,6 +34,7 @@
 - H-01：`npm run import:oracles` 匯入 Oracle's Elixir 格式 CSV（只讀必要欄位、缺欄位明列、LCK／LPL／Worlds 代碼在設定、英雄名稱對應與無法對應清單、BO 與縮寫推定提示）；首版賽事不論來源都併入同一 id；匯入格式 schema 移至 `src/lib/esports/`。
 - H-03（部分）：`StatsService` 計算英雄出場、勝率（Wilson 區間）、禁用（只來自 BP 看板）、Presence、位置；英雄詳情「職業賽數據」與英雄列表「職業賽數據」檢視可依賽事篩選。
 - H-04〜H-06：Elo 基準（只用賽前資料）、系列賽精確機率與比分分布；系列賽頁「勝率估計」、賽程比賽列勝率欄（兩隊各需 5 局以上歷史，否則不顯示）、`/predictions` 模型卡與回測。
+- I-12 圖形＋數字視覺（Sheep 參考）：共用元件 `src/features/common/viz.tsx`；系列賽頁大字勝率、交手紀錄與雙方近期戰績（只看開賽前）、對局卡位置圖示；隊伍頁戰績條、藍紅方勝率條、賽事歷程；選手頁近期對局、概覽格、出賽歷程、英雄池長條；單局摘要改為圖示＋數字並排、置中經濟差條與經濟差走勢折線（`goldTimeline`）。
 - 顯示名稱規則：選手用遊戲內 ID、隊伍用英文名＋縮寫（ADR-012）。
 - Gate 0 決策已確認：Next.js＋SQLite、LCK＋LPL＋世界賽、live 關閉、AI 用 Claude、Riot personal key 將申請（ADR-008、ADR-009、ADR-010、ADR-015）。
 - 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）。
@@ -82,9 +83,14 @@
 
 ## 下一步
 
-1. **H-08／H-09 AI 分析師**：`LLMProvider` 介面（Claude 預設，ADR-009）、白名單工具（英雄統計、選手英雄池、交手、系列賽預測、BP 紀錄）、回答數字檢查、問答頁；沒有 `ANTHROPIC_API_KEY` 時明示未設定 → 需使用者在本機 `.env` 設定 key 後實測。
+1. **H-10 賽後統計匯入**：K/D/A、CS、經濟、傷害、小龍／巴龍／塔／首殺（Oracle's Elixir 欄位）→ 單局數據表、傷害分布、隊伍物件數據、選手 KDA。
+2. **I-11 賽事頁**：總覽（依賽段參賽隊伍）、比賽、統計排行（選手／隊伍／英雄）、季度切換。
+3. **H-08／H-09 AI 分析師**：`LLMProvider` 介面（Claude 預設，ADR-009）、白名單工具、回答數字檢查、問答頁；實測需使用者在本機 `.env` 設定 `ANTHROPIC_API_KEY`。
+4. **F-05 Polymarket 盤口（唯讀參考）**：待條款與地區限制審查（DATA_SOURCES §7），審查前不接入。
 
 ## 驗證方式
+
+- I-12：`npm run check` exit 0（157 測試）；Playwright 1440／390px 檢查系列賽、隊伍、選手、單局控制台頁無水平溢出、無 console error；模擬重播播放至結束後經濟差折線、物件圖示、小龍色點正確。
 
 - A-03／A-04：`npm run check` exit 0（35 測試）；反向測試：被追蹤檔案含假 Riot key → exit 1 並指出檔案行號；gitignored `.env` 不誤報。
 - I-01：`npm run check` exit 0（31 測試）；Playwright 驗證 1440／1100／375px 版面欄位位置正確、無水平溢出、淺色＋125% 重新整理後保留、Esc 關閉設定、第一個 Tab 為跳到主要內容、無 console error／warning。

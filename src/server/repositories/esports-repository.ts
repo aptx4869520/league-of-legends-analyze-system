@@ -315,17 +315,23 @@ export class EsportsRepository {
   playerGames(playerId: string): Array<{
     gameId: string;
     seriesId: string;
+    competitionId: string;
+    ordinal: number;
     teamId: string;
+    opponentId: string | null;
     role: GameParticipant["role"];
     championId: string | null;
     won: boolean | null;
     scheduledAt: string;
+    startedAt: string | null;
+    endedAt: string | null;
   }> {
     return (
       this.db
         .prepare(
-          `SELECT gp.game_id, g.series_id, gp.team_id, gp.role, gp.champion_id, g.winner_team_id,
-             g.status, s.scheduled_at
+          `SELECT gp.game_id, g.series_id, s.competition_id, g.ordinal, gp.team_id, gp.role,
+             gp.champion_id, g.winner_team_id, g.status, s.scheduled_at, g.started_at, g.ended_at,
+             g.blue_team_id, g.red_team_id
            FROM game_participant gp JOIN game g ON g.id = gp.game_id JOIN series s ON s.id = g.series_id
            WHERE gp.player_id = ? ORDER BY s.scheduled_at DESC, g.ordinal DESC`,
         )
@@ -333,11 +339,16 @@ export class EsportsRepository {
     ).map((r) => ({
       gameId: r.game_id as string,
       seriesId: r.series_id as string,
+      competitionId: r.competition_id as string,
+      ordinal: Number(r.ordinal),
       teamId: r.team_id as string,
+      opponentId: r.blue_team_id === r.team_id ? r.red_team_id : r.blue_team_id,
       role: r.role as GameParticipant["role"],
       championId: r.champion_id,
       won: r.status === "completed" && r.winner_team_id ? r.winner_team_id === r.team_id : null,
       scheduledAt: r.scheduled_at as string,
+      startedAt: r.started_at,
+      endedAt: r.ended_at,
     }));
   }
 
