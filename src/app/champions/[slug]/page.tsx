@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CatalogEmptyState, CatalogStatusBar } from "@/features/catalog/catalog-status-bar";
 import { ChampionChanges } from "@/features/catalog/champion-changes";
+import { ChampionProStats } from "@/features/stats/champion-pro-stats";
+import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
+import { getStatsService } from "@/server/services/stats/stats-service";
 import { GameImage } from "@/features/catalog/game-image";
 import { loadCatalog } from "@/features/catalog/load";
 import { PageShell, Panel } from "@/features/shell/page-shell";
@@ -33,6 +36,11 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
       </PageShell>
     );
   }
+  const sp = await searchParams;
+  const comp =
+    typeof sp.comp === "string" && SUPPORTED_COMPETITIONS.some((c) => c.id === sp.comp)
+      ? sp.comp
+      : null;
   const champion = service.champion(slug, resolution.version);
   if (!champion) notFound();
   const v = champion.version;
@@ -110,6 +118,13 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
           ))}
         </ol>
       </section>
+      <ChampionProStats
+        championId={champion.id}
+        slug={champion.slug}
+        comp={comp}
+        result={getStatsService().championStats({ competitionIds: comp ? [comp] : undefined })}
+        versionQuery={versionQuery ? { version: v } : {}}
+      />
       <ChampionChanges version={v} changes={service.championChanges(champion.slug, v)} />
     </PageShell>
   );
