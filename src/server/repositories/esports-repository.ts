@@ -453,6 +453,98 @@ export class EsportsRepository {
       .map((r) => this.view(toSeries(r)));
   }
 
+  /** 賽事有比賽的年份（依排定時間的 UTC 年份），新到舊。 */
+  competitionYears(competitionId: string): number[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT DISTINCT CAST(substr(scheduled_at, 1, 4) AS INTEGER) AS y FROM series
+           WHERE competition_id = ? ORDER BY y DESC`,
+        )
+        .all(competitionId) as Array<{ y: number }>
+    ).map((r) => r.y);
+  }
+
+  /** 賽事（指定期間）已結束單局的選手列，含賽後數據。 */
+  competitionPlayerRows(
+    competitionId: string,
+    from: string,
+    to: string,
+  ): Array<{
+    gameId: string;
+    playerId: string;
+    handle: string;
+    teamId: string;
+    role: GameParticipant["role"];
+    championId: string | null;
+    won: boolean | null;
+    minutes: number | null;
+    stats: ParticipantStats | null;
+  }> {
+    return (
+      this.db
+        .prepare(
+          `SELECT gp.*, p.handle, g.winner_team_id, g.started_at, g.ended_at
+           FROM game_participant gp
+           JOIN game g ON g.id = gp.game_id
+           JOIN series s ON s.id = g.series_id
+           JOIN player p ON p.id = gp.player_id
+           WHERE s.competition_id = ? AND g.status = 'completed'
+             AND s.scheduled_at >= ? AND s.scheduled_at < ?`,
+        )
+        .all(competitionId, from, to) as Array<Record<string, unknown>>
+    ).map((r) => ({
+      gameId: r.game_id as string,
+      playerId: r.player_id as string,
+      handle: r.handle as string,
+      teamId: r.team_id as string,
+      role: r.role as GameParticipant["role"],
+      championId: (r.champion_id as string | null) ?? null,
+      won: r.winner_team_id ? r.winner_team_id === r.team_id : null,
+      minutes: minutesBetween(r.started_at as string | null, r.ended_at as string | null),
+      stats: toParticipantStats(r),
+    }));
+  }
+
+  /** 賽事（指定期間）已結束單局的雙方列，含隊伍賽後數據（沒有時 stats 為 null）。 */
+  competitionTeamRows(
+    competitionId: string,
+    from: string,
+    to: string,
+  ): Array<{
+    gameId: string;
+    teamId: string;
+    won: boolean | null;
+    minutes: number | null;
+    stats: TeamGameStats | null;
+  }> {
+    const games = this.db
+      .prepare(
+        `SELECT g.id, g.blue_team_id, g.red_team_id, g.winner_team_id, g.started_at, g.ended_at
+         FROM game g JOIN series s ON s.id = g.series_id
+         WHERE s.competition_id = ? AND g.status = 'completed'
+           AND s.scheduled_at >= ? AND s.scheduled_at < ?`,
+      )
+      .all(competitionId, from, to) as Array<Record<string, string | null>>;
+    const statOf = this.db.prepare(
+      "SELECT * FROM game_team_stat WHERE game_id = ? AND team_id = ?",
+    );
+    return games.flatMap((g) =>
+      [g.blue_team_id, g.red_team_id]
+        .filter((t): t is string => !!t)
+        .map((teamId) => {
+          const row = statOf.get(g.id, teamId) as Record<string, unknown> | undefined;
+          return {
+            gameId: g.id as string,
+            teamId,
+            won: g.winner_team_id ? g.winner_team_id === teamId : null,
+            minutes: minutesBetween(g.started_at, g.ended_at),
+            stats: row ? toTeamStats(row) : null,
+          };
+        }),
+    );
+  }
+
   /** 搜尋隊伍（名稱、縮寫、別名，包含中文別名）。 */
   searchTeams(query: string): Team[] {
     const q = query.trim().toLowerCase();
@@ -511,4 +603,10 @@ function toTeamStats(r: Record<string, unknown>): TeamGameStats {
     firstTower: b("first_tower"),
     bans: r.bans_json ? (JSON.parse(r.bans_json as string) as string[]) : [],
   };
+}
+
+function minutesBetween(start: string | null, end: string | null): number | null {
+  if (!start || !end) return null;
+  const m = (Date.parse(end) - Date.parse(start)) / 60000;
+  return Number.isFinite(m) && m > 0 ? m : null;
 }

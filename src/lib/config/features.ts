@@ -9,7 +9,7 @@ export const FEATURES = {
   predictions: true,
   esports: true,
   teamPages: true,
-  competitionPages: false,
+  competitionPages: true,
   matchCenter: true,
   live: false,
   analytics: false,
