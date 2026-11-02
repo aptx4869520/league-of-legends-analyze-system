@@ -21,9 +21,9 @@
 
 ## Epic B：資料模型與儲存
 
-- [ ] B-01 將 `ARCHITECTURE.md` 核心實體落成 schema 與 migration。
-- [ ] B-02 實作 `SourceProvider`、`Observation`、`ExternalIdentity` 與 `ManualEdit`。
-- [ ] B-03 建立 repository ports 與 SQLite adapters；測試日後換 PostgreSQL 不影響 domain service。
+- [x] B-01 將 `ARCHITECTURE.md` 核心實體落成 schema 與 migration（migration 2 `core_schema`）。
+- [x] B-02 實作 `SourceProvider`、`Observation`、`ExternalIdentity` 與 `ManualEdit`（`ProvenanceRepository`）。
+- [>] B-03 建立 repository ports 與 SQLite adapters；測試日後換 PostgreSQL 不影響 domain service（provenance 完成；catalog 隨 C、esports 隨 D）。
 - [ ] B-04 加入資料保存與刪除策略，特別是 raw payload 與個人筆記。
 
 ## Epic C：Catalog
