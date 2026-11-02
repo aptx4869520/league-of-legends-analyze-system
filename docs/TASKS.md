@@ -16,8 +16,8 @@
 
 - [x] A-01 初始化 Git、選定 package manager、runtime 版本與 formatter；驗證乾淨 clone 可啟動（Next.js 16＋SQLite＋Vitest，ADR-011）。
 - [x] A-02 建立 domain/provider/api/ui 模組邊界與禁止反向依賴的 lint/test 規則（`eslint.config.mjs`、`src/architecture.test.ts`）。
-- [ ] A-03 建立環境變數範例與秘密掃描；範例不可含真 key。
-- [ ] A-04 建立 CI：lint、typecheck、unit、contract、build；每個步驟保留真實 exit code。
+- [x] A-03 建立環境變數範例與秘密掃描；範例不可含真 key（`scripts/check-secrets.mjs`、`npm run secrets`）。
+- [x] A-04 建立 CI：秘密掃描、格式、lint、typecheck、unit、build（`.github/workflows/ci.yml`）；contract 測試隨 provider 加入。
 
 ## Epic B：資料模型與儲存
 

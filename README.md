@@ -55,7 +55,9 @@ npm run dev        # http://localhost:3000
 | `npm run typecheck` | 產生路由型別並執行 TypeScript 檢查 |
 | `npm test` | Vitest 單元測試 |
 | `npm run build` | 正式建置 |
-| `npm run check` | 依序執行以上四項 |
+| `npm run secrets` | 秘密掃描（擋下 API key、`.env`、資料庫檔） |
+| `npm run format:check` | Prettier 格式檢查 |
+| `npm run check` | 依序執行秘密掃描、格式、lint、typecheck、test、build（與 CI 相同） |
 | `npm run format` | Prettier 格式化 |
 
 資料庫預設在 `data/app.sqlite`（不入庫），啟動時自動套用 migration；可用環境變數 `DATABASE_PATH` 改位置。健康檢查：`GET /api/v1/health`。
