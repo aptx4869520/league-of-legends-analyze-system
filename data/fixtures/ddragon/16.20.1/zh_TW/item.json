@@ -1,0 +1,118 @@
+{
+  "type": "item",
+  "version": "16.20.1",
+  "_fixtureNote": "自製示範資料（非 Riot 原始內容），僅供測試與離線 demo；欄位格式比照 Data Dragon。",
+  "data": {
+    "1001": {
+      "name": "鞋子",
+      "description": "<mainText><stats><attention>25</attention> 移動速度</stats></mainText>",
+      "plaintext": "[示範] 稍微提升移動速度",
+      "gold": {
+        "base": 300,
+        "purchasable": true,
+        "total": 300,
+        "sell": 210
+      },
+      "tags": [
+        "Boots"
+      ],
+      "stats": {
+        "FlatMovementSpeed": 25
+      },
+      "into": [
+        "3006"
+      ],
+      "maps": {
+        "11": true,
+        "12": true
+      },
+      "image": {
+        "full": "1001.png"
+      }
+    },
+    "1055": {
+      "name": "多蘭之劍",
+      "description": "<mainText><stats><attention>10</attention> 攻擊力<br><attention>80</attention> 生命</stats></mainText>",
+      "plaintext": "[示範] 攻擊型起始裝備",
+      "gold": {
+        "base": 450,
+        "purchasable": true,
+        "total": 450,
+        "sell": 180
+      },
+      "tags": [
+        "Damage",
+        "Health",
+        "Lane"
+      ],
+      "stats": {
+        "FlatPhysicalDamageMod": 10,
+        "FlatHPPoolMod": 80
+      },
+      "maps": {
+        "11": true
+      },
+      "image": {
+        "full": "1055.png"
+      }
+    },
+    "3006": {
+      "name": "狂戰士護脛",
+      "description": "<mainText><stats><attention>25%</attention> 攻擊速度<br><attention>45</attention> 移動速度</stats></mainText>",
+      "plaintext": "[示範] 提升攻擊速度與移動速度",
+      "gold": {
+        "base": 800,
+        "purchasable": true,
+        "total": 1100,
+        "sell": 770
+      },
+      "tags": [
+        "Boots",
+        "AttackSpeed"
+      ],
+      "stats": {
+        "PercentAttackSpeedMod": 0.25,
+        "FlatMovementSpeed": 45
+      },
+      "from": [
+        "1001"
+      ],
+      "maps": {
+        "11": true,
+        "12": true
+      },
+      "image": {
+        "full": "3006.png"
+      }
+    },
+    "3031": {
+      "name": "無盡之刃",
+      "description": "<mainText><stats><attention>65</attention> 攻擊力<br><attention>25%</attention> 暴擊率</stats><br><passive>[示範] 完美</passive>：提升暴擊傷害。</mainText>",
+      "plaintext": "[示範] 大幅提升暴擊傷害",
+      "gold": {
+        "base": 1200,
+        "purchasable": true,
+        "total": 3450,
+        "sell": 2415
+      },
+      "tags": [
+        "Damage",
+        "CriticalStrike"
+      ],
+      "stats": {
+        "FlatPhysicalDamageMod": 65,
+        "FlatCritChanceMod": 0.25
+      },
+      "from": [
+        "1055"
+      ],
+      "maps": {
+        "11": true,
+        "12": true
+      },
+      "image": {
+        "full": "3031.png"
+      }
+    }
+  }
+}

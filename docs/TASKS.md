@@ -7,7 +7,7 @@
 - [x] G0-01 使用者確認首版目標聯賽／賽事與語系：LCK＋LPL＋世界賽、`zh_TW`（ADR-009、ADR-010）。
 - [x] G0-02 ~~首版不申請 Riot personal key~~ → 使用者將申請 personal key（ADR-015）；Phase 1 仍以 Data Dragon＋fixture/manual 為基線，不依賴 key。
 - [x] G0-03 技術棧由使用者直接選定 Next.js＋SQLite，取消 spike（ADR-008）。
-- [ ] G0-04 定義 demo fixture 可用的自製資料與授權聲明。
+- [x] G0-04 定義 demo fixture 可用的自製資料與授權聲明（ADR-016、`data/fixtures/ddragon/README.md`）。
 - [!] G0-05 取得官方職業賽 live feed：等待合法存取與契約；不阻塞 Phase 1。
 - [x] G0-06（決定：否，維持關閉，ADR-009）使用者決定：是否允許「預設關閉、僅本機、永不進 demo、標示 `delayed/unverified`」的研究型 live adapter；未決定前維持 blocked。
 - [x] G0-07 AI 分析師預設 provider：Claude API（ADR-009）。
@@ -28,10 +28,10 @@
 
 ## Epic C：Catalog
 
-- [ ] C-01 實作 Data Dragon version discovery；fixture 測試多 build 與網路失敗。
-- [ ] C-02 同步指定 patch/locale 的 champion、item 與必要 assets，先 staging 驗證再切 active。
-- [ ] C-03 實作搜尋、英雄詳情、裝備詳情與合成樹 API。
-- [ ] C-04 UI 顯示 patch、locale、來源與 stale 狀態；瀏覽器驗證 RWD。
+- [x] C-01 實作 Data Dragon version discovery；fixture 測試多 build 與網路失敗。
+- [x] C-02 同步指定 patch/locale 的 champion、item，先驗證再切 active（`npm run sync:catalog`；圖片由瀏覽器載入，ADR-016）。
+- [>] C-03 英雄／裝備列表搜尋、詳情與合成路線完成；全站 Ctrl+K 搜尋待隊伍／選手資料加入後實作。
+- [x] C-04 UI 顯示 patch、locale、同步時間、stale 與版本 fallback；瀏覽器驗證 RWD。
 
 ## Epic D：Esports 與手動資料
 

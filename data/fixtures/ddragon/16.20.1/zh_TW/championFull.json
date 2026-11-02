@@ -1,0 +1,330 @@
+{
+  "type": "champion",
+  "format": "full",
+  "version": "16.20.1",
+  "_fixtureNote": "自製示範資料（非 Riot 原始內容），僅供測試與離線 demo；欄位格式比照 Data Dragon。",
+  "keys": {
+    "103": "Ahri",
+    "22": "Ashe",
+    "61": "Orianna",
+    "64": "LeeSin"
+  },
+  "data": {
+    "Ahri": {
+      "id": "Ahri",
+      "key": "103",
+      "name": "阿璃",
+      "title": "九尾妖狐",
+      "tags": [
+        "Mage",
+        "Assassin"
+      ],
+      "image": {
+        "full": "Ahri.png"
+      },
+      "stats": {
+        "hp": 590,
+        "hpperlevel": 100,
+        "mp": 400,
+        "mpperlevel": 25,
+        "movespeed": 330,
+        "armor": 21,
+        "armorperlevel": 4.2,
+        "spellblock": 30,
+        "spellblockperlevel": 1.3,
+        "attackrange": 550,
+        "hpregen": 6,
+        "attackdamage": 53,
+        "attackdamageperlevel": 3,
+        "attackspeed": 0.668,
+        "attackspeedperlevel": 2
+      },
+      "passive": {
+        "name": "[示範] 精魄吸收",
+        "description": "[示範] 擊殺單位後回復生命。",
+        "image": {
+          "full": "Ahri_P.png"
+        }
+      },
+      "spells": [
+        {
+          "id": "AhriQ",
+          "name": "[示範] 欺詐寶珠",
+          "description": "[示範] 擲出寶珠並收回，來回皆造成傷害。",
+          "cooldownBurn": "7",
+          "costBurn": "55",
+          "image": {
+            "full": "AhriQ.png"
+          }
+        },
+        {
+          "id": "AhriW",
+          "name": "[示範] 妖狐火",
+          "description": "[示範] 放出狐火追擊附近敵人。",
+          "cooldownBurn": "9",
+          "costBurn": "30",
+          "image": {
+            "full": "AhriW.png"
+          }
+        },
+        {
+          "id": "AhriE",
+          "name": "[示範] 魅惑妖術",
+          "description": "[示範] 使命中的敵人朝自己走來。",
+          "cooldownBurn": "12",
+          "costBurn": "60",
+          "image": {
+            "full": "AhriE.png"
+          }
+        },
+        {
+          "id": "AhriR",
+          "name": "[示範] 靈魄突襲",
+          "description": "[示範] 短距離位移並發射飛彈，可連續施放。",
+          "cooldownBurn": "100/80/60",
+          "costBurn": "100",
+          "image": {
+            "full": "AhriR.png"
+          }
+        }
+      ]
+    },
+    "Ashe": {
+      "id": "Ashe",
+      "key": "22",
+      "name": "艾希",
+      "title": "寒冰射手",
+      "tags": [
+        "Marksman",
+        "Support"
+      ],
+      "image": {
+        "full": "Ashe.png"
+      },
+      "stats": {
+        "hp": 610,
+        "hpperlevel": 100,
+        "mp": 400,
+        "mpperlevel": 25,
+        "movespeed": 325,
+        "armor": 26,
+        "armorperlevel": 4.2,
+        "spellblock": 30,
+        "spellblockperlevel": 1.3,
+        "attackrange": 600,
+        "hpregen": 6,
+        "attackdamage": 61,
+        "attackdamageperlevel": 3,
+        "attackspeed": 0.658,
+        "attackspeedperlevel": 2
+      },
+      "passive": {
+        "name": "[示範] 寒冰射擊",
+        "description": "[示範] 普攻使目標緩速。",
+        "image": {
+          "full": "Ashe_P.png"
+        }
+      },
+      "spells": [
+        {
+          "id": "AsheQ",
+          "name": "[示範] 遊俠專注",
+          "description": "[示範] 累積層數後提升攻擊速度。",
+          "cooldownBurn": "0",
+          "costBurn": "50",
+          "image": {
+            "full": "AsheQ.png"
+          }
+        },
+        {
+          "id": "AsheW",
+          "name": "[示範] 萬箭齊發",
+          "description": "[示範] 扇形射出多支箭矢。",
+          "cooldownBurn": "14/11.5/9/6.5/4",
+          "costBurn": "75",
+          "image": {
+            "full": "AsheW.png"
+          }
+        },
+        {
+          "id": "AsheE",
+          "name": "[示範] 鷹擊長空",
+          "description": "[示範] 派出鷹靈偵查區域。",
+          "cooldownBurn": "90/80/70/60/50",
+          "costBurn": "0",
+          "image": {
+            "full": "AsheE.png"
+          }
+        },
+        {
+          "id": "AsheR",
+          "name": "[示範] 魔法水晶箭",
+          "description": "[示範] 長距離暈眩敵方英雄。",
+          "cooldownBurn": "100/80/60",
+          "costBurn": "100",
+          "image": {
+            "full": "AsheR.png"
+          }
+        }
+      ]
+    },
+    "Orianna": {
+      "id": "Orianna",
+      "key": "61",
+      "name": "奧莉安娜",
+      "title": "發條魔女",
+      "tags": [
+        "Mage",
+        "Support"
+      ],
+      "image": {
+        "full": "Orianna.png"
+      },
+      "stats": {
+        "hp": 585,
+        "hpperlevel": 100,
+        "mp": 400,
+        "mpperlevel": 25,
+        "movespeed": 325,
+        "armor": 20,
+        "armorperlevel": 4.2,
+        "spellblock": 26,
+        "spellblockperlevel": 1.3,
+        "attackrange": 525,
+        "hpregen": 6,
+        "attackdamage": 44,
+        "attackdamageperlevel": 3,
+        "attackspeed": 0.658,
+        "attackspeedperlevel": 2
+      },
+      "passive": {
+        "name": "[示範] 發條上緊",
+        "description": "[示範] 連續普攻造成額外傷害。",
+        "image": {
+          "full": "Orianna_P.png"
+        }
+      },
+      "spells": [
+        {
+          "id": "OriannaQ",
+          "name": "[示範] 指令：攻擊",
+          "description": "[示範] 指揮魔偶前往目標位置。",
+          "cooldownBurn": "6/5.25/4.5/3.75/3",
+          "costBurn": "30",
+          "image": {
+            "full": "OriannaQ.png"
+          }
+        },
+        {
+          "id": "OriannaW",
+          "name": "[示範] 指令：失調",
+          "description": "[示範] 魔偶釋放力場加速友軍、緩速敵人。",
+          "cooldownBurn": "7",
+          "costBurn": "70/80/90/100/110",
+          "image": {
+            "full": "OriannaW.png"
+          }
+        },
+        {
+          "id": "OriannaE",
+          "name": "[示範] 指令：防禦",
+          "description": "[示範] 魔偶附著於友軍提供護盾。",
+          "cooldownBurn": "9",
+          "costBurn": "60",
+          "image": {
+            "full": "OriannaE.png"
+          }
+        },
+        {
+          "id": "OriannaR",
+          "name": "[示範] 指令：衝擊波",
+          "description": "[示範] 拉扯周圍敵人。",
+          "cooldownBurn": "110/95/80",
+          "costBurn": "100",
+          "image": {
+            "full": "OriannaR.png"
+          }
+        }
+      ]
+    },
+    "LeeSin": {
+      "id": "LeeSin",
+      "key": "64",
+      "name": "李星",
+      "title": "盲眼武僧",
+      "tags": [
+        "Fighter",
+        "Assassin"
+      ],
+      "image": {
+        "full": "LeeSin.png"
+      },
+      "stats": {
+        "hp": 645,
+        "hpperlevel": 100,
+        "mp": 400,
+        "mpperlevel": 25,
+        "movespeed": 345,
+        "armor": 36,
+        "armorperlevel": 4.2,
+        "spellblock": 32,
+        "spellblockperlevel": 1.3,
+        "attackrange": 125,
+        "hpregen": 6,
+        "attackdamage": 69,
+        "attackdamageperlevel": 3,
+        "attackspeed": 0.651,
+        "attackspeedperlevel": 2
+      },
+      "passive": {
+        "name": "[示範] 疾風驟雨",
+        "description": "[示範] 施放技能後提升攻速。",
+        "image": {
+          "full": "LeeSin_P.png"
+        }
+      },
+      "spells": [
+        {
+          "id": "LeeSinQ",
+          "name": "[示範] 虎嘯龍吟",
+          "description": "[示範] 擊中後可再次施放突進。",
+          "cooldownBurn": "10/9/8/7/6",
+          "costBurn": "50",
+          "image": {
+            "full": "LeeSinQ.png"
+          }
+        },
+        {
+          "id": "LeeSinW",
+          "name": "[示範] 金剛不壞",
+          "description": "[示範] 衝向友軍並提供護盾。",
+          "cooldownBurn": "12",
+          "costBurn": "50",
+          "image": {
+            "full": "LeeSinW.png"
+          }
+        },
+        {
+          "id": "LeeSinE",
+          "name": "[示範] 天雷破",
+          "description": "[示範] 擊打地面並緩速敵人。",
+          "cooldownBurn": "10",
+          "costBurn": "50",
+          "image": {
+            "full": "LeeSinE.png"
+          }
+        },
+        {
+          "id": "LeeSinR",
+          "name": "[示範] 神龍擺尾",
+          "description": "[示範] 將敵人踢飛。",
+          "cooldownBurn": "110/85/60",
+          "costBurn": "0",
+          "image": {
+            "full": "LeeSinR.png"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -3,7 +3,8 @@
  * live 依 ADR-009 維持關閉；未取得合法來源前不得開啟。
  */
 export const FEATURES = {
-  catalog: false,
+  catalog: true,
+  tierList: false,
   esports: false,
   matchCenter: false,
   live: false,
@@ -15,6 +16,7 @@ export type FeatureKey = keyof typeof FEATURES;
 
 export const FEATURE_LABELS: Record<FeatureKey, string> = {
   catalog: "英雄／裝備",
+  tierList: "Tier 表",
   esports: "賽程／隊伍／選手",
   matchCenter: "單局控制台",
   live: "即時資料",

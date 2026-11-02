@@ -10,9 +10,11 @@
 - 使用者將申請 Riot personal key（ADR-015）：解除 I-08 單排趨勢的阻擋；key 只放本機 `.env`，不得提交或貼到對話。LPL 單排覆蓋預期受限，待實測。
 - A-02 模組邊界：UI 只能透過 `src/server/services` 存取伺服器；provider 不可碰資料庫；禁止 `../` 跨資料夾 import（ARCHITECTURE §3.1）。
 - I-01 全站框架：頂部列（依功能開關顯示分頁、資料時間、⚙ 主題／字級）、三欄式 `PageShell`／`Panel`、近黑中性 token；設定存於瀏覽器並在繪製前套用。
+- C：`npm run check` exit 0（63 測試）；Playwright 以暫存資料庫驗證列表搜尋／職業篩選、詳情、16.20.1 與 16.21.1 數值不同、版本 fallback 訊息、stale 警示、空資料庫指引、手機無溢出、無 console error。
 - B-01／B-02：`npm run check` exit 0；schema 約束測試（每 locale 單一 active patch、單局序號唯一、事件 client id 去重、外鍵、BO 值）與 provenance 測試。
 - A-03／A-04：`npm run secrets` 掃描已追蹤檔案中的 Riot／Anthropic／OpenAI／GitHub key 與 `.env`、私鑰、資料庫檔；GitHub Actions CI 跑與 `npm run check` 相同的步驟。
 - B-01／B-02：migration 2 建立來源追溯、版本化英雄／道具、賽事／隊伍／選手／名單、系列賽／單局／選手／BP／事件、Tier 表；`ProvenanceRepository` 管理來源、同步紀錄、觀測、外部 ID 映射與手動修改稽核。原始 payload 只存 hash，不保存內容。
+- C 英雄／道具：Data Dragon adapter（zod 驗證、版本選擇、正規化）、`npm run sync:catalog`（失敗不動 active 版本）、`/champions`、`/champions/[slug]`、`/items`、`/items/[id]`；顯示版本、同步時間、stale 與版本 fallback；頂部列資料時間改為實際同步時間。
 - 顯示名稱規則：選手用遊戲內 ID、隊伍用英文名＋縮寫（ADR-012）。
 - Gate 0 決策已確認：Next.js＋SQLite、LCK＋LPL＋世界賽、live 關閉、AI 用 Claude、Riot personal key 將申請（ADR-008、ADR-009、ADR-010、ADR-015）。
 - 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）。
@@ -23,6 +25,9 @@
 - MVP 基線是 Data Dragon＋手動賽程／名單＋手動／模擬事件；每筆狀態標示來源、時間、可信度與 `dataMode`。
 
 ## 已知問題
+
+- 不存在的英雄／道具頁顯示 404 內容但 HTTP 狀態為 200（串流已開始，Next 限制；頁面含 noindex）。
+- 雲端開發環境無法連線 Data Dragon，真實同步只在本機或放行網域後驗證。
 
 - 未確認 GRID 對個人／非商用作品集的資格、費用、合約、區域與開放時程。
 - 未用合法 Riot key 實測 Match-v5／Spectator-v5；文件只記錄官方契約，不宣稱特定帳號或職業賽覆蓋。
@@ -56,7 +61,7 @@
 
 ## 下一步
 
-1. **C-01／C-02 Data Dragon 同步**：版本探索、指定版本＋locale 同步英雄與道具，先驗證再切換 active 版本 → 預期以 fixture 測試多 build、網路失敗、損壞回應（AC-01）→ 雲端環境封鎖 ddragon 網域，實際連線需在本機或放行網域後驗證。
+1. **D-01〜D-03 賽事資料**：Competition／Series／Game／Team／Player 的 repository 與 JSON/CSV 匯入（parse → 預覽 → 驗證 → 確認寫入），以及一場自製 BO3 fixture → 預期匯入預覽與重複偵測測試通過。
 
 ## 驗證方式
 
