@@ -9,6 +9,8 @@
 - [ ] G0-03 比較 2 個全端方案的小型 spike：本地啟動、SQLite、SSE、bundle、測試與部署路徑；新增 ADR 接受最終選擇。
 - [ ] G0-04 定義 demo fixture 可用的自製資料與授權聲明。
 - [!] G0-05 取得官方職業賽 live feed：等待合法存取與契約；不阻塞 Phase 1。
+- [ ] G0-06 使用者決定：是否允許「預設關閉、僅本機、永不進 demo、標示 `delayed/unverified`」的研究型 live adapter；未決定前維持 blocked。
+- [ ] G0-07 使用者決定 AI 分析師預設 provider（Claude API／OpenAI／Ollama）。
 
 ## Epic A：專案骨架
 
@@ -52,6 +54,18 @@
 - [ ] F-02 只用使用者授權的 key 執行本地 smoke test；記錄實測端點，不保存帳號私密資料。
 - [ ] F-03 候選賽事 provider 完成授權審查表與一週穩定性 spike，再決定是否接入。
 - [!] F-04 職業賽 live adapter：需先完成 DATA_SOURCES live gate。
+
+## Epic H：分析與 AI（詳見 `AI_ANALYSIS.md`）
+
+- [ ] H-01 歷史職業賽 CSV 本機匯入 adapter（條款審查表 → preview → 確認寫入）；資料不入庫。
+- [ ] H-02 自製合成歷史資料 fixture，供 CI 與公開 demo 使用。
+- [ ] H-03 英雄 Pick/Ban/Presence、選手英雄池、組合／對位統計 API（附樣本數、信賴區間）。
+- [ ] H-04 特徵建置 `asOf` 與資料洩漏測試。
+- [ ] H-05 Elo／Bradley–Terry 基準、時間序列回測、Log Loss／Brier、校準圖、模型卡。
+- [ ] H-06 BO1/BO3/BO5 Monte Carlo 與比分分布。
+- [ ] H-07 BP 規則檔（standard、fearless）與規則引擎、沙盤 UI。
+- [ ] H-08 `LLMProvider` 介面、白名單工具、回答數字檢查。
+- [ ] H-09 AI 分析師頁面與評估問題集（20–50 題）。
 
 ## Epic G：作品集與公開部署（選配）
 

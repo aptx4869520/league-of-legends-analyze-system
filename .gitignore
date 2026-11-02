@@ -1,0 +1,24 @@
+# 秘密
+.env
+.env.*
+!.env.example
+
+# 本機資料（不得入庫，見 ADR-007）
+data/
+!data/fixtures/
+*.sqlite
+*.sqlite3
+*.db
+
+# 依賴與建置
+node_modules/
+.next/
+dist/
+build/
+coverage/
+__pycache__/
+.venv/
+
+# 系統
+.DS_Store
+Thumbs.db

@@ -1,4 +1,4 @@
-# LOL 觀賽分析系統
+# League of Legends Analyze System（LOL 觀賽分析系統）
 
 個人自用、作品集導向的《英雄聯盟（League of Legends）》職業賽第二螢幕輔助工具。專案目前只完成文件與資料來源查證階段，**尚未開始正式應用程式開發**。
 
@@ -7,6 +7,7 @@
 - 看比賽前：查英雄、裝備、選手、隊伍、賽程與對戰背景。
 - 看比賽中：在資料合法可得時呈現選角、比分、擊殺、物件與經濟；否則使用明確標示的手動或模擬模式。
 - 看比賽後：保存比賽快照、筆記與可追溯的統計比較。
+- 分析：以可回測的統計模型估計系列賽勝率、整理英雄／選手 BP 統計，並由 AI 分析師以工具查詢結果解讀（數字不由 LLM 產生）。
 - 展示時：即使沒有 Riot API key 或職業賽即時 feed，也能用固定 fixture 重現完整流程。
 
 ## 現階段結論
@@ -17,6 +18,8 @@
 | 一般玩家歷史／進行中對局 | 有條件可行 | Riot Developer API；需 key、區域路由及配額控制 |
 | 職業賽賽程／選手／隊伍 | 未找到穩定且有正式公開契約的 Riot API | 手動維護或匯入；第三方 provider 另行審查 |
 | 官方職業賽即時資料 | **blocked** | 手動事件與模擬 feed；取得書面授權或明確 API 契約後再接入 |
+| 勝率／選角／BP 分析 | 有條件可行 | 需歷史職業賽資料；僅本機匯入、不入庫（ADR-007）；demo 用合成資料 |
+| AI 分析師 | 可行 | LLM 只解讀 analytics 計算結果（ADR-006）；provider 可替換 |
 | 公開作品集部署 | 後續階段 | 不得使用 personal key 對外服務；先以 fixture 展示 |
 
 完整依據見 [資料來源評估](docs/DATA_SOURCES.md) 與 [研究筆記](docs/RESEARCH_SOURCES.md)。
@@ -29,7 +32,9 @@
 - [路線圖](docs/ROADMAP.md)
 - [任務清單](docs/TASKS.md)
 - [測試與驗收](docs/TESTING.md)
+- [分析與 AI 設計](docs/AI_ANALYSIS.md)
 - [AI 交接 SOP](docs/HANDOFF.md)
+- [規格審核紀錄](docs/SPEC_REVIEW.md)
 - [決策紀錄](DECISIONS.md)
 - [目前狀態](CURRENT_STATE.md)
 

@@ -6,7 +6,8 @@
 
 ## 目前狀態
 
-- 文件階段已完成；尚未建立正式應用程式、Git repository 或安裝依賴。
+- 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）；已建立 Git repository，尚未建立應用程式或安裝依賴。
+- 已補上分析與 AI 模組（`docs/AI_ANALYSIS.md`、ADR-006）及歷史資料本機匯入原則（ADR-007）。
 - 已建立產品需求、架構、資料來源、研究、路線圖、任務、測試、決策、專案規則與 AI 交接文件。
 - 已確認 Data Dragon 可作版本化靜態資料；Riot Standard APIs 適合一般玩家／對局資料，但不保證職業賽 live telemetry。
 - Riot 官方職業賽 near-real-time 資料目前由 GRID 供商業用途；非商用 LDP 仍在規劃，因此此能力為 blocked。
@@ -33,6 +34,8 @@
 - `docs/DATA_SOURCES.md`／`docs/RESEARCH_SOURCES.md`：採用判斷與來源證據。
 - `docs/TASKS.md`／`docs/TESTING.md`：實作順序與驗收。
 - `DECISIONS.md`：append-only 決策；ADR-005 尚待確認。
+- `docs/AI_ANALYSIS.md`：勝率、BP、AI 分析師設計。
+- `docs/SPEC_REVIEW.md`：規格審核與修正紀錄。
 
 ## 注意事項
 
@@ -43,7 +46,7 @@
 ## 下一步
 
 1. 使用者確認 MVP 首要聯賽／賽事、語系及手動輸入深度 → 預期得到明確第一個垂直切片 → 若未決，預設只做一場自製 BO3 fixture。
-2. 決定是否申請 Riot personal key，以及是否接受 TypeScript＋SQLite 方向 → 預期新增 ADR 接受或替代 ADR-005 → 若不申請，Phase 1 完全離線。
+2. 決定是否申請 Riot personal key、是否接受 TypeScript＋SQLite 方向，以及 G0-06／G0-07 → 預期新增 ADR 接受或替代 ADR-005 → 若不申請，Phase 1 完全離線。
 3. 完成 `TASKS.md` Gate 0 後才初始化程式 → 預期乾淨 clone 可執行 fixture demo → 失敗先查 runtime、package scripts 與 schema 契約。
 
 ## 驗證方式

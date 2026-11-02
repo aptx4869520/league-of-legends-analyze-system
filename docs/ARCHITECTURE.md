@@ -29,6 +29,9 @@ Fixture feed ┘                                                  └─> Event 
 | `sync` | 排程、重試、快取、去重、stale 狀態 | 商業分析 |
 | `notes` | 個人筆記、標籤與修訂 | 公開社群功能 |
 | `provenance` | 來源、模式、授權狀態、稽核記錄 | 拉取資料 |
+| `analytics` | 歷史統計、特徵建置（`asOf`）、勝率模型、Monte Carlo | 讓 LLM 計算數字 |
+| `draft` | BP 規則引擎（讀取 `config/rulesets/`）、沙盤、候選排序 | 寫死賽制 |
+| `ai-analyst` | `LLMProvider` 介面、白名單工具、回答數字檢查 | 任意 SQL、直接存取 provider |
 | `api` | 對 UI 提供穩定契約 | 洩漏 provider schema |
 
 ## 4. 資料模型
@@ -64,6 +67,15 @@ ManualEdit ──> target entity / event（保留 before、after、reason）
 | `Observation` | `id`, `providerId`, `entityType`, `entityId`, `observedAt`, `fetchedAt`, `rawHash`, `licenseStatus`, `confidence` |
 
 外部 ID 不作內部主鍵；用 `ExternalIdentity(providerId, entityType, externalId, internalId)` 映射，避免換來源造成資料庫重建。
+
+### 4.2 分析相關實體
+
+| 實體 | 必要欄位 |
+|---|---|
+| `DraftAction` | `gameId`, `order`, `side`, `type(pick/ban)`, `championId`, `playerId?`, `rulesetId` |
+| `TeamRating` | `teamId`, `asOf`, `model`, `rating`, `uncertainty` |
+| `Prediction` | `id`, `seriesId`, `modelVersion`, `asOf`, `gameWinProb`, `seriesWinProb`, `scoreDistribution`, `sampleSize` |
+| `ModelCard` | `modelVersion`, `trainedRange`, `regions`, `metrics`, `knownBias` |
 
 ## 5. 資料模式狀態機
 
