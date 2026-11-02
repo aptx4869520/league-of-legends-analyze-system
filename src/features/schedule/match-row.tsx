@@ -1,14 +1,8 @@
 import Link from "next/link";
 import type { SeriesView, Team } from "@/lib/domain/esports";
 import { StatusBadge } from "@/features/common/data-mode-badge";
+import { formatTime } from "@/lib/format";
 import { TeamMark } from "./team-mark";
-
-const time = new Intl.DateTimeFormat("zh-TW", {
-  timeZone: "Asia/Taipei",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
 
 /** 比賽列（UI_DESIGN §5.1，參考 Sheep Matches）。 */
 export function MatchRow({ series }: { series: SeriesView }) {
@@ -28,9 +22,7 @@ export function MatchRow({ series }: { series: SeriesView }) {
     >
       <div className="flex items-center justify-between gap-2 text-xs text-muted">
         <span className="flex items-center gap-2">
-          <span className="tabular-nums text-foreground">
-            {time.format(new Date(series.scheduledAt))}
-          </span>
+          <span className="tabular-nums text-foreground">{formatTime(series.scheduledAt)}</span>
           <StatusBadge status={series.status} dataMode={series.dataMode} />
         </span>
         <span>
