@@ -5,7 +5,9 @@
 export const FEATURES = {
   catalog: true,
   tierList: false,
-  esports: false,
+  esports: true,
+  teamPages: false,
+  competitionPages: false,
   matchCenter: false,
   live: false,
   analytics: false,
@@ -17,7 +19,9 @@ export type FeatureKey = keyof typeof FEATURES;
 export const FEATURE_LABELS: Record<FeatureKey, string> = {
   catalog: "英雄／裝備",
   tierList: "Tier 表",
-  esports: "賽程／隊伍／選手",
+  esports: "賽程／系列賽",
+  teamPages: "隊伍／選手頁",
+  competitionPages: "賽事頁",
   matchCenter: "單局控制台",
   live: "即時資料",
   analytics: "勝率／BP 分析",

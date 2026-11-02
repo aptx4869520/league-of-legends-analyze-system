@@ -60,6 +60,21 @@ npm run dev        # http://localhost:3000
 | `npm run check` | 依序執行秘密掃描、格式、lint、typecheck、test、build（與 CI 相同） |
 | `npm run format` | Prettier 格式化 |
 
+示範資料（離線、自製，ADR-016）：
+
+```bash
+npm run demo:seed     # 英雄／道具示範資料＋虛構隊伍的模擬賽程
+```
+
+匯入賽事資料（先預覽，加 `--confirm` 才寫入）：
+
+```bash
+npm run import:esports -- path/to/file.json
+npm run import:esports -- path/to/file.json --confirm
+```
+
+格式見 `src/server/services/esports/import-schema.ts`，範例見 `data/fixtures/esports/demo.json`。
+
 英雄與道具資料：
 
 ```bash

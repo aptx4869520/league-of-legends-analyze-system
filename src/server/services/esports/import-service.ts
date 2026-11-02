@@ -1,0 +1,359 @@
+import type Database from "better-sqlite3";
+import type {
+  Competition,
+  Game,
+  GameParticipant,
+  Player,
+  RosterEntry,
+  Series,
+  Team,
+} from "@/lib/domain/esports";
+import { EsportsRepository } from "@/server/repositories/esports-repository";
+import { ProvenanceRepository } from "@/server/repositories/provenance-repository";
+import { importBundleSchema, type ImportBundle } from "./import-schema";
+
+/**
+ * 賽事匯入（AGENTS：parse → map → preview → validate → confirm → write）。
+ * previewImport 不寫入任何資料；applyImport 只寫入預覽中已解析的紀錄。
+ */
+export type EntityType = "competition" | "team" | "player" | "series" | "game";
+export type Action = "create" | "update" | "unchanged";
+
+export interface ImportIssue {
+  path: string;
+  message: string;
+}
+
+export interface ImportPreview {
+  providerId: string;
+  ok: boolean;
+  errors: ImportIssue[];
+  counts: Record<EntityType | "roster", Record<Action, number>>;
+  /** 已解析、可直接寫入的紀錄（只有 ok 時存在）。 */
+  plan: ImportPlan | null;
+}
+
+interface ImportPlan {
+  competitions: Competition[];
+  teams: Team[];
+  players: Player[];
+  rosters: RosterEntry[];
+  series: Series[];
+  games: Array<Game & { participants: GameParticipant[] }>;
+  links: Array<{ entityType: EntityType; externalId: string; internalId: string }>;
+}
+
+// 試算表公式注入（AC-08）：以 = + @ 開頭的文字值。
+const FORMULA = /^[=+@]/;
+
+function slug(value: string): string {
+  return (
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "x"
+  );
+}
+
+const emptyCounts = () => ({ create: 0, update: 0, unchanged: 0 });
+
+export function parseImportFile(text: string): {
+  bundle: ImportBundle | null;
+  errors: ImportIssue[];
+} {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch (error) {
+    return {
+      bundle: null,
+      errors: [{ path: "(file)", message: `不是有效的 JSON：${(error as Error).message}` }],
+    };
+  }
+  const result = importBundleSchema.safeParse(raw);
+  if (!result.success) {
+    return {
+      bundle: null,
+      errors: result.error.issues.map((i) => ({
+        path: i.path.join(".") || "(root)",
+        message: i.message,
+      })),
+    };
+  }
+  return { bundle: result.data, errors: [] };
+}
+
+export function previewImport(
+  db: Database.Database,
+  bundle: ImportBundle,
+  providerId = "manual-import",
+): ImportPreview {
+  const repo = new EsportsRepository(db);
+  const provenance = new ProvenanceRepository(db);
+  const errors: ImportIssue[] = [];
+  const counts: ImportPreview["counts"] = {
+    competition: emptyCounts(),
+    team: emptyCounts(),
+    player: emptyCounts(),
+    series: emptyCounts(),
+    game: emptyCounts(),
+    roster: emptyCounts(),
+  };
+  const links: ImportPlan["links"] = [];
+
+  // 公式注入檢查：走訪所有字串值。
+  const walk = (value: unknown, path: string) => {
+    if (typeof value === "string" && FORMULA.test(value)) {
+      errors.push({ path, message: "疑似試算表公式（以 = + @ 開頭），請確認資料來源" });
+    } else if (Array.isArray(value)) value.forEach((v, i) => walk(v, `${path}.${i}`));
+    else if (value && typeof value === "object") {
+      for (const [k, v] of Object.entries(value)) walk(v, path ? `${path}.${k}` : k);
+    }
+  };
+  walk(bundle, "");
+
+  // 檔內重複的 externalId。
+  const checkDuplicates = (list: Array<{ externalId: string }>, section: string) => {
+    const seen = new Set<string>();
+    list.forEach((x, i) => {
+      if (seen.has(x.externalId)) {
+        errors.push({
+          path: `${section}.${i}.externalId`,
+          message: `重複的 externalId：${x.externalId}`,
+        });
+      }
+      seen.add(x.externalId);
+    });
+  };
+  checkDuplicates(bundle.competitions, "competitions");
+  checkDuplicates(bundle.teams, "teams");
+  checkDuplicates(bundle.players, "players");
+  checkDuplicates(bundle.series, "series");
+
+  // 外部 ID → 內部 ID：已映射者沿用，否則產生新的穩定 ID（避免與既有不同來源的 ID 衝突）。
+  const taken = new Map<EntityType, Set<string>>();
+  const resolve = (entityType: EntityType, externalId: string, exists: (id: string) => boolean) => {
+    const mapped = provenance.resolveExternalId(providerId, entityType, externalId);
+    if (mapped) return { id: mapped, isNew: false };
+    const used = taken.get(entityType) ?? new Set<string>();
+    taken.set(entityType, used);
+    const base = slug(externalId);
+    let candidate = base;
+    for (let n = 2; exists(candidate) || used.has(candidate); n++) candidate = `${base}-${n}`;
+    used.add(candidate);
+    links.push({ entityType, externalId, internalId: candidate });
+    return { id: candidate, isNew: true };
+  };
+  const tally = <T>(type: keyof ImportPreview["counts"], existing: T | null, next: T) => {
+    if (!existing) counts[type].create++;
+    else if (JSON.stringify(existing) === JSON.stringify(next)) counts[type].unchanged++;
+    else counts[type].update++;
+  };
+
+  const competitionIds = new Map<string, string>();
+  const competitions = bundle.competitions.map((c) => {
+    const { id } = resolve("competition", c.externalId, (x) => !!repo.competition(x));
+    competitionIds.set(c.externalId, id);
+    const next: Competition = {
+      id,
+      name: c.name,
+      code: c.code,
+      kind: c.kind,
+      region: c.region ?? null,
+      season: c.season ?? null,
+    };
+    tally("competition", repo.competition(id), next);
+    return next;
+  });
+
+  const teamIds = new Map<string, string>();
+  const teams = bundle.teams.map((t) => {
+    const { id } = resolve("team", t.externalId, (x) => !!repo.team(x));
+    teamIds.set(t.externalId, id);
+    const next: Team = {
+      id,
+      name: t.name,
+      code: t.code,
+      aliases: t.aliases,
+      logoRef: t.logoRef ?? null,
+    };
+    tally("team", repo.team(id), next);
+    return next;
+  });
+
+  const playerIds = new Map<string, string>();
+  const players = bundle.players.map((p) => {
+    const { id } = resolve("player", p.externalId, (x) => !!repo.player(x));
+    playerIds.set(p.externalId, id);
+    const next: Player = {
+      id,
+      handle: p.handle,
+      realName: p.realName ?? null,
+      nationality: p.nationality ?? null,
+      aliases: p.aliases,
+    };
+    tally("player", repo.player(id), next);
+    return next;
+  });
+
+  // 參照：先找本檔，再找資料庫中同來源已映射的實體。
+  const ref = (
+    map: Map<string, string>,
+    type: EntityType,
+    externalId: string | null | undefined,
+    path: string,
+  ): string | null => {
+    if (!externalId) return null;
+    const id = map.get(externalId) ?? provenance.resolveExternalId(providerId, type, externalId);
+    if (!id) errors.push({ path, message: `找不到 ${type}：${externalId}` });
+    return id;
+  };
+
+  const rosters: RosterEntry[] = bundle.rosters.map((r, i) => {
+    const next: RosterEntry = {
+      teamId: ref(teamIds, "team", r.team, `rosters.${i}.team`) ?? "",
+      playerId: ref(playerIds, "player", r.player, `rosters.${i}.player`) ?? "",
+      role: r.role,
+      startDate: r.startDate,
+      endDate: r.endDate ?? null,
+    };
+    tally("roster", repo.rosterEntry(next.teamId, next.playerId, next.startDate), next);
+    return next;
+  });
+
+  const series: Series[] = [];
+  const games: ImportPlan["games"] = [];
+  bundle.series.forEach((s, i) => {
+    const p = `series.${i}`;
+    const { id } = resolve("series", s.externalId, (x) => !!repo.series(x));
+    const team1Id = ref(teamIds, "team", s.team1, `${p}.team1`);
+    const team2Id = ref(teamIds, "team", s.team2, `${p}.team2`);
+    if (team1Id && team1Id === team2Id) errors.push({ path: p, message: "同一隊不能對戰自己" });
+    const wins = Math.ceil(s.bestOf / 2);
+    if ((s.team1Score ?? 0) > wins || (s.team2Score ?? 0) > wins) {
+      errors.push({ path: p, message: `BO${s.bestOf} 比分不可超過 ${wins}` });
+    }
+    const next: Series = {
+      id,
+      competitionId: ref(competitionIds, "competition", s.competition, `${p}.competition`) ?? "",
+      stage: s.stage ?? null,
+      scheduledAt: s.scheduledAt,
+      bestOf: s.bestOf,
+      team1Id,
+      team2Id,
+      team1Score: s.team1Score ?? null,
+      team2Score: s.team2Score ?? null,
+      status: s.status,
+      dataMode: bundle.dataMode,
+    };
+    tally("series", repo.series(id), next);
+    series.push(next);
+
+    const ordinals = new Set<number>();
+    s.games.forEach((g, j) => {
+      const gp = `${p}.games.${j}`;
+      if (ordinals.has(g.ordinal)) errors.push({ path: gp, message: `重複的局數 ${g.ordinal}` });
+      ordinals.add(g.ordinal);
+      if (g.ordinal > s.bestOf)
+        errors.push({ path: gp, message: `BO${s.bestOf} 沒有第 ${g.ordinal} 局` });
+      const gameId = `${id}-g${g.ordinal}`;
+      const game: Game = {
+        id: gameId,
+        seriesId: id,
+        ordinal: g.ordinal,
+        patchVersion: g.patch ?? null,
+        status: g.status,
+        blueTeamId: ref(teamIds, "team", g.blue, `${gp}.blue`),
+        redTeamId: ref(teamIds, "team", g.red, `${gp}.red`),
+        winnerTeamId: ref(teamIds, "team", g.winner, `${gp}.winner`),
+        startedAt: g.startedAt ?? null,
+        endedAt: g.endedAt ?? null,
+        dataMode: bundle.dataMode,
+      };
+      if (game.winnerTeamId && ![game.blueTeamId, game.redTeamId].includes(game.winnerTeamId)) {
+        errors.push({ path: `${gp}.winner`, message: "勝方必須是藍方或紅方" });
+      }
+      tally("game", repo.game(gameId), game);
+      games.push({
+        ...game,
+        participants: g.participants.map((x, k) => ({
+          gameId,
+          playerId: ref(playerIds, "player", x.player, `${gp}.participants.${k}.player`) ?? "",
+          teamId: ref(teamIds, "team", x.team, `${gp}.participants.${k}.team`) ?? "",
+          role: x.role,
+          championId: x.champion ?? null,
+        })),
+      });
+    });
+  });
+
+  const ok = errors.length === 0;
+  return {
+    providerId,
+    ok,
+    errors,
+    counts,
+    plan: ok ? { competitions, teams, players, rosters, series, games, links } : null,
+  };
+}
+
+/** 寫入已確認的預覽（單一交易；失敗整批回滾）。 */
+export function applyImport(
+  db: Database.Database,
+  preview: ImportPreview,
+  now: () => Date = () => new Date(),
+): { runId: number } {
+  if (!preview.ok || !preview.plan) throw new Error("預覽有錯誤，不可寫入");
+  const plan = preview.plan;
+  const repo = new EsportsRepository(db);
+  const provenance = new ProvenanceRepository(db, now);
+  provenance.upsertProvider({
+    id: preview.providerId,
+    name: preview.providerId === "esports-fixture" ? "賽事示範資料（自製）" : "手動匯入",
+    kind: preview.providerId === "esports-fixture" ? "fixture" : "manual",
+    licenseStatus: "approved",
+    termsUrl: null,
+    checkedAt: null,
+  });
+  const runId = provenance.startSyncRun(preview.providerId, "esports");
+  try {
+    repo.transaction(() => {
+      plan.competitions.forEach((c) => repo.upsertCompetition(c));
+      plan.teams.forEach((t) => repo.upsertTeam(t));
+      plan.players.forEach((p) => repo.upsertPlayer(p));
+      plan.rosters.forEach((r) => repo.upsertRosterEntry(r));
+      plan.series.forEach((s) => repo.upsertSeries(s));
+      for (const { participants, ...game } of plan.games) {
+        repo.upsertGame(game);
+        repo.replaceParticipants(game.id, participants);
+      }
+      for (const l of plan.links) {
+        provenance.linkExternalId(preview.providerId, l.entityType, l.externalId, l.internalId);
+      }
+      const fetchedAt = now().toISOString();
+      for (const s of plan.series) {
+        provenance.recordObservation({
+          providerId: preview.providerId,
+          syncRunId: runId,
+          entityType: "series",
+          entityId: s.id,
+          dataMode: s.dataMode,
+          confidence: s.dataMode === "simulated" ? "simulated" : "manual",
+          licenseStatus: "approved",
+          fetchedAt,
+        });
+      }
+    });
+  } catch (error) {
+    provenance.finishSyncRun(runId, { status: "failed", error: (error as Error).message });
+    throw error;
+  }
+  const written =
+    plan.competitions.length +
+    plan.teams.length +
+    plan.players.length +
+    plan.series.length +
+    plan.games.length;
+  provenance.finishSyncRun(runId, { status: "succeeded", itemsWritten: written });
+  return { runId };
+}

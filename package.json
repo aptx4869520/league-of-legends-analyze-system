@@ -13,7 +13,9 @@
     "format:check": "prettier --check .",
     "check": "npm run secrets && npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build",
     "secrets": "node scripts/check-secrets.mjs",
-    "sync:catalog": "tsx scripts/sync-catalog.mts"
+    "sync:catalog": "tsx scripts/sync-catalog.mts",
+    "import:esports": "tsx scripts/import-esports.mts",
+    "demo:seed": "npm run sync:catalog -- --source fixture && npm run import:esports -- data/fixtures/esports/demo.json --provider esports-fixture --confirm"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",

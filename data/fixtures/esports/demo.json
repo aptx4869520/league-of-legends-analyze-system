@@ -1,0 +1,532 @@
+{
+  "dataMode": "simulated",
+  "_note": "自製示範資料：隊伍與選手皆為虛構，比賽結果為模擬，僅供測試與離線 demo（見 README）。",
+  "competitions": [
+    {
+      "externalId": "lck",
+      "name": "League of Legends Champions Korea",
+      "code": "LCK",
+      "kind": "league",
+      "region": "KR",
+      "season": "2026"
+    },
+    {
+      "externalId": "lpl",
+      "name": "League of Legends Pro League",
+      "code": "LPL",
+      "kind": "league",
+      "region": "CN",
+      "season": "2026"
+    },
+    {
+      "externalId": "worlds",
+      "name": "World Championship",
+      "code": "Worlds",
+      "kind": "international",
+      "region": null,
+      "season": "2026"
+    }
+  ],
+  "teams": [
+    {
+      "externalId": "scm",
+      "name": "Seoul Comets",
+      "code": "SCM",
+      "aliases": [
+        "首爾彗星"
+      ]
+    },
+    {
+      "externalId": "bst",
+      "name": "Busan Tide",
+      "code": "BST",
+      "aliases": [
+        "釜山浪潮"
+      ]
+    },
+    {
+      "externalId": "hbl",
+      "name": "Harbor Lions",
+      "code": "HBL",
+      "aliases": [
+        "港灣雄獅"
+      ]
+    },
+    {
+      "externalId": "jdp",
+      "name": "Jade Phoenix",
+      "code": "JDP",
+      "aliases": [
+        "翡翠鳳凰"
+      ]
+    }
+  ],
+  "players": [
+    {
+      "externalId": "scm-arc",
+      "handle": "Arc",
+      "aliases": []
+    },
+    {
+      "externalId": "scm-briar",
+      "handle": "Briar",
+      "aliases": []
+    },
+    {
+      "externalId": "scm-cinder",
+      "handle": "Cinder",
+      "aliases": []
+    },
+    {
+      "externalId": "scm-dune",
+      "handle": "Dune",
+      "aliases": []
+    },
+    {
+      "externalId": "scm-ember",
+      "handle": "Ember",
+      "aliases": []
+    },
+    {
+      "externalId": "bst-fjord",
+      "handle": "Fjord",
+      "aliases": []
+    },
+    {
+      "externalId": "bst-gale",
+      "handle": "Gale",
+      "aliases": []
+    },
+    {
+      "externalId": "bst-haze",
+      "handle": "Haze",
+      "aliases": []
+    },
+    {
+      "externalId": "bst-isle",
+      "handle": "Isle",
+      "aliases": []
+    },
+    {
+      "externalId": "bst-jet",
+      "handle": "Jet",
+      "aliases": []
+    },
+    {
+      "externalId": "hbl-kite",
+      "handle": "Kite",
+      "aliases": []
+    },
+    {
+      "externalId": "hbl-lumen",
+      "handle": "Lumen",
+      "aliases": []
+    },
+    {
+      "externalId": "hbl-mist",
+      "handle": "Mist",
+      "aliases": []
+    },
+    {
+      "externalId": "hbl-nova",
+      "handle": "Nova",
+      "aliases": []
+    },
+    {
+      "externalId": "hbl-onyx",
+      "handle": "Onyx",
+      "aliases": []
+    },
+    {
+      "externalId": "jdp-pike",
+      "handle": "Pike",
+      "aliases": []
+    },
+    {
+      "externalId": "jdp-quill",
+      "handle": "Quill",
+      "aliases": []
+    },
+    {
+      "externalId": "jdp-rune",
+      "handle": "Rune",
+      "aliases": []
+    },
+    {
+      "externalId": "jdp-sable",
+      "handle": "Sable",
+      "aliases": []
+    },
+    {
+      "externalId": "jdp-tide",
+      "handle": "Tide",
+      "aliases": []
+    }
+  ],
+  "rosters": [
+    {
+      "team": "scm",
+      "player": "scm-arc",
+      "role": "top",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "scm",
+      "player": "scm-briar",
+      "role": "jungle",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "scm",
+      "player": "scm-cinder",
+      "role": "mid",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "scm",
+      "player": "scm-dune",
+      "role": "bot",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "scm",
+      "player": "scm-ember",
+      "role": "support",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "bst",
+      "player": "bst-fjord",
+      "role": "top",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "bst",
+      "player": "bst-gale",
+      "role": "jungle",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "bst",
+      "player": "bst-haze",
+      "role": "mid",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "bst",
+      "player": "bst-isle",
+      "role": "bot",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "bst",
+      "player": "bst-jet",
+      "role": "support",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "hbl",
+      "player": "hbl-kite",
+      "role": "top",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "hbl",
+      "player": "hbl-lumen",
+      "role": "jungle",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "hbl",
+      "player": "hbl-mist",
+      "role": "mid",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "hbl",
+      "player": "hbl-nova",
+      "role": "bot",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "hbl",
+      "player": "hbl-onyx",
+      "role": "support",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "jdp",
+      "player": "jdp-pike",
+      "role": "top",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "jdp",
+      "player": "jdp-quill",
+      "role": "jungle",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "jdp",
+      "player": "jdp-rune",
+      "role": "mid",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "jdp",
+      "player": "jdp-sable",
+      "role": "bot",
+      "startDate": "2026-01-01"
+    },
+    {
+      "team": "jdp",
+      "player": "jdp-tide",
+      "role": "support",
+      "startDate": "2026-01-01"
+    }
+  ],
+  "series": [
+    {
+      "externalId": "worlds-sf1",
+      "competition": "worlds",
+      "stage": "SF",
+      "scheduledAt": "2026-11-01T09:00:00+00:00",
+      "bestOf": 5,
+      "team1": "scm",
+      "team2": "hbl",
+      "team1Score": 3,
+      "team2Score": 1,
+      "status": "completed",
+      "games": [
+        {
+          "ordinal": 1,
+          "patch": "16.21.1",
+          "status": "completed",
+          "blue": "scm",
+          "red": "hbl",
+          "winner": "scm",
+          "startedAt": "2026-11-01T09:10:00+00:00",
+          "endedAt": "2026-11-01T09:42:00+00:00",
+          "participants": [
+            {
+              "player": "scm-arc",
+              "team": "scm",
+              "role": "top",
+              "champion": "64"
+            },
+            {
+              "player": "scm-briar",
+              "team": "scm",
+              "role": "jungle",
+              "champion": "103"
+            },
+            {
+              "player": "scm-cinder",
+              "team": "scm",
+              "role": "mid",
+              "champion": "22"
+            },
+            {
+              "player": "scm-dune",
+              "team": "scm",
+              "role": "bot",
+              "champion": "61"
+            },
+            {
+              "player": "scm-ember",
+              "team": "scm",
+              "role": "support",
+              "champion": null
+            },
+            {
+              "player": "hbl-kite",
+              "team": "hbl",
+              "role": "top",
+              "champion": null
+            },
+            {
+              "player": "hbl-lumen",
+              "team": "hbl",
+              "role": "jungle",
+              "champion": null
+            },
+            {
+              "player": "hbl-mist",
+              "team": "hbl",
+              "role": "mid",
+              "champion": null
+            },
+            {
+              "player": "hbl-nova",
+              "team": "hbl",
+              "role": "bot",
+              "champion": null
+            },
+            {
+              "player": "hbl-onyx",
+              "team": "hbl",
+              "role": "support",
+              "champion": null
+            }
+          ]
+        },
+        {
+          "ordinal": 2,
+          "patch": "16.21.1",
+          "status": "completed",
+          "blue": "hbl",
+          "red": "scm",
+          "winner": "hbl",
+          "startedAt": "2026-11-01T10:05:00+00:00",
+          "endedAt": "2026-11-01T10:38:00+00:00"
+        },
+        {
+          "ordinal": 3,
+          "patch": "16.21.1",
+          "status": "completed",
+          "blue": "scm",
+          "red": "hbl",
+          "winner": "scm",
+          "startedAt": "2026-11-01T11:00:00+00:00",
+          "endedAt": "2026-11-01T11:29:00+00:00"
+        },
+        {
+          "ordinal": 4,
+          "patch": "16.21.1",
+          "status": "completed",
+          "blue": "hbl",
+          "red": "scm",
+          "winner": "scm",
+          "startedAt": "2026-11-01T11:55:00+00:00",
+          "endedAt": "2026-11-01T12:31:00+00:00"
+        }
+      ]
+    },
+    {
+      "externalId": "worlds-sf2",
+      "competition": "worlds",
+      "stage": "SF",
+      "scheduledAt": "2026-11-02T09:00:00+00:00",
+      "bestOf": 5,
+      "team1": "bst",
+      "team2": "jdp",
+      "team1Score": 1,
+      "team2Score": 0,
+      "status": "in_progress",
+      "games": [
+        {
+          "ordinal": 1,
+          "patch": "16.21.1",
+          "status": "completed",
+          "blue": "bst",
+          "red": "jdp",
+          "winner": "bst",
+          "startedAt": "2026-11-02T09:08:00+00:00",
+          "endedAt": "2026-11-02T09:40:00+00:00",
+          "participants": [
+            {
+              "player": "bst-fjord",
+              "team": "bst",
+              "role": "top",
+              "champion": "64"
+            },
+            {
+              "player": "bst-gale",
+              "team": "bst",
+              "role": "jungle",
+              "champion": "103"
+            },
+            {
+              "player": "bst-haze",
+              "team": "bst",
+              "role": "mid",
+              "champion": "22"
+            },
+            {
+              "player": "bst-isle",
+              "team": "bst",
+              "role": "bot",
+              "champion": "61"
+            },
+            {
+              "player": "bst-jet",
+              "team": "bst",
+              "role": "support",
+              "champion": null
+            },
+            {
+              "player": "jdp-pike",
+              "team": "jdp",
+              "role": "top",
+              "champion": null
+            },
+            {
+              "player": "jdp-quill",
+              "team": "jdp",
+              "role": "jungle",
+              "champion": null
+            },
+            {
+              "player": "jdp-rune",
+              "team": "jdp",
+              "role": "mid",
+              "champion": null
+            },
+            {
+              "player": "jdp-sable",
+              "team": "jdp",
+              "role": "bot",
+              "champion": null
+            },
+            {
+              "player": "jdp-tide",
+              "team": "jdp",
+              "role": "support",
+              "champion": null
+            }
+          ]
+        },
+        {
+          "ordinal": 2,
+          "patch": "16.21.1",
+          "status": "in_progress",
+          "blue": "jdp",
+          "red": "bst",
+          "winner": null,
+          "startedAt": "2026-11-02T10:02:00+00:00",
+          "endedAt": null
+        }
+      ]
+    },
+    {
+      "externalId": "lck-r1-scm-bst",
+      "competition": "lck",
+      "stage": "Round 1",
+      "scheduledAt": "2026-11-04T08:00:00+00:00",
+      "bestOf": 3,
+      "team1": "scm",
+      "team2": "bst",
+      "status": "scheduled"
+    },
+    {
+      "externalId": "lpl-r1-hbl-jdp",
+      "competition": "lpl",
+      "stage": "Round 1",
+      "scheduledAt": "2026-11-04T11:00:00+00:00",
+      "bestOf": 3,
+      "team1": "hbl",
+      "team2": "jdp",
+      "status": "scheduled"
+    },
+    {
+      "externalId": "worlds-final",
+      "competition": "worlds",
+      "stage": "Final",
+      "scheduledAt": "2026-11-08T08:00:00+00:00",
+      "bestOf": 5,
+      "team1": null,
+      "team2": null,
+      "status": "scheduled"
+    }
+  ]
+}

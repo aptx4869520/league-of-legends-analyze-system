@@ -1,0 +1,94 @@
+import { z } from "zod";
+
+/**
+ * 賽事匯入檔格式（D-01）。所有參照都用來源檔內的 externalId，
+ * 匯入時才經 external_identity 映射成內部 ID（ADR-003）。
+ */
+const id = z.string().trim().min(1).max(100);
+const isoDateTime = z.iso.datetime({ offset: true });
+const isoDate = z.iso.date();
+const role = z.enum(["top", "jungle", "mid", "bot", "support"]);
+
+export const importBundleSchema = z.object({
+  dataMode: z.enum(["manual", "simulated", "historical"]),
+  competitions: z
+    .array(
+      z.object({
+        externalId: id,
+        name: z.string().min(1),
+        code: z.string().min(1).max(12),
+        kind: z.enum(["league", "international"]),
+        region: z.string().nullish(),
+        season: z.string().nullish(),
+      }),
+    )
+    .default([]),
+  teams: z
+    .array(
+      z.object({
+        externalId: id,
+        name: z.string().min(1),
+        code: z.string().min(1).max(8),
+        aliases: z.array(z.string()).default([]),
+        logoRef: z.string().nullish(),
+      }),
+    )
+    .default([]),
+  players: z
+    .array(
+      z.object({
+        externalId: id,
+        handle: z.string().min(1),
+        realName: z.string().nullish(),
+        nationality: z.string().nullish(),
+        aliases: z.array(z.string()).default([]),
+      }),
+    )
+    .default([]),
+  rosters: z
+    .array(
+      z.object({
+        team: id,
+        player: id,
+        role: z.enum(["top", "jungle", "mid", "bot", "support", "sub", "coach"]),
+        startDate: isoDate,
+        endDate: isoDate.nullish(),
+      }),
+    )
+    .default([]),
+  series: z
+    .array(
+      z.object({
+        externalId: id,
+        competition: id,
+        stage: z.string().nullish(),
+        scheduledAt: isoDateTime,
+        bestOf: z.union([z.literal(1), z.literal(3), z.literal(5)]),
+        team1: id.nullish(),
+        team2: id.nullish(),
+        team1Score: z.number().int().min(0).nullish(),
+        team2Score: z.number().int().min(0).nullish(),
+        status: z.enum(["scheduled", "in_progress", "completed", "cancelled"]),
+        games: z
+          .array(
+            z.object({
+              ordinal: z.number().int().min(1).max(5),
+              patch: z.string().nullish(),
+              status: z.enum(["scheduled", "in_progress", "completed"]),
+              blue: id.nullish(),
+              red: id.nullish(),
+              winner: id.nullish(),
+              startedAt: isoDateTime.nullish(),
+              endedAt: isoDateTime.nullish(),
+              participants: z
+                .array(z.object({ player: id, team: id, role, champion: z.string().nullish() }))
+                .default([]),
+            }),
+          )
+          .default([]),
+      }),
+    )
+    .default([]),
+});
+
+export type ImportBundle = z.infer<typeof importBundleSchema>;

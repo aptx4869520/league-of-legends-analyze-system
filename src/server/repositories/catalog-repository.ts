@@ -214,6 +214,15 @@ export class CatalogRepository {
     return row ? toChampion(row) : null;
   }
 
+  championNames(version: string, locale: string): Map<string, { name: string; slug: string }> {
+    const rows = this.db
+      .prepare(
+        "SELECT champion_id, name, slug FROM champion_version WHERE version = ? AND locale = ?",
+      )
+      .all(version, locale) as Array<{ champion_id: string; name: string; slug: string }>;
+    return new Map(rows.map((r) => [r.champion_id, { name: r.name, slug: r.slug }]));
+  }
+
   items(version: string, locale: string): Item[] {
     return (
       this.db
