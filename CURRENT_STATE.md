@@ -37,6 +37,7 @@
 - I-12 圖形＋數字視覺（Sheep 參考）：共用元件 `src/features/common/viz.tsx`；系列賽頁大字勝率、交手紀錄與雙方近期戰績（只看開賽前）、對局卡位置圖示；隊伍頁戰績條、藍紅方勝率條、賽事歷程；選手頁近期對局、概覽格、出賽歷程、英雄池長條；單局摘要改為圖示＋數字並排、置中經濟差條與經濟差走勢折線（`goldTimeline`）。
 - H-10 賽後統計：migration 4（`game_participant` 賽後欄位、`game_team_stat`）；匯入格式加 `stats`／`teamStats`；OE 讀取 K/D/A、補刀、經濟、傷害、視野、15 分差距、物件、首殺系列與禁用（缺欄位列出、未知一律 null）；系列賽頁單局數據（擊殺、禁用、物件、經濟條、選手表、傷害分布），隊伍頁物件平均與首殺率，名單／選手 KDA、分均與 15 分差距。
 - I-11 賽事頁：`/competitions` 列表（進行中標示、系列賽數、期間）；`/competitions/[id]` 總覽（依賽段列出參賽隊伍）、比賽（賽程／結果，含模型勝率）、統計（選手 KDA／DPM／CSM／GD@15／CSD@15／KP%、隊伍勝率／GD@15／首殺／首塔／小龍／幼蟲／預示者／時長、英雄選用／勝率／KDA／DPM／CSM／選手數；點欄位排序、路線篩選）、年份切換、右欄戰績。
+- API 金鑰設定頁 `/settings/api-keys`（ADR-018）：輸入／更換／移除 Riot 與 Anthropic key，只顯示末 4 碼；Riot key 可選伺服器測試連線（平台狀態端點）並記錄最近驗證結果；存在 `data/local-secrets.json`（0600），`.env` 優先；只接受本機存取。
 - 顯示名稱規則：選手用遊戲內 ID、隊伍用英文名＋縮寫（ADR-012）。
 - Gate 0 決策已確認：Next.js＋SQLite、LCK＋LPL＋世界賽、live 關閉、AI 用 Claude、Riot personal key 將申請（ADR-008、ADR-009、ADR-010、ADR-015）。
 - 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）。
@@ -85,10 +86,13 @@
 
 ## 下一步
 
+0. **使用者**：在本機開 `http://localhost:3000/settings/api-keys` 輸入 Riot key 並按「測試連線」；回報結果（成功或錯誤訊息即可，**不要貼金鑰**）。
 1. **H-08／H-09 AI 分析師**：`LLMProvider` 介面（Claude 預設，ADR-009）、白名單工具、回答數字檢查、問答頁；實測需使用者在本機 `.env` 設定 `ANTHROPIC_API_KEY`。
 2. **F-05 Polymarket 盤口（唯讀參考）**：方式已確認（ADR-017：只讀價格、與模型並列、不放下注連結、預設關閉）；實作前完成條款與地區限制審查（DATA_SOURCES §7）。
 
 ## 驗證方式
+
+- API 金鑰頁：`npm run check` exit 0；新增測試 10 項（遮罩、0600、`.env` 優先、格式驗證、不可覆寫 `.env`、測試連線帶 header 且結果不含金鑰、網路錯誤不丟例外、移除、本機判斷、狀態碼說明）＋邊界規則 3 項；Playwright 實測格式錯誤提示、儲存後頁面不含完整金鑰、測試連線（此雲端環境封鎖 Riot 網域，顯示「無法連線」）、移除；伺服器 log 不含金鑰；非本機 Host 只顯示提示；檔案權限 `-rw-------`。
 
 - I-11：`npm run check` exit 0（173 測試，新增賽事服務 6 項：列表順序與年份、未知賽事與年份回退、賽段分組與賽程／結果、選手參團率與分均、隊伍物件、英雄選用與選手數）；Playwright 1440／390px 檢查列表、總覽、比賽、三種統計（含路線篩選）無水平溢出、無 console error。
 

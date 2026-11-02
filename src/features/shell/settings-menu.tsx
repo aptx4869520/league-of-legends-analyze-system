@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FONT_SCALES, THEME_LABELS, THEMES } from "@/lib/config/display-settings";
 import {
@@ -78,6 +79,13 @@ export function SettingsMenu() {
               ))}
             </div>
           </fieldset>
+          <Link
+            href="/settings/api-keys"
+            onClick={() => setOpen(false)}
+            className="mt-4 block rounded-md bg-surface-raised px-3 py-2 text-xs text-muted hover:text-foreground"
+          >
+            API 金鑰設定 →
+          </Link>
         </div>
       )}
     </div>

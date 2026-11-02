@@ -35,6 +35,19 @@ const cases: Array<[string, string, string, boolean]> = [
   ["relative parent import", "src/app/x/page.tsx", 'import "../../server/db/client";', true],
   ["sibling relative import", "src/server/db/x.ts", 'import "./migrations";', false],
   ["providers → lib", "src/server/providers/x.ts", 'import "@/lib/domain/data-mode";', false],
+  ["UI → secrets", "src/app/x/page.tsx", 'import "@/server/secrets/secret-store";', true],
+  [
+    "providers → secrets",
+    "src/server/providers/x.ts",
+    'import "@/server/secrets/secret-store";',
+    true,
+  ],
+  [
+    "services → secrets",
+    "src/server/services/x.ts",
+    'import "@/server/secrets/secret-store";',
+    false,
+  ],
 ];
 
 describe("module boundaries", () => {

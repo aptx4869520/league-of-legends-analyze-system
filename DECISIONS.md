@@ -188,3 +188,17 @@
 - 原因：使用者想在觀賽時對照市場看法；唯讀並列可提供參考，又不讓本工具變成下注入口。
 - 前置：實作前在 DATA_SOURCES §7 完成條款（資料使用、署名）與使用地區限制的確認；確認前 provider 維持 `review-required`。
 - 排程：排在 H-08／H-09 AI 分析師之後。
+
+## ADR-018：金鑰可在本機設定頁輸入（修訂 ADR-015 的存放位置）
+
+- 日期：2026-11-02
+- 狀態：Accepted（使用者要求提供輸入頁面）
+- 決策：
+  1. 新增 `/settings/api-keys`，可輸入、更換、移除 Riot 與 Anthropic API key，並可測試 Riot key（呼叫平台狀態端點，不涉及玩家資料）。
+  2. 頁面輸入的金鑰存在 `data/local-secrets.json`（gitignore、權限 0600、原子寫入）；`.env` 的同名變數優先，頁面不可覆寫或移除。
+  3. 只回傳遮罩後的狀態（末 4 碼）；金鑰不進 URL、log、錯誤訊息、client bundle。
+  4. 頁面與 Server Actions 只接受 `localhost`／`127.0.0.1`／`[::1]` 的請求；Server Action 每次重新驗證來源與輸入。
+  5. 分層：`src/server/secrets` 只能由 services 使用；UI 與 provider 不可匯入（eslint 邊界規則與測試）；provider 由參數取得金鑰。
+- 原因：使用者希望直接在介面輸入；寫入本機忽略檔與 `.env` 的安全性相同，且免去重新啟動。
+- 代價：未來若部署為公開網站，此頁會因非本機來源而只顯示提示，不提供輸入。
+

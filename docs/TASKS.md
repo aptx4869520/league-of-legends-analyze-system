@@ -50,7 +50,7 @@
 
 ## Epic F：真實 provider（選配）
 
-- [ ] F-01 Riot API adapter：routing、rate-limit headers、429 backoff、403/404/5xx 與 key 遮罩。
+- [ ] F-01 Riot API adapter（進行中：金鑰設定頁與平台狀態驗證已完成，ADR-018）：routing、rate-limit headers、429 backoff、403/404/5xx 與 key 遮罩。
 - [ ] F-02 只用使用者授權的 key 執行本地 smoke test；記錄實測端點，不保存帳號私密資料。
 - [ ] F-03 候選賽事 provider 完成授權審查表與一週穩定性 spike，再決定是否接入。
 - [!] F-04 職業賽 live adapter：需先完成 DATA_SOURCES live gate。
