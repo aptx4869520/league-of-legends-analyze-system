@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { diffChampion, type ChampionDiff } from "@/lib/catalog/diff";
 import type { Champion, Item, PatchInfo } from "@/lib/domain/catalog";
 import { getDatabase } from "@/server/db/client";
 import { CatalogRepository } from "@/server/repositories/catalog-repository";
@@ -70,6 +71,21 @@ export class CatalogService {
 
   champion(slug: string, version: string): Champion | null {
     return this.catalog.championBySlug(slug, version, this.locale);
+  }
+
+  /** 與前一個已同步版本比較；沒有前一版時回傳 null（不可假裝沒有變更）。 */
+  championChanges(
+    slug: string,
+    version: string,
+  ): { fromVersion: string; diff: ChampionDiff } | null {
+    const patches = this.catalog.patches(this.locale).map((p) => p.version);
+    const older = patches.filter((v) => v.localeCompare(version, undefined, { numeric: true }) < 0);
+    const fromVersion = older[0];
+    if (!fromVersion) return null;
+    const prev = this.catalog.championBySlug(slug, fromVersion, this.locale);
+    const curr = this.catalog.championBySlug(slug, version, this.locale);
+    if (!prev || !curr) return null;
+    return { fromVersion, diff: diffChampion(prev, curr) };
   }
 
   items(version: string): Item[] {
