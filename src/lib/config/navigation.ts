@@ -14,8 +14,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/champions", label: "英雄", feature: "catalog" },
   { href: "/items", label: "裝備", feature: "catalog" },
   { href: "/tier", label: "Tier", feature: "tierList" },
-  { href: "/teams", label: "隊伍", feature: "esports" },
-  { href: "/competitions", label: "賽事", feature: "esports" },
+  { href: "/teams", label: "隊伍", feature: "teamPages" },
+  { href: "/competitions", label: "賽事", feature: "competitionPages" },
   { href: "/predictions", label: "預測", feature: "analytics" },
 ];
 
