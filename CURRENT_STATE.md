@@ -10,7 +10,9 @@
 - 使用者將申請 Riot personal key（ADR-015）：解除 I-08 單排趨勢的阻擋；key 只放本機 `.env`，不得提交或貼到對話。LPL 單排覆蓋預期受限，待實測。
 - A-02 模組邊界：UI 只能透過 `src/server/services` 存取伺服器；provider 不可碰資料庫；禁止 `../` 跨資料夾 import（ARCHITECTURE §3.1）。
 - I-01 全站框架：頂部列（依功能開關顯示分頁、資料時間、⚙ 主題／字級）、三欄式 `PageShell`／`Panel`、近黑中性 token；設定存於瀏覽器並在繪製前套用。
+- B-01／B-02：`npm run check` exit 0；schema 約束測試（每 locale 單一 active patch、單局序號唯一、事件 client id 去重、外鍵、BO 值）與 provenance 測試。
 - A-03／A-04：`npm run secrets` 掃描已追蹤檔案中的 Riot／Anthropic／OpenAI／GitHub key 與 `.env`、私鑰、資料庫檔；GitHub Actions CI 跑與 `npm run check` 相同的步驟。
+- B-01／B-02：migration 2 建立來源追溯、版本化英雄／道具、賽事／隊伍／選手／名單、系列賽／單局／選手／BP／事件、Tier 表；`ProvenanceRepository` 管理來源、同步紀錄、觀測、外部 ID 映射與手動修改稽核。原始 payload 只存 hash，不保存內容。
 - 顯示名稱規則：選手用遊戲內 ID、隊伍用英文名＋縮寫（ADR-012）。
 - Gate 0 決策已確認：Next.js＋SQLite、LCK＋LPL＋世界賽、live 關閉、AI 用 Claude、Riot personal key 將申請（ADR-008、ADR-009、ADR-010、ADR-015）。
 - 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）。
@@ -54,7 +56,7 @@
 
 ## 下一步
 
-1. **B-01／B-02 核心 schema 與 provenance**：Patch、ChampionVersion、ItemVersion、Competition、Team、Player、Series、Game、SourceProvider、SyncRun、Observation、ExternalIdentity、ManualEdit 落成 migration 與 repository → 預期 migration 測試與 repository 測試通過 → 失敗先查外鍵與唯一鍵。
+1. **C-01／C-02 Data Dragon 同步**：版本探索、指定版本＋locale 同步英雄與道具，先驗證再切換 active 版本 → 預期以 fixture 測試多 build、網路失敗、損壞回應（AC-01）→ 雲端環境封鎖 ddragon 網域，實際連線需在本機或放行網域後驗證。
 
 ## 驗證方式
 

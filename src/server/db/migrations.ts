@@ -19,6 +19,221 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    version: 2,
+    name: "core_schema",
+    // ARCHITECTURE.md §4。JSON 欄位以 TEXT 儲存並在 repository 邊界驗證。
+    // 外部來源 ID 不作主鍵，一律經 external_identity 映射（ADR-003）。
+    sql: `
+      CREATE TABLE source_provider (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('official', 'third_party', 'manual', 'fixture')),
+        license_status TEXT NOT NULL CHECK (license_status IN ('approved', 'review-required', 'blocked')),
+        terms_url TEXT,
+        checked_at TEXT
+      );
+
+      CREATE TABLE sync_run (
+        id INTEGER PRIMARY KEY,
+        provider_id TEXT NOT NULL REFERENCES source_provider(id),
+        resource TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('running', 'succeeded', 'failed')),
+        started_at TEXT NOT NULL,
+        finished_at TEXT,
+        items_written INTEGER,
+        error TEXT
+      );
+      CREATE INDEX sync_run_provider_resource ON sync_run (provider_id, resource, started_at);
+
+      CREATE TABLE observation (
+        id INTEGER PRIMARY KEY,
+        provider_id TEXT NOT NULL REFERENCES source_provider(id),
+        sync_run_id INTEGER REFERENCES sync_run(id),
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        data_mode TEXT NOT NULL CHECK (data_mode IN ('live', 'delayed', 'manual', 'simulated', 'historical')),
+        confidence TEXT NOT NULL CHECK (confidence IN ('authoritative', 'reported', 'manual', 'simulated')),
+        license_status TEXT NOT NULL CHECK (license_status IN ('approved', 'review-required', 'blocked')),
+        observed_at TEXT,
+        fetched_at TEXT NOT NULL,
+        raw_hash TEXT
+      );
+      CREATE INDEX observation_entity ON observation (entity_type, entity_id, fetched_at);
+
+      CREATE TABLE external_identity (
+        provider_id TEXT NOT NULL REFERENCES source_provider(id),
+        entity_type TEXT NOT NULL,
+        external_id TEXT NOT NULL,
+        internal_id TEXT NOT NULL,
+        PRIMARY KEY (provider_id, entity_type, external_id)
+      );
+      CREATE INDEX external_identity_internal ON external_identity (entity_type, internal_id);
+
+      CREATE TABLE manual_edit (
+        id INTEGER PRIMARY KEY,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        field TEXT NOT NULL,
+        before_json TEXT,
+        after_json TEXT,
+        reason TEXT NOT NULL,
+        edited_at TEXT NOT NULL
+      );
+      CREATE INDEX manual_edit_entity ON manual_edit (entity_type, entity_id, edited_at);
+
+      CREATE TABLE patch (
+        version TEXT NOT NULL,
+        locale TEXT NOT NULL,
+        provider_id TEXT NOT NULL REFERENCES source_provider(id),
+        content_hash TEXT NOT NULL,
+        fetched_at TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 0 CHECK (is_active IN (0, 1)),
+        PRIMARY KEY (version, locale)
+      );
+      -- 每個 locale 最多一個 active 版本。
+      CREATE UNIQUE INDEX patch_one_active_per_locale ON patch (locale) WHERE is_active = 1;
+
+      CREATE TABLE champion_version (
+        champion_id TEXT NOT NULL,
+        version TEXT NOT NULL,
+        locale TEXT NOT NULL,
+        slug TEXT NOT NULL,
+        name TEXT NOT NULL,
+        title TEXT NOT NULL,
+        tags_json TEXT NOT NULL,
+        stats_json TEXT NOT NULL,
+        spells_json TEXT NOT NULL,
+        passive_json TEXT NOT NULL,
+        image TEXT NOT NULL,
+        PRIMARY KEY (champion_id, version, locale),
+        FOREIGN KEY (version, locale) REFERENCES patch(version, locale) ON DELETE CASCADE
+      );
+
+      CREATE TABLE item_version (
+        item_id TEXT NOT NULL,
+        version TEXT NOT NULL,
+        locale TEXT NOT NULL,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL,
+        plaintext TEXT NOT NULL,
+        gold_json TEXT NOT NULL,
+        stats_json TEXT NOT NULL,
+        tags_json TEXT NOT NULL,
+        from_json TEXT NOT NULL,
+        into_json TEXT NOT NULL,
+        maps_json TEXT NOT NULL,
+        image TEXT NOT NULL,
+        PRIMARY KEY (item_id, version, locale),
+        FOREIGN KEY (version, locale) REFERENCES patch(version, locale) ON DELETE CASCADE
+      );
+
+      CREATE TABLE competition (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        code TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('league', 'international')),
+        region TEXT,
+        season TEXT
+      );
+
+      CREATE TABLE team (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        code TEXT NOT NULL,
+        aliases_json TEXT NOT NULL DEFAULT '[]',
+        logo_ref TEXT
+      );
+
+      CREATE TABLE player (
+        id TEXT PRIMARY KEY,
+        handle TEXT NOT NULL,
+        real_name TEXT,
+        nationality TEXT,
+        aliases_json TEXT NOT NULL DEFAULT '[]'
+      );
+
+      CREATE TABLE roster_membership (
+        team_id TEXT NOT NULL REFERENCES team(id),
+        player_id TEXT NOT NULL REFERENCES player(id),
+        role TEXT NOT NULL CHECK (role IN ('top', 'jungle', 'mid', 'bot', 'support', 'sub', 'coach')),
+        start_date TEXT NOT NULL,
+        end_date TEXT,
+        PRIMARY KEY (team_id, player_id, start_date)
+      );
+
+      CREATE TABLE series (
+        id TEXT PRIMARY KEY,
+        competition_id TEXT NOT NULL REFERENCES competition(id),
+        stage TEXT,
+        scheduled_at TEXT NOT NULL,
+        best_of INTEGER NOT NULL CHECK (best_of IN (1, 3, 5)),
+        team1_id TEXT REFERENCES team(id),
+        team2_id TEXT REFERENCES team(id),
+        team1_score INTEGER,
+        team2_score INTEGER,
+        status TEXT NOT NULL CHECK (status IN ('scheduled', 'in_progress', 'completed', 'cancelled')),
+        data_mode TEXT NOT NULL CHECK (data_mode IN ('live', 'delayed', 'manual', 'simulated', 'historical'))
+      );
+      CREATE INDEX series_schedule ON series (scheduled_at);
+
+      CREATE TABLE game (
+        id TEXT PRIMARY KEY,
+        series_id TEXT NOT NULL REFERENCES series(id) ON DELETE CASCADE,
+        ordinal INTEGER NOT NULL CHECK (ordinal >= 1),
+        patch_version TEXT,
+        status TEXT NOT NULL CHECK (status IN ('scheduled', 'in_progress', 'completed')),
+        blue_team_id TEXT REFERENCES team(id),
+        red_team_id TEXT REFERENCES team(id),
+        winner_team_id TEXT REFERENCES team(id),
+        started_at TEXT,
+        ended_at TEXT,
+        data_mode TEXT NOT NULL CHECK (data_mode IN ('live', 'delayed', 'manual', 'simulated', 'historical')),
+        UNIQUE (series_id, ordinal)
+      );
+
+      CREATE TABLE game_participant (
+        game_id TEXT NOT NULL REFERENCES game(id) ON DELETE CASCADE,
+        player_id TEXT NOT NULL REFERENCES player(id),
+        team_id TEXT NOT NULL REFERENCES team(id),
+        role TEXT NOT NULL CHECK (role IN ('top', 'jungle', 'mid', 'bot', 'support')),
+        champion_id TEXT,
+        PRIMARY KEY (game_id, player_id)
+      );
+
+      CREATE TABLE draft_action (
+        game_id TEXT NOT NULL REFERENCES game(id) ON DELETE CASCADE,
+        seq INTEGER NOT NULL CHECK (seq >= 1),
+        side TEXT NOT NULL CHECK (side IN ('blue', 'red')),
+        type TEXT NOT NULL CHECK (type IN ('pick', 'ban')),
+        champion_id TEXT,
+        player_id TEXT REFERENCES player(id),
+        ruleset_id TEXT NOT NULL,
+        PRIMARY KEY (game_id, seq)
+      );
+
+      CREATE TABLE game_event (
+        id INTEGER PRIMARY KEY,
+        game_id TEXT NOT NULL REFERENCES game(id) ON DELETE CASCADE,
+        client_event_id TEXT NOT NULL UNIQUE,
+        type TEXT NOT NULL,
+        game_time_ms INTEGER,
+        payload_json TEXT NOT NULL,
+        observed_at TEXT NOT NULL,
+        provider_id TEXT NOT NULL REFERENCES source_provider(id),
+        data_mode TEXT NOT NULL CHECK (data_mode IN ('live', 'delayed', 'manual', 'simulated', 'historical'))
+      );
+      CREATE INDEX game_event_timeline ON game_event (game_id, game_time_ms, observed_at);
+
+      CREATE TABLE tier_list (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        filters_json TEXT NOT NULL,
+        tiers_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 const BOOKKEEPING_SQL = `
