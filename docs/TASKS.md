@@ -4,7 +4,7 @@
 
 ## Gate 0：開發前決策
 
-- [x] G0-01 使用者確認首版目標聯賽／賽事與語系：LCK＋世界賽、`zh_TW`（ADR-009）。
+- [x] G0-01 使用者確認首版目標聯賽／賽事與語系：LCK＋LPL＋世界賽、`zh_TW`（ADR-009、ADR-010）。
 - [x] G0-02 首版不申請 Riot personal key；Phase 1 以 Data Dragon＋fixture/manual（ADR-009）。
 - [x] G0-03 技術棧由使用者直接選定 Next.js＋SQLite，取消 spike（ADR-008）。
 - [ ] G0-04 定義 demo fixture 可用的自製資料與授權聲明。

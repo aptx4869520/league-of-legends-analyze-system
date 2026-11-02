@@ -6,7 +6,7 @@
 
 ## 目前狀態
 
-- Gate 0 決策已確認：Next.js＋SQLite、LCK＋世界賽、live 關閉、AI 用 Claude、不申請 Riot key（ADR-008、ADR-009）。
+- Gate 0 決策已確認：Next.js＋SQLite、LCK＋LPL＋世界賽、live 關閉、AI 用 Claude、不申請 Riot key（ADR-008、ADR-009、ADR-010）。
 - 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）；已建立 Git repository，尚未建立應用程式或安裝依賴。
 - 已補上分析與 AI 模組（`docs/AI_ANALYSIS.md`、ADR-006）及歷史資料本機匯入原則（ADR-007）。
 - 已建立產品需求、架構、資料來源、研究、路線圖、任務、測試、決策、專案規則與 AI 交接文件。
@@ -35,7 +35,7 @@
 - `docs/ARCHITECTURE.md`：模組、資料模型、API、同步與暫定技術方案。
 - `docs/DATA_SOURCES.md`／`docs/RESEARCH_SOURCES.md`：採用判斷與來源證據。
 - `docs/TASKS.md`／`docs/TESTING.md`：實作順序與驗收。
-- `DECISIONS.md`：append-only 決策；ADR-008（Next.js＋SQLite）、ADR-009（LCK＋世界賽、live 關閉、Claude）已接受。
+- `DECISIONS.md`：append-only 決策；ADR-008（Next.js＋SQLite）、ADR-009（live 關閉、Claude）、ADR-010（LCK＋LPL＋世界賽）已接受。
 - `docs/AI_ANALYSIS.md`：勝率、BP、AI 分析師設計。
 - `docs/SPEC_REVIEW.md`：規格審核與修正紀錄。
 
