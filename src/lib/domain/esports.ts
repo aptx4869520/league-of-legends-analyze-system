@@ -79,12 +79,66 @@ export interface Game {
   dataMode: DataMode;
 }
 
+/** 選手單局賽後數據（H-10）。來源沒有的欄位為 null，不可當 0。 */
+export interface ParticipantStats {
+  kills: number | null;
+  deaths: number | null;
+  assists: number | null;
+  /** 總補刀（小兵＋野怪）。 */
+  cs: number | null;
+  gold: number | null;
+  /** 對英雄傷害。 */
+  damage: number | null;
+  visionScore: number | null;
+  /** 15 分鐘時與對位的差距。 */
+  goldDiff15: number | null;
+  csDiff15: number | null;
+  xpDiff15: number | null;
+}
+
+export const PARTICIPANT_STAT_KEYS = [
+  "kills",
+  "deaths",
+  "assists",
+  "cs",
+  "gold",
+  "damage",
+  "visionScore",
+  "goldDiff15",
+  "csDiff15",
+  "xpDiff15",
+] as const satisfies ReadonlyArray<keyof ParticipantStats>;
+
 export interface GameParticipant {
   gameId: string;
   playerId: string;
   teamId: string;
   role: Role;
   championId: string | null;
+  /** 沒有賽後統計時為 null（或省略）。 */
+  stats?: ParticipantStats | null;
+}
+
+/** 隊伍單局賽後數據（H-10）。 */
+export interface TeamGameStats {
+  gameId: string;
+  teamId: string;
+  kills: number | null;
+  towers: number | null;
+  inhibitors: number | null;
+  dragons: number | null;
+  barons: number | null;
+  heralds: number | null;
+  grubs: number | null;
+  gold: number | null;
+  goldDiff15: number | null;
+  firstBlood: boolean | null;
+  firstDragon: boolean | null;
+  firstHerald: boolean | null;
+  firstBaron: boolean | null;
+  firstTower: boolean | null;
+  /** 禁用英雄（Data Dragon id），依順序；未知時為空陣列。 */
+  bans: string[];
 }
 
 /** 頁面用的組合檢視。 */

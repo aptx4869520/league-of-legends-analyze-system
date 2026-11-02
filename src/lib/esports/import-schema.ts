@@ -9,6 +9,44 @@ const isoDateTime = z.iso.datetime({ offset: true });
 const isoDate = z.iso.date();
 const role = z.enum(["top", "jungle", "mid", "bot", "support"]);
 
+const count = z.number().int().min(0).max(100_000).nullish();
+const diff = z.number().min(-100_000).max(100_000).nullish();
+const flag = z.boolean().nullish();
+
+/** 選手賽後數據（H-10），全部可省略；省略代表未知。 */
+const participantStatsSchema = z.object({
+  kills: count,
+  deaths: count,
+  assists: count,
+  cs: count,
+  gold: count,
+  damage: z.number().int().min(0).max(1_000_000).nullish(),
+  visionScore: count,
+  goldDiff15: diff,
+  csDiff15: diff,
+  xpDiff15: diff,
+});
+
+/** 隊伍賽後數據（H-10）；`bans` 為英雄 id。 */
+const teamStatsSchema = z.object({
+  team: id,
+  kills: count,
+  towers: count,
+  inhibitors: count,
+  dragons: count,
+  barons: count,
+  heralds: count,
+  grubs: count,
+  gold: count,
+  goldDiff15: diff,
+  firstBlood: flag,
+  firstDragon: flag,
+  firstHerald: flag,
+  firstBaron: flag,
+  firstTower: flag,
+  bans: z.array(z.string().min(1).max(40)).max(10).default([]),
+});
+
 export const importBundleSchema = z.object({
   dataMode: z.enum(["manual", "simulated", "historical"]),
   competitions: z
@@ -81,8 +119,17 @@ export const importBundleSchema = z.object({
               startedAt: isoDateTime.nullish(),
               endedAt: isoDateTime.nullish(),
               participants: z
-                .array(z.object({ player: id, team: id, role, champion: z.string().nullish() }))
+                .array(
+                  z.object({
+                    player: id,
+                    team: id,
+                    role,
+                    champion: z.string().nullish(),
+                    stats: participantStatsSchema.nullish(),
+                  }),
+                )
                 .default([]),
+              teamStats: z.array(teamStatsSchema).optional(),
             }),
           )
           .default([]),

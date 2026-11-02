@@ -1,13 +1,16 @@
 import type Database from "better-sqlite3";
-import type {
-  Competition,
-  Game,
-  GameParticipant,
-  Player,
-  RosterEntry,
-  Series,
-  SeriesView,
-  Team,
+import {
+  PARTICIPANT_STAT_KEYS,
+  type Competition,
+  type Game,
+  type GameParticipant,
+  type ParticipantStats,
+  type Player,
+  type RosterEntry,
+  type Series,
+  type SeriesView,
+  type Team,
+  type TeamGameStats,
 } from "@/lib/domain/esports";
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -148,10 +151,79 @@ export class EsportsRepository {
   replaceParticipants(gameId: string, participants: GameParticipant[]) {
     this.db.prepare("DELETE FROM game_participant WHERE game_id = ?").run(gameId);
     const insert = this.db.prepare(
-      `INSERT INTO game_participant (game_id, player_id, team_id, role, champion_id)
-       VALUES (@gameId, @playerId, @teamId, @role, @championId)`,
+      `INSERT INTO game_participant (game_id, player_id, team_id, role, champion_id,
+         kills, deaths, assists, cs, gold, damage, vision_score, gold_diff_15, cs_diff_15, xp_diff_15)
+       VALUES (@gameId, @playerId, @teamId, @role, @championId,
+         @kills, @deaths, @assists, @cs, @gold, @damage, @visionScore, @goldDiff15, @csDiff15, @xpDiff15)`,
     );
-    for (const p of participants) insert.run(p);
+    for (const p of participants) {
+      const stats = Object.fromEntries(PARTICIPANT_STAT_KEYS.map((k) => [k, p.stats?.[k] ?? null]));
+      insert.run({
+        gameId: p.gameId,
+        playerId: p.playerId,
+        teamId: p.teamId,
+        role: p.role,
+        championId: p.championId,
+        ...stats,
+      });
+    }
+  }
+
+  /** 取代單局的隊伍賽後數據。 */
+  replaceTeamStats(gameId: string, stats: TeamGameStats[]) {
+    this.db.prepare("DELETE FROM game_team_stat WHERE game_id = ?").run(gameId);
+    const insert = this.db.prepare(
+      `INSERT INTO game_team_stat (game_id, team_id, kills, towers, inhibitors, dragons, barons,
+         heralds, grubs, gold, gold_diff_15, first_blood, first_dragon, first_herald, first_baron,
+         first_tower, bans_json)
+       VALUES (@gameId, @teamId, @kills, @towers, @inhibitors, @dragons, @barons, @heralds, @grubs,
+         @gold, @goldDiff15, @firstBlood, @firstDragon, @firstHerald, @firstBaron, @firstTower,
+         @bansJson)`,
+    );
+    const bit = (v: boolean | null) => (v === null ? null : v ? 1 : 0);
+    for (const { bans, ...t } of stats) {
+      insert.run({
+        ...t,
+        gameId,
+        firstBlood: bit(t.firstBlood),
+        firstDragon: bit(t.firstDragon),
+        firstHerald: bit(t.firstHerald),
+        firstBaron: bit(t.firstBaron),
+        firstTower: bit(t.firstTower),
+        bansJson: JSON.stringify(bans),
+      });
+    }
+  }
+
+  teamStats(gameId: string): TeamGameStats[] {
+    return this.db
+      .prepare("SELECT * FROM game_team_stat WHERE game_id = ?")
+      .all(gameId)
+      .map((r) => toTeamStats(r as Record<string, unknown>));
+  }
+
+  /** 隊伍所有有賽後數據的單局（含對手同局數據）。 */
+  teamStatHistory(teamId: string): Array<{ own: TeamGameStats; opponent: TeamGameStats | null }> {
+    const rows = this.db
+      .prepare(
+        `SELECT own.*, opp.team_id AS o_team_id, opp.kills AS o_kills, opp.gold AS o_gold
+         FROM game_team_stat own
+         LEFT JOIN game_team_stat opp ON opp.game_id = own.game_id AND opp.team_id != own.team_id
+         WHERE own.team_id = ?`,
+      )
+      .all(teamId) as Array<Record<string, unknown>>;
+    return rows.map((r) => ({
+      own: toTeamStats(r),
+      opponent: r.o_team_id
+        ? ({
+            ...toTeamStats({}),
+            gameId: r.game_id as string,
+            teamId: r.o_team_id as string,
+            kills: (r.o_kills as number | null) ?? null,
+            gold: (r.o_gold as number | null) ?? null,
+          } satisfies TeamGameStats)
+        : null,
+    }));
   }
 
   competitions(): Competition[] {
@@ -242,14 +314,16 @@ export class EsportsRepository {
           `SELECT gp.*, p.handle FROM game_participant gp JOIN player p ON p.id = gp.player_id
            WHERE gp.game_id = ?`,
         )
-        .all(gameId) as Array<{
-        game_id: string;
-        player_id: string;
-        team_id: string;
-        role: GameParticipant["role"];
-        champion_id: string | null;
-        handle: string;
-      }>
+        .all(gameId) as Array<
+        {
+          game_id: string;
+          player_id: string;
+          team_id: string;
+          role: GameParticipant["role"];
+          champion_id: string | null;
+          handle: string;
+        } & Record<string, unknown>
+      >
     ).map((r) => ({
       gameId: r.game_id,
       playerId: r.player_id,
@@ -257,6 +331,7 @@ export class EsportsRepository {
       role: r.role,
       championId: r.champion_id,
       handle: r.handle,
+      stats: toParticipantStats(r),
     }));
   }
 
@@ -325,13 +400,15 @@ export class EsportsRepository {
     scheduledAt: string;
     startedAt: string | null;
     endedAt: string | null;
+    stats: ParticipantStats | null;
   }> {
     return (
       this.db
         .prepare(
           `SELECT gp.game_id, g.series_id, s.competition_id, g.ordinal, gp.team_id, gp.role,
              gp.champion_id, g.winner_team_id, g.status, s.scheduled_at, g.started_at, g.ended_at,
-             g.blue_team_id, g.red_team_id
+             g.blue_team_id, g.red_team_id, gp.kills, gp.deaths, gp.assists, gp.cs, gp.gold,
+             gp.damage, gp.vision_score, gp.gold_diff_15, gp.cs_diff_15, gp.xp_diff_15
            FROM game_participant gp JOIN game g ON g.id = gp.game_id JOIN series s ON s.id = g.series_id
            WHERE gp.player_id = ? ORDER BY s.scheduled_at DESC, g.ordinal DESC`,
         )
@@ -349,6 +426,7 @@ export class EsportsRepository {
       scheduledAt: r.scheduled_at as string,
       startedAt: r.started_at,
       endedAt: r.ended_at,
+      stats: toParticipantStats(r),
     }));
   }
 
@@ -386,4 +464,51 @@ export class EsportsRepository {
         t.aliases.some((a) => a.toLowerCase().includes(q)),
     );
   }
+}
+
+const STAT_COLUMNS: Record<(typeof PARTICIPANT_STAT_KEYS)[number], string> = {
+  kills: "kills",
+  deaths: "deaths",
+  assists: "assists",
+  cs: "cs",
+  gold: "gold",
+  damage: "damage",
+  visionScore: "vision_score",
+  goldDiff15: "gold_diff_15",
+  csDiff15: "cs_diff_15",
+  xpDiff15: "xp_diff_15",
+};
+
+/** 全部欄位皆為 NULL 時回傳 null（代表沒有賽後統計）。 */
+function toParticipantStats(r: Record<string, unknown>): ParticipantStats | null {
+  const entries = PARTICIPANT_STAT_KEYS.map((k) => {
+    const v = r[STAT_COLUMNS[k]];
+    return [k, v === null || v === undefined ? null : Number(v)] as const;
+  });
+  if (entries.every(([, v]) => v === null)) return null;
+  return Object.fromEntries(entries) as unknown as ParticipantStats;
+}
+
+function toTeamStats(r: Record<string, unknown>): TeamGameStats {
+  const n = (k: string) => (r[k] === null || r[k] === undefined ? null : Number(r[k]));
+  const b = (k: string) => (r[k] === null || r[k] === undefined ? null : r[k] === 1);
+  return {
+    gameId: (r.game_id as string) ?? "",
+    teamId: (r.team_id as string) ?? "",
+    kills: n("kills"),
+    towers: n("towers"),
+    inhibitors: n("inhibitors"),
+    dragons: n("dragons"),
+    barons: n("barons"),
+    heralds: n("heralds"),
+    grubs: n("grubs"),
+    gold: n("gold"),
+    goldDiff15: n("gold_diff_15"),
+    firstBlood: b("first_blood"),
+    firstDragon: b("first_dragon"),
+    firstHerald: b("first_herald"),
+    firstBaron: b("first_baron"),
+    firstTower: b("first_tower"),
+    bans: r.bans_json ? (JSON.parse(r.bans_json as string) as string[]) : [],
+  };
 }

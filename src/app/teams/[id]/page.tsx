@@ -9,6 +9,8 @@ import { PageShell, Panel } from "@/features/shell/page-shell";
 import {
   BarRow,
   MiniBar,
+  ObjectiveIcon,
+  type ObjectiveKind,
   RateValue,
   ResultMark,
   RoleIcon,
@@ -17,6 +19,7 @@ import {
   rateTone,
   resultBorder,
 } from "@/features/common/viz";
+import { formatKda, formatSigned, type Average } from "@/lib/stats/kda";
 import type { Rate } from "@/server/services/esports/team-service";
 import { ROLE_LABELS, type Role } from "@/lib/domain/esports";
 import { getTeamService } from "@/server/services/esports/team-service";
@@ -150,7 +153,17 @@ async function TeamProfileView({ params }: PageProps<"/teams/[id]">) {
                     <path d="M6 44c0-10 8-16 18-16s18 6 18 16z" />
                   </svg>
                   <span className="font-semibold">{r.player.handle}</span>
-                  <span className="text-xs text-muted tabular-nums">{r.games} 局</span>
+                  <span className="flex gap-3 text-xs text-muted tabular-nums">
+                    <span>{r.games} 局</span>
+                    {r.kda.ratio !== null && (
+                      <span>
+                        <span className="font-semibold text-foreground">
+                          {formatKda(r.kda.ratio, 2)}
+                        </span>{" "}
+                        KDA
+                      </span>
+                    )}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -176,9 +189,33 @@ async function TeamProfileView({ params }: PageProps<"/teams/[id]">) {
           <SideStat label="藍方勝率" value={p.blueSide} bar="bg-blue-side" />
           <SideStat label="紅方勝率" value={p.redSide} bar="bg-red-side" />
         </dl>
-        <p className="mt-2 text-xs text-muted">
-          小龍、巴龍、首塔等物件數據需匯入賽後統計後才會顯示。
-        </p>
+        {p.objectives.games === 0 ? (
+          <p className="mt-2 text-xs text-muted">
+            小龍、巴龍、首塔等物件數據需匯入賽後統計後才會顯示。
+          </p>
+        ) : (
+          <>
+            <dl className="mt-3 grid grid-cols-2 divide-x divide-y divide-border rounded-lg border border-border bg-surface sm:grid-cols-4 sm:divide-y-0">
+              <AvgStat label="平均擊殺" value={p.objectives.kills} kind="kill" />
+              <AvgStat label="平均推塔" value={p.objectives.towers} kind="tower" />
+              <AvgStat label="平均小龍" value={p.objectives.dragons} kind="dragon" />
+              <AvgStat label="平均巴龍" value={p.objectives.barons} kind="baron" />
+            </dl>
+            <dl className="mt-3 grid grid-cols-2 divide-x divide-y divide-border rounded-lg border border-border bg-surface sm:grid-cols-4 sm:divide-y-0">
+              <SideStat label="首殺率" value={p.objectives.firstBlood} bar="bg-win" />
+              <SideStat label="首塔率" value={p.objectives.firstTower} bar="bg-win" />
+              <SideStat label="首龍率" value={p.objectives.firstDragon} bar="bg-win" />
+              <SideStat label="首巴龍率" value={p.objectives.firstBaron} bar="bg-win" />
+            </dl>
+            <p className="mt-2 text-xs text-muted tabular-nums">
+              物件數據來自 {p.objectives.games} 局有賽後統計的對局；15 分鐘平均經濟差{" "}
+              {p.objectives.goldDiff15.value === null
+                ? "無資料"
+                : formatSigned(p.objectives.goldDiff15.value)}
+              。
+            </p>
+          </>
+        )}
       </section>
 
       <section aria-labelledby="history-heading" className="mt-6">
@@ -247,6 +284,21 @@ function SideStat({ label, value, bar }: { label: string; value: Rate; bar: stri
             {formatPct(value.rate)}
           </span>
           <MiniBar ratio={value.rate} className={bar} width="w-20" />
+        </span>
+      )}
+    </Stat>
+  );
+}
+
+function AvgStat({ label, value, kind }: { label: string; value: Average; kind: ObjectiveKind }) {
+  return (
+    <Stat label={label} sub={value.games > 0 ? `${value.games} 局` : null}>
+      {value.value === null ? (
+        <span className="text-muted">無資料</span>
+      ) : (
+        <span className="inline-flex items-center gap-2 tabular-nums">
+          <ObjectiveIcon kind={kind} size={20} />
+          {value.value.toFixed(1)}
         </span>
       )}
     </Stat>

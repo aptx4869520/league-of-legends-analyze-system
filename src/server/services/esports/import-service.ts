@@ -1,14 +1,17 @@
 import type Database from "better-sqlite3";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
 import type { SourceProvider } from "@/lib/domain/provenance";
-import type {
-  Competition,
-  Game,
-  GameParticipant,
-  Player,
-  RosterEntry,
-  Series,
-  Team,
+import {
+  PARTICIPANT_STAT_KEYS,
+  type Competition,
+  type Game,
+  type GameParticipant,
+  type ParticipantStats,
+  type Player,
+  type RosterEntry,
+  type Series,
+  type Team,
+  type TeamGameStats,
 } from "@/lib/domain/esports";
 import { EsportsRepository } from "@/server/repositories/esports-repository";
 import { ProvenanceRepository } from "@/server/repositories/provenance-repository";
@@ -41,7 +44,7 @@ interface ImportPlan {
   players: Player[];
   rosters: RosterEntry[];
   series: Series[];
-  games: Array<Game & { participants: GameParticipant[] }>;
+  games: Array<Game & { participants: GameParticipant[]; teamStats: TeamGameStats[] }>;
   links: Array<{ entityType: EntityType; externalId: string; internalId: string }>;
 }
 
@@ -293,7 +296,36 @@ export function previewImport(
           teamId: ref(teamIds, "team", x.team, `${gp}.participants.${k}.team`) ?? "",
           role: x.role,
           championId: x.champion ?? null,
+          stats: x.stats ? toParticipantStats(x.stats) : null,
         })),
+        teamStats: (g.teamStats ?? []).map((t, k) => {
+          const teamId = ref(teamIds, "team", t.team, `${gp}.teamStats.${k}.team`) ?? "";
+          if (teamId && ![game.blueTeamId, game.redTeamId].includes(teamId)) {
+            errors.push({
+              path: `${gp}.teamStats.${k}.team`,
+              message: "隊伍數據必須屬於該局藍方或紅方",
+            });
+          }
+          return {
+            gameId,
+            teamId,
+            kills: t.kills ?? null,
+            towers: t.towers ?? null,
+            inhibitors: t.inhibitors ?? null,
+            dragons: t.dragons ?? null,
+            barons: t.barons ?? null,
+            heralds: t.heralds ?? null,
+            grubs: t.grubs ?? null,
+            gold: t.gold ?? null,
+            goldDiff15: t.goldDiff15 ?? null,
+            firstBlood: t.firstBlood ?? null,
+            firstDragon: t.firstDragon ?? null,
+            firstHerald: t.firstHerald ?? null,
+            firstBaron: t.firstBaron ?? null,
+            firstTower: t.firstTower ?? null,
+            bans: t.bans,
+          };
+        }),
       });
     });
   });
@@ -337,9 +369,11 @@ export function applyImport(
       plan.players.forEach((p) => repo.upsertPlayer(p));
       plan.rosters.forEach((r) => repo.upsertRosterEntry(r));
       plan.series.forEach((s) => repo.upsertSeries(s));
-      for (const { participants, ...game } of plan.games) {
+      for (const { participants, teamStats, ...game } of plan.games) {
         repo.upsertGame(game);
         repo.replaceParticipants(game.id, participants);
+        // 匯入檔沒有隊伍數據時保留既有資料（例如先匯入賽程、之後才補數據）。
+        if (teamStats.length > 0) repo.replaceTeamStats(game.id, teamStats);
       }
       for (const l of plan.links) {
         provenance.linkExternalId(preview.providerId, l.entityType, l.externalId, l.internalId);
@@ -370,4 +404,12 @@ export function applyImport(
     plan.games.length;
   provenance.finishSyncRun(runId, { status: "succeeded", itemsWritten: written });
   return { runId };
+}
+
+function toParticipantStats(
+  x: NonNullable<ImportBundle["series"][number]["games"][number]["participants"][number]["stats"]>,
+): ParticipantStats {
+  return Object.fromEntries(
+    PARTICIPANT_STAT_KEYS.map((k) => [k, x[k] ?? null]),
+  ) as unknown as ParticipantStats;
 }

@@ -1,6 +1,14 @@
 import type Database from "better-sqlite3";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
-import type { Competition, Game, GameParticipant, SeriesView, Team } from "@/lib/domain/esports";
+import { championImageUrl } from "@/lib/catalog/images";
+import type {
+  Competition,
+  Game,
+  GameParticipant,
+  SeriesView,
+  Team,
+  TeamGameStats,
+} from "@/lib/domain/esports";
 import { getDatabase } from "@/server/db/client";
 import { CatalogRepository } from "@/server/repositories/catalog-repository";
 import { EsportsRepository } from "@/server/repositories/esports-repository";
@@ -21,10 +29,25 @@ export interface StandingRow {
   losses: number;
 }
 
+export interface ChampionRef {
+  id: string;
+  name: string | null;
+  slug: string | null;
+  /** Data Dragon 圖片 URL；無資料時為 null。 */
+  image: string | null;
+}
+
 export interface GameDetail extends Game {
   participants: Array<
-    GameParticipant & { handle: string; championName: string | null; championSlug: string | null }
+    GameParticipant & {
+      handle: string;
+      championName: string | null;
+      championSlug: string | null;
+      championImage: string | null;
+    }
   >;
+  /** 隊伍賽後數據（H-10）；沒有匯入時為空陣列。 */
+  teamStats: Array<Omit<TeamGameStats, "bans"> & { bans: ChampionRef[] }>;
 }
 
 const taipeiDate = new Intl.DateTimeFormat("en-CA", {
@@ -123,13 +146,29 @@ export class ScheduleService {
           ? g.patchVersion
           : active;
       const names = version ? this.catalog.championNames(version, this.locale) : new Map();
+      const champion = (id: string): ChampionRef => {
+        const c = names.get(id);
+        return {
+          id,
+          name: c?.name ?? null,
+          slug: c?.slug ?? null,
+          image: c && version ? championImageUrl(version, c.image) : null,
+        };
+      };
       return {
         ...g,
-        participants: this.esports.participants(g.id).map((p) => ({
-          ...p,
-          championName: p.championId ? (names.get(p.championId)?.name ?? null) : null,
-          championSlug: p.championId ? (names.get(p.championId)?.slug ?? null) : null,
-        })),
+        participants: this.esports.participants(g.id).map((p) => {
+          const c = p.championId ? champion(p.championId) : null;
+          return {
+            ...p,
+            championName: c?.name ?? null,
+            championSlug: c?.slug ?? null,
+            championImage: c?.image ?? null,
+          };
+        }),
+        teamStats: this.esports
+          .teamStats(g.id)
+          .map((t) => ({ ...t, bans: t.bans.map((id) => champion(id)) })),
       };
     });
     return {
