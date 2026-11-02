@@ -38,7 +38,7 @@
 - [x] D-01 Competition/Series/Game/Team/Player repository 與 JSON import schema（CSV 待有實際來源格式時加入 adapter）。
 - [x] D-02 外部 ID 映射、重複偵測、公式注入檢查與 import preview；`--confirm` 才寫入（`npm run import:esports`）。
 - [x] D-03 自製賽事 fixture（虛構隊伍與選手；BO3／BO5、多局、名單、patch、進行中／已結束／待定）。
-- [>] D-04 賽程列表與系列賽詳情完成；隊伍／選手頁併入 I-10。
+- [x] D-04 賽程列表、系列賽詳情、隊伍與選手頁。
 
 ## Epic E：觀賽控制台
 
@@ -79,7 +79,7 @@
 - [ ] I-08 單排趨勢（積分）：依 ADR-015；前置 F-01 Riot adapter、選手 ↔ 帳號對應表；LPL 覆蓋需實測並在 UI 標示。
 
 - [x] I-09 賽程頁：賽程／結果切換、賽事膠囊、日期分組比賽列、賽事列表、戰績（依已匯入系列賽計算）；前後日期導航待賽程量變大時加入。
-- [ ] I-10 隊伍頁（Sheep Team Profile 參考）：戰績標頭、名單卡、隊伍數據格、近期戰績、積分榜。
+- [x] I-10 隊伍頁與選手頁：戰績標頭、名單卡（剪影）、可計算的隊伍數據（附樣本數）、即將開賽、近期戰績、積分榜反白；選手英雄池。物件數據待賽後統計匯入。
 - [ ] I-11 賽事頁（Sheep Events 參考）。
 
 ## Epic G：作品集與公開部署（選配）

@@ -298,6 +298,72 @@ export class EsportsRepository {
       : null;
   }
 
+  /** 隊伍參與過的所有單局（含系列賽 ID 與比賽時間），新到舊。 */
+  teamGames(teamId: string): Array<Game & { scheduledAt: string }> {
+    return (
+      this.db
+        .prepare(
+          `SELECT g.*, s.scheduled_at FROM game g JOIN series s ON s.id = g.series_id
+           WHERE g.blue_team_id = ? OR g.red_team_id = ?
+           ORDER BY s.scheduled_at DESC, g.ordinal DESC`,
+        )
+        .all(teamId, teamId) as Array<Record<string, unknown>>
+    ).map((r) => ({ ...toGame(r), scheduledAt: r.scheduled_at as string }));
+  }
+
+  /** 選手出賽紀錄（含英雄與勝負），新到舊。 */
+  playerGames(playerId: string): Array<{
+    gameId: string;
+    seriesId: string;
+    teamId: string;
+    role: GameParticipant["role"];
+    championId: string | null;
+    won: boolean | null;
+    scheduledAt: string;
+  }> {
+    return (
+      this.db
+        .prepare(
+          `SELECT gp.game_id, g.series_id, gp.team_id, gp.role, gp.champion_id, g.winner_team_id,
+             g.status, s.scheduled_at
+           FROM game_participant gp JOIN game g ON g.id = gp.game_id JOIN series s ON s.id = g.series_id
+           WHERE gp.player_id = ? ORDER BY s.scheduled_at DESC, g.ordinal DESC`,
+        )
+        .all(playerId) as Array<Record<string, string | null>>
+    ).map((r) => ({
+      gameId: r.game_id as string,
+      seriesId: r.series_id as string,
+      teamId: r.team_id as string,
+      role: r.role as GameParticipant["role"],
+      championId: r.champion_id,
+      won: r.status === "completed" && r.winner_team_id ? r.winner_team_id === r.team_id : null,
+      scheduledAt: r.scheduled_at as string,
+    }));
+  }
+
+  /** 選手目前（指定日期）所屬隊伍。 */
+  currentTeamOf(
+    playerId: string,
+    onDate: string,
+  ): { team: Team; role: RosterEntry["role"] } | null {
+    const r = this.db
+      .prepare(
+        `SELECT t.*, rm.role AS roster_role FROM roster_membership rm JOIN team t ON t.id = rm.team_id
+         WHERE rm.player_id = ? AND rm.start_date <= ? AND (rm.end_date IS NULL OR rm.end_date >= ?)
+         ORDER BY rm.start_date DESC LIMIT 1`,
+      )
+      .get(playerId, onDate, onDate) as
+      (Record<string, unknown> & { roster_role: string }) | undefined;
+    return r ? { team: toTeam(r), role: r.roster_role as RosterEntry["role"] } : null;
+  }
+
+  seriesOfTeam(teamId: string): SeriesView[] {
+    return this.db
+      .prepare("SELECT * FROM series WHERE team1_id = ? OR team2_id = ? ORDER BY scheduled_at DESC")
+      .all(teamId, teamId)
+      .map((r) => this.view(toSeries(r)));
+  }
+
   /** 搜尋隊伍（名稱、縮寫、別名，包含中文別名）。 */
   searchTeams(query: string): Team[] {
     const q = query.trim().toLowerCase();

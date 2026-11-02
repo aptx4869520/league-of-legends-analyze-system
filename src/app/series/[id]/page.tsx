@@ -91,16 +91,22 @@ async function SeriesDetail({ params }: PageProps<"/series/[id]">) {
 }
 
 function TeamHeader({ team, align }: { team: Team | null; align: "left" | "right" }) {
-  return (
-    <div
-      className={`flex min-w-0 items-center gap-3 ${align === "right" ? "flex-row-reverse text-right" : ""}`}
-    >
+  const className = `flex min-w-0 items-center gap-3 ${align === "right" ? "flex-row-reverse text-right" : ""}`;
+  const body = (
+    <>
       <TeamMark team={team} size={48} />
       <div className="min-w-0">
         <p className="truncate text-lg font-semibold">{team?.name ?? "待定"}</p>
         <p className="text-sm text-muted">{team?.code ?? ""}</p>
       </div>
-    </div>
+    </>
+  );
+  return team ? (
+    <Link href={`/teams/${team.id}`} className={`${className} hover:opacity-80`}>
+      {body}
+    </Link>
+  ) : (
+    <div className={className}>{body}</div>
   );
 }
 
