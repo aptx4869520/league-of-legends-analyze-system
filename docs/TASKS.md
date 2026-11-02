@@ -4,13 +4,13 @@
 
 ## Gate 0：開發前決策
 
-- [ ] G0-01 使用者確認首版目標聯賽／賽事與語系。
-- [ ] G0-02 使用者決定第一版是否申請 Riot personal key；若否，Phase 1 完全以 Data Dragon＋fixture/manual。
-- [ ] G0-03 比較 2 個全端方案的小型 spike：本地啟動、SQLite、SSE、bundle、測試與部署路徑；新增 ADR 接受最終選擇。
+- [x] G0-01 使用者確認首版目標聯賽／賽事與語系：LCK＋世界賽、`zh_TW`（ADR-009）。
+- [x] G0-02 首版不申請 Riot personal key；Phase 1 以 Data Dragon＋fixture/manual（ADR-009）。
+- [x] G0-03 技術棧由使用者直接選定 Next.js＋SQLite，取消 spike（ADR-008）。
 - [ ] G0-04 定義 demo fixture 可用的自製資料與授權聲明。
 - [!] G0-05 取得官方職業賽 live feed：等待合法存取與契約；不阻塞 Phase 1。
-- [ ] G0-06 使用者決定：是否允許「預設關閉、僅本機、永不進 demo、標示 `delayed/unverified`」的研究型 live adapter；未決定前維持 blocked。
-- [ ] G0-07 使用者決定 AI 分析師預設 provider（Claude API／OpenAI／Ollama）。
+- [x] G0-06（決定：否，維持關閉，ADR-009）使用者決定：是否允許「預設關閉、僅本機、永不進 demo、標示 `delayed/unverified`」的研究型 live adapter；未決定前維持 blocked。
+- [x] G0-07 AI 分析師預設 provider：Claude API（ADR-009）。
 
 ## Epic A：專案骨架
 
