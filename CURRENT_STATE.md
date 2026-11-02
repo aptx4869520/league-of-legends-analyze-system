@@ -7,6 +7,7 @@
 ## 目前狀態
 
 - A-01 專案骨架完成：Next.js 16.4＋React 19＋Tailwind 4＋better-sqlite3＋Vitest；首頁顯示服務狀態、首版賽事與功能開關；`GET /api/v1/health`（ADR-011）。
+- 單排（積分）功能需 Riot key，與 ADR-009 衝突，目前關閉（I-08 blocked）。
 - 顯示名稱規則：選手用遊戲內 ID、隊伍用英文名＋縮寫（ADR-012）。
 - Gate 0 決策已確認：Next.js＋SQLite、LCK＋LPL＋世界賽、live 關閉、AI 用 Claude、不申請 Riot key（ADR-008、ADR-009、ADR-010）。
 - 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）。
@@ -40,7 +41,7 @@
 - `DECISIONS.md`：append-only 決策；ADR-008（Next.js＋SQLite）、ADR-009（live 關閉、Claude）、ADR-010（LCK＋LPL＋世界賽）已接受。
 - `docs/AI_ANALYSIS.md`：勝率、BP、AI 分析師設計。
 - `docs/SPEC_REVIEW.md`：規格審核與修正紀錄。
-- `docs/UI_DESIGN.md`：UI 規劃草案（參考 Sheep Esports，簡潔為主）；Sheep 實際畫面待校正。
+- `docs/UI_DESIGN.md`：UI 規劃 v0.2（主要參考魚丸工具截圖、Sheep 架構，簡潔為主；ADR-013）；Epic I 為觀賽 UI 任務。
 
 ## 注意事項
 

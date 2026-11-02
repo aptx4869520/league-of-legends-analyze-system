@@ -75,6 +75,8 @@ ManualEdit ──> target entity / event（保留 before、after、reason）
 | `DraftAction` | `gameId`, `order`, `side`, `type(pick/ban)`, `championId`, `playerId?`, `rulesetId` |
 | `TeamRating` | `teamId`, `asOf`, `model`, `rating`, `uncertainty` |
 | `Prediction` | `id`, `seriesId`, `modelVersion`, `asOf`, `gameWinProb`, `seriesWinProb`, `scoreDistribution`, `sampleSize` |
+| `TierList` | `id`, `name`, `filters`（賽事、版本、路線）, `tiers[]`（`id`, `label`, `color`, `order`, `championIds[]`）, `updatedAt`；`dataMode=manual` |
+| `SoloQAccount`（條件式） | `playerId`, `riotPuuid`, `source`, `verifiedAt`, `confidence` |
 | `ModelCard` | `modelVersion`, `trainedRange`, `regions`, `metrics`, `knownBias` |
 
 ## 5. 資料模式狀態機
