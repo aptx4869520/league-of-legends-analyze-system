@@ -176,6 +176,8 @@ Provider 未宣告能力時回傳 `unsupported`，不可回空陣列假裝「沒
 
 ### `POST /api/v1/games/{gameId}/events`
 
+> 實作說明（E-01）：目前由 Server Action（`recordEventAction`）提供相同語意（`clientEventId` 去重、輸入驗證）；需要給外部程式呼叫時再補 HTTP route。
+
 只接受本地受信任使用者。請求需有 `type`、`payload`、`clientEventId`；以 `clientEventId` 保證重送不重複。錯誤回應採 RFC 9457 problem details 形式。
 
 ### `GET /api/v1/games/{gameId}/events?after={cursor}`

@@ -8,7 +8,7 @@ export const FEATURES = {
   esports: true,
   teamPages: true,
   competitionPages: false,
-  matchCenter: false,
+  matchCenter: true,
   live: false,
   analytics: false,
   aiAnalyst: false,

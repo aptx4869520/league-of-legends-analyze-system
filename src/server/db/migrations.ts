@@ -234,6 +234,15 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    version: 3,
+    name: "game_event_void",
+    // 復原不刪除事件，只標記作廢並保留理由（AC-04）。
+    sql: `
+      ALTER TABLE game_event ADD COLUMN voided_at TEXT;
+      ALTER TABLE game_event ADD COLUMN void_reason TEXT;
+    `,
+  },
 ];
 
 const BOOKKEEPING_SQL = `

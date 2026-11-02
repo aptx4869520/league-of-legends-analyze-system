@@ -9,6 +9,7 @@ import { DATA_MODE_LABELS } from "@/lib/domain/data-mode";
 import { ROLE_LABELS, type Team } from "@/lib/domain/esports";
 import { formatDateTime } from "@/lib/format";
 import { getScheduleService, type GameDetail } from "@/server/services/esports/schedule-service";
+import { startNextGameAction } from "./actions";
 
 export default function SeriesPage(props: PageProps<"/series/[id]">) {
   return (
@@ -24,9 +25,11 @@ export default function SeriesPage(props: PageProps<"/series/[id]">) {
   );
 }
 
-async function SeriesDetail({ params }: PageProps<"/series/[id]">) {
+async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">) {
   await connection();
   const { id } = await params;
+  const sp = await searchParams;
+  const actionError = typeof sp.error === "string" ? sp.error : null;
   const detail = getScheduleService().seriesDetail(id);
   if (!detail) notFound();
   const { series: s, games, updatedAt } = detail;
@@ -69,6 +72,33 @@ async function SeriesDetail({ params }: PageProps<"/series/[id]">) {
           <TeamHeader team={s.team2} align="right" />
         </div>
       </header>
+
+      {canStartNextGame(s, games) && s.team1 && s.team2 && (
+        <form
+          action={startNextGameAction}
+          className="mt-6 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4 text-sm"
+        >
+          <input type="hidden" name="seriesId" value={s.id} />
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted">第 {games.length + 1} 局藍方</span>
+            <select
+              name="blueTeamId"
+              className="h-9 rounded-md border border-border bg-background px-2"
+            >
+              <option value={s.team1.id}>{s.team1.code}</option>
+              <option value={s.team2.id}>{s.team2.code}</option>
+            </select>
+          </label>
+          <button type="submit" className="h-9 rounded-md bg-foreground px-4 text-background">
+            開始第 {games.length + 1} 局（手動記錄）
+          </button>
+        </form>
+      )}
+      {actionError && (
+        <p role="alert" className="mt-3 text-sm text-loss">
+          {actionError}
+        </p>
+      )}
 
       <section aria-labelledby="games-heading" className="mt-6">
         <h2 id="games-heading" className="mb-2 text-sm text-muted">
@@ -123,7 +153,15 @@ function GameCard({ game, teams }: { game: GameDetail; teams: Map<string, Team> 
   return (
     <li className="rounded-lg border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-semibold">第 {game.ordinal} 局</p>
+        <p className="font-semibold">
+          第 {game.ordinal} 局
+          <Link
+            href={`/series/${game.seriesId}/games/${game.ordinal}`}
+            className="ml-3 text-sm font-normal text-accent hover:underline"
+          >
+            開啟控制台 →
+          </Link>
+        </p>
         <StatusBadge status={game.status} dataMode={game.dataMode} />
       </div>
       <p className="mt-1 text-sm text-muted">
@@ -167,5 +205,14 @@ function GameCard({ game, teams }: { game: GameDetail; teams: Map<string, Team> 
         </div>
       )}
     </li>
+  );
+}
+
+function canStartNextGame(s: { status: string; bestOf: number }, games: GameDetail[]): boolean {
+  return (
+    s.status !== "completed" &&
+    s.status !== "cancelled" &&
+    games.length < s.bestOf &&
+    games.every((g) => g.status === "completed")
   );
 }
