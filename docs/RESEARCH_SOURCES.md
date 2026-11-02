@@ -127,6 +127,19 @@ MVP 不應把 `manual` 或 `simulated` 顯示成 `LIVE`。建議 UI 固定展示
 3. 第二螢幕優先顯示少量可掃讀指標，細節再逐層展開。
 4. 比較功能要保留時間窗、patch、賽事層級與樣本數，避免把不同條件的數字直接並列。
 
+#### 6.1.1 網站截圖觀察（使用者提供，2026-11-02；截圖未存入 repo）
+
+**證據：B（Sheep 網站畫面）**
+
+- **外框**：最左側窄欄為遊戲切換圖示（LoL、Valorant、CS 等）與社群連結；頂部列含目前賽事膠囊（Worlds）、分頁（News、Matches、Events、Transfers、Tierlists）、「Search anything…」搜尋框與語言切換。
+- **三欄版面**：左欄（情境模組：Upcoming Match、Recent Results、Matches 迷你列表或 Events 列表）、中欄（主內容）、右欄（Standings 積分榜、Related Articles／Articles）。每區塊上方有小灰字標籤。
+- **Matches 頁**：大寫窄體大標題、日期前後導航與「All dates」選單、Schedule／Results 切換；賽事膠囊列（All events、LEC、LCK、LPL、LCS、LCP、Worlds、MSI、First Stand…，可捲動）；日期分組標頭（日曆圖示＋星期與日期）；比賽列含時間、賽事 logo＋BO、兩隊 logo＋英文全名、比分、勝率百分比（看好方附圖示）。
+- **Team Profile 頁**：大 logo＋隊名、戰績（W-L、勝率綠色、場數）、年份選單；Active Roster 5 張選手卡（路線圖示、照片、ID、年齡、KDA、場數）；Team Stats 格（平均時長、小龍、巴龍、塔、先鋒；首龍／首巴龍／首塔勝率）。
+- **Events 頁**：Tier 1／Tier 2、Scheduled／Finished 切換；月份分組；賽事列含狀態（Now）、logo、名稱、日期、地點。
+- **視覺**：近黑中性底、細邊框、灰色次要文字；綠色表示勝／正向、紅色表示敗；隊伍在列表顯示全名、在積分榜顯示縮寫。
+
+不可據此推定：勝率百分比的計算方法、資料來源與授權。
+
 ### 6.2 魚丸公開內容與自製網站
 
 **證據：B（本人 YouTube 頻道）+ C（Yahoo 遊戲編輯報導）**

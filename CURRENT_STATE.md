@@ -41,7 +41,7 @@
 - `DECISIONS.md`：append-only 決策；ADR-008（Next.js＋SQLite）、ADR-009（live 關閉、Claude）、ADR-010（LCK＋LPL＋世界賽）已接受。
 - `docs/AI_ANALYSIS.md`：勝率、BP、AI 分析師設計。
 - `docs/SPEC_REVIEW.md`：規格審核與修正紀錄。
-- `docs/UI_DESIGN.md`：UI 規劃 v0.2（主要參考魚丸工具截圖、Sheep 架構，簡潔為主；ADR-013）；Epic I 為觀賽 UI 任務。
+- `docs/UI_DESIGN.md`：UI 規劃 v0.3——外框與一般頁面參考 Sheep 截圖、分析頁參考魚丸工具截圖，簡潔為主（ADR-013、ADR-014）；Epic I 為觀賽 UI 任務。
 
 ## 注意事項
 
