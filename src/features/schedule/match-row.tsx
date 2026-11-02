@@ -5,7 +5,14 @@ import { formatTime } from "@/lib/format";
 import { TeamMark } from "./team-mark";
 
 /** 比賽列（UI_DESIGN §5.1，參考 Sheep Matches）。 */
-export function MatchRow({ series }: { series: SeriesView }) {
+export function MatchRow({
+  series,
+  team1Probability = null,
+}: {
+  series: SeriesView;
+  /** 模型估計的 team1 系列賽勝率；樣本不足或不適用時為 null（不顯示）。 */
+  team1Probability?: number | null;
+}) {
   const finished = series.status === "completed";
   const winner =
     finished && series.team1Score !== null && series.team2Score !== null
@@ -36,12 +43,14 @@ export function MatchRow({ series }: { series: SeriesView }) {
           score={series.team1Score}
           won={winner === 1}
           dim={winner === 2}
+          probability={team1Probability}
         />
         <TeamLine
           team={series.team2}
           score={series.team2Score}
           won={winner === 2}
           dim={winner === 1}
+          probability={team1Probability === null ? null : 1 - team1Probability}
         />
       </div>
     </Link>
@@ -53,11 +62,13 @@ function TeamLine({
   score,
   won,
   dim,
+  probability,
 }: {
   team: Team | null;
   score: number | null;
   won: boolean;
   dim: boolean;
+  probability: number | null;
 }) {
   return (
     <div className={`flex items-center gap-3 ${dim ? "text-muted" : ""}`}>
@@ -68,6 +79,15 @@ function TeamLine({
       <span className={`w-6 text-right tabular-nums ${won ? "font-semibold" : ""}`}>
         {score ?? "–"}
       </span>
+      {probability !== null && (
+        <span
+          className={`w-14 text-right text-sm tabular-nums ${probability > 0.5 ? "font-semibold" : "text-muted"}`}
+          title="模型估計的系列賽勝率，非預言"
+        >
+          {probability > 0.5 && <span aria-hidden="true">◂ </span>}
+          {Math.round(probability * 100)}%<span className="sr-only">（模型估計勝率）</span>
+        </span>
+      )}
     </div>
   );
 }

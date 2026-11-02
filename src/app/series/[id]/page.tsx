@@ -10,6 +10,8 @@ import { ROLE_LABELS, type Team } from "@/lib/domain/esports";
 import { formatDateTime } from "@/lib/format";
 import { getScheduleService, type GameDetail } from "@/server/services/esports/schedule-service";
 import { startNextGameAction } from "./actions";
+import { PredictionPanel } from "@/features/predict/prediction-panel";
+import { getPredictionService } from "@/server/services/predict/prediction-service";
 
 export default function SeriesPage(props: PageProps<"/series/[id]">) {
   return (
@@ -38,19 +40,30 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
   return (
     <PageShell
       right={
-        <Panel label="資料來源" id="provenance-heading">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-            <dt className="text-muted">模式</dt>
-            <dd>{DATA_MODE_LABELS[s.dataMode]}</dd>
-            <dt className="text-muted">更新</dt>
-            <dd className="tabular-nums">{formatDateTime(updatedAt)}</dd>
-            <dt className="text-muted">延遲</dt>
-            <dd>未知</dd>
-          </dl>
-          {s.dataMode === "simulated" && (
-            <p className="mt-3 text-xs text-muted">此為模擬資料，不代表真實比賽。</p>
+        <>
+          {s.status !== "completed" && s.team1 && s.team2 && (
+            <Panel label="勝率估計" id="prediction-heading">
+              <PredictionPanel
+                prediction={getPredictionService().predictSeries(s.id)!}
+                team1={s.team1.code}
+                team2={s.team2.code}
+              />
+            </Panel>
           )}
-        </Panel>
+          <Panel label="資料來源" id="provenance-heading">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+              <dt className="text-muted">模式</dt>
+              <dd>{DATA_MODE_LABELS[s.dataMode]}</dd>
+              <dt className="text-muted">更新</dt>
+              <dd className="tabular-nums">{formatDateTime(updatedAt)}</dd>
+              <dt className="text-muted">延遲</dt>
+              <dd>未知</dd>
+            </dl>
+            {s.dataMode === "simulated" && (
+              <p className="mt-3 text-xs text-muted">此為模擬資料，不代表真實比賽。</p>
+            )}
+          </Panel>
+        </>
       }
     >
       <Link href="/" className="text-sm text-muted hover:text-foreground">
