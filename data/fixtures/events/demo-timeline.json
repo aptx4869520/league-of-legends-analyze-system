@@ -1,0 +1,199 @@
+{
+  "_note": "自製模擬時間軸，非真實比賽，僅供離線重播 demo。",
+  "events": [
+    {
+      "gameTimeMs": 192000,
+      "payload": {
+        "type": "kill",
+        "side": "blue"
+      }
+    },
+    {
+      "gameTimeMs": 340000,
+      "payload": {
+        "type": "grubs",
+        "side": "blue",
+        "count": 3
+      }
+    },
+    {
+      "gameTimeMs": 365000,
+      "payload": {
+        "type": "dragon",
+        "side": "red",
+        "dragon": "ocean"
+      }
+    },
+    {
+      "gameTimeMs": 510000,
+      "payload": {
+        "type": "kill",
+        "side": "red"
+      }
+    },
+    {
+      "gameTimeMs": 511000,
+      "payload": {
+        "type": "kill",
+        "side": "red"
+      }
+    },
+    {
+      "gameTimeMs": 600000,
+      "payload": {
+        "type": "gold",
+        "diff": -600
+      }
+    },
+    {
+      "gameTimeMs": 680000,
+      "payload": {
+        "type": "tower",
+        "side": "blue"
+      }
+    },
+    {
+      "gameTimeMs": 730000,
+      "payload": {
+        "type": "dragon",
+        "side": "blue",
+        "dragon": "infernal"
+      }
+    },
+    {
+      "gameTimeMs": 885000,
+      "payload": {
+        "type": "herald",
+        "side": "blue"
+      }
+    },
+    {
+      "gameTimeMs": 900000,
+      "payload": {
+        "type": "gold",
+        "diff": 900
+      }
+    },
+    {
+      "gameTimeMs": 962000,
+      "payload": {
+        "type": "tower",
+        "side": "blue"
+      }
+    },
+    {
+      "gameTimeMs": 1050000,
+      "payload": {
+        "type": "kill",
+        "side": "blue"
+      }
+    },
+    {
+      "gameTimeMs": 1052000,
+      "payload": {
+        "type": "kill",
+        "side": "blue"
+      }
+    },
+    {
+      "gameTimeMs": 1095000,
+      "payload": {
+        "type": "dragon",
+        "side": "red",
+        "dragon": "ocean"
+      }
+    },
+    {
+      "gameTimeMs": 1200000,
+      "payload": {
+        "type": "gold",
+        "diff": 2100
+      }
+    },
+    {
+      "gameTimeMs": 1300000,
+      "payload": {
+        "type": "kill",
+        "side": "red"
+      }
+    },
+    {
+      "gameTimeMs": 1325000,
+      "payload": {
+        "type": "tower",
+        "side": "red"
+      }
+    },
+    {
+      "gameTimeMs": 1450000,
+      "payload": {
+        "type": "dragon",
+        "side": "blue",
+        "dragon": "infernal"
+      }
+    },
+    {
+      "gameTimeMs": 1500000,
+      "payload": {
+        "type": "gold",
+        "diff": 3800
+      }
+    },
+    {
+      "gameTimeMs": 1590000,
+      "payload": {
+        "type": "baron",
+        "side": "blue"
+      }
+    },
+    {
+      "gameTimeMs": 1615000,
+      "payload": {
+        "type": "kill",
+        "side": "blue"
+      }
+    },
+    {
+      "gameTimeMs": 1630000,
+      "payload": {
+        "type": "kill",
+        "side": "blue"
+      }
+    },
+    {
+      "gameTimeMs": 1700000,
+      "payload": {
+        "type": "tower",
+        "side": "blue"
+      }
+    },
+    {
+      "gameTimeMs": 1730000,
+      "payload": {
+        "type": "tower",
+        "side": "blue"
+      }
+    },
+    {
+      "gameTimeMs": 1745000,
+      "payload": {
+        "type": "inhibitor",
+        "side": "blue"
+      }
+    },
+    {
+      "gameTimeMs": 1800000,
+      "payload": {
+        "type": "gold",
+        "diff": 7200
+      }
+    },
+    {
+      "gameTimeMs": 1870000,
+      "payload": {
+        "type": "end",
+        "winner": "blue"
+      }
+    }
+  ]
+}

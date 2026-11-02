@@ -42,11 +42,11 @@
 
 ## Epic E：觀賽控制台
 
-- [ ] E-01 實作 `GameEvent` schema、idempotency 與 audit trail。
-- [ ] E-02 實作手動 scoreboard／選角／物件輸入、撤銷與更正。
-- [ ] E-03 實作 fixture player：暫停、續播、倍速、重設，且固定標為 `simulated`。
-- [ ] E-04 實作 polling/SSE view，處理亂序、重複、斷線與 stale。
-- [ ] E-05 實際瀏覽器驗證 16:9 第二螢幕、窄版、鍵盤操作與文字可讀性。
+- [x] E-01 `GameEvent` schema、clientEventId 去重、作廢與更正稽核（migration 3）。
+- [x] E-02 手動 scoreboard／物件／經濟差輸入、快速鍵、復原與更正；勝負自動同步系列賽比分；系列賽頁可開始下一局。選角輸入併入 I-06。
+- [x] E-03 模擬重播：播放、暫停、倍速、重設，固定標示「模擬」且不寫入資料庫。
+- [x] E-04 輪詢 `GET /api/v1/games/{id}/state`（3 秒），斷線保留最後資料並顯示過期與錯誤。
+- [x] E-05 瀏覽器驗證 16:9、窄版、鍵盤快速鍵與雙視窗同步。
 
 ## Epic F：真實 provider（選配）
 
