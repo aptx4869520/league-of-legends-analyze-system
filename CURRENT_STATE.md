@@ -10,6 +10,7 @@
 - 使用者將申請 Riot personal key（ADR-015）：解除 I-08 單排趨勢的阻擋；key 只放本機 `.env`，不得提交或貼到對話。LPL 單排覆蓋預期受限，待實測。
 - A-02 模組邊界：UI 只能透過 `src/server/services` 存取伺服器；provider 不可碰資料庫；禁止 `../` 跨資料夾 import（ARCHITECTURE §3.1）。
 - I-01 全站框架：頂部列（依功能開關顯示分頁、資料時間、⚙ 主題／字級）、三欄式 `PageShell`／`Panel`、近黑中性 token；設定存於瀏覽器並在繪製前套用。
+- H-04〜H-06：`npm run check` exit 0（151 測試）；BO5 p=0.6 → 68.256%、3:0 = 21.6%；洩漏測試；暫存測試資料下比賽列 ◂83%、系列賽頁分布總和 100%、模型頁回測優於基準、無 console error。
 - H-03：`npm run check` exit 0（141 測試）；Playwright 以 demo＋合成 CSV 驗證數據表、LCK 篩選、英雄詳情職業賽數據、無資料賽事訊息、樣本不足顯示、手機無溢出、無 console error。
 - H-01／H-02：`npm run check` exit 0（134 測試）；合成 CSV 預覽：84 列 → 72 列（濾掉 LEC）→ 6 局 2 系列賽，Wukong 列為無法對應，賽事併入既有 LCK／Worlds 不重複，重複匯入全為未變。
 - I-05：`npm run check` exit 0（128 測試）；Playwright 驗證艾希 16.20.1 → 16.21.1 攻擊力 61 → 59、阿璃無差異、最舊版本顯示需先同步。
@@ -32,6 +33,7 @@
 - I-05：英雄詳情頁「版本變更」與前一個已同步版本比較（Data Dragon 欄位）；沒有前一版時明示需先同步。
 - H-01：`npm run import:oracles` 匯入 Oracle's Elixir 格式 CSV（只讀必要欄位、缺欄位明列、LCK／LPL／Worlds 代碼在設定、英雄名稱對應與無法對應清單、BO 與縮寫推定提示）；首版賽事不論來源都併入同一 id；匯入格式 schema 移至 `src/lib/esports/`。
 - H-03（部分）：`StatsService` 計算英雄出場、勝率（Wilson 區間）、禁用（只來自 BP 看板）、Presence、位置；英雄詳情「職業賽數據」與英雄列表「職業賽數據」檢視可依賽事篩選。
+- H-04〜H-06：Elo 基準（只用賽前資料）、系列賽精確機率與比分分布；系列賽頁「勝率估計」、賽程比賽列勝率欄（兩隊各需 5 局以上歷史，否則不顯示）、`/predictions` 模型卡與回測。
 - 顯示名稱規則：選手用遊戲內 ID、隊伍用英文名＋縮寫（ADR-012）。
 - Gate 0 決策已確認：Next.js＋SQLite、LCK＋LPL＋世界賽、live 關閉、AI 用 Claude、Riot personal key 將申請（ADR-008、ADR-009、ADR-010、ADR-015）。
 - 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）。
@@ -80,7 +82,7 @@
 
 ## 下一步
 
-1. **H-04／H-05／H-06 勝率模型基準**：`asOf` 特徵建置與資料洩漏測試、Elo 基準與時間序列回測（Log Loss／Brier）、BO1/BO3/BO5 系列賽機率與比分分布 → 預期以合成資料驗證，真實效果需使用者匯入歷史資料後回測。
+1. **H-08／H-09 AI 分析師**：`LLMProvider` 介面（Claude 預設，ADR-009）、白名單工具（英雄統計、選手英雄池、交手、系列賽預測、BP 紀錄）、回答數字檢查、問答頁；沒有 `ANTHROPIC_API_KEY` 時明示未設定 → 需使用者在本機 `.env` 設定 key 後實測。
 
 ## 驗證方式
 

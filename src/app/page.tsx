@@ -5,6 +5,7 @@ import { MatchRow } from "@/features/schedule/match-row";
 import { StandingsTable } from "@/features/schedule/standings-table";
 import { PageShell, Panel } from "@/features/shell/page-shell";
 import { getScheduleService, type ScheduleView } from "@/server/services/esports/schedule-service";
+import { getPredictionService } from "@/server/services/predict/prediction-service";
 
 const dayLabel = new Intl.DateTimeFormat("zh-TW", {
   timeZone: "UTC",
@@ -39,6 +40,14 @@ async function Schedule({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
       : null;
   const view: ScheduleView = sp.view === "results" ? "results" : "schedule";
   const groups = service.schedule(view, competitionId);
+  const predictions =
+    view === "schedule"
+      ? getPredictionService().predictMany(groups.flatMap((g) => g.series))
+      : new Map();
+  const probabilityOf = (id: string) => {
+    const p = predictions.get(id);
+    return p?.sufficient ? p.team1SeriesProbability : null;
+  };
   const ongoing = service.ongoingCompetitionIds();
   const standingsFor =
     competitionId ?? competitions.find((c) => c.id === "worlds")?.id ?? competitions[0]?.id;
@@ -160,7 +169,7 @@ async function Schedule({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
               <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
                 {g.series.map((s) => (
                   <li key={s.id}>
-                    <MatchRow series={s} />
+                    <MatchRow series={s} team1Probability={probabilityOf(s.id)} />
                   </li>
                 ))}
               </ul>
