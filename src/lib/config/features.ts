@@ -1,0 +1,27 @@
+/**
+ * 功能開關（Feature Registry）。新功能完成驗收前維持 false。
+ * live 依 ADR-009 維持關閉；未取得合法來源前不得開啟。
+ */
+export const FEATURES = {
+  catalog: false,
+  esports: false,
+  matchCenter: false,
+  live: false,
+  analytics: false,
+  aiAnalyst: false,
+} as const;
+
+export type FeatureKey = keyof typeof FEATURES;
+
+export const FEATURE_LABELS: Record<FeatureKey, string> = {
+  catalog: "英雄／裝備",
+  esports: "賽程／隊伍／選手",
+  matchCenter: "單局控制台",
+  live: "即時資料",
+  analytics: "勝率／BP 分析",
+  aiAnalyst: "AI 分析師",
+};
+
+export function isFeatureEnabled(key: FeatureKey): boolean {
+  return FEATURES[key];
+}

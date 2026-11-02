@@ -6,8 +6,10 @@
 
 ## 目前狀態
 
+- A-01 專案骨架完成：Next.js 16.4＋React 19＋Tailwind 4＋better-sqlite3＋Vitest；首頁顯示服務狀態、首版賽事與功能開關；`GET /api/v1/health`（ADR-011）。
+- 顯示名稱規則：選手用遊戲內 ID、隊伍用英文名＋縮寫（ADR-012）。
 - Gate 0 決策已確認：Next.js＋SQLite、LCK＋LPL＋世界賽、live 關閉、AI 用 Claude、不申請 Riot key（ADR-008、ADR-009、ADR-010）。
-- 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）；已建立 Git repository，尚未建立應用程式或安裝依賴。
+- 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）。
 - 已補上分析與 AI 模組（`docs/AI_ANALYSIS.md`、ADR-006）及歷史資料本機匯入原則（ADR-007）。
 - 已建立產品需求、架構、資料來源、研究、路線圖、任務、測試、決策、專案規則與 AI 交接文件。
 - 已確認 Data Dragon 可作版本化靜態資料；Riot Standard APIs 適合一般玩家／對局資料，但不保證職業賽 live telemetry。
@@ -47,10 +49,11 @@
 
 ## 下一步
 
-1. **A-01 初始化 Next.js＋SQLite 專案骨架**（分支 `feat/A-01-skeleton`）→ 預期乾淨 clone 可 `npm install && npm run dev`，lint／typecheck／test／build 全通過 → 失敗先查 Node 版本與 Next.js 版本文件。
+1. **A-02 建立 domain／provider／api／ui 模組邊界與禁止反向依賴的 lint 規則**（分支 `feat/A-02-boundaries`）→ 預期 UI 直接 import `src/server/**` 以外的 provider 時 lint 失敗 → 失敗先查 ESLint flat config 的 `no-restricted-imports` 設定。
 
 ## 驗證方式
 
-- 文件清單、總行數與關鍵 live／blocked／personal-key 敘述已重新搜尋檢查。
-- 研究筆記已由不同代理撰寫並由主代理完整讀回；主文件已依其 GRID／魚丸證據校正。
-- 尚未執行應用程式、API、瀏覽器或建置測試，因本階段沒有正式程式碼。
+- A-01：`npm run lint`、`npm run typecheck`（自乾淨狀態）、`npm test`（3 檔 11 測試）、`npm run build` 皆 exit 0。
+- `npm start` 實測 `/api/v1/health` 回 200、schema 1/1。
+- Playwright 實測首頁：桌面 1280px（深色）與手機 375px（淺色）無水平溢出、無 console error、`lang=zh-Hant-TW`。
+- 尚未驗證：Data Dragon 實際連線（雲端環境網路政策封鎖該網域）。

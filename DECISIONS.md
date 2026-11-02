@@ -93,3 +93,28 @@
   - 社群歷史資料對 LPL 的欄位完整度可能低於其他賽區（例如部分進階數據缺漏），匯入 adapter 需逐欄位標示 coverage，缺漏值為 `null` 而非 0；實際缺漏情形需在 H-01 匯入時驗證。
   - 官方 live 資料本就 blocked，對 LPL 無額外影響。
 - Migration：無（尚無程式碼）。
+
+## ADR-011：骨架工具鏈（better-sqlite3、Vitest、系統字型）
+
+- 日期：2026-11-02
+- 狀態：Accepted
+- 決策：
+  1. SQLite driver 用 `better-sqlite3`（Next.js 16 內建列為 server external package，官方文件有同步 driver 搭配 `connection()` 的範例）。
+  2. Migration 用自寫的最小 runner（`src/server/db/migrations.ts`）：版本遞增、只新增不修改、每筆獨立交易。暫不引入 ORM；schema 變多後再評估。
+  3. 測試用 Vitest；格式化用 Prettier；Node.js ≥ 22.13（`.nvmrc`）。
+  4. 字型用系統字型，不用 `next/font/google`，確保建置與 demo 可完全離線（AC-06）。
+  5. `typecheck` 先跑 `next typegen` 產生路由型別，讓乾淨 clone 不需先 build 也能通過。
+- 原因：依賴最少、可離線、與 Next.js 16 慣例一致。
+- 代價：自寫 migration runner 功能有限（無 down migration）；需要時以新 ADR 換成工具。
+
+## ADR-012：隊伍與選手的顯示名稱
+
+- 日期：2026-11-02
+- 狀態：Accepted（使用者確認）
+- 決策：
+  - **選手**：以遊戲內 ID（`handle`，例如 Faker、Bin）為主要顯示名稱；真實姓名只作選填附註。
+  - **隊伍**：以英文名稱與縮寫（`name`、`code`，例如 Bilibili Gaming／BLG）顯示，不使用中文隊名。LPL 亦同。
+  - 中文名稱可存為搜尋用別名，不作顯示。
+  - 英雄、道具名稱不受此決策影響，仍依 Data Dragon `zh_TW`。
+- 原因：使用者觀賽習慣；遊戲內 ID 與英文縮寫是轉播與社群最一致的稱呼，也降低 LPL 多種中文寫法造成的混淆。
+- 代價：中文搜尋需靠別名表；內部仍以穩定 ID 與 `ExternalIdentity` 映射，顯示名稱不作識別。

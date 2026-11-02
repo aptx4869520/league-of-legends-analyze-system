@@ -1,6 +1,6 @@
 # League of Legends Analyze System（LOL 觀賽分析系統）
 
-個人自用、作品集導向的《英雄聯盟（League of Legends）》職業賽第二螢幕輔助工具。專案目前只完成文件與資料來源查證階段，**尚未開始正式應用程式開發**。
+個人自用、作品集導向的《英雄聯盟（League of Legends）》職業賽第二螢幕輔助工具。目前已完成文件、Gate 0 決策與專案骨架（Next.js＋SQLite）；功能尚未開放。
 
 ## 核心定位
 
@@ -37,6 +37,27 @@
 - [規格審核紀錄](docs/SPEC_REVIEW.md)
 - [決策紀錄](DECISIONS.md)
 - [目前狀態](CURRENT_STATE.md)
+
+## 本機執行
+
+需求：Node.js 22.13 以上（見 `.nvmrc`）。
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+```
+
+| 指令 | 用途 |
+|---|---|
+| `npm run dev` | 開發伺服器 |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | 產生路由型別並執行 TypeScript 檢查 |
+| `npm test` | Vitest 單元測試 |
+| `npm run build` | 正式建置 |
+| `npm run check` | 依序執行以上四項 |
+| `npm run format` | Prettier 格式化 |
+
+資料庫預設在 `data/app.sqlite`（不入庫），啟動時自動套用 migration；可用環境變數 `DATABASE_PATH` 改位置。健康檢查：`GET /api/v1/health`。
 
 ## 開發啟動門檻
 
