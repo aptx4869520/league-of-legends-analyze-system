@@ -16,6 +16,7 @@ import {
   parseGameClock,
   type DragonType,
   type GameEventPayload,
+  type GameEventRecord,
   type Side,
 } from "@/lib/match/events";
 import { formatDateTime } from "@/lib/format";
@@ -173,7 +174,7 @@ function ManualConsole({
     // 「上一筆」是最後記錄的事件（id 最大），不是時間線排序的最後一筆。
     const last = state.events
       .filter((e) => !e.voided)
-      .reduce<(typeof state.events)[number] | null>((a, e) => (!a || e.id > a.id ? e : a), null);
+      .reduce<GameEventRecord | null>((a, e) => (!a || e.id > a.id ? e : a), null);
     if (!last) return;
     startTransition(async () => {
       const r = await voidEventAction(gameId, last.id, "復原");
