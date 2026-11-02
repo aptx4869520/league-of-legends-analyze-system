@@ -84,6 +84,21 @@ describe("CatalogService version resolution (AC-07)", () => {
     expect(current.stats.attackdamage).toBe(59);
   });
 
+  it("compares a champion with the previous synced version", async () => {
+    await sync({ version: "16.20" });
+    await sync({ version: "16.21" });
+    const service = new CatalogService(db);
+    const changes = service.championChanges("Ashe", "16.21.1")!;
+    expect(changes.fromVersion).toBe("16.20.1");
+    expect(changes.diff.stats).toContainEqual({
+      key: "attackdamage",
+      label: "攻擊力",
+      from: 61,
+      to: 59,
+    });
+    expect(service.championChanges("Ashe", "16.20.1")).toBeNull();
+  });
+
   it("returns null version when nothing has been synced", () => {
     expect(new CatalogService(db).resolveVersion()).toEqual({
       version: null,

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CatalogEmptyState, CatalogStatusBar } from "@/features/catalog/catalog-status-bar";
+import { ChampionChanges } from "@/features/catalog/champion-changes";
 import { GameImage } from "@/features/catalog/game-image";
 import { loadCatalog } from "@/features/catalog/load";
 import { PageShell, Panel } from "@/features/shell/page-shell";
@@ -109,6 +110,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
           ))}
         </ol>
       </section>
+      <ChampionChanges version={v} changes={service.championChanges(champion.slug, v)} />
     </PageShell>
   );
 }
