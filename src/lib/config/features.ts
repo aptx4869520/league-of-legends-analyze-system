@@ -4,7 +4,7 @@
  */
 export const FEATURES = {
   catalog: true,
-  tierList: false,
+  tierList: true,
   esports: true,
   teamPages: true,
   competitionPages: false,
