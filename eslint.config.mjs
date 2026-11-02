@@ -27,6 +27,10 @@ const UI_FORBIDDEN = [
     group: ["@/server/providers", "@/server/providers/*"],
     message: "UI 不可直接呼叫資料來源 adapter，請透過 @/server/services。",
   },
+  {
+    group: ["@/server/secrets", "@/server/secrets/*"],
+    message: "UI 不可直接讀取金鑰，請透過 @/server/services（只會回傳遮罩後的狀態）。",
+  },
 ];
 
 const UI_FORBIDDEN_PATHS = [{ name: "better-sqlite3", message: "UI 不可直接使用資料庫 driver。" }];
@@ -93,12 +97,15 @@ const eslintConfig = defineConfig([
                 "@/server/repositories/*",
                 "@/server/services",
                 "@/server/services/*",
+                "@/server/secrets",
+                "@/server/secrets/*",
                 "@/features",
                 "@/features/*",
                 "@/app",
                 "@/app/*",
               ],
-              message: "Provider adapter 只負責取得與轉換資料，不可存取資料庫、services 或 UI。",
+              message:
+                "Provider adapter 只負責取得與轉換資料，不可存取資料庫、金鑰、services 或 UI（金鑰由呼叫端傳入）。",
             },
           ],
           paths: UI_FORBIDDEN_PATHS,
