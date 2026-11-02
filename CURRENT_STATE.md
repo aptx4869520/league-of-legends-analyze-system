@@ -9,6 +9,7 @@
 - A-01 專案骨架完成：Next.js 16.4＋React 19＋Tailwind 4＋better-sqlite3＋Vitest；首頁顯示服務狀態、首版賽事與功能開關；`GET /api/v1/health`（ADR-011）。
 - 使用者將申請 Riot personal key（ADR-015）：解除 I-08 單排趨勢的阻擋；key 只放本機 `.env`，不得提交或貼到對話。LPL 單排覆蓋預期受限，待實測。
 - A-02 模組邊界：UI 只能透過 `src/server/services` 存取伺服器；provider 不可碰資料庫；禁止 `../` 跨資料夾 import（ARCHITECTURE §3.1）。
+- I-01 全站框架：頂部列（依功能開關顯示分頁、資料時間、⚙ 主題／字級）、三欄式 `PageShell`／`Panel`、近黑中性 token；設定存於瀏覽器並在繪製前套用。
 - 顯示名稱規則：選手用遊戲內 ID、隊伍用英文名＋縮寫（ADR-012）。
 - Gate 0 決策已確認：Next.js＋SQLite、LCK＋LPL＋世界賽、live 關閉、AI 用 Claude、Riot personal key 將申請（ADR-008、ADR-009、ADR-010、ADR-015）。
 - 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）。
@@ -52,10 +53,11 @@
 
 ## 下一步
 
-1. **I-01 全站框架**（分支 `feat/I-01-shell`）：三欄式外框、頂部列、近黑中性主題、字級／縮放設定 → 預期首頁改用新外框，桌面與手機皆無水平溢出 → 失敗先查 `globals.css` token 與 layout。
+1. **A-03 環境變數範例與秘密掃描**（與 A-04 CI 同一分支）→ 預期提交含假 key 的檔案時檢查失敗、GitHub Actions 跑 lint／typecheck／test／build → 失敗先查 workflow 的 Node 版本與 `npm ci`。
 
 ## 驗證方式
 
+- I-01：`npm run check` exit 0（31 測試）；Playwright 驗證 1440／1100／375px 版面欄位位置正確、無水平溢出、淺色＋125% 重新整理後保留、Esc 關閉設定、第一個 Tab 為跳到主要內容、無 console error／warning。
 - A-02：`npm run check` exit 0（4 檔 26 測試，含 15 條邊界規則測試）。
 - A-01：`npm run lint`、`npm run typecheck`（自乾淨狀態）、`npm test`（3 檔 11 測試）、`npm run build` 皆 exit 0。
 - `npm start` 實測 `/api/v1/health` 回 200、schema 1/1。
