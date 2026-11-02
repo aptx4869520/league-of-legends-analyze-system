@@ -7,8 +7,9 @@
 ## 目前狀態
 
 - A-01 專案骨架完成：Next.js 16.4＋React 19＋Tailwind 4＋better-sqlite3＋Vitest；首頁顯示服務狀態、首版賽事與功能開關；`GET /api/v1/health`（ADR-011）。
+- 使用者將申請 Riot personal key（ADR-015）：解除 I-08 單排趨勢的阻擋；key 只放本機 `.env`，不得提交或貼到對話。LPL 單排覆蓋預期受限，待實測。
 - 顯示名稱規則：選手用遊戲內 ID、隊伍用英文名＋縮寫（ADR-012）。
-- Gate 0 決策已確認：Next.js＋SQLite、LCK＋LPL＋世界賽、live 關閉、AI 用 Claude、不申請 Riot key（ADR-008、ADR-009、ADR-010）。
+- Gate 0 決策已確認：Next.js＋SQLite、LCK＋LPL＋世界賽、live 關閉、AI 用 Claude、Riot personal key 將申請（ADR-008、ADR-009、ADR-010、ADR-015）。
 - 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）。
 - 已補上分析與 AI 模組（`docs/AI_ANALYSIS.md`、ADR-006）及歷史資料本機匯入原則（ADR-007）。
 - 已建立產品需求、架構、資料來源、研究、路線圖、任務、測試、決策、專案規則與 AI 交接文件。
@@ -40,6 +41,7 @@
 - `DECISIONS.md`：append-only 決策；ADR-008（Next.js＋SQLite）、ADR-009（live 關閉、Claude）、ADR-010（LCK＋LPL＋世界賽）已接受。
 - `docs/AI_ANALYSIS.md`：勝率、BP、AI 分析師設計。
 - `docs/SPEC_REVIEW.md`：規格審核與修正紀錄。
+- `docs/UI_DESIGN.md`：UI 規劃 v0.3——外框與一般頁面參考 Sheep 截圖、分析頁參考魚丸工具截圖，簡潔為主（ADR-013、ADR-014）；Epic I 為觀賽 UI 任務。
 
 ## 注意事項
 

@@ -5,7 +5,7 @@
 ## Gate 0：開發前決策
 
 - [x] G0-01 使用者確認首版目標聯賽／賽事與語系：LCK＋LPL＋世界賽、`zh_TW`（ADR-009、ADR-010）。
-- [x] G0-02 首版不申請 Riot personal key；Phase 1 以 Data Dragon＋fixture/manual（ADR-009）。
+- [x] G0-02 ~~首版不申請 Riot personal key~~ → 使用者將申請 personal key（ADR-015）；Phase 1 仍以 Data Dragon＋fixture/manual 為基線，不依賴 key。
 - [x] G0-03 技術棧由使用者直接選定 Next.js＋SQLite，取消 spike（ADR-008）。
 - [ ] G0-04 定義 demo fixture 可用的自製資料與授權聲明。
 - [!] G0-05 取得官方職業賽 live feed：等待合法存取與契約；不阻塞 Phase 1。
@@ -66,6 +66,21 @@
 - [ ] H-07 BP 規則檔（standard、fearless）與規則引擎、沙盤 UI。
 - [ ] H-08 `LLMProvider` 介面、白名單工具、回答數字檢查。
 - [ ] H-09 AI 分析師頁面與評估問題集（20–50 題）。
+
+## Epic I：觀賽 UI（詳見 `UI_DESIGN.md`）
+
+- [ ] I-01 全站框架：三欄式外框（Sheep 參考）、頂部列（賽事膠囊、分頁、搜尋、資料時間、⚙ 字級／縮放／主題）、近黑中性深色主題。
+- [ ] I-02 全域篩選列（賽事、賽段、版本、時間、最少場數、隊伍、資料來源、路線）與 URL 同步。
+- [ ] I-03 共用英雄圖示元件（計數、外框狀態、路線角標、hover／focus 卡、圖例）。
+- [ ] I-04 Tier 表（手動）：自訂 Tier 列、拖放＋鍵盤操作、英雄池面板、多份保存、JSON 匯出／匯入。
+- [ ] I-05 Data Dragon 版本差異比對（英雄數值與技能），供 hover 卡與英雄詳情使用。
+- [ ] I-06 BP 看板：手動 BP 輸入、英雄池矩陣、最近一手；選角評分與可能禁待 H-03 後接上。
+- [ ] I-07 選角評分指數與下一手禁用預測（AI_ANALYSIS §6），含回測與模型卡。
+- [ ] I-08 單排趨勢（積分）：依 ADR-015；前置 F-01 Riot adapter、選手 ↔ 帳號對應表；LPL 覆蓋需實測並在 UI 標示。
+
+- [ ] I-09 賽程頁（Sheep Matches 參考）：日期導航、賽程／結果切換、賽事膠囊、日期分組比賽列。
+- [ ] I-10 隊伍頁（Sheep Team Profile 參考）：戰績標頭、名單卡、隊伍數據格、近期戰績、積分榜。
+- [ ] I-11 賽事頁（Sheep Events 參考）。
 
 ## Epic G：作品集與公開部署（選配）
 

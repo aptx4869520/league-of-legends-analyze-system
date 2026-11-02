@@ -32,6 +32,7 @@
 - [路線圖](docs/ROADMAP.md)
 - [任務清單](docs/TASKS.md)
 - [測試與驗收](docs/TESTING.md)
+- [UI 設計規劃](docs/UI_DESIGN.md)
 - [分析與 AI 設計](docs/AI_ANALYSIS.md)
 - [AI 交接 SOP](docs/HANDOFF.md)
 - [規格審核紀錄](docs/SPEC_REVIEW.md)
