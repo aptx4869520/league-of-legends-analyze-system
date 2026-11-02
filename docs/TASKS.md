@@ -1,0 +1,72 @@
+# 任務分解
+
+狀態：`[ ]` 未開始、`[>]` 進行中、`[x]` 完成、`[!]` blocked。任務應對應一個可驗證輸出；不得把 blocked 項目混進 MVP Done。
+
+## Gate 0：開發前決策
+
+- [ ] G0-01 使用者確認首版目標聯賽／賽事與語系。
+- [ ] G0-02 使用者決定第一版是否申請 Riot personal key；若否，Phase 1 完全以 Data Dragon＋fixture/manual。
+- [ ] G0-03 比較 2 個全端方案的小型 spike：本地啟動、SQLite、SSE、bundle、測試與部署路徑；新增 ADR 接受最終選擇。
+- [ ] G0-04 定義 demo fixture 可用的自製資料與授權聲明。
+- [!] G0-05 取得官方職業賽 live feed：等待合法存取與契約；不阻塞 Phase 1。
+
+## Epic A：專案骨架
+
+- [ ] A-01 初始化 Git、選定 package manager、runtime 版本與 formatter；驗證乾淨 clone 可啟動。
+- [ ] A-02 建立 domain/provider/api/ui 模組邊界與禁止反向依賴的 lint/test 規則。
+- [ ] A-03 建立環境變數範例與秘密掃描；範例不可含真 key。
+- [ ] A-04 建立 CI：lint、typecheck、unit、contract、build；每個步驟保留真實 exit code。
+
+## Epic B：資料模型與儲存
+
+- [ ] B-01 將 `ARCHITECTURE.md` 核心實體落成 schema 與 migration。
+- [ ] B-02 實作 `SourceProvider`、`Observation`、`ExternalIdentity` 與 `ManualEdit`。
+- [ ] B-03 建立 repository ports 與 SQLite adapters；測試日後換 PostgreSQL 不影響 domain service。
+- [ ] B-04 加入資料保存與刪除策略，特別是 raw payload 與個人筆記。
+
+## Epic C：Catalog
+
+- [ ] C-01 實作 Data Dragon version discovery；fixture 測試多 build 與網路失敗。
+- [ ] C-02 同步指定 patch/locale 的 champion、item 與必要 assets，先 staging 驗證再切 active。
+- [ ] C-03 實作搜尋、英雄詳情、裝備詳情與合成樹 API。
+- [ ] C-04 UI 顯示 patch、locale、來源與 stale 狀態；瀏覽器驗證 RWD。
+
+## Epic D：Esports 與手動資料
+
+- [ ] D-01 實作 Competition/Stage/Series/Game/Team/Player CRUD 與 JSON/CSV import schema。
+- [ ] D-02 實作來源欄位映射、重複偵測與 import preview；使用者確認後才寫入。
+- [ ] D-03 建立一場自製系列賽 fixture，涵蓋 BO3、多局、名單、patch 與結束狀態。
+- [ ] D-04 實作賽程列表、系列賽詳情與隊伍／選手頁。
+
+## Epic E：觀賽控制台
+
+- [ ] E-01 實作 `GameEvent` schema、idempotency 與 audit trail。
+- [ ] E-02 實作手動 scoreboard／選角／物件輸入、撤銷與更正。
+- [ ] E-03 實作 fixture player：暫停、續播、倍速、重設，且固定標為 `simulated`。
+- [ ] E-04 實作 polling/SSE view，處理亂序、重複、斷線與 stale。
+- [ ] E-05 實際瀏覽器驗證 16:9 第二螢幕、窄版、鍵盤操作與文字可讀性。
+
+## Epic F：真實 provider（選配）
+
+- [ ] F-01 Riot API adapter：routing、rate-limit headers、429 backoff、403/404/5xx 與 key 遮罩。
+- [ ] F-02 只用使用者授權的 key 執行本地 smoke test；記錄實測端點，不保存帳號私密資料。
+- [ ] F-03 候選賽事 provider 完成授權審查表與一週穩定性 spike，再決定是否接入。
+- [!] F-04 職業賽 live adapter：需先完成 DATA_SOURCES live gate。
+
+## Epic G：作品集與公開部署（選配）
+
+- [ ] G-01 建立無秘密、可重播的 demo route 與案例說明。
+- [ ] G-02 量測效能、載入、SEO 與 accessibility；記錄前後對比。
+- [ ] G-03 補商標聲明、隱私政策、資料來源與授權頁。
+- [ ] G-04 公開部署設計審查：Riot key 類型、成本、rate limit、資料庫與 abuse protection。
+- [ ] G-05 取得使用者明確確認後才部署。
+
+## 每張任務卡必填
+
+- 目標與非目標。
+- 依賴與受影響檔案／模組。
+- 資料來源與 `dataMode`。
+- 驗收條件及實際測試指令／手動步驟。
+- 失敗／降級行為。
+- 文件與 `CURRENT_STATE.md` 是否需更新。
+

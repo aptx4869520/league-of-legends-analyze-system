@@ -1,0 +1,48 @@
+# LOL 觀賽分析系統
+
+個人自用、作品集導向的《英雄聯盟（League of Legends）》職業賽第二螢幕輔助工具。專案目前只完成文件與資料來源查證階段，**尚未開始正式應用程式開發**。
+
+## 核心定位
+
+- 看比賽前：查英雄、裝備、選手、隊伍、賽程與對戰背景。
+- 看比賽中：在資料合法可得時呈現選角、比分、擊殺、物件與經濟；否則使用明確標示的手動或模擬模式。
+- 看比賽後：保存比賽快照、筆記與可追溯的統計比較。
+- 展示時：即使沒有 Riot API key 或職業賽即時 feed，也能用固定 fixture 重現完整流程。
+
+## 現階段結論
+
+| 能力 | 狀態 | MVP 做法 |
+|---|---|---|
+| 英雄／裝備靜態資料 | 可行 | Riot Data Dragon，版本化快取 |
+| 一般玩家歷史／進行中對局 | 有條件可行 | Riot Developer API；需 key、區域路由及配額控制 |
+| 職業賽賽程／選手／隊伍 | 未找到穩定且有正式公開契約的 Riot API | 手動維護或匯入；第三方 provider 另行審查 |
+| 官方職業賽即時資料 | **blocked** | 手動事件與模擬 feed；取得書面授權或明確 API 契約後再接入 |
+| 公開作品集部署 | 後續階段 | 不得使用 personal key 對外服務；先以 fixture 展示 |
+
+完整依據見 [資料來源評估](docs/DATA_SOURCES.md) 與 [研究筆記](docs/RESEARCH_SOURCES.md)。
+
+## 文件索引
+
+- [產品需求](docs/PRD.md)
+- [系統架構](docs/ARCHITECTURE.md)
+- [資料來源](docs/DATA_SOURCES.md)
+- [路線圖](docs/ROADMAP.md)
+- [任務清單](docs/TASKS.md)
+- [測試與驗收](docs/TESTING.md)
+- [AI 交接 SOP](docs/HANDOFF.md)
+- [決策紀錄](DECISIONS.md)
+- [目前狀態](CURRENT_STATE.md)
+
+## 開發啟動門檻
+
+正式選框架與寫應用程式前，必須先完成：
+
+1. 確認 MVP 的展示模式以 fixture／手動資料為基線。
+2. 決定第一版是否申請 Riot personal key；不把 key 放前端或 repository。
+3. 對選定的賽事資料 provider 完成授權、可靠性與退出成本審查。
+4. 使用者確認 `DECISIONS.md` 中的暫定技術方案。
+
+## 商標聲明草案
+
+本專案為非商用個人作品，未獲 Riot Games 背書。公開展示前須依 Riot 當時的政策補齊正式聲明、隱私政策與產品註冊要求；此段不是最終法律文字。
+

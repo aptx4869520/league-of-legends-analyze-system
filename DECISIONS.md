@@ -1,0 +1,44 @@
+# 技術決策紀錄（Append-only）
+
+規則：只新增，不改寫或刪除舊決策。推翻舊決策時新增一筆，註明取代的編號、原因與 migration 影響。
+
+## ADR-001：將資料真實性視為一級領域概念
+
+- 日期：2026-11-02
+- 狀態：Accepted
+- 決策：每筆比賽狀態必須帶來源、取得／觀測時間、可信度與 `dataMode`（`live`、`delayed`、`manual`、`simulated`、`historical`）。UI 永遠顯示模式與 freshness。
+- 原因：目前無法確認個人專案可取得官方職業賽即時資料；若只在 UI 文案臨時標示，日後容易把模擬或延遲資料誤當 live。
+- 代價：資料模型與測試較複雜；所有 provider 都需包裝 provenance metadata。
+
+## ADR-002：MVP 不依賴職業賽即時 feed
+
+- 日期：2026-11-02
+- 狀態：Accepted
+- 決策：以 Data Dragon、手動資料、可匯入 JSON/CSV 與自製 fixture 完成端到端 MVP；真實職業賽 live provider 在授權與技術 gate 通過前維持 blocked。
+- 原因：避免不可得或未授權資料使產品無法交付，也避免把未文件化網站端點變成長期技術債。
+- 代價：第一版不會是全自動 live score 服務；需設計高效率手動控制台與可信 demo。
+
+## ADR-003：採 provider adapters 與 canonical domain model
+
+- 日期：2026-11-02
+- 狀態：Accepted
+- 決策：外部資料先經 adapter 驗證與正規化，UI 與 domain 不直接依賴 provider schema；外部 ID 另表映射。
+- 原因：賽事資料來源、schema、授權與覆蓋可能更換；隔離變動能保留 UI 與歷史資料。
+- 代價：初期多一層轉換與契約測試。
+
+## ADR-004：以模組化單體作第一版部署形態
+
+- 日期：2026-11-02
+- 狀態：Accepted
+- 決策：第一版使用單一 repository／process 的 Web 應用與本地資料庫；依 domain 模組分層，不拆微服務。
+- 原因：單人本地工具沒有證據需要分散式系統；模組化單體可降低維運與除錯成本，同時保留後續拆出 sync worker 的邊界。
+- 代價：長時間同步任務可能與 Web process 共用資源；只有量測證明需要時再拆分。
+
+## ADR-005：暫定 TypeScript＋SQLite，框架於 Gate 0 確認
+
+- 日期：2026-11-02
+- 狀態：Proposed（需使用者確認後改由新 ADR 接受或替代）
+- 決策：優先評估 TypeScript 全端方案、SQLite、SSE／輪詢；以 repository 與 HTTP 契約保留 PostgreSQL／其他 UI 框架替換能力。
+- 原因：同語言共享 schema、低本地部署成本、作品集可讀性高；但尚未檢查實際 prototype 與使用者偏好，不應在文件階段鎖定框架。
+- 代價：Gate 0 需做小型 spike，正式開發前多一個確認點。
+
