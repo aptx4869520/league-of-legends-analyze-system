@@ -11,6 +11,8 @@ export interface CompetitionConfig {
   code: string;
   kind: "league" | "international";
   region: string | null;
+  /** 預設 BP 規則（`src/lib/draft/rules.ts`）；可在 BP 看板開始前切換。 */
+  rulesetId?: string;
 }
 
 export const SUPPORTED_COMPETITIONS: readonly CompetitionConfig[] = [

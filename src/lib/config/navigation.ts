@@ -10,7 +10,7 @@ export interface NavItem {
 /** 頂部分頁（UI_DESIGN.md §2）。功能未開啟的項目不顯示。 */
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "賽程" },
-  { href: "/draft", label: "BP 看板", feature: "analytics" },
+  { href: "/draft", label: "BP 看板", feature: "draftBoard" },
   { href: "/champions", label: "英雄", feature: "catalog" },
   { href: "/items", label: "裝備", feature: "catalog" },
   { href: "/tier", label: "Tier", feature: "tierList" },

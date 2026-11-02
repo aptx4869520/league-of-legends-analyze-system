@@ -11,6 +11,10 @@ describe("navigation", () => {
   it("shows feature tabs when enabled", () => {
     const items = visibleNavItems(NAV_ITEMS, (key) => key === "catalog");
     expect(items.map((i) => i.href)).toEqual(["/", "/champions", "/items"]);
+    expect(visibleNavItems(NAV_ITEMS, (k) => k === "draftBoard").map((i) => i.href)).toEqual([
+      "/",
+      "/draft",
+    ]);
   });
 
   it("marks the home tab active only on the exact path", () => {

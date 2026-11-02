@@ -5,6 +5,7 @@
 export const FEATURES = {
   catalog: true,
   tierList: true,
+  draftBoard: true,
   esports: true,
   teamPages: true,
   competitionPages: false,
@@ -19,6 +20,7 @@ export type FeatureKey = keyof typeof FEATURES;
 export const FEATURE_LABELS: Record<FeatureKey, string> = {
   catalog: "英雄／裝備",
   tierList: "Tier 表",
+  draftBoard: "BP 看板",
   esports: "賽程／系列賽",
   teamPages: "隊伍／選手頁",
   competitionPages: "賽事頁",

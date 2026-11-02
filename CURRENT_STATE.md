@@ -10,6 +10,7 @@
 - 使用者將申請 Riot personal key（ADR-015）：解除 I-08 單排趨勢的阻擋；key 只放本機 `.env`，不得提交或貼到對話。LPL 單排覆蓋預期受限，待實測。
 - A-02 模組邊界：UI 只能透過 `src/server/services` 存取伺服器；provider 不可碰資料庫；禁止 `../` 跨資料夾 import（ARCHITECTURE §3.1）。
 - I-01 全站框架：頂部列（依功能開關顯示分頁、資料時間、⚙ 主題／字級）、三欄式 `PageShell`／`Panel`、近黑中性 token；設定存於瀏覽器並在繪製前套用。
+- I-06：`npm run check` exit 0（124 測試）；Playwright 驗證規則切換、Enter 輸入與略過、Fearless 鎖定與原因、已禁用英雄停用、復原、最近一手選手數據、英雄池矩陣、手機無溢出、無 console error。
 - E：`npm run check` exit 0（114 測試）；Playwright 驗證快速鍵、復原最後一筆（依記錄順序）、龍種更正、經濟差、第二視窗 3 秒內同步、攔截 API 後顯示過期且保留比分並自動恢復、判定勝利更新系列賽 1:1、開始第 3 局、模擬重播至終局、手機無溢出、無 console error。
 - I-04：`npm run check` exit 0（100 測試）；Playwright 驗證數字鍵移動、拖放到 Tier 與英雄池、新增／改名／排序 Tier、自動儲存後重新整理保留、匯出、匯入預覽（略過不存在英雄）與錯誤檔訊息、手機無溢出、無 console error。英雄間插入的拖放以標準 HTML5 事件驗證（Playwright 模擬滑鼠拖曳在元素重新掛載時會卡住）。
 - I-10：`npm run check` exit 0（84 測試）；Playwright 驗證系列賽 → 隊伍 → 選手連結、戰績與藍紅方勝率附樣本數、積分榜反白、無樣本顯示「無資料」、手機無溢出、無 console error。
@@ -24,6 +25,7 @@
 - I-04 Tier 表：`/tier`，Server Actions 自動儲存（輸入以 zod 重新驗證）、鍵盤與拖放皆可操作、匯入另存新份不覆蓋。
 - 時間格式改由 `formatToParts` 組字串：Node 與瀏覽器 ICU 的分隔字元不同（U+2009 vs 一般空格），直接 `format()` 會造成 client component hydration 錯誤。
 - E 觀賽控制台：`/series/[id]/games/[n]` 手動記錄（快速鍵 1–4／7–0、Z 復原）、龍種更正、經濟差、判定勝利自動更新系列賽比分；系列賽頁「開始第 N 局」；第二視窗輪詢同步、斷線顯示過期且保留資料；模擬重播（自製時間軸，不寫入資料庫）。
+- I-06 BP 看板：`/draft` 列表、`/series/[id]/games/[n]/draft`；規則可在第一步前切換（標準／Fearless），Fearless 鎖定同系列賽先前選過的英雄；選角評分與禁用預測尚未提供（不顯示假數字）。
 - 顯示名稱規則：選手用遊戲內 ID、隊伍用英文名＋縮寫（ADR-012）。
 - Gate 0 決策已確認：Next.js＋SQLite、LCK＋LPL＋世界賽、live 關閉、AI 用 Claude、Riot personal key 將申請（ADR-008、ADR-009、ADR-010、ADR-015）。
 - 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）。
@@ -70,7 +72,7 @@
 
 ## 下一步
 
-1. **I-06 BP 看板（手動）**：`/draft/[seriesId]` 依規則檔逐步輸入禁選（`draft_action`）、最近一手、雙方英雄池矩陣（已匯入比賽的選用數、「只有他會用」）；選角評分與禁用預測待 H-03 → 預期鍵盤可完成整場 BP、與單局資料連動。
+1. **I-05 版本差異比對**：比對 Data Dragon 相鄰版本的英雄數值與技能冷卻／消耗，顯示在英雄詳情頁（標示「Data Dragon 比對」）→ 預期 fixture 16.20.1 → 16.21.1 顯示艾希攻擊力 61 → 59。
 
 ## 驗證方式
 
