@@ -70,6 +70,7 @@ describe("TeamService.player", () => {
         name: "李星",
         slug: "LeeSin",
         image: expect.stringMatching(/\/img\/champion\/LeeSin\.png$/),
+        kda: { kills: 3, deaths: 2, assists: 5, games: 1, ratio: 4 },
         wins: 1,
         games: 1,
         rate: 1,
@@ -117,5 +118,38 @@ describe("TeamService history views", () => {
     expect(p.competitions.map((c) => [c.competition.code, c.teamCode, c.wins, c.games])).toEqual([
       ["Worlds", "SCM", 1, 1],
     ]);
+  });
+});
+
+describe("TeamService post-game stats (H-10)", () => {
+  it("averages objectives and first-objective rates over games with team stats", () => {
+    const p = new TeamService(db, now, "zh_TW").profile("scm")!;
+    // demo：SCM 只有 worlds-sf1 第 1 局有隊伍數據（勝）。
+    expect(p.objectives.games).toBe(1);
+    expect(p.objectives.towers).toEqual({ value: 8, games: 1 });
+    expect(p.objectives.firstTower).toEqual({ wins: 1, games: 1, rate: 1 });
+    expect(p.objectives.firstBlood).toEqual({ wins: 0, games: 1, rate: 0 });
+    const hbl = new TeamService(db, now, "zh_TW").profile("hbl")!;
+    expect(hbl.objectives.dragons.value).toBe(2);
+  });
+
+  it("returns empty averages (not zero) for teams without stats", () => {
+    db.prepare("DELETE FROM game_team_stat").run();
+    const p = new TeamService(db, now, "zh_TW").profile("jdp")!;
+    expect(p.objectives.games).toBe(0);
+    expect(p.objectives.towers).toEqual({ value: null, games: 0 });
+    expect(p.objectives.firstTower.rate).toBeNull();
+  });
+
+  it("computes roster and player KDA and per-minute averages", () => {
+    const service = new TeamService(db, now, "zh_TW");
+    const mid = service.profile("scm")!.roster.find((r) => r.role === "mid")!;
+    expect(mid.kda).toEqual({ kills: 6, deaths: 1, assists: 7, games: 1, ratio: 13 });
+    const p = service.player(mid.playerId)!;
+    expect(p.kda.ratio).toBe(13);
+    expect(p.recentGames[0]).toMatchObject({ kills: 6, deaths: 1, assists: 7 });
+    // 32 分鐘、288 補刀。
+    expect(p.averages.csPerMin.value).toBeCloseTo(288 / 32);
+    expect(p.averages.visionScore).toEqual({ value: 30, games: 1 });
   });
 });

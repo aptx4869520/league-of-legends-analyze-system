@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import type { Competition, Player, RosterEntry, SeriesView, Team } from "@/lib/domain/esports";
 import { championImageUrl } from "@/lib/catalog/images";
+import { average, kdaRatio, share, sumKda, type Average, type KdaTotals } from "@/lib/stats/kda";
 import { getDatabase } from "@/server/db/client";
 import { CatalogRepository } from "@/server/repositories/catalog-repository";
 import { EsportsRepository } from "@/server/repositories/esports-repository";
@@ -32,6 +33,8 @@ export interface FormEntry {
 /** 單一賽事的出賽紀錄（以單局計）。 */
 export interface CompetitionRecord extends Rate {
   competition: Competition;
+  /** 選手頁使用。 */
+  kda?: KdaSummary;
   /** 選手頁使用：當時效力隊伍。 */
   teamCode?: string | null;
 }
@@ -57,6 +60,47 @@ export interface PlayerGameEntry {
   championSlug: string | null;
   /** Data Dragon 圖片 URL；無版本或無資料時為 null。 */
   championImage: string | null;
+  kills: number | null;
+  deaths: number | null;
+  assists: number | null;
+}
+
+/** KDA 摘要：比率與加總；沒有完整 K/D/A 的局不計入。 */
+export interface KdaSummary extends KdaTotals {
+  ratio: number | "perfect" | null;
+}
+
+export function toKdaSummary(t: KdaTotals): KdaSummary {
+  return { ...t, ratio: t.games > 0 ? kdaRatio(t.kills, t.deaths, t.assists) : null };
+}
+
+/** 隊伍物件數據（H-10）。 */
+export interface TeamObjectives {
+  /** 有隊伍賽後數據的局數。 */
+  games: number;
+  kills: Average;
+  towers: Average;
+  dragons: Average;
+  barons: Average;
+  heralds: Average;
+  grubs: Average;
+  goldDiff15: Average;
+  firstBlood: Rate;
+  firstDragon: Rate;
+  firstHerald: Rate;
+  firstBaron: Rate;
+  firstTower: Rate;
+}
+
+/** 選手分均數據（H-10）。 */
+export interface PlayerAverages {
+  csPerMin: Average;
+  goldPerMin: Average;
+  damagePerMin: Average;
+  visionScore: Average;
+  goldDiff15: Average;
+  csDiff15: Average;
+  xpDiff15: Average;
 }
 
 export interface TeamProfile {
@@ -66,10 +110,11 @@ export interface TeamProfile {
   redSide: Rate;
   /** 平均時長（分鐘）與樣本數；沒有完整起訖時間時為 null。 */
   avgGameMinutes: { value: number | null; games: number };
-  roster: Array<RosterEntry & { player: Player; games: number }>;
+  roster: Array<RosterEntry & { player: Player; games: number; kda: KdaSummary }>;
   upcoming: SeriesView | null;
   recent: FormEntry[];
   competitions: CompetitionRecord[];
+  objectives: TeamObjectives;
   standings: { competitionCode: string; rows: StandingRow[] } | null;
 }
 
@@ -78,8 +123,16 @@ export interface PlayerProfile {
   team: Team | null;
   role: RosterEntry["role"] | null;
   record: Rate;
+  kda: KdaSummary;
+  averages: PlayerAverages;
   champions: Array<
-    { championId: string; name: string | null; slug: string | null; image: string | null } & Rate
+    {
+      championId: string;
+      name: string | null;
+      slug: string | null;
+      image: string | null;
+      kda: KdaSummary;
+    } & Rate
   >;
   recentGames: PlayerGameEntry[];
   competitions: CompetitionRecord[];
@@ -123,12 +176,17 @@ export class TeamService {
         : null;
 
     const allGames = this.esports.teamGames(teamId);
-    const roster = this.esports.roster(teamId, today).map((r) => ({
-      ...r,
-      games: this.esports
+    const allGameIds = new Set(allGames.map((g) => g.id));
+    const roster = this.esports.roster(teamId, today).map((r) => {
+      const played = this.esports
         .playerGames(r.playerId)
-        .filter((pg) => pg.teamId === teamId && allGames.some((g) => g.id === pg.gameId)).length,
-    }));
+        .filter((pg) => pg.teamId === teamId && allGameIds.has(pg.gameId));
+      return {
+        ...r,
+        games: played.length,
+        kda: toKdaSummary(sumKda(played.map((pg) => pg.stats))),
+      };
+    });
 
     const series = this.esports.seriesOfTeam(teamId);
     const nowIso = this.now().toISOString();
@@ -160,8 +218,26 @@ export class TeamService {
         }
       : null;
 
+    const history = this.esports.teamStatHistory(teamId).map((h) => h.own);
+    const objectives: TeamObjectives = {
+      games: history.length,
+      kills: average(history.map((t) => t.kills)),
+      towers: average(history.map((t) => t.towers)),
+      dragons: average(history.map((t) => t.dragons)),
+      barons: average(history.map((t) => t.barons)),
+      heralds: average(history.map((t) => t.heralds)),
+      grubs: average(history.map((t) => t.grubs)),
+      goldDiff15: average(history.map((t) => t.goldDiff15)),
+      firstBlood: shareRate(history.map((t) => t.firstBlood)),
+      firstDragon: shareRate(history.map((t) => t.firstDragon)),
+      firstHerald: shareRate(history.map((t) => t.firstHerald)),
+      firstBaron: shareRate(history.map((t) => t.firstBaron)),
+      firstTower: shareRate(history.map((t) => t.firstTower)),
+    };
+
     return {
       team,
+      objectives,
       record: { ...rate(wins, games.length), losses: games.length - wins },
       blueSide: side("blue"),
       redSide: side("red"),
@@ -181,12 +257,16 @@ export class TeamService {
     const games = this.esports.playerGames(playerId).filter((g) => g.won !== null);
     const version = this.catalog.activePatch(this.locale)?.version ?? null;
     const names = version ? this.catalog.championNames(version, this.locale) : new Map();
-    const byChampion = new Map<string, { wins: number; games: number }>();
+    const byChampion = new Map<
+      string,
+      { wins: number; games: number; stats: Array<(typeof games)[number]["stats"]> }
+    >();
     for (const g of games) {
       if (!g.championId) continue;
-      const entry = byChampion.get(g.championId) ?? { wins: 0, games: 0 };
+      const entry = byChampion.get(g.championId) ?? { wins: 0, games: 0, stats: [] };
       entry.games++;
       if (g.won) entry.wins++;
+      entry.stats.push(g.stats);
       byChampion.set(g.championId, entry);
     }
     const imageOf = (championId: string | null) => {
@@ -215,6 +295,9 @@ export class TeamService {
       championName: g.championId ? (names.get(g.championId)?.name ?? null) : null,
       championSlug: g.championId ? (names.get(g.championId)?.slug ?? null) : null,
       championImage: imageOf(g.championId),
+      kills: g.stats?.kills ?? null,
+      deaths: g.stats?.deaths ?? null,
+      assists: g.stats?.assists ?? null,
     }));
     const competitions = groupRates(
       games.map((g) => ({
@@ -226,21 +309,49 @@ export class TeamService {
       return {
         competition: competitionOf(null, competitionId),
         teamCode: teamOf(teamId)?.code ?? null,
+        kda: toKdaSummary(
+          sumKda(
+            games
+              .filter((g) => g.competitionId === competitionId && g.teamId === teamId)
+              .map((g) => g.stats),
+          ),
+        ),
         ...r,
       };
     });
+    const perMin = (pick: (st: NonNullable<(typeof games)[number]["stats"]>) => number | null) =>
+      average(
+        games.map((g) => {
+          const v = g.stats ? pick(g.stats) : null;
+          if (v === null || !g.startedAt || !g.endedAt) return null;
+          const minutes = (Date.parse(g.endedAt) - Date.parse(g.startedAt)) / 60000;
+          return minutes > 0 ? v / minutes : null;
+        }),
+      );
+    const averages: PlayerAverages = {
+      csPerMin: perMin((st) => st.cs),
+      goldPerMin: perMin((st) => st.gold),
+      damagePerMin: perMin((st) => st.damage),
+      visionScore: average(games.map((g) => g.stats?.visionScore)),
+      goldDiff15: average(games.map((g) => g.stats?.goldDiff15)),
+      csDiff15: average(games.map((g) => g.stats?.csDiff15)),
+      xpDiff15: average(games.map((g) => g.stats?.xpDiff15)),
+    };
 
     return {
       player,
       team: current?.team ?? null,
       role: current?.role ?? null,
       record: rate(games.filter((g) => g.won).length, games.length),
+      kda: toKdaSummary(sumKda(games.map((g) => g.stats))),
+      averages,
       champions: [...byChampion.entries()]
         .map(([championId, c]) => ({
           championId,
           name: names.get(championId)?.name ?? null,
           slug: names.get(championId)?.slug ?? null,
           image: imageOf(championId),
+          kda: toKdaSummary(sumKda(c.stats)),
           ...rate(c.wins, c.games),
         }))
         .sort((a, b) => b.games - a.games || (b.rate ?? 0) - (a.rate ?? 0)),
@@ -309,6 +420,11 @@ function toFormEntry(s: SeriesView, teamId: string): FormEntry {
     score: known ? [mine, theirs] : null,
     result: !known || mine === theirs ? null : mine > theirs ? "W" : "L",
   };
+}
+
+function shareRate(values: Array<boolean | null>): Rate {
+  const s = share(values);
+  return { wins: s.wins, games: s.games, rate: s.rate };
 }
 
 /** 依 key 分組計算勝率，保留第一次出現的順序（輸入為新到舊）。 */

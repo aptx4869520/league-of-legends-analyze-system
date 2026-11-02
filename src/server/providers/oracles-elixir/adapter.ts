@@ -21,6 +21,52 @@ export const REQUIRED_COLUMNS = [
   "result",
 ] as const;
 
+/** 賽後統計欄位（H-10）：有就讀，沒有就留空並在預覽提示。 */
+export const STAT_COLUMNS = {
+  kills: "kills",
+  deaths: "deaths",
+  assists: "assists",
+  cs: "total cs",
+  gold: "totalgold",
+  damage: "damagetochampions",
+  visionScore: "visionscore",
+  goldDiff15: "golddiffat15",
+  csDiff15: "csdiffat15",
+  xpDiff15: "xpdiffat15",
+} as const;
+
+export const TEAM_STAT_COLUMNS = {
+  towers: "towers",
+  inhibitors: "inhibitors",
+  dragons: "dragons",
+  barons: "barons",
+  heralds: "heralds",
+  grubs: "void_grubs",
+  firstBlood: "firstblood",
+  firstDragon: "firstdragon",
+  firstHerald: "firstherald",
+  firstBaron: "firstbaron",
+  firstTower: "firsttower",
+} as const;
+
+const BAN_COLUMNS = ["ban1", "ban2", "ban3", "ban4", "ban5"] as const;
+
+type StatValues = Record<keyof typeof STAT_COLUMNS, number | null>;
+type TeamValues = Record<keyof typeof TEAM_STAT_COLUMNS, number | null> & {
+  kills: number | null;
+  gold: number | null;
+  goldDiff15: number | null;
+  bans: string[];
+};
+
+/** 數字欄位：空字串、缺欄位或非數字皆為 null（不可當 0）。 */
+function num(r: Record<string, string>, col: string): number | null {
+  const v = r[col];
+  if (v === undefined || v.trim() === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
 const POSITION_ROLE: Record<string, "top" | "jungle" | "mid" | "bot" | "support"> = {
   top: "top",
   jng: "jungle",
@@ -67,7 +113,9 @@ interface GameRows {
   patch: string | null;
   playoffs: boolean;
   lengthSec: number | null;
-  sides: Partial<Record<"Blue" | "Red", { teamId: string; teamName: string; win: boolean }>>;
+  sides: Partial<
+    Record<"Blue" | "Red", { teamId: string; teamName: string; win: boolean; stats?: TeamValues }>
+  >;
   players: Array<{
     side: "Blue" | "Red";
     teamId: string;
@@ -75,6 +123,7 @@ interface GameRows {
     handle: string;
     role: "top" | "jungle" | "mid" | "bot" | "support";
     champion: string;
+    stats: StatValues | null;
   }>;
 }
 
@@ -136,10 +185,40 @@ export function convertOracleCsv(
         players: [],
       } satisfies GameRows);
     games.set(r.gameid, game);
-    game.sides[side] = { teamId, teamName: r.teamname, win: r.result === "1" };
+    game.sides[side] = {
+      ...game.sides[side],
+      teamId,
+      teamName: r.teamname,
+      win: r.result === "1",
+    };
 
     const role = POSITION_ROLE[r.position?.toLowerCase()];
-    if (!role) continue; // 隊伍列（position = team）
+    if (!role) {
+      // 隊伍列（position = team）：物件、首殺、禁用。
+      if (r.position?.toLowerCase() === "team") {
+        const bans: string[] = [];
+        for (const c of BAN_COLUMNS) {
+          const name = r[c]?.trim();
+          if (!name) continue;
+          const banId = options.resolveChampion(name);
+          if (banId) bans.push(banId);
+          else unmapped.add(name);
+        }
+        game.sides[side]!.stats = {
+          ...(Object.fromEntries(
+            Object.entries(TEAM_STAT_COLUMNS).map(([k, col]) => [k, num(r, col)]),
+          ) as Record<keyof typeof TEAM_STAT_COLUMNS, number | null>),
+          kills: num(r, STAT_COLUMNS.kills),
+          gold: num(r, STAT_COLUMNS.gold),
+          goldDiff15: num(r, STAT_COLUMNS.goldDiff15),
+          bans,
+        };
+      }
+      continue;
+    }
+    const values = Object.fromEntries(
+      Object.entries(STAT_COLUMNS).map(([k, col]) => [k, num(r, col)]),
+    ) as StatValues;
     const championId = r.champion ? options.resolveChampion(r.champion) : null;
     if (r.champion && !championId) unmapped.add(r.champion);
     game.players.push({
@@ -149,9 +228,16 @@ export function convertOracleCsv(
       handle: r.playername,
       role,
       champion: championId ?? "",
+      stats: Object.values(values).some((v) => v !== null) ? values : null,
     });
   }
 
+  const missingStats = [...Object.values(STAT_COLUMNS), ...Object.values(TEAM_STAT_COLUMNS)].filter(
+    (c) => !headers.includes(c),
+  );
+  if (missingStats.length > 0) {
+    warnings.push(`缺少賽後統計欄位（對應數據將顯示為無資料）：${missingStats.join("、")}`);
+  }
   if (badDates.size > 0) warnings.push(`${badDates.size} 場比賽日期格式無法解析，已略過`);
   if (unmapped.size > 0) {
     warnings.push(`無法對應的英雄名稱（出賽英雄將留空）：${[...unmapped].sort().join("、")}`);
@@ -245,7 +331,12 @@ export function convertOracleCsv(
             team: p.teamId,
             role: p.role,
             champion: p.champion || null,
+            stats: p.stats ? toStats(p.stats) : null,
           })),
+          teamStats: (["Blue", "Red"] as const).flatMap((s) => {
+            const t = g.sides[s]!;
+            return t.stats ? [{ team: t.teamId, ...toTeamStats(t.stats) }] : [];
+          }),
         };
       }),
     });
@@ -316,4 +407,43 @@ export function inferTeamCode(name: string): string {
     .join("")
     .slice(0, 4)
     .toUpperCase();
+}
+
+const int = (v: number | null) => (v === null ? null : Math.round(v));
+const nonNeg = (v: number | null) => (v === null || v < 0 ? null : Math.round(v));
+const bool = (v: number | null) => (v === null ? null : v === 1);
+
+function toStats(v: StatValues) {
+  return {
+    kills: nonNeg(v.kills),
+    deaths: nonNeg(v.deaths),
+    assists: nonNeg(v.assists),
+    cs: nonNeg(v.cs),
+    gold: nonNeg(v.gold),
+    damage: nonNeg(v.damage),
+    visionScore: nonNeg(v.visionScore),
+    goldDiff15: int(v.goldDiff15),
+    csDiff15: v.csDiff15,
+    xpDiff15: int(v.xpDiff15),
+  };
+}
+
+function toTeamStats(v: TeamValues) {
+  return {
+    kills: nonNeg(v.kills),
+    towers: nonNeg(v.towers),
+    inhibitors: nonNeg(v.inhibitors),
+    dragons: nonNeg(v.dragons),
+    barons: nonNeg(v.barons),
+    heralds: nonNeg(v.heralds),
+    grubs: nonNeg(v.grubs),
+    gold: nonNeg(v.gold),
+    goldDiff15: int(v.goldDiff15),
+    firstBlood: bool(v.firstBlood),
+    firstDragon: bool(v.firstDragon),
+    firstHerald: bool(v.firstHerald),
+    firstBaron: bool(v.firstBaron),
+    firstTower: bool(v.firstTower),
+    bans: v.bans,
+  };
 }

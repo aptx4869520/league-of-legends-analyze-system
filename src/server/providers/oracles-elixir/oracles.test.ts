@@ -84,3 +84,51 @@ describe("convertOracleCsv", () => {
     });
   });
 });
+
+describe("convertOracleCsv post-game stats (H-10)", () => {
+  const base = {
+    leagues: { LCK: "lck", WLDs: "worlds" },
+    resolveChampion: championResolver([
+      { id: "64", slug: "LeeSin" },
+      { id: "103", slug: "Ahri" },
+      { id: "22", slug: "Ashe" },
+      { id: "61", slug: "Orianna" },
+    ]),
+    competitionInfo: {
+      lck: { name: "LCK", code: "LCK", kind: "league" as const, region: "KR" },
+      worlds: { name: "Worlds", code: "Worlds", kind: "international" as const, region: null },
+    },
+  };
+
+  it("reads player and team stats, bans and first objectives", () => {
+    const { headers, rows } = parseCsv(sample);
+    const r = convertOracleCsv(headers, rows, base);
+    const game = r.bundle!.series.find((s) => s.competition === "lck")!.games[0];
+    const ash = game.participants.find((p) => p.player === "oe:player:ash")!;
+    expect(ash.stats).toMatchObject({ kills: 2, deaths: 1, assists: 3, cs: 270, damage: 18000 });
+    expect(ash.stats!.goldDiff15).toBe(150);
+    const blue = game.teamStats!.find((t) => t.team === "oe:team:nwr")!;
+    expect(blue).toMatchObject({ kills: 10, towers: 9, dragons: 3, barons: 1, firstTower: true });
+    const red = game.teamStats!.find((t) => t.team !== "oe:team:nwr")!;
+    expect(red.firstTower).toBe(false);
+    expect(red.bans).toEqual(["22"]);
+    expect(r.warnings.join("\n")).not.toMatch(/缺少賽後統計欄位/);
+  });
+
+  it("keeps stats unknown (null) and warns when stat columns are missing", () => {
+    const { headers, rows } = parseCsv(sample);
+    const drop = new Set(["total cs", "damagetochampions", "towers"]);
+    const r = convertOracleCsv(
+      headers.filter((h) => !drop.has(h)),
+      rows.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => !drop.has(k)))),
+      base,
+    );
+    const game = r.bundle!.series.find((s) => s.competition === "lck")!.games[0];
+    const ash = game.participants.find((p) => p.player === "oe:player:ash")!;
+    expect(ash.stats!.cs).toBeNull();
+    expect(ash.stats!.damage).toBeNull();
+    expect(ash.stats!.kills).toBe(2);
+    expect(game.teamStats![0].towers).toBeNull();
+    expect(r.warnings.join("\n")).toMatch(/缺少賽後統計欄位.*total cs.*damagetochampions.*towers/);
+  });
+});

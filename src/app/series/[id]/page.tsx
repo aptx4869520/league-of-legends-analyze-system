@@ -10,6 +10,7 @@ import { ROLE_LABELS, type Team } from "@/lib/domain/esports";
 import { formatDateTime } from "@/lib/format";
 import { getScheduleService, type GameDetail } from "@/server/services/esports/schedule-service";
 import { startNextGameAction } from "./actions";
+import { GameStats, hasPostGameStats } from "@/features/match/game-stats";
 import { PredictionPanel } from "@/features/predict/prediction-panel";
 import { getPredictionService } from "@/server/services/predict/prediction-service";
 import { ResultChip, RoleIcon, SplitBar, formatPct } from "@/features/common/viz";
@@ -307,36 +308,40 @@ function GameCard({ game, teams }: { game: GameDetail; teams: Map<string, Team> 
         {minutes !== null && <> · {minutes} 分鐘</>}
         {game.patchVersion && <> · 版本 {game.patchVersion}</>}
       </p>
-      {game.participants.length > 0 && (
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {sides.map((side) => (
-            <ul key={side.label} className={`space-y-1 border-l-2 pl-3 text-sm ${side.color}`}>
-              {game.participants
-                .filter((p) => p.teamId === side.teamId)
-                .map((p) => (
-                  <li key={p.playerId} className="flex items-center gap-2">
-                    <span className="flex w-6 justify-center" title={ROLE_LABELS[p.role]}>
-                      <RoleIcon role={p.role} />
-                      <span className="sr-only">{ROLE_LABELS[p.role]}</span>
-                    </span>
-                    <span className="font-medium">{p.handle}</span>
-                    <span className="ml-auto text-muted">
-                      {p.championSlug ? (
-                        <Link
-                          href={`/champions/${p.championSlug}`}
-                          className="hover:text-foreground"
-                        >
-                          {p.championName}
-                        </Link>
-                      ) : (
-                        "—"
-                      )}
-                    </span>
-                  </li>
-                ))}
-            </ul>
-          ))}
-        </div>
+      {hasPostGameStats(game) ? (
+        <GameStats game={game} teams={teams} />
+      ) : (
+        game.participants.length > 0 && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {sides.map((side) => (
+              <ul key={side.label} className={`space-y-1 border-l-2 pl-3 text-sm ${side.color}`}>
+                {game.participants
+                  .filter((p) => p.teamId === side.teamId)
+                  .map((p) => (
+                    <li key={p.playerId} className="flex items-center gap-2">
+                      <span className="flex w-6 justify-center" title={ROLE_LABELS[p.role]}>
+                        <RoleIcon role={p.role} />
+                        <span className="sr-only">{ROLE_LABELS[p.role]}</span>
+                      </span>
+                      <span className="font-medium">{p.handle}</span>
+                      <span className="ml-auto text-muted">
+                        {p.championSlug ? (
+                          <Link
+                            href={`/champions/${p.championSlug}`}
+                            className="hover:text-foreground"
+                          >
+                            {p.championName}
+                          </Link>
+                        ) : (
+                          "—"
+                        )}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            ))}
+          </div>
+        )
       )}
     </li>
   );

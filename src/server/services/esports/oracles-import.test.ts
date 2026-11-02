@@ -37,6 +37,11 @@ describe("previewOracleCsv end to end", () => {
     ]);
     const g1 = repo.games(lck[0].id)[0];
     expect(repo.participants(g1.id).find((p) => p.handle === "Ash")?.championId).toBe("64");
+    const ash = repo.participants(g1.id).find((p) => p.handle === "Ash")!;
+    expect(ash.stats).toMatchObject({ kills: 2, deaths: 1, assists: 3, cs: 270 });
+    const teamStats = repo.teamStats(g1.id);
+    expect(teamStats).toHaveLength(2);
+    expect(teamStats.find((t) => t.towers === 9)?.firstTower).toBe(true);
     expect(previewOracleCsv(db, sample, { locale: "zh_TW" }).preview!.counts.game).toEqual({
       create: 0,
       update: 0,

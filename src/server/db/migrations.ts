@@ -243,6 +243,45 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE game_event ADD COLUMN void_reason TEXT;
     `,
   },
+  {
+    version: 4,
+    name: "postgame_stats",
+    // H-10 賽後統計：全部可為 NULL（來源沒有就是未知，不可補 0）。
+    sql: `
+      ALTER TABLE game_participant ADD COLUMN kills INTEGER;
+      ALTER TABLE game_participant ADD COLUMN deaths INTEGER;
+      ALTER TABLE game_participant ADD COLUMN assists INTEGER;
+      ALTER TABLE game_participant ADD COLUMN cs INTEGER;
+      ALTER TABLE game_participant ADD COLUMN gold INTEGER;
+      ALTER TABLE game_participant ADD COLUMN damage INTEGER;
+      ALTER TABLE game_participant ADD COLUMN vision_score INTEGER;
+      ALTER TABLE game_participant ADD COLUMN gold_diff_15 INTEGER;
+      ALTER TABLE game_participant ADD COLUMN cs_diff_15 REAL;
+      ALTER TABLE game_participant ADD COLUMN xp_diff_15 INTEGER;
+
+      CREATE TABLE game_team_stat (
+        game_id TEXT NOT NULL REFERENCES game(id) ON DELETE CASCADE,
+        team_id TEXT NOT NULL REFERENCES team(id),
+        kills INTEGER,
+        towers INTEGER,
+        inhibitors INTEGER,
+        dragons INTEGER,
+        barons INTEGER,
+        heralds INTEGER,
+        grubs INTEGER,
+        gold INTEGER,
+        gold_diff_15 INTEGER,
+        first_blood INTEGER CHECK (first_blood IN (0, 1)),
+        first_dragon INTEGER CHECK (first_dragon IN (0, 1)),
+        first_herald INTEGER CHECK (first_herald IN (0, 1)),
+        first_baron INTEGER CHECK (first_baron IN (0, 1)),
+        first_tower INTEGER CHECK (first_tower IN (0, 1)),
+        bans_json TEXT NOT NULL DEFAULT '[]',
+        PRIMARY KEY (game_id, team_id)
+      );
+      CREATE INDEX game_team_stat_team ON game_team_stat (team_id);
+    `,
+  },
 ];
 
 const BOOKKEEPING_SQL = `
