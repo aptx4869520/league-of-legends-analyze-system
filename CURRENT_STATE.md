@@ -10,6 +10,7 @@
 - 使用者將申請 Riot personal key（ADR-015）：解除 I-08 單排趨勢的阻擋；key 只放本機 `.env`，不得提交或貼到對話。LPL 單排覆蓋預期受限，待實測。
 - A-02 模組邊界：UI 只能透過 `src/server/services` 存取伺服器；provider 不可碰資料庫；禁止 `../` 跨資料夾 import（ARCHITECTURE §3.1）。
 - I-01 全站框架：頂部列（依功能開關顯示分頁、資料時間、⚙ 主題／字級）、三欄式 `PageShell`／`Panel`、近黑中性 token；設定存於瀏覽器並在繪製前套用。
+- I-10：`npm run check` exit 0（84 測試）；Playwright 驗證系列賽 → 隊伍 → 選手連結、戰績與藍紅方勝率附樣本數、積分榜反白、無樣本顯示「無資料」、手機無溢出、無 console error。
 - D／I-09：`npm run check` exit 0（78 測試）；匯入預覽不寫入、套用後再預覽全為未變、錯誤檔被拒；Playwright 驗證台北日期分組、進行中標示、賽事與結果切換、戰績、系列賽頁英雄連結、待定隊伍、空資料庫指引、手機無溢出、無 console error。
 - C：`npm run check` exit 0（63 測試）；Playwright 以暫存資料庫驗證列表搜尋／職業篩選、詳情、16.20.1 與 16.21.1 數值不同、版本 fallback 訊息、stale 警示、空資料庫指引、手機無溢出、無 console error。
 - B-01／B-02：`npm run check` exit 0；schema 約束測試（每 locale 單一 active patch、單局序號唯一、事件 client id 去重、外鍵、BO 值）與 provenance 測試。
@@ -17,6 +18,7 @@
 - B-01／B-02：migration 2 建立來源追溯、版本化英雄／道具、賽事／隊伍／選手／名單、系列賽／單局／選手／BP／事件、Tier 表；`ProvenanceRepository` 管理來源、同步紀錄、觀測、外部 ID 映射與手動修改稽核。原始 payload 只存 hash，不保存內容。
 - C 英雄／道具：Data Dragon adapter（zod 驗證、版本選擇、正規化）、`npm run sync:catalog`（失敗不動 active 版本）、`/champions`、`/champions/[slug]`、`/items`、`/items/[id]`；顯示版本、同步時間、stale 與版本 fallback；頂部列資料時間改為實際同步時間。
 - D／I-09：賽事 repository、JSON 匯入（預覽 → 確認寫入、外部 ID 映射、重複與公式檢查）、`npm run demo:seed`；首頁改為賽程（Sheep 版面），`/series/[id]` 顯示比分、各局、選手與英雄；示範隊伍與選手為虛構。
+- I-10：`/teams`、`/teams/[id]`、`/players/[id]`；只顯示資料能支撐的數字（局數戰績、藍紅方勝率、平均時長、英雄池），無樣本顯示「無資料」而非 0%。
 - 顯示名稱規則：選手用遊戲內 ID、隊伍用英文名＋縮寫（ADR-012）。
 - Gate 0 決策已確認：Next.js＋SQLite、LCK＋LPL＋世界賽、live 關閉、AI 用 Claude、Riot personal key 將申請（ADR-008、ADR-009、ADR-010、ADR-015）。
 - 文件階段已完成並經審核（`docs/SPEC_REVIEW.md`）。
@@ -63,7 +65,7 @@
 
 ## 下一步
 
-1. **I-10 隊伍頁與選手頁**（Sheep Team Profile 參考）：戰績標頭、名單卡、隊伍數據、近期戰績、積分榜；開啟 `teamPages` 功能開關 → 預期 `/teams`、`/teams/[id]`、`/players/[id]` 通過瀏覽器驗證。
+1. **I-04 Tier 表（手動）**：自訂 Tier 列（新增、改名、排序、顏色）、英雄拖放＋鍵盤操作、英雄池面板、多份保存、JSON 匯出／匯入 → 預期鍵盤可完成所有操作、重新整理後保留。
 
 ## 驗證方式
 

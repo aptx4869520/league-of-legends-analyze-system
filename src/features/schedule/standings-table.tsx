@@ -1,7 +1,14 @@
+import Link from "next/link";
 import type { StandingRow } from "@/server/services/esports/schedule-service";
 import { TeamMark } from "./team-mark";
 
-export function StandingsTable({ rows }: { rows: StandingRow[] }) {
+export function StandingsTable({
+  rows,
+  highlightTeamId,
+}: {
+  rows: StandingRow[];
+  highlightTeamId?: string;
+}) {
   if (rows.length === 0) return <p className="text-sm text-muted">尚無已結束的系列賽。</p>;
   return (
     <table className="w-full text-sm">
@@ -23,13 +30,20 @@ export function StandingsTable({ rows }: { rows: StandingRow[] }) {
       </thead>
       <tbody>
         {rows.map((r, i) => (
-          <tr key={r.team.id} className="border-t border-border">
+          <tr
+            key={r.team.id}
+            aria-current={r.team.id === highlightTeamId ? "true" : undefined}
+            className={`border-t border-border ${r.team.id === highlightTeamId ? "bg-surface-raised font-semibold" : ""}`}
+          >
             <td className="py-2 tabular-nums text-muted">{i + 1}</td>
             <td className="py-2">
-              <span className="flex items-center gap-2">
+              <Link
+                href={`/teams/${r.team.id}`}
+                className="flex items-center gap-2 hover:underline"
+              >
                 <TeamMark team={r.team} size={20} />
                 {r.team.code}
-              </span>
+              </Link>
             </td>
             <td className="py-2 text-right tabular-nums text-win">{r.wins}</td>
             <td className="py-2 text-right tabular-nums text-loss">{r.losses}</td>

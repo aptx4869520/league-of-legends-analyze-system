@@ -6,7 +6,7 @@ export const FEATURES = {
   catalog: true,
   tierList: false,
   esports: true,
-  teamPages: false,
+  teamPages: true,
   competitionPages: false,
   matchCenter: false,
   live: false,
