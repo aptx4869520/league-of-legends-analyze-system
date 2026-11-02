@@ -161,6 +161,12 @@ function GameCard({ game, teams }: { game: GameDetail; teams: Map<string, Team> 
           >
             開啟控制台 →
           </Link>
+          <Link
+            href={`/series/${game.seriesId}/games/${game.ordinal}/draft`}
+            className="ml-3 text-sm font-normal text-accent hover:underline"
+          >
+            BP 看板 →
+          </Link>
         </p>
         <StatusBadge status={game.status} dataMode={game.dataMode} />
       </div>

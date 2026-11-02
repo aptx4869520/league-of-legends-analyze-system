@@ -43,7 +43,7 @@
 
 ## 3. BP 規則引擎
 
-- 規則以設定檔描述（`config/rulesets/standard.yaml`、`fearless.yaml`），包含禁選順序、每方數量、跨局限制。
+- 規則以設定描述（`src/lib/draft/rules.ts`：`standard-v1`、`fearless-v1`），包含禁選順序、每方數量、跨局限制；賽事預設規則在 `src/lib/config/competitions.ts` 的 `rulesetId`。
 - 規則改版時新增檔案，不修改舊檔，讓歷史比賽依當時規則重播。
 - 沙盤每一步驗證合法性；不合法操作顯示原因。
 
