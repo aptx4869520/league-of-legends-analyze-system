@@ -12,13 +12,15 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run secrets && npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build",
-    "secrets": "node scripts/check-secrets.mjs"
+    "secrets": "node scripts/check-secrets.mjs",
+    "sync:catalog": "tsx scripts/sync-catalog.mts"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",
     "next": "16.4.3",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
@@ -30,6 +32,7 @@
     "eslint-config-next": "16.4.3",
     "prettier": "^3.9.10",
     "tailwindcss": "^4",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.0.5"

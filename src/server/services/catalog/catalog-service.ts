@@ -1,0 +1,87 @@
+import type Database from "better-sqlite3";
+import type { Champion, Item, PatchInfo } from "@/lib/domain/catalog";
+import { getDatabase } from "@/server/db/client";
+import { CatalogRepository } from "@/server/repositories/catalog-repository";
+import { ProvenanceRepository } from "@/server/repositories/provenance-repository";
+
+export const DEFAULT_LOCALE = process.env.DDRAGON_LOCALE?.trim() || "zh_TW";
+
+export interface CatalogStatus {
+  locale: string;
+  activePatch: PatchInfo | null;
+  patches: PatchInfo[];
+  lastSuccessAt: string | null;
+  lastAttempt: { status: string; at: string; error: string | null } | null;
+  /** 最近一次嘗試失敗，畫面上的資料仍是較舊的成功版本。 */
+  stale: boolean;
+}
+
+/** 解析要顯示的版本；要求的版本不存在時明示 fallback，不靜默替換（AC-07）。 */
+export interface VersionResolution {
+  version: string | null;
+  requested: string | null;
+  fallback: boolean;
+}
+
+export class CatalogService {
+  private readonly catalog: CatalogRepository;
+  private readonly provenance: ProvenanceRepository;
+
+  constructor(
+    db: Database.Database,
+    private readonly locale = DEFAULT_LOCALE,
+  ) {
+    this.catalog = new CatalogRepository(db);
+    this.provenance = new ProvenanceRepository(db);
+  }
+
+  status(): CatalogStatus {
+    const resource = `catalog:${this.locale}`;
+    const lastSuccess = this.provenance.lastSuccessfulSync({ resource });
+    const attempts = [
+      this.provenance.latestSyncRun("riot-data-dragon", resource),
+      this.provenance.latestSyncRun("ddragon-fixture", resource),
+    ].filter((r) => r !== null);
+    const latest = attempts.sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null;
+    return {
+      locale: this.locale,
+      activePatch: this.catalog.activePatch(this.locale),
+      patches: this.catalog.patches(this.locale),
+      lastSuccessAt: lastSuccess?.finishedAt ?? null,
+      lastAttempt: latest
+        ? { status: latest.status, at: latest.finishedAt ?? latest.startedAt, error: latest.error }
+        : null,
+      stale: latest?.status === "failed" && lastSuccess !== null,
+    };
+  }
+
+  resolveVersion(requested?: string | null): VersionResolution {
+    const active = this.catalog.activePatch(this.locale)?.version ?? null;
+    if (!requested) return { version: active, requested: null, fallback: false };
+    if (this.catalog.hasPatch(requested, this.locale)) {
+      return { version: requested, requested, fallback: false };
+    }
+    return { version: active, requested, fallback: true };
+  }
+
+  champions(version: string): Champion[] {
+    return this.catalog.champions(version, this.locale);
+  }
+
+  champion(slug: string, version: string): Champion | null {
+    return this.catalog.championBySlug(slug, version, this.locale);
+  }
+
+  items(version: string): Item[] {
+    return this.catalog.items(version, this.locale);
+  }
+
+  item(id: string, version: string): Item | null {
+    return this.catalog.itemById(id, version, this.locale);
+  }
+}
+
+/** UI 與 route 的入口。 */
+export function getCatalogService(): CatalogService {
+  return new CatalogService(getDatabase());
+}

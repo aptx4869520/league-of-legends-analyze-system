@@ -60,6 +60,14 @@ npm run dev        # http://localhost:3000
 | `npm run check` | 依序執行秘密掃描、格式、lint、typecheck、test、build（與 CI 相同） |
 | `npm run format` | Prettier 格式化 |
 
+英雄與道具資料：
+
+```bash
+npm run sync:catalog                       # 從 Data Dragon 取得最新版本
+npm run sync:catalog -- --version 16.21    # 指定 patch
+npm run sync:catalog -- --source fixture   # 離線示範資料（自製，ADR-016）
+```
+
 資料庫預設在 `data/app.sqlite`（不入庫），啟動時自動套用 migration；可用環境變數 `DATABASE_PATH` 改位置。健康檢查：`GET /api/v1/health`。
 
 ## 開發啟動門檻

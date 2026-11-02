@@ -13,7 +13,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/draft", label: "BP 看板", feature: "analytics" },
   { href: "/champions", label: "英雄", feature: "catalog" },
   { href: "/items", label: "裝備", feature: "catalog" },
-  { href: "/tier", label: "Tier", feature: "catalog" },
+  { href: "/tier", label: "Tier", feature: "tierList" },
   { href: "/teams", label: "隊伍", feature: "esports" },
   { href: "/competitions", label: "賽事", feature: "esports" },
   { href: "/predictions", label: "預測", feature: "analytics" },

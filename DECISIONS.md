@@ -162,3 +162,15 @@
   - personal key 配額為每區 20 req/s、100 req/2 min，需排程與快取。
 - 原因：使用者需要魚丸工具中的單排觀察功能。
 - 代價：新增 Riot adapter、帳號對應表與配額管理；雲端開發環境需放行 Riot API 網域或改在本機實測。
+
+## ADR-016：示範資料自製、Data Dragon 圖片由瀏覽器直接載入（G0-04）
+
+- 日期：2026-11-02
+- 狀態：Accepted
+- 決策：
+  1. 測試與離線 demo 使用 `data/fixtures/ddragon/` 的自製資料：英雄／道具名稱為事實資訊，技能與道具說明為自行撰寫並標示「[示範]」，數值為示範值。不提交實際下載的 Data Dragon 檔案。
+  2. 真實資料由使用者在本機執行 `npm run sync:catalog` 取得，存在不入庫的 `data/app.sqlite`。
+  3. 圖片以 Data Dragon CDN URL 由瀏覽器直接載入（`next/image` `unoptimized`），伺服器不代為下載或快取；離線時顯示名稱縮寫，不出現破圖。
+  4. 同步失敗時保留既有 active 版本並顯示警示（AC-01、AC-05）；要求的版本不存在時明示 fallback（AC-07）。
+- 原因：Riot 允許使用 Data Dragon，但 repository 不需要也不應再散布其原始檔；自製示範資料足以驗證流程。
+- 代價：離線 demo 只有 4 位英雄、4 件裝備；圖片需要網路。
