@@ -57,3 +57,39 @@
 - 決策：勝率與 BP 分析所需的歷史職業賽資料（如使用者自行下載的 Oracle's Elixir CSV、Leaguepedia 等）只透過本機匯入 adapter 進入本地資料庫，不提交進 repository、不用於公開 demo；公開 demo 使用自製合成資料並標示 `simulated`。每個來源仍需完成 `DATA_SOURCES.md` 條款審查。
 - 原因：分析功能必須有歷史資料，但再散布授權不明確；自用與公開展示需分開處理。
 - 代價：公開 demo 的分析數字不具真實意義，只用於展示流程；新環境需自行下載資料。
+
+## ADR-008：採用 Next.js＋SQLite（取代 ADR-005）
+
+- 日期：2026-11-02
+- 狀態：Accepted（使用者確認）
+- 取代：ADR-005（Proposed）
+- 決策：以 Next.js（TypeScript）作 UI 與本地 API 的模組化單體，SQLite 作本地資料庫；資料存取經 repository ports，日後可換 PostgreSQL。G0-03 的雙方案 spike 取消。
+- 原因：使用者已熟悉 Next.js；單一 process 本地啟動，符合 ADR-004。
+- 代價：日後若需 Python 訓練模型，以離線腳本匯出參數加入，不另開常駐服務。
+- Migration：無（尚無程式碼）。
+
+## ADR-009：Gate 0 範圍決策
+
+- 日期：2026-11-02
+- 狀態：Accepted（使用者確認）
+- 決策：
+  1. **首版賽事**：LCK 與世界賽（Worlds）；其他賽事由 adapter 與設定擴充，不寫死。
+  2. **Live**：研究型 live adapter 維持關閉（G0-06 = 否）；比賽中以 manual／simulated 模式運作。
+  3. **AI provider**：預設 Claude API（`LLM_PROVIDER=anthropic`）；`LLMProvider` 介面保留替換能力；key 只在 server-side `.env`。
+  4. **語系**：`zh_TW` 為主，`en_US` 為 fallback。
+  5. **Riot personal key**：首版不申請（G0-02 = 否）；Phase 1 以 Data Dragon＋fixture／manual 運作。使用者日後可另行決定。
+- 原因：縮小第一個垂直切片，先完成可離線展示的 MVP。
+- 代價：比賽中需手動輸入或播放模擬資料；其他賽區暫無資料。
+
+## ADR-010：首版賽事加入 LPL（修訂 ADR-009 第 1 點）
+
+- 日期：2026-11-02
+- 狀態：Accepted（使用者確認）
+- 修訂：ADR-009 第 1 點；其餘各點不變。
+- 決策：首版賽事為 **LCK、LPL 與世界賽（Worlds）**。
+- 原因：使用者觀賽需求。
+- 代價與風險：
+  - LPL 隊伍／選手常有中文名、英文名與縮寫多種寫法，必須靠 `ExternalIdentity` 映射，不可用顯示名稱當鍵。
+  - 社群歷史資料對 LPL 的欄位完整度可能低於其他賽區（例如部分進階數據缺漏），匯入 adapter 需逐欄位標示 coverage，缺漏值為 `null` 而非 0；實際缺漏情形需在 H-01 匯入時驗證。
+  - 官方 live 資料本就 blocked，對 LPL 無額外影響。
+- Migration：無（尚無程式碼）。

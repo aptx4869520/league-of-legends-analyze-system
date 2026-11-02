@@ -45,7 +45,7 @@
 1. 確認 MVP 的展示模式以 fixture／手動資料為基線。
 2. 決定第一版是否申請 Riot personal key；不把 key 放前端或 repository。
 3. 對選定的賽事資料 provider 完成授權、可靠性與退出成本審查。
-4. 使用者確認 `DECISIONS.md` 中的暫定技術方案。
+4. ~~使用者確認 `DECISIONS.md` 中的暫定技術方案~~ → 已確認 Next.js＋SQLite（ADR-008）。
 
 ## 商標聲明草案
 
