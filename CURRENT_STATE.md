@@ -86,7 +86,7 @@
 
 ## 下一步
 
-0. **使用者**：在本機開 `http://localhost:3000/settings/api-keys` 輸入 Riot key 並按「測試連線」；回報結果（成功或錯誤訊息即可，**不要貼金鑰**）。
+0. **使用者**：在本機開 `http://localhost:3200/settings/api-keys` 輸入 Riot key 並按「測試連線」；回報結果（成功或錯誤訊息即可，**不要貼金鑰**）。
 1. **H-08／H-09 AI 分析師**：`LLMProvider` 介面（Claude 預設，ADR-009）、白名單工具、回答數字檢查、問答頁；實測需使用者在本機 `.env` 設定 `ANTHROPIC_API_KEY`。
 2. **F-05 Polymarket 盤口（唯讀參考）**：方式已確認（ADR-017：只讀價格、與模型並列、不放下注連結、預設關閉）；實作前完成條款與地區限制審查（DATA_SOURCES §7）。
 

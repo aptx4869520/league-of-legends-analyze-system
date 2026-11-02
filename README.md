@@ -45,8 +45,10 @@
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+npm run dev        # http://localhost:3200
 ```
+
+預設埠為 3200（避免與其他常用 3000 的專案衝突）。要改用其他埠：`npx next dev -p 4000`。
 
 | 指令 | 用途 |
 |---|---|
@@ -62,7 +64,7 @@ npm run dev        # http://localhost:3000
 
 ### 設定 API 金鑰
 
-啟動後在瀏覽器開 `http://localhost:3000/settings/api-keys`（右上角 ⚙ →「API 金鑰設定」），貼上 Riot API key 並按「測試連線」。
+啟動後在瀏覽器開 `http://localhost:3200/settings/api-keys`（右上角 ⚙ →「API 金鑰設定」），貼上 Riot API key 並按「測試連線」。
 
 - 金鑰存在本機 `data/local-secrets.json`（已排除於 git，權限 0600），頁面只顯示末 4 碼。
 - 也可以改在 `.env` 設定 `RIOT_API_KEY`；兩者都有時以 `.env` 為準。
