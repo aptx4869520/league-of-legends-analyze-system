@@ -4,10 +4,12 @@
 !.env.example
 
 # 本機資料（不得入庫，見 ADR-007）
-data/
+data/*
 !data/fixtures/
 *.sqlite
 *.sqlite3
+*.sqlite-wal
+*.sqlite-shm
 *.db
 
 # 依賴與建置
@@ -16,6 +18,12 @@ node_modules/
 dist/
 build/
 coverage/
+out/
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+*.pem
+npm-debug.log*
 __pycache__/
 .venv/
 

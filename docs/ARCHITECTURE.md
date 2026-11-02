@@ -59,8 +59,8 @@ ManualEdit ──> target entity / event（保留 before、after、reason）
 | `ChampionVersion` | `championId`, `patchId`, `name`, `title`, `tags`, `stats`, `abilities`, `assetRefs` |
 | `ItemVersion` | `itemId`, `patchId`, `name`, `description`, `gold`, `stats`, `maps`, `assetRef` |
 | `Competition` | `id`, `name`, `region?`, `season?`, `sourceRefs[]` |
-| `Team` | `id`, `name`, `code?`, `logoRef?`, `sourceRefs[]` |
-| `Player` | `id`, `handle`, `realName?`, `nationality?`, `sourceRefs[]` |
+| `Team` | `id`, `name`（英文，顯示用）, `code`（縮寫，顯示用）, `aliases[]`（含中文，僅搜尋）, `logoRef?`, `sourceRefs[]` |
+| `Player` | `id`, `handle`（遊戲內 ID，主要顯示名稱）, `realName?`, `aliases[]`, `nationality?`, `sourceRefs[]` |
 | `Series` | `id`, `competitionId`, `scheduledAt`, `bestOf`, `teamIds`, `score`, `status` |
 | `Game` | `id`, `seriesId`, `ordinal`, `patchId?`, `status`, `startedAt?`, `endedAt?`, `dataMode` |
 | `GameEvent` | `id`, `gameId`, `type`, `gameTimeMs?`, `payload`, `observedAt`, `sourceRef`, `dataMode` |
