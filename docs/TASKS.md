@@ -59,7 +59,7 @@
 
 - [x] H-01 歷史職業賽 CSV 本機匯入（Oracle's Elixir 格式 adapter：欄位名稱讀取、聯賽代碼設定、英雄名稱對應、BO 推定提示、隊伍縮寫覆寫檔；預覽 → `--confirm` 寫入；資料不入庫）。條款確認由使用者在本機進行。
 - [x] H-02 自製合成 CSV fixture（虛構隊伍與選手），供測試使用。
-- [ ] H-03 英雄 Pick/Ban/Presence、選手英雄池、組合／對位統計 API（附樣本數、信賴區間）。
+- [>] H-03 英雄 Pick/Ban/Presence、勝率（Wilson 95% 區間、樣本 < 10 不顯示百分比）、主要位置，依賽事篩選；顯示於英雄詳情與英雄列表「職業賽數據」。選手英雄池已於 I-06；組合／對位統計待做。
 - [ ] H-04 特徵建置 `asOf` 與資料洩漏測試。
 - [ ] H-05 Elo／Bradley–Terry 基準、時間序列回測、Log Loss／Brier、校準圖、模型卡。
 - [ ] H-06 BO1/BO3/BO5 Monte Carlo 與比分分布。
