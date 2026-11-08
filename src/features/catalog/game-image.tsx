@@ -5,7 +5,7 @@ import { useState } from "react";
 
 /**
  * Data Dragon 圖片；離線或載入失敗時顯示名稱縮寫，不出現破圖。
- * 使用 unoptimized：直接由瀏覽器向 CDN 取圖，伺服器不需對外連線。
+ * 使用 unoptimized：圖片經本機快取路由 /ddragon/cdn/（ADR-071），不需再經 Next 圖片最佳化。
  */
 export function GameImage({
   src,

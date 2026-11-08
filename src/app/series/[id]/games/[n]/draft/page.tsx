@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageSkeleton } from "@/features/common/page-skeleton";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -10,7 +11,7 @@ export default function DraftPage(props: PageProps<"/series/[id]/games/[n]/draft
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6">
       <main id="main">
-        <Suspense fallback={<p className="text-sm text-muted">載入中…</p>}>
+        <Suspense fallback={<PageSkeleton className="" />}>
           <DraftContent {...props} />
         </Suspense>
       </main>
@@ -36,17 +37,23 @@ async function DraftContent({ params, searchParams }: PageProps<"/series/[id]/ga
 
   return (
     <>
-      <Link href={`/series/${id}`} className="text-sm text-muted hover:text-foreground">
+      <Link
+        href={`/series/${id}`}
+        className="flex h-5 w-fit items-center text-sm text-muted hover:text-foreground"
+      >
         ← {board.series.competition.code} {board.series.stage ?? ""}
       </Link>
       <div className="mb-4 mt-2 flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight">
-          第 {board.ordinal} 局 BP 看板
+          Game {board.ordinal} BP 看板
           <span className="ml-3 text-base font-normal text-muted">
-            {board.blueTeam?.code ?? "藍方"} vs {board.redTeam?.code ?? "紅方"}
+            {board.blueTeam?.code ?? "Blue"} vs {board.redTeam?.code ?? "Red"}
           </span>
         </h1>
-        <Link href={`/series/${id}/games/${n}`} className="text-sm text-accent hover:underline">
+        <Link
+          href={`/series/${id}/games/${n}`}
+          className="text-sm text-accent hover:text-foreground"
+        >
           單局控制台 →
         </Link>
       </div>

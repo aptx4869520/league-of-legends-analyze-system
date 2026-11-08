@@ -1,27 +1,53 @@
 import Link from "next/link";
+import { PageSkeleton } from "@/features/common/page-skeleton";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { StatusBadge } from "@/features/common/data-mode-badge";
+import { CollapsingHero } from "@/features/player/collapsing-hero";
+import { LiveRefresh } from "@/features/common/live-refresh";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { PageShell, Panel } from "@/features/shell/page-shell";
-import { DATA_MODE_LABELS } from "@/lib/domain/data-mode";
-import { ROLE_LABELS, type Team } from "@/lib/domain/esports";
+import { dataModeLabel } from "@/lib/domain/data-mode";
+import type { Team } from "@/lib/domain/esports";
 import { formatDateTime } from "@/lib/format";
 import { getScheduleService, type GameDetail } from "@/server/services/esports/schedule-service";
+import { getLiveScoreService } from "@/server/services/esports/live-score-service";
 import { startNextGameAction } from "./actions";
-import { GameStats, hasPostGameStats } from "@/features/match/game-stats";
+import {
+  GameRow,
+  HeadToHeadSummary,
+  LastMeeting,
+  RecentForm,
+} from "@/features/match/series-overview";
+import { SeriesGameJump } from "@/features/match/series-game-jump";
 import { PredictionPanel } from "@/features/predict/prediction-panel";
 import { getPredictionService } from "@/server/services/predict/prediction-service";
-import { ResultChip, RoleIcon, SplitBar, formatPct } from "@/features/common/viz";
-import { getTeamService, type FormEntry } from "@/server/services/esports/team-service";
+import { formatPct, SplitBar, probabilityTone } from "@/features/common/viz";
+import { getTeamService } from "@/server/services/esports/team-service";
+import { Database, Percent } from "@/features/common/icons";
+import { archiveForSeries } from "@/server/services/esports/match-archive-store";
+import { refreshArchiveHupu } from "@/server/services/esports/match-archive";
+import { ArchiveSection, SeriesTabs, seriesTabOf } from "./archive-sections";
+import { liveCatalog, liveHupuPeople, seriesDraftGames } from "@/app/live/live-data";
+import { SeriesDrafts } from "@/features/draft/series-drafts";
+import { HupuScoreCard } from "@/features/live/hupu-score-card";
+import { MarketTimelineView } from "@/features/live/market-timeline-view";
+import { SeriesGameProvider } from "@/features/live/series-game-context";
+import { SeriesMarketCard } from "@/features/live/series-market-card";
+import { gameWindows, marketTimeline } from "@/lib/live/market-timeline";
+import { bpChampions, bpTeams, bpVersion } from "@/server/services/draft/bp-data";
+import { competitionLogoSrc } from "@/server/services/media/competition-logos";
+import { teamLogoSrc } from "@/server/services/media/media-service";
+import { LogoGlow } from "@/features/common/logo-glow";
+import { CompetitionMark } from "@/features/schedule/competition-mark";
 
 export default function SeriesPage(props: PageProps<"/series/[id]">) {
   return (
     <Suspense
       fallback={
         <PageShell>
-          <p className="text-sm text-muted">載入中…</p>
+          <PageSkeleton className="" />
         </PageShell>
       }
     >
@@ -35,9 +61,11 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
   const { id } = await params;
   const sp = await searchParams;
   const actionError = typeof sp.error === "string" ? sp.error : null;
-  const detail = getScheduleService().seriesDetail(id);
+  const detail = getScheduleService().seriesDetail(id, { english: true });
   if (!detail) notFound();
-  const { series: s, games, updatedAt } = detail;
+  const { games, updatedAt } = detail;
+  // 進行中的比分以 LoL Esports 網站的延遲資料覆蓋（ADR-034），不寫入資料庫。
+  const [s] = await getLiveScoreService().overlay([detail.series]);
   const teams = new Map([s.team1, s.team2].filter((t): t is Team => !!t).map((t) => [t.id, t]));
   const prediction =
     s.status !== "completed" && s.team1 && s.team2
@@ -49,212 +77,352 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
     s.team1 && s.team2 ? teamService.headToHead(s.team1.id, s.team2.id, s.scheduledAt) : null;
   const form1 = s.team1 ? teamService.form(s.team1.id, s.scheduledAt) : [];
   const form2 = s.team2 ? teamService.form(s.team2.id, s.scheduledAt) : [];
+  // 賽後存檔（ADR-072）：分析、盤口、虎撲分類；沒有存檔時只有總覽。
+  const saved = archiveForSeries(s.id);
+  const archive = saved ? await refreshArchiveHupu(saved) : null;
+  const hasDrafts =
+    !!archive ||
+    games.some((g) => g.teamStats.length > 0 || g.participants.some((p) => p.championId));
+  const wanted = seriesTabOf(sp.tab);
+  const tab = wanted === "bp" ? (hasDrafts ? "bp" : "overview") : archive ? wanted : "overview";
+  // BP 分頁的資料只在打開時準備。
+  const bpData =
+    tab === "bp"
+      ? await (async () => {
+          const version = bpVersion();
+          if (!version) return null;
+          const { champions } = await liveCatalog();
+          const code = (id: string | null) => (id ? (teams.get(id)?.code ?? null) : null);
+          return {
+            champions: bpChampions(version),
+            teams: bpTeams(),
+            games: seriesDraftGames(
+              games,
+              archive?.games ?? {},
+              code,
+              champions,
+              Object.fromEntries(
+                (archive?.summaries ?? [])
+                  .filter((g) => g.winner)
+                  .map((g) => [g.number, g.winner!]),
+              ),
+            ),
+          };
+        })()
+      : null;
+  // 盤口各時間點由價格歷史回推（右欄與 Odds 分類共用）。
+  const marketWindows = archive ? gameWindows(archive.games) : [];
+  const marketHistory = archive?.market?.history ?? [];
+  const marketScheduledMs = archive ? Date.parse(archive.item.startTime) : 0;
+  const marketPoints = marketTimeline(marketHistory, marketScheduledMs, marketWindows);
+  const hupuLast = archive
+    ? archive.games[
+        Object.keys(archive.games)
+          .map(Number)
+          .sort((a, b) => a - b)
+          .at(-1) ?? ""
+      ]
+    : null;
+
+  // 精簡列的局數：總覽列出已開打的局，BP 列出有資料的局。
+  const jumpGames =
+    tab === "bp"
+      ? (bpData?.games.map((g) => g.number) ?? [])
+      : games.filter((g) => g.status !== "scheduled").map((g) => g.ordinal);
 
   return (
-    <PageShell
-      right={
-        <>
-          {prediction && s.team1 && s.team2 && (
-            <Panel label="勝率估計" id="prediction-heading">
-              <PredictionPanel prediction={prediction} team1={s.team1.code} team2={s.team2.code} />
+    <SeriesGameProvider>
+      <PageShell
+        right={
+          <>
+            {prediction && s.team1 && s.team2 && (
+              <Panel label="Win Probability" sub="勝率估計" id="prediction-heading" icon={Percent}>
+                <PredictionPanel
+                  prediction={prediction}
+                  context={getPredictionService().context(s.id)}
+                  team1={s.team1.code}
+                  team2={s.team2.code}
+                />
+              </Panel>
+            )}
+            <Panel label="Sources" sub="資料來源" id="provenance-heading" icon={Database}>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+                <dt className="text-muted">Mode</dt>
+                <dd>{dataModeLabel(s.dataMode, s.status)}</dd>
+                {s.live && (
+                  <>
+                    <dt className="text-muted">Score</dt>
+                    <dd>LoL Esports site</dd>
+                  </>
+                )}
+                <dt className="text-muted">Updated</dt>
+                <dd className="tabular-nums">{formatDateTime(s.live?.fetchedAt ?? updatedAt)}</dd>
+                <dt className="text-muted">Delay</dt>
+                <dd>{s.live ? "~2 min" : "Unknown"}</dd>
+              </dl>
+              {s.dataMode === "simulated" && (
+                <p className="mt-3 text-xs text-muted">此為模擬資料，不代表真實比賽。</p>
+              )}
             </Panel>
-          )}
-          <Panel label="資料來源" id="provenance-heading">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-              <dt className="text-muted">模式</dt>
-              <dd>{DATA_MODE_LABELS[s.dataMode]}</dd>
-              <dt className="text-muted">更新</dt>
-              <dd className="tabular-nums">{formatDateTime(updatedAt)}</dd>
-              <dt className="text-muted">延遲</dt>
-              <dd>未知</dd>
-            </dl>
-            {s.dataMode === "simulated" && (
-              <p className="mt-3 text-xs text-muted">此為模擬資料，不代表真實比賽。</p>
-            )}
-          </Panel>
-        </>
-      }
-    >
-      <Link href="/" className="text-sm text-muted hover:text-foreground">
-        ← 賽程
-      </Link>
-      <header className="mt-4 rounded-lg border border-border bg-surface p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
-          <span>
-            {s.competition.code}
-            {s.stage && ` · ${s.stage}`} · BO{s.bestOf} · {formatDateTime(s.scheduledAt)}
-          </span>
-          <StatusBadge status={s.status} dataMode={s.dataMode} />
-        </div>
-        <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-          <TeamHeader team={s.team1} align="left" />
-          <p className="text-3xl font-bold tabular-nums">
-            {s.team1Score ?? "–"} <span className="text-muted">:</span> {s.team2Score ?? "–"}
-          </p>
-          <TeamHeader team={s.team2} align="right" />
-        </div>
-        {prediction?.sufficient && s.team1 && s.team2 && (
-          <div className="mt-5 border-t border-border pt-4">
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-              <p
-                className={`text-3xl font-bold tabular-nums ${prediction.team1SeriesProbability > 0.5 ? "" : "text-muted"}`}
-              >
-                {formatPct(prediction.team1SeriesProbability, 0)}
-              </p>
-              <p className="text-center text-xs text-muted">模型估計勝率</p>
-              <p
-                className={`text-right text-3xl font-bold tabular-nums ${prediction.team1SeriesProbability < 0.5 ? "" : "text-muted"}`}
-              >
-                {formatPct(1 - prediction.team1SeriesProbability, 0)}
-              </p>
-            </div>
-            <div className="mt-2">
-              <SplitBar
-                left={prediction.team1SeriesProbability}
-                right={1 - prediction.team1SeriesProbability}
-                leftClass="bg-blue-side"
-                rightClass="bg-red-side"
+            {/* 盤口顯示賽前的時間點（跟著 BP 的局數，使用者 2026-11-06）；沒有盤口資料時卡片不顯示。 */}
+            {archive && (
+              <SeriesMarketCard
+                item={{ ...archive.item, localSeriesId: archive.localSeriesId }}
+                market={archive.market}
+                kalshi={archive.kalshi}
+                bookmaker={archive.bookmaker}
+                bilibili={archive.bilibili}
+                points={marketPoints}
               />
-            </div>
-            <p className="mt-2 text-center text-xs text-muted">非預言，詳見右欄說明與比分分布。</p>
-          </div>
-        )}
-      </header>
-
-      {h2h && s.team1 && s.team2 && (
-        <section aria-labelledby="h2h-heading" className="mt-6">
-          <h2 id="h2h-heading" className="mb-2 text-sm text-muted">
-            交手紀錄（本場之前）
-          </h2>
-          <div className="rounded-lg border border-border bg-surface p-5">
-            {h2h.meetings.length === 0 ? (
-              <p className="text-sm text-muted">已匯入的資料中兩隊尚未交手。</p>
-            ) : (
-              <>
-                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-                  <div>
-                    <p className="font-semibold">{s.team1.name}</p>
-                    <p className="text-xs text-muted tabular-nums">{h2h.games.team1} 局勝</p>
-                  </div>
-                  <div className="text-center">
-                    <p className="text-3xl font-bold tabular-nums">
-                      <span className={h2h.games.team1 >= h2h.games.team2 ? "text-win" : ""}>
-                        {h2h.games.team1}
-                      </span>
-                      <span className="mx-2 text-muted">–</span>
-                      <span className={h2h.games.team2 >= h2h.games.team1 ? "text-loss" : ""}>
-                        {h2h.games.team2}
-                      </span>
-                    </p>
-                    <p className="text-xs text-muted tabular-nums">
-                      {h2h.games.team1 + h2h.games.team2} 局 · 系列賽 {h2h.series.team1}–
-                      {h2h.series.team2}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-semibold">{s.team2.name}</p>
-                    <p className="text-xs text-muted tabular-nums">{h2h.games.team2} 局勝</p>
-                  </div>
-                </div>
-                <div className="mt-4 flex items-center gap-3 text-xs text-muted tabular-nums">
-                  <span>
-                    {formatPct(h2h.games.team1 / Math.max(1, h2h.games.team1 + h2h.games.team2), 0)}
-                  </span>
-                  <div className="flex-1">
-                    <SplitBar left={h2h.games.team1} right={h2h.games.team2} />
-                  </div>
-                  <span>
-                    {formatPct(h2h.games.team2 / Math.max(1, h2h.games.team1 + h2h.games.team2), 0)}
-                  </span>
-                </div>
-              </>
             )}
-          </div>
-        </section>
-      )}
-
-      {s.team1 && s.team2 && (form1.length > 0 || form2.length > 0) && (
-        <section aria-labelledby="form-heading" className="mt-6">
-          <h2 id="form-heading" className="mb-2 text-sm text-muted">
-            近期戰績（本場之前）
-          </h2>
-          <div className="overflow-hidden rounded-lg border border-border bg-surface">
-            <div className="flex justify-between border-b border-border px-4 py-2 text-sm font-semibold">
-              <span>{s.team1.name}</span>
-              <span>{s.team2.name}</span>
+            {archive?.hupu && (
+              <HupuScoreCard
+                item={{ ...archive.item, localSeriesId: archive.localSeriesId }}
+                scores={archive.hupu}
+                people={liveHupuPeople(games, hupuLast?.players ?? [])}
+              />
+            )}
+          </>
+        }
+      >
+        {s.live && s.status === "in_progress" && <LiveRefresh />}
+        {/* 比照選手頁（使用者 2026-11-06）：一往下捲，看板與分類列收成導覽列下方的精簡列。 */}
+        <CollapsingHero
+          edges
+          compact={
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-2 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-x-3">
+              {/* 三區都待在展開時的位置（使用者 2026-11-06）：分頁在左、比分置中、狀態在右。 */}
+              <SeriesTabs
+                seriesId={s.id}
+                active={tab}
+                archive={archive}
+                hasDrafts={hasDrafts}
+                className=""
+              />
+              <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                <TeamMark team={s.team1} size={20} />
+                <span className="truncate">{s.team1?.code ?? "TBD"}</span>
+                <span className="px-1 font-bold whitespace-nowrap tabular-nums">
+                  {s.team1Score ?? "–"} <span className="text-muted">:</span> {s.team2Score ?? "–"}
+                </span>
+                <span className="truncate">{s.team2?.code ?? "TBD"}</span>
+                <TeamMark team={s.team2} size={20} />
+              </span>
+              <span className="flex w-full min-w-0 items-center justify-end gap-3 sm:w-auto">
+                {(tab === "overview" || tab === "bp") && (
+                  <SeriesGameJump numbers={jumpGames} tab={tab} />
+                )}
+                <StatusBadge status={s.status} dataMode={s.dataMode} />
+              </span>
             </div>
-            <ol className="divide-y divide-border text-sm">
-              {Array.from({ length: Math.max(form1.length, form2.length) }, (_, i) => (
-                <li key={i} className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2">
-                  <FormCell entry={form1[i]} align="right" />
-                  <span className="flex gap-1">
-                    <ResultChip result={form1[i]?.result ?? null} />
-                    <ResultChip result={form2[i]?.result ?? null} />
+          }
+          hero={
+            <>
+              <Link
+                href="/"
+                className="flex h-5 w-fit items-center text-sm text-muted hover:text-foreground"
+              >
+                ← Schedule
+              </Link>
+              {/* 比照下一場卡片（使用者 2026-11-06）：兩隊 Logo 主色混黑後由左右兩側暈開，平常暗、滑鼠移上變亮。 */}
+              <header className="group relative isolate mt-2 overflow-hidden rounded-xl bg-surface p-5">
+                <LogoGlow
+                  src={s.team1 ? teamLogoSrc(s.team1.id) : null}
+                  at="0% 75%"
+                  strength={45}
+                  reach={60}
+                  tone="dark"
+                  dim="opacity-60"
+                  className="-z-10"
+                />
+                <LogoGlow
+                  src={s.team2 ? teamLogoSrc(s.team2.id) : null}
+                  at="100% 75%"
+                  strength={45}
+                  reach={60}
+                  tone="dark"
+                  dim="opacity-60"
+                  className="-z-10"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <CompetitionMark competition={s.competition} size={20} />
+                    <span className="text-foreground/80">{s.competition.code}</span>
+                    {s.stage && <span className="truncate">{s.stage}</span>}
+                    <span className="shrink-0 text-muted/70">Bo{s.bestOf}</span>
                   </span>
-                  <FormCell entry={form2[i]} align="left" />
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-      )}
+                  <span className="flex shrink-0 items-center gap-3">
+                    <span className="tabular-nums">{formatDateTime(s.scheduledAt)}</span>
+                    <StatusBadge status={s.status} dataMode={s.dataMode} />
+                  </span>
+                </div>
+                <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
+                  <TeamHeader team={s.team1} />
+                  <div className="text-center">
+                    {s.team1Score === null && s.team2Score === null ? (
+                      <p className="text-sm font-semibold text-muted/70">VS</p>
+                    ) : (
+                      <p className="text-4xl font-bold tabular-nums">
+                        {s.team1Score ?? "–"} <span className="text-muted">:</span>{" "}
+                        {s.team2Score ?? "–"}
+                      </p>
+                    )}
+                    {s.live?.currentGame && (
+                      <p className="mt-1 text-xs text-win">Game {s.live.currentGame} · Live</p>
+                    )}
+                  </div>
+                  <TeamHeader team={s.team2} />
+                </div>
+                {prediction?.sufficient && s.team1 && s.team2 && (
+                  <div className="mt-5 border-t border-border pt-4">
+                    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+                      <p
+                        className={`text-3xl font-bold tabular-nums ${probabilityTone(prediction.team1SeriesProbability)}`}
+                      >
+                        {formatPct(prediction.team1SeriesProbability, 0)}
+                      </p>
+                      <p className="text-center text-xs text-muted">模型估計勝率</p>
+                      <p
+                        className={`text-right text-3xl font-bold tabular-nums ${probabilityTone(1 - prediction.team1SeriesProbability)}`}
+                      >
+                        {formatPct(1 - prediction.team1SeriesProbability, 0)}
+                      </p>
+                    </div>
+                    <div className="mt-2">
+                      <SplitBar
+                        left={prediction.team1SeriesProbability}
+                        right={1 - prediction.team1SeriesProbability}
+                        leftClass="bg-blue-side"
+                        rightClass="bg-red-side"
+                      />
+                    </div>
+                    <p className="mt-2 text-center text-xs text-muted">
+                      非預言，詳見右欄說明與比分分布。
+                    </p>
+                  </div>
+                )}
+              </header>
 
-      {canStartNextGame(s, games) && s.team1 && s.team2 && (
-        <form
-          action={startNextGameAction}
-          className="mt-6 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4 text-sm"
-        >
-          <input type="hidden" name="seriesId" value={s.id} />
-          <label className="flex flex-col gap-1">
-            <span className="text-xs text-muted">第 {games.length + 1} 局藍方</span>
-            <select
-              name="blueTeamId"
-              className="h-9 rounded-md border border-border bg-background px-2"
-            >
-              <option value={s.team1.id}>{s.team1.code}</option>
-              <option value={s.team2.id}>{s.team2.code}</option>
-            </select>
-          </label>
-          <button type="submit" className="h-9 rounded-md bg-foreground px-4 text-background">
-            開始第 {games.length + 1} 局（手動記錄）
-          </button>
-        </form>
-      )}
-      {actionError && (
-        <p role="alert" className="mt-3 text-sm text-loss">
-          {actionError}
-        </p>
-      )}
-
-      <section aria-labelledby="games-heading" className="mt-6">
-        <h2 id="games-heading" className="mb-2 text-sm text-muted">
-          對局
-        </h2>
-        {games.length === 0 ? (
-          <p className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-muted">
-            尚未開始
-          </p>
-        ) : (
-          <ol className="space-y-3">
-            {games.map((g) => (
-              <GameCard key={g.id} game={g} teams={teams} />
-            ))}
-          </ol>
+              <SeriesTabs seriesId={s.id} active={tab} archive={archive} hasDrafts={hasDrafts} />
+            </>
+          }
+        />
+        {bpData && (
+          <SeriesDrafts
+            eventId={archive?.eventId ?? null}
+            games={bpData.games}
+            bestOf={s.bestOf ?? archive?.item.bestOf ?? null}
+            champions={bpData.champions}
+            teams={bpData.teams}
+            competitionLogo={competitionLogoSrc(s.competition.id)}
+            competitionId={s.competition.id}
+          />
         )}
-      </section>
-    </PageShell>
+        {archive && tab === "market" && (
+          <MarketTimelineView
+            item={{ ...archive.item, localSeriesId: archive.localSeriesId }}
+            history={marketHistory}
+            windows={marketWindows}
+            points={marketPoints}
+            scheduledMs={marketScheduledMs}
+            kalshi={archive.kalshi}
+            bookmaker={archive.bookmaker}
+            bilibili={archive.bilibili}
+          />
+        )}
+        {archive && tab === "analysis" && (
+          <ArchiveSection
+            archive={archive}
+            localGames={games}
+            local={{ team1: s.team1, team2: s.team2 }}
+          />
+        )}
+        {tab === "overview" && (
+          <>
+            {h2h && s.team1 && s.team2 && (
+              <section aria-labelledby="h2h-heading" className="mt-6">
+                <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <h2
+                    id="h2h-heading"
+                    className="section-label flex flex-auto items-center gap-1.5 text-sm text-muted"
+                  >
+                    Head to Head<span className="section-sub">本場之前</span>
+                  </h2>
+                  <LastMeeting h2h={h2h} />
+                </div>
+                <HeadToHeadSummary h2h={h2h} team1={s.team1} team2={s.team2} />
+              </section>
+            )}
+
+            {s.team1 && s.team2 && (form1.length > 0 || form2.length > 0) && (
+              <section aria-labelledby="form-heading" className="mt-8">
+                <h2
+                  id="form-heading"
+                  className="section-label mb-3 flex items-center gap-1.5 text-sm text-muted"
+                >
+                  Recent Form<span className="section-sub">本場之前</span>
+                </h2>
+                <RecentForm team1={s.team1} team2={s.team2} form1={form1} form2={form2} />
+              </section>
+            )}
+
+            {canStartNextGame(s, games) && s.team1 && s.team2 && (
+              <form
+                action={startNextGameAction}
+                className="mt-6 flex flex-wrap items-end gap-3 rounded-xl bg-surface p-4 text-sm"
+              >
+                <input type="hidden" name="seriesId" value={s.id} />
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs text-muted">Game {games.length + 1} · Blue</span>
+                  <select
+                    name="blueTeamId"
+                    className="h-9 rounded-md border border-border bg-background px-2"
+                  >
+                    <option value={s.team1.id}>{s.team1.code}</option>
+                    <option value={s.team2.id}>{s.team2.code}</option>
+                  </select>
+                </label>
+                <button type="submit" className="glow-on h-9 rounded-md px-4">
+                  Start Game {games.length + 1}（手動記錄）
+                </button>
+              </form>
+            )}
+            {actionError && (
+              <p role="alert" className="mt-3 text-sm text-loss">
+                {actionError}
+              </p>
+            )}
+
+            <section aria-labelledby="games-heading" className="mt-8">
+              <h2
+                id="games-heading"
+                className="section-label mb-1 flex items-center gap-1.5 text-sm text-muted"
+              >
+                Games
+              </h2>
+              {games.length === 0 ? (
+                <p className="py-4 text-center text-sm text-muted">Not started</p>
+              ) : (
+                <ol>
+                  {games.map((g) => (
+                    <GameRow key={g.id} game={g} teams={teams} />
+                  ))}
+                </ol>
+              )}
+            </section>
+          </>
+        )}
+      </PageShell>
+    </SeriesGameProvider>
   );
 }
 
-function TeamHeader({ team, align }: { team: Team | null; align: "left" | "right" }) {
-  const className = `flex min-w-0 items-center gap-3 ${align === "right" ? "flex-row-reverse text-right" : ""}`;
+function TeamHeader({ team }: { team: Team | null }) {
+  const className = "flex min-w-0 flex-col items-center gap-2 text-center";
   const body = (
     <>
-      <TeamMark team={team} size={48} />
-      <div className="min-w-0">
-        <p className="truncate text-lg font-semibold">{team?.name ?? "待定"}</p>
-        <p className="text-sm text-muted">{team?.code ?? ""}</p>
-      </div>
+      <TeamMark team={team} size={64} lit />
+      <p className="max-w-full truncate text-lg font-semibold">{team?.name ?? "TBD"}</p>
     </>
   );
   return team ? (
@@ -263,116 +431,6 @@ function TeamHeader({ team, align }: { team: Team | null; align: "left" | "right
     </Link>
   ) : (
     <div className={className}>{body}</div>
-  );
-}
-
-function GameCard({ game, teams }: { game: GameDetail; teams: Map<string, Team> }) {
-  const code = (id: string | null) => (id ? (teams.get(id)?.code ?? id) : "待定");
-  const minutes =
-    game.startedAt && game.endedAt
-      ? Math.round((Date.parse(game.endedAt) - Date.parse(game.startedAt)) / 60000)
-      : null;
-  const sides = [
-    { label: "藍方", teamId: game.blueTeamId, color: "border-blue-side" },
-    { label: "紅方", teamId: game.redTeamId, color: "border-red-side" },
-  ];
-  return (
-    <li className="rounded-lg border border-border bg-surface p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-semibold">
-          第 {game.ordinal} 局
-          <Link
-            href={`/series/${game.seriesId}/games/${game.ordinal}`}
-            className="ml-3 text-sm font-normal text-accent hover:underline"
-          >
-            開啟控制台 →
-          </Link>
-          <Link
-            href={`/series/${game.seriesId}/games/${game.ordinal}/draft`}
-            className="ml-3 text-sm font-normal text-accent hover:underline"
-          >
-            BP 看板 →
-          </Link>
-        </p>
-        <StatusBadge status={game.status} dataMode={game.dataMode} />
-      </div>
-      <p className="mt-1 text-sm text-muted">
-        <span className="text-blue-side">{code(game.blueTeamId)}</span> vs{" "}
-        <span className="text-red-side">{code(game.redTeamId)}</span>
-        {game.winnerTeamId && (
-          <>
-            {" "}
-            · 勝方 <span className="text-foreground">{code(game.winnerTeamId)}</span>
-          </>
-        )}
-        {minutes !== null && <> · {minutes} 分鐘</>}
-        {game.patchVersion && <> · 版本 {game.patchVersion}</>}
-      </p>
-      {hasPostGameStats(game) ? (
-        <GameStats game={game} teams={teams} />
-      ) : (
-        game.participants.length > 0 && (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {sides.map((side) => (
-              <ul key={side.label} className={`space-y-1 border-l-2 pl-3 text-sm ${side.color}`}>
-                {game.participants
-                  .filter((p) => p.teamId === side.teamId)
-                  .map((p) => (
-                    <li key={p.playerId} className="flex items-center gap-2">
-                      <span className="flex w-6 justify-center" title={ROLE_LABELS[p.role]}>
-                        <RoleIcon role={p.role} />
-                        <span className="sr-only">{ROLE_LABELS[p.role]}</span>
-                      </span>
-                      <span className="font-medium">{p.handle}</span>
-                      <span className="ml-auto text-muted">
-                        {p.championSlug ? (
-                          <Link
-                            href={`/champions/${p.championSlug}`}
-                            className="hover:text-foreground"
-                          >
-                            {p.championName}
-                          </Link>
-                        ) : (
-                          "—"
-                        )}
-                      </span>
-                    </li>
-                  ))}
-              </ul>
-            ))}
-          </div>
-        )
-      )}
-    </li>
-  );
-}
-
-function FormCell({ entry, align }: { entry?: FormEntry; align: "left" | "right" }) {
-  if (!entry) return <span />;
-  const score = entry.score ? `${entry.score[0]}–${entry.score[1]}` : "–";
-  const name = (
-    <Link
-      href={`/series/${entry.series.id}`}
-      className="min-w-0 truncate text-muted hover:text-foreground"
-    >
-      {entry.opponent?.name ?? "待定"}
-    </Link>
-  );
-  const scoreEl = <span className="shrink-0 tabular-nums">{score}</span>;
-  return (
-    <span className={`flex min-w-0 items-center gap-2 ${align === "right" ? "justify-end" : ""}`}>
-      {align === "right" ? (
-        <>
-          {name}
-          {scoreEl}
-        </>
-      ) : (
-        <>
-          {scoreEl}
-          {name}
-        </>
-      )}
-    </span>
   );
 }
 

@@ -6,6 +6,7 @@ export const RIOT_PLATFORMS = [
   { id: "na1", label: "北美（NA1）" },
   { id: "euw1", label: "西歐（EUW1）" },
   { id: "vn2", label: "越南（VN2）" },
+  { id: "br1", label: "巴西（BR1）" },
 ] as const;
 
 export type RiotPlatform = (typeof RIOT_PLATFORMS)[number]["id"];

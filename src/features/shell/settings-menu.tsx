@@ -12,12 +12,19 @@ import {
   setTheme,
   subscribe,
 } from "./display-settings-store";
+import { popIn } from "@/features/common/pop-motion";
 
 export function SettingsMenu() {
   const [open, setOpen] = useState(false);
   const theme = useSyncExternalStore(subscribe, getTheme, getServerTheme);
   const scale = useSyncExternalStore(subscribe, getFontScale, getServerFontScale);
   const containerRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // 彈出效果（UI_DESIGN 原則 24）。
+  useEffect(() => {
+    if (open && panelRef.current) popIn(panelRef.current);
+  }, [open]);
 
   // 點擊外部或按 Esc 關閉。
   useEffect(() => {
@@ -44,7 +51,7 @@ export function SettingsMenu() {
         aria-controls="display-settings"
         aria-label="顯示設定"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted hover:bg-surface-raised hover:text-foreground"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted hover-glow hover:text-foreground"
       >
         <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor">
           <path
@@ -56,8 +63,9 @@ export function SettingsMenu() {
       </button>
       {open && (
         <div
+          ref={panelRef}
           id="display-settings"
-          className="absolute right-0 z-20 mt-2 w-60 rounded-lg border border-border bg-surface p-4 shadow-lg"
+          className="absolute right-0 z-20 mt-2 w-60 origin-top-right rounded-xl bg-[var(--surface)] p-4 shadow-lg"
         >
           <fieldset>
             <legend className="mb-2 text-xs text-muted">主題</legend>
@@ -107,9 +115,7 @@ function OptionButton({
       aria-pressed={selected}
       onClick={onClick}
       className={`rounded-md px-1 py-1.5 text-xs tabular-nums ${
-        selected
-          ? "bg-foreground text-background"
-          : "bg-surface-raised text-muted hover:text-foreground"
+        selected ? "glow-on" : "bg-surface-raised text-muted hover:text-foreground"
       }`}
     >
       {children}

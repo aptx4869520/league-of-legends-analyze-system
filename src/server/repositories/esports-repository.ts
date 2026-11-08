@@ -67,6 +67,18 @@ const toGame = (r: any): Game => ({
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 /** 賽事、隊伍、選手、名單、系列賽與單局。 */
+/** 只有 enrich:oracles 會寫入的選手欄位：重新匯入時保留。 */
+const ENRICH_ONLY_PARTICIPANT = [
+  "gold_diff_10",
+  "gold_diff_25",
+  "kills_10",
+  "deaths_10",
+  "assists_10",
+  "first_blood_kill",
+  "first_blood_assist",
+  "first_blood_victim",
+] as const;
+
 export class EsportsRepository {
   constructor(private readonly db: Database.Database) {}
 
@@ -105,7 +117,30 @@ export class EsportsRepository {
       .run(p.id, p.handle, p.realName, p.nationality, json(p.aliases));
   }
 
+  /**
+   * 寫入名單。同隊同選手同位置已有未結束的紀錄時不另建一筆（每個賽事匯入都會以該賽事首次出場日
+   * 建立名單，2026-11-03 實測 T1 每人 4 筆）；新的開始日較早時改把既有紀錄提前。
+   */
   upsertRosterEntry(r: RosterEntry) {
+    if (r.endDate === null) {
+      const open = this.db
+        .prepare(
+          `SELECT start_date FROM roster_membership
+           WHERE team_id = ? AND player_id = ? AND role = ? AND end_date IS NULL AND start_date <> ?
+           ORDER BY start_date LIMIT 1`,
+        )
+        .get(r.teamId, r.playerId, r.role, r.startDate) as { start_date: string } | undefined;
+      if (open) {
+        if (r.startDate < open.start_date)
+          this.db
+            .prepare(
+              `UPDATE roster_membership SET start_date = ?
+               WHERE team_id = ? AND player_id = ? AND start_date = ?`,
+            )
+            .run(r.startDate, r.teamId, r.playerId, open.start_date);
+        return;
+      }
+    }
     this.db
       .prepare(
         `INSERT INTO roster_membership (team_id, player_id, role, start_date, end_date)
@@ -148,13 +183,37 @@ export class EsportsRepository {
       .run(g);
   }
 
+  /**
+   * 取代單局的出場選手。15 分鐘差距只有 Oracle's Elixir 有：重新匯入（Leaguepedia）時來源是空值就保留舊值，
+   * 否則每日匯入會把 enrich:oracles 補上的資料清掉（ADR-104）。
+   */
   replaceParticipants(gameId: string, participants: GameParticipant[]) {
+    const previous = new Map(
+      (
+        this.db
+          .prepare(
+            `SELECT player_id, gold_diff_15, cs_diff_15, xp_diff_15, dtpm, ${ENRICH_ONLY_PARTICIPANT.join(", ")}
+             FROM game_participant WHERE game_id = ?`,
+          )
+          .all(gameId) as Array<
+          {
+            player_id: string;
+            gold_diff_15: number | null;
+            cs_diff_15: number | null;
+            xp_diff_15: number | null;
+            dtpm: number | null;
+          } & Record<(typeof ENRICH_ONLY_PARTICIPANT)[number], number | null>
+        >
+      ).map((r) => [r.player_id, r]),
+    );
     this.db.prepare("DELETE FROM game_participant WHERE game_id = ?").run(gameId);
     const insert = this.db.prepare(
       `INSERT INTO game_participant (game_id, player_id, team_id, role, champion_id,
-         kills, deaths, assists, cs, gold, damage, vision_score, gold_diff_15, cs_diff_15, xp_diff_15)
+         kills, deaths, assists, cs, gold, damage, vision_score, gold_diff_15, cs_diff_15, xp_diff_15,
+         dtpm, items_json, spells_json, ${ENRICH_ONLY_PARTICIPANT.join(", ")})
        VALUES (@gameId, @playerId, @teamId, @role, @championId,
-         @kills, @deaths, @assists, @cs, @gold, @damage, @visionScore, @goldDiff15, @csDiff15, @xpDiff15)`,
+         @kills, @deaths, @assists, @cs, @gold, @damage, @visionScore, @goldDiff15, @csDiff15, @xpDiff15,
+         @dtpm, @itemsJson, @spellsJson, ${ENRICH_ONLY_PARTICIPANT.map((c) => `@${c}`).join(", ")})`,
     );
     for (const p of participants) {
       const stats = Object.fromEntries(PARTICIPANT_STAT_KEYS.map((k) => [k, p.stats?.[k] ?? null]));
@@ -165,31 +224,65 @@ export class EsportsRepository {
         role: p.role,
         championId: p.championId,
         ...stats,
+        goldDiff15: p.stats?.goldDiff15 ?? previous.get(p.playerId)?.gold_diff_15 ?? null,
+        csDiff15: p.stats?.csDiff15 ?? previous.get(p.playerId)?.cs_diff_15 ?? null,
+        xpDiff15: p.stats?.xpDiff15 ?? previous.get(p.playerId)?.xp_diff_15 ?? null,
+        // 只有 enrich:oracles 會寫入，重新匯入時保留。
+        dtpm: previous.get(p.playerId)?.dtpm ?? null,
+        ...Object.fromEntries(
+          ENRICH_ONLY_PARTICIPANT.map((c) => [c, previous.get(p.playerId)?.[c] ?? null]),
+        ),
+        itemsJson: p.items ? JSON.stringify(p.items) : null,
+        spellsJson: p.spells ? JSON.stringify(p.spells) : null,
       });
     }
   }
 
-  /** 取代單局的隊伍賽後數據。 */
+  /** 取代單局的隊伍賽後數據；經濟差與首物件來源是空值時保留舊值（理由同 replaceParticipants）。 */
   replaceTeamStats(gameId: string, stats: TeamGameStats[]) {
+    const previous = new Map(
+      (
+        this.db
+          .prepare(
+            `SELECT team_id, gold_diff_15, gold_diff_10, gold_diff_25, first_blood, first_dragon, first_herald, first_baron, first_tower
+             FROM game_team_stat WHERE game_id = ?`,
+          )
+          .all(gameId) as Array<{
+          team_id: string;
+          gold_diff_15: number | null;
+          gold_diff_10: number | null;
+          gold_diff_25: number | null;
+          first_blood: number | null;
+          first_dragon: number | null;
+          first_herald: number | null;
+          first_baron: number | null;
+          first_tower: number | null;
+        }>
+      ).map((r) => [r.team_id, r]),
+    );
     this.db.prepare("DELETE FROM game_team_stat WHERE game_id = ?").run(gameId);
     const insert = this.db.prepare(
       `INSERT INTO game_team_stat (game_id, team_id, kills, towers, inhibitors, dragons, barons,
          heralds, grubs, gold, gold_diff_15, first_blood, first_dragon, first_herald, first_baron,
-         first_tower, bans_json)
+         first_tower, bans_json, gold_diff_10, gold_diff_25)
        VALUES (@gameId, @teamId, @kills, @towers, @inhibitors, @dragons, @barons, @heralds, @grubs,
          @gold, @goldDiff15, @firstBlood, @firstDragon, @firstHerald, @firstBaron, @firstTower,
-         @bansJson)`,
+         @bansJson, @goldDiff10, @goldDiff25)`,
     );
     const bit = (v: boolean | null) => (v === null ? null : v ? 1 : 0);
     for (const { bans, ...t } of stats) {
+      const old = previous.get(t.teamId);
       insert.run({
         ...t,
         gameId,
-        firstBlood: bit(t.firstBlood),
-        firstDragon: bit(t.firstDragon),
-        firstHerald: bit(t.firstHerald),
-        firstBaron: bit(t.firstBaron),
-        firstTower: bit(t.firstTower),
+        goldDiff15: t.goldDiff15 ?? old?.gold_diff_15 ?? null,
+        goldDiff10: old?.gold_diff_10 ?? null,
+        goldDiff25: old?.gold_diff_25 ?? null,
+        firstBlood: bit(t.firstBlood) ?? old?.first_blood ?? null,
+        firstDragon: bit(t.firstDragon) ?? old?.first_dragon ?? null,
+        firstHerald: bit(t.firstHerald) ?? old?.first_herald ?? null,
+        firstBaron: bit(t.firstBaron) ?? old?.first_baron ?? null,
+        firstTower: bit(t.firstTower) ?? old?.first_tower ?? null,
         bansJson: JSON.stringify(bans),
       });
     }
@@ -239,6 +332,57 @@ export class EsportsRepository {
   }
   teams(): Team[] {
     return this.db.prepare("SELECT * FROM team ORDER BY name").all().map(toTeam);
+  }
+  /** 每位選手最後一場已匯入對局的隊伍、位置、時間與總出場局數（選手列表用）。 */
+  playerLastAppearances(): Array<{
+    player: Player;
+    teamId: string;
+    role: string;
+    lastAt: string;
+    games: number;
+  }> {
+    const rows = this.db
+      .prepare(
+        `SELECT p.*, x.team_id, x.role AS last_role, x.last_at, x.games FROM (
+           SELECT gp.player_id, gp.team_id, gp.role, s.scheduled_at AS last_at,
+                  COUNT(*) OVER (PARTITION BY gp.player_id) AS games,
+                  ROW_NUMBER() OVER (PARTITION BY gp.player_id ORDER BY s.scheduled_at DESC) AS rn
+           FROM game_participant gp
+           JOIN game g ON g.id = gp.game_id
+           JOIN series s ON s.id = g.series_id
+         ) x JOIN player p ON p.id = x.player_id
+         WHERE x.rn = 1`,
+      )
+      .all() as Array<Record<string, unknown>>;
+    return rows.map((r) => ({
+      player: toPlayer(r),
+      teamId: r.team_id as string,
+      role: r.last_role as string,
+      lastAt: r.last_at as string,
+      games: r.games as number,
+    }));
+  }
+  /** 某隊在某來源的外部 ID（例如 Leaguepedia 的 `lp:team:隊伍頁`）。 */
+  teamExternalIds(teamId: string, providerId: string): string[] {
+    return (
+      this.db
+        .prepare(
+          "SELECT external_id FROM external_identity WHERE entity_type = 'team' AND provider_id = ? AND internal_id = ?",
+        )
+        .all(providerId, teamId) as Array<{ external_id: string }>
+    ).map((r) => r.external_id);
+  }
+  /** 每支隊伍在各賽事的最後一場系列賽時間（隊伍頁依賽區分組用）。 */
+  teamCompetitionLastSeen(): Array<{ teamId: string; competitionId: string; lastAt: string }> {
+    return this.db
+      .prepare(
+        `SELECT teamId, competition_id AS competitionId, MAX(scheduled_at) AS lastAt FROM (
+           SELECT team1_id AS teamId, competition_id, scheduled_at FROM series WHERE team1_id IS NOT NULL
+           UNION ALL
+           SELECT team2_id AS teamId, competition_id, scheduled_at FROM series WHERE team2_id IS NOT NULL
+         ) GROUP BY teamId, competition_id`,
+      )
+      .all() as Array<{ teamId: string; competitionId: string; lastAt: string }>;
   }
   player(id: string): Player | null {
     const r = this.db.prepare("SELECT * FROM player WHERE id = ?").get(id);
@@ -332,28 +476,47 @@ export class EsportsRepository {
       championId: r.champion_id,
       handle: r.handle,
       stats: toParticipantStats(r),
+      spells: typeof r.spells_json === "string" ? (JSON.parse(r.spells_json) as string[]) : null,
+      firstBlood:
+        r.first_blood_kill === null || r.first_blood_kill === undefined
+          ? null
+          : r.first_blood_kill === 1
+            ? ("kill" as const)
+            : r.first_blood_assist === 1
+              ? ("assist" as const)
+              : r.first_blood_victim === 1
+                ? ("victim" as const)
+                : ("none" as const),
     }));
   }
 
   /** 指定日期的名單（含當日仍在隊者）。 */
   roster(teamId: string, onDate: string): Array<RosterEntry & { player: Player }> {
     return (
-      this.db
-        .prepare(
-          `SELECT rm.*, p.* FROM roster_membership rm JOIN player p ON p.id = rm.player_id
+      (
+        this.db
+          .prepare(
+            `SELECT rm.*, p.* FROM roster_membership rm JOIN player p ON p.id = rm.player_id
            WHERE rm.team_id = ? AND rm.start_date <= ? AND (rm.end_date IS NULL OR rm.end_date >= ?)
            ORDER BY CASE rm.role WHEN 'top' THEN 1 WHEN 'jungle' THEN 2 WHEN 'mid' THEN 3
-             WHEN 'bot' THEN 4 WHEN 'support' THEN 5 WHEN 'sub' THEN 6 ELSE 7 END`,
+             WHEN 'bot' THEN 4 WHEN 'support' THEN 5 WHEN 'sub' THEN 6 ELSE 7 END, rm.start_date`,
+          )
+          .all(teamId, onDate, onDate) as Array<Record<string, unknown>>
+      )
+        // 同一選手同位置只留最早的一筆（舊匯入可能留下重複的未結束紀錄）。
+        .filter(
+          (r, i, all) =>
+            all.findIndex((x) => x.player_id === r.player_id && x.role === r.role) === i,
         )
-        .all(teamId, onDate, onDate) as Array<Record<string, unknown>>
-    ).map((r) => ({
-      teamId: r.team_id as string,
-      playerId: r.player_id as string,
-      role: r.role as RosterEntry["role"],
-      startDate: r.start_date as string,
-      endDate: (r.end_date as string | null) ?? null,
-      player: toPlayer({ ...r, id: r.player_id }),
-    }));
+        .map((r) => ({
+          teamId: r.team_id as string,
+          playerId: r.player_id as string,
+          role: r.role as RosterEntry["role"],
+          startDate: r.start_date as string,
+          endDate: (r.end_date as string | null) ?? null,
+          player: toPlayer({ ...r, id: r.player_id }),
+        }))
+    );
   }
 
   rosterEntry(teamId: string, playerId: string, startDate: string): RosterEntry | null {
@@ -401,11 +564,16 @@ export class EsportsRepository {
     startedAt: string | null;
     endedAt: string | null;
     stats: ParticipantStats | null;
+    /** 本隊在藍方或紅方；資料沒有時為 null。 */
+    side: "blue" | "red" | null;
+    bestOf: number;
+    /** 系列賽階段（賽事分段用，例如 LCK 的 Rounds 1-2）。 */
+    stage: string | null;
   }> {
     return (
       this.db
         .prepare(
-          `SELECT gp.game_id, g.series_id, s.competition_id, g.ordinal, gp.team_id, gp.role,
+          `SELECT gp.game_id, g.series_id, s.competition_id, s.best_of, s.stage, g.ordinal, gp.team_id, gp.role,
              gp.champion_id, g.winner_team_id, g.status, s.scheduled_at, g.started_at, g.ended_at,
              g.blue_team_id, g.red_team_id, gp.kills, gp.deaths, gp.assists, gp.cs, gp.gold,
              gp.damage, gp.vision_score, gp.gold_diff_15, gp.cs_diff_15, gp.xp_diff_15
@@ -427,6 +595,138 @@ export class EsportsRepository {
       startedAt: r.started_at,
       endedAt: r.ended_at,
       stats: toParticipantStats(r),
+      side: r.blue_team_id === r.team_id ? "blue" : r.red_team_id === r.team_id ? "red" : null,
+      bestOf: Number(r.best_of),
+      stage: r.stage ?? null,
+    }));
+  }
+
+  /** 選手每局同位置的對手（對位紀錄）：對手選手與其 K/D/A、傷害、補刀、經濟。 */
+  laneOpponents(playerId: string): Array<{
+    gameId: string;
+    playerId: string;
+    handle: string;
+    teamId: string;
+    stats: ParticipantStats | null;
+  }> {
+    return (
+      this.db
+        .prepare(
+          `SELECT o.game_id, o.player_id, p.handle, o.team_id, o.kills, o.deaths, o.assists, o.cs,
+             o.gold, o.damage, o.vision_score, o.gold_diff_15, o.cs_diff_15, o.xp_diff_15
+           FROM game_participant me
+           JOIN game_participant o ON o.game_id = me.game_id AND o.role = me.role AND o.team_id != me.team_id
+           JOIN player p ON p.id = o.player_id
+           WHERE me.player_id = ?`,
+        )
+        .all(playerId) as Array<Record<string, string | null>>
+    ).map((r) => ({
+      gameId: r.game_id as string,
+      playerId: r.player_id as string,
+      handle: r.handle as string,
+      teamId: r.team_id as string,
+      stats: toParticipantStats(r),
+    }));
+  }
+
+  /** 指定賽事中每隊每局的隊伍數據與勝負（隊伍頁雷達圖的母體）。 */
+  teamGameRows(competitionIds: readonly string[]): Array<{
+    teamId: string;
+    seriesId: string;
+    competitionId: string;
+    stage: string | null;
+    scheduledAt: string;
+    won: boolean;
+    kills: number | null;
+    towers: number | null;
+    dragons: number | null;
+    barons: number | null;
+    heralds: number | null;
+    grubs: number | null;
+    gold: number | null;
+    deaths: number | null;
+    damage: number | null;
+    vision: number | null;
+    firstTower: boolean | null;
+    firstDragon: boolean | null;
+    firstBaron: boolean | null;
+    champions: string[];
+    /** 單局分鐘數；沒有完整起訖時間時為 null。 */
+    minutes: number | null;
+  }> {
+    if (competitionIds.length === 0) return [];
+    return (
+      this.db
+        .prepare(
+          `SELECT t.team_id, g.series_id, s.competition_id, s.stage, s.scheduled_at, g.winner_team_id,
+             t.kills, t.towers, t.dragons, t.barons, t.heralds, t.grubs, t.gold,
+             t.first_tower, t.first_dragon, t.first_baron, g.started_at, g.ended_at,
+             -- 有人缺值就視為整隊未知，避免少算一人的總和被拿去比較。
+             CASE WHEN COUNT(p.deaths) = 5 THEN SUM(p.deaths) END AS deaths,
+             CASE WHEN COUNT(p.damage) = 5 THEN SUM(p.damage) END AS damage,
+             CASE WHEN COUNT(p.vision_score) = 5 THEN SUM(p.vision_score) END AS vision,
+             GROUP_CONCAT(p.champion_id) AS champions
+           FROM game_team_stat t JOIN game g ON g.id = t.game_id JOIN series s ON s.id = g.series_id
+           LEFT JOIN game_participant p ON p.game_id = t.game_id AND p.team_id = t.team_id
+           WHERE g.status = 'completed' AND g.winner_team_id IS NOT NULL
+             AND s.competition_id IN (${competitionIds.map(() => "?").join(",")})
+           GROUP BY t.game_id, t.team_id`,
+        )
+        .all(...competitionIds) as Array<Record<string, string | number | null>>
+    ).map((r) => ({
+      teamId: r.team_id as string,
+      seriesId: r.series_id as string,
+      competitionId: r.competition_id as string,
+      stage: (r.stage as string | null) ?? null,
+      scheduledAt: r.scheduled_at as string,
+      won: r.winner_team_id === r.team_id,
+      kills: r.kills as number | null,
+      towers: r.towers as number | null,
+      dragons: r.dragons as number | null,
+      barons: r.barons as number | null,
+      heralds: r.heralds as number | null,
+      grubs: r.grubs as number | null,
+      gold: r.gold as number | null,
+      deaths: r.deaths as number | null,
+      damage: r.damage as number | null,
+      vision: r.vision as number | null,
+      firstTower: r.first_tower === null ? null : r.first_tower === 1,
+      firstDragon: r.first_dragon === null ? null : r.first_dragon === 1,
+      firstBaron: r.first_baron === null ? null : r.first_baron === 1,
+      champions: r.champions ? (r.champions as string).split(",") : [],
+      minutes:
+        r.started_at && r.ended_at
+          ? (Date.parse(r.ended_at as string) - Date.parse(r.started_at as string)) / 60000
+          : null,
+    }));
+  }
+
+  /** 某隊所有出場紀錄（每人每局一筆），隊伍頁「完整名單」用。 */
+  teamParticipants(teamId: string): Array<{
+    gameId: string;
+    player: Player;
+    role: GameParticipant["role"];
+    kills: number | null;
+    deaths: number | null;
+    assists: number | null;
+    damage: number | null;
+  }> {
+    return (
+      this.db
+        .prepare(
+          `SELECT gp.game_id, gp.role, gp.kills, gp.deaths, gp.assists, gp.damage, p.*
+           FROM game_participant gp JOIN player p ON p.id = gp.player_id
+           WHERE gp.team_id = ?`,
+        )
+        .all(teamId) as Array<Record<string, unknown>>
+    ).map((r) => ({
+      gameId: r.game_id as string,
+      player: toPlayer(r),
+      role: r.role as GameParticipant["role"],
+      kills: (r.kills as number | null) ?? null,
+      deaths: (r.deaths as number | null) ?? null,
+      assists: (r.assists as number | null) ?? null,
+      damage: (r.damage as number | null) ?? null,
     }));
   }
 

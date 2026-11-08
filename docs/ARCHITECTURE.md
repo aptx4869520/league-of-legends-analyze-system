@@ -189,6 +189,7 @@ Provider 未宣告能力時回傳 `unsupported`，不可回空陣列假裝「沒
 - Data Dragon：先查 `versions.json`，以 `version + locale` 做 immutable cache key；新版本同步完成並驗證後再原子切換 active version。
 - Riot API：讀取 rate-limit headers、遇 `429` 尊重 `Retry-After`，使用帶 jitter 的 exponential backoff；錯誤不可吞掉。
 - 賽程／名單：依 provider 契約設定 TTL；文件未明示更新頻率時，由產品設定 poll interval，但不得稱為來源更新頻率。
+- 延遲比分（ADR-034）：`LiveScoreService` 在頁面讀取時覆蓋 `SeriesView` 的比分與狀態（`live` 欄位、`dataMode: delayed`），不寫入資料庫；只在開賽前 30 分鐘到開賽後 8 小時查詢，伺服器記憶體快取 60 秒，失敗退回原資料。
 - Live：事件需有 provider sequence 或本地去重鍵；亂序事件先寫入 staging，再依 `gameTimeMs + observedAt` 合併。
 - 所有來源保留最後成功同步、最後嘗試、錯誤與 raw payload hash；原始 payload 設保存期限，不永久囤積。
 

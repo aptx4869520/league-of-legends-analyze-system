@@ -6,20 +6,55 @@
  * 新增可調整數值時同步更新 docs/UI_DESIGN.md。
  */
 :root {
+  /* 停用按鈕的紅色禁止游標（使用者 2026-11-06）；系統游標無法上色，改用 SVG，熱點在中心。 */
+  --cursor-blocked: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%23f0565c' stroke-width='1.6'/%3E%3Cpath d='M3.8 3.8l8.4 8.4' stroke='%23f0565c' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")
+    8 8;
+  /* 抖色用的灰階雜訊（.glow-grain 等）。 */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   color-scheme: dark;
   --background: #0b0b0c;
-  --surface: #141416;
-  --surface-raised: #1b1b1e;
+  /* 卡片底色更貼近背景的黑（使用者 2026-11-04）。 */
+  --surface: #111113;
+  --surface-raised: #18181b;
+  /* 半透明卡片底色：疊在 --background 上合成 --surface（見檔尾 .bg-surface）。 */
+  --surface-glass: rgb(22 22 25 / 0.55);
   --foreground: #ededef;
   --muted: #8b8b93;
-  --border: #26262b;
+  --border: #212125;
   --accent: #d4a73a;
   --win: #3ecf8e;
   --loss: #f0565c;
+  --prob-1: #858b96;
+  --prob-2: #5cc4d6;
+  --prob-3: #3ecf8e;
+  --prob-4: #e8bd4a;
+  --prob-5: #ff7a45;
   --warn: #f0a742;
   --off: #6e6e76;
   --blue-side: #4a8cff;
   --red-side: #f0565c;
+  /* 圖表分類色（dataviz 參考色盤，深色步階；已用驗證器對 #141416 通過）。依實體固定順序指派。 */
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #008300;
+  --series-7: #9085e9;
+  --series-8: #e66767;
+  /* 裝備／技能說明關鍵字色（參考 LoL Wiki）：物理橘、魔法紫、真實白、治療綠、魔力藍、攻速暴擊黃。 */
+  --kw-physical: #ff9442;
+  --kw-magic: #b48cff;
+  --kw-true: #f5f5f7;
+  --kw-heal: #4fd68a;
+  --kw-shield: #b9c8d8;
+  --kw-mana: #5aa9ff;
+  --kw-speed: #6fd6cc;
+  --kw-attack: #f2c94c;
+  --kw-armor: #e0a464;
+  --kw-mr: #7fb8ec;
+  --kw-keyword: #e3c77d;
+  --kw-gold: #f0c040;
   /* 字級縮放（⚙ 設定）；所有 rem 尺寸隨之縮放。 */
   --font-scale: 1;
 }
@@ -29,16 +64,43 @@ html[data-theme="light"] {
   --background: #f5f5f6;
   --surface: #ffffff;
   --surface-raised: #f0f0f2;
+  --surface-glass: var(--surface);
   --foreground: #141416;
   --muted: #5f5f68;
-  --border: #dedee3;
+  --border: #e6e6ea;
   --accent: #a87b12;
   --win: #16834f;
   --loss: #c93138;
+  --prob-1: #6b7280;
+  --prob-2: #0e7f93;
+  --prob-3: #16834f;
+  --prob-4: #a87b12;
+  --prob-5: #c9471a;
   --warn: #a15c00;
   --off: #8b8b93;
   --blue-side: #2563eb;
   --red-side: #c93138;
+  /* 淺色步階：三色對白底 <3:1，圖表須附直接標籤或表格。 */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-6: #008300;
+  --series-7: #6250d6;
+  --series-8: #e34948;
+  --kw-physical: #a24a00;
+  --kw-magic: #6f3fd1;
+  --kw-true: #141416;
+  --kw-heal: #127544;
+  --kw-shield: #4f6274;
+  --kw-mana: #1a62bb;
+  --kw-speed: #0b6a63;
+  --kw-attack: #7d5d00;
+  --kw-armor: #94591a;
+  --kw-mr: #2b6aa8;
+  --kw-keyword: #85640c;
+  --kw-gold: #7d5d00;
 }
 
 @media (prefers-color-scheme: light) {
@@ -47,16 +109,42 @@ html[data-theme="light"] {
     --background: #f5f5f6;
     --surface: #ffffff;
     --surface-raised: #f0f0f2;
+    --surface-glass: var(--surface);
     --foreground: #141416;
     --muted: #5f5f68;
-    --border: #dedee3;
+    --border: #e6e6ea;
     --accent: #a87b12;
     --win: #16834f;
     --loss: #c93138;
+    --prob-1: #6b7280;
+    --prob-2: #0e7f93;
+    --prob-3: #16834f;
+    --prob-4: #a87b12;
+    --prob-5: #c9471a;
     --warn: #a15c00;
     --off: #8b8b93;
     --blue-side: #2563eb;
     --red-side: #c93138;
+    --series-1: #2a78d6;
+    --series-2: #eb6834;
+    --series-3: #1baf7a;
+    --series-4: #eda100;
+    --series-5: #e87ba4;
+    --series-6: #008300;
+    --series-7: #6250d6;
+    --series-8: #e34948;
+    --kw-physical: #a24a00;
+    --kw-magic: #6f3fd1;
+    --kw-true: #141416;
+    --kw-heal: #127544;
+    --kw-shield: #4f6274;
+    --kw-mana: #1a62bb;
+    --kw-speed: #0b6a63;
+    --kw-attack: #7d5d00;
+    --kw-armor: #94591a;
+    --kw-mr: #2b6aa8;
+    --kw-keyword: #85640c;
+    --kw-gold: #7d5d00;
   }
 }
 
@@ -69,12 +157,37 @@ html[data-theme="light"] {
   --color-border: var(--border);
   --color-accent: var(--accent);
   --color-win: var(--win);
+  --color-prob-1: var(--prob-1);
+  --color-prob-2: var(--prob-2);
+  --color-prob-3: var(--prob-3);
+  --color-prob-4: var(--prob-4);
+  --color-prob-5: var(--prob-5);
   --color-loss: var(--loss);
   --color-warn: var(--warn);
   --color-off: var(--off);
   --color-blue-side: var(--blue-side);
   --color-red-side: var(--red-side);
-  /* 系統字型：建置與執行皆不需網路（ADR-011、AC-06）。 */
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
+  --color-series-5: var(--series-5);
+  --color-series-6: var(--series-6);
+  --color-series-7: var(--series-7);
+  --color-series-8: var(--series-8);
+  --color-kw-physical: var(--kw-physical);
+  --color-kw-magic: var(--kw-magic);
+  --color-kw-true: var(--kw-true);
+  --color-kw-heal: var(--kw-heal);
+  --color-kw-shield: var(--kw-shield);
+  --color-kw-mana: var(--kw-mana);
+  --color-kw-speed: var(--kw-speed);
+  --color-kw-attack: var(--kw-attack);
+  --color-kw-armor: var(--kw-armor);
+  --color-kw-mr: var(--kw-mr);
+  --color-kw-keyword: var(--kw-keyword);
+  --color-kw-gold: var(--kw-gold);
+  /* 系統字型：建置與執行皆不需網路（ADR-011、AC-06；ADR-062 改回，取代 ADR-059～061）。 */
   --font-sans:
     system-ui, -apple-system, "Segoe UI", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC",
     sans-serif;
@@ -91,8 +204,3324 @@ body {
   font-family: var(--font-sans);
 }
 
-/* 鍵盤 focus 一律可見。 */
+/*
+ * 鍵盤焦點（UI_DESIGN 原則 12）：按鈕與連結不畫外框，改用與選中相同的文字微光；
+ * 輸入框改為邊框變色。兩者都不改變尺寸，不會超出元件邊界。
+ */
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: none;
+}
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  color: var(--foreground);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 75%, transparent);
+}
+a:focus-visible svg,
+button:focus-visible svg,
+summary:focus-visible svg {
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 80%, transparent));
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--accent);
+}
+
+/*
+ * 選中狀態：文字與圖示微微發光，不用整塊底色（UI_DESIGN 原則 12）。
+ * 用 text-shadow／drop-shadow，不改變尺寸，因此不會擠出按鈕邊界。
+ */
+.glow-on {
+  color: var(--foreground);
+  text-shadow:
+    0 0 6px color-mix(in srgb, var(--accent) 55%, transparent),
+    0 0 1px color-mix(in srgb, var(--foreground) 60%, transparent);
+}
+.glow-on svg {
+  color: var(--accent);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 60%, transparent));
+}
+
+/*
+ * LIVE 頁 BP 期間收起左欄賽程（使用者 2026-11-07：英雄卡要更寬）：BP 區（[data-bp-stage]）在畫面上就收，
+ * 按 .schedule-toggle 可展開；欄寬過渡時左欄內容維持原寬度，不會被擠得換行。
+ */
+.live-shell {
+  transition: grid-template-columns 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.live-shell > main {
+  transition: margin-left 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.live-shell > [data-shell-left] {
+  transition:
+    opacity 0.25s ease,
+    visibility 0.4s;
+}
+.schedule-toggle {
+  display: none;
+}
+.schedule-toggle:has(:checked) {
+  color: var(--foreground);
+}
+.schedule-toggle:has(:focus-visible) {
+  color: var(--foreground);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 60%, transparent));
+}
+@media (min-width: 1024px) {
+  .live-shell > [data-shell-left] > * {
+    width: 17.5rem;
+  }
+  .live-shell:has([data-bp-stage]) .schedule-toggle {
+    display: inline-flex;
+  }
+  .live-shell:has([data-bp-stage]):not(:has(.schedule-toggle :checked)) {
+    grid-template-columns: 0rem minmax(0, 1fr);
+  }
+  .live-shell:has([data-bp-stage]):not(:has(.schedule-toggle :checked)) > main {
+    margin-left: -1.5rem;
+  }
+  .live-shell:has([data-bp-stage]):not(:has(.schedule-toggle :checked)) > [data-shell-left] {
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (min-width: 1280px) {
+  .live-shell:has([data-bp-stage]):not(:has(.schedule-toggle :checked)) {
+    grid-template-columns: 0rem minmax(0, 1fr) 18rem;
+  }
+}
+
+/*
+ * 動態過渡（UI_DESIGN §8 動態）：只在進場與狀態改變時播放一次，皆為 transform／opacity，
+ * 不觸發版面重排。延遲以 style="--i: n" 錯開（每項 60ms）；切換類的動態整體放慢（使用者 2026-11-04）。
+ */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes draw-line {
+  from {
+    stroke-dashoffset: var(--path-length, 1000);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.motion-rise {
+  animation: rise-in 560ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+.motion-grow-x {
+  transform-origin: left center;
+  animation: grow-x 800ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(120ms + var(--i, 0) * 40ms);
+}
+/*
+ * 圖表長條的漸層（使用者 2026-11-06：全站比照 BP 預測條）：起點淡、往末端變亮。用遮罩所以任何底色都適用。
+ * 從右往左長的長條（鏡像的一側）反向，亮端一律在長條的末端。
+ */
+.motion-grow-x,
+.bar-grad {
+  mask-image: linear-gradient(to right, rgb(0 0 0 / 0.32), #000 92%);
+}
+.motion-grow-x[style*="origin:right"],
+.motion-grow-x[style*="origin: right"],
+.bar-grad-rev {
+  mask-image: linear-gradient(to left, rgb(0 0 0 / 0.32), #000 92%);
+}
+.motion-grow-y {
+  transform-origin: center bottom;
+  transform-box: fill-box;
+  animation: grow-y 800ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(120ms + var(--i, 0) * 40ms);
+}
+.motion-draw {
+  stroke-dasharray: var(--path-length, 1000);
+  animation: draw-line 900ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation-delay: calc(150ms + var(--i, 0) * 80ms);
+}
+.motion-pop {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: pop-in 700ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  animation-delay: calc(200ms + var(--i, 0) * 40ms);
+}
+/*
+ * <details> 展開的外層彈出（UI_DESIGN 原則 24）：寫在 CSS，開啟的同一格就生效，不會先完整閃一下
+ * （使用者 2026-11-06）；子項目依序出現由 DetailsMotion 處理。:where() 權重為 0，
+ * 自帶動畫或 origin-* 的元素以自己的為準；自行處理展開的區塊以 data-motion="none" 略過。
+ */
+:where(details:not([data-motion="none"])[open]) > :where(:not(summary)) {
+  transform-origin: top;
+  animation: details-pop 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+}
+@keyframes details-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.92);
+  }
+}
+/* 卡片 hover：微浮起＋邊框提亮。 */
+.motion-lift {
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+.motion-lift:hover {
+  transform: translateY(-2px);
+}
+
+/*
+ * 英雄頁卡片（使用者 2026-11-06）：懸停時卡片底色緩慢呼吸（暗金），英雄圖示發白光；
+ * 文字仍保留 hover-glow 的呼吸光（兩個動畫並列）。
+ */
+.champ-card img {
+  transition: filter 300ms ease;
+}
+.champ-card:hover {
+  animation:
+    champ-card-breathe 3.2s ease-in-out infinite,
+    hover-glow-breathe 2.8s ease-in-out 0.6s infinite;
+}
+.champ-card:hover img {
+  filter: brightness(1.12) drop-shadow(0 0 6px rgb(255 255 255 / 0.4))
+    drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 35%, transparent));
+}
+/* 裝備列表的物品格（使用者 2026-11-06）：懸停時外圍一圈暗金細框＋淡光暈緩慢呼吸；box-shadow 不佔寬度、不跳版。 */
+.item-tile:hover,
+.item-tile:focus-visible {
+  animation: item-frame-breathe 2.4s ease-in-out infinite;
+}
+@keyframes item-frame-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent),
+      0 0 6px color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--accent) 95%, transparent),
+      0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}
+/* 英雄個人頁頭像、物品頁圖片（使用者 2026-11-06）：柔和白光＋暗金光暈，緩慢呼吸。filter 畫在元素外，不被圓角裁掉。 */
+.portrait-glow {
+  animation: portrait-glow 4s ease-in-out infinite;
+}
+@keyframes portrait-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 6px rgb(255 255 255 / 0.18))
+      drop-shadow(0 0 16px color-mix(in srgb, var(--accent) 22%, transparent));
+  }
+  50% {
+    filter: drop-shadow(0 0 9px rgb(255 255 255 / 0.32))
+      drop-shadow(0 0 26px color-mix(in srgb, var(--accent) 40%, transparent));
+  }
+}
+@keyframes champ-card-breathe {
+  0%,
+  100% {
+    background-color: color-mix(in oklab, var(--surface) 92%, var(--accent));
+  }
+  50% {
+    background-color: color-mix(in oklab, var(--surface) 78%, var(--accent));
+  }
+}
+
+/* 細線語言：介面圖示統一 1.5（lucide 預設 2）；CSS 會覆蓋 SVG 的 stroke-width 屬性。 */
+svg.lucide {
+  stroke-width: 1.5;
+}
+
+/* 進行中：綠色微光呼吸，提示正在進行的比賽。 */
+@keyframes live-pulse {
+  50% {
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--loss) 80%, transparent));
+    opacity: 0.75;
+  }
+}
+.glow-live {
+  animation: live-pulse 1.8s ease-in-out infinite;
+}
+
+/* 進行中標示（使用者 2026-11-07，LIVE 徽章與局數分頁共用）：小圓點帶高光與一圈正圓柔光，兩圈細線環依序往外擴散；局數分頁的文字再加一點紅光。 */
+/* 進行中的三種特效（使用者 2026-11-07：紅點太多，只留賽程與比賽卡）：局數文字呼吸、狀態掃光、擊殺方塊呼吸。 */
+.game-live {
+  animation: game-live-breathe 3.2s ease-in-out infinite;
+}
+@keyframes game-live-breathe {
+  0%,
+  100% {
+    text-shadow: 0 0 3px color-mix(in srgb, var(--loss) 20%, transparent);
+  }
+  /* 單層細光暈（使用者 2026-11-08：原本 10px＋18px 兩層太粗）。 */
+  50% {
+    text-shadow: 0 0 4px color-mix(in srgb, var(--loss) 60%, transparent);
+  }
+}
+.live-sweep {
+  background-image: linear-gradient(
+    100deg,
+    var(--muted) 42%,
+    var(--foreground) 50%,
+    var(--muted) 58%
+  );
+  background-size: 300% 100%;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: live-sweep 4.5s ease-in-out infinite;
+}
+@keyframes live-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  55%,
+  to {
+    background-position: 0% 0;
+  }
+}
+.clock-tick {
+  animation: clock-tick 2s steps(1) infinite;
+}
+@keyframes clock-tick {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.kills-live {
+  animation: kills-live 3.2s ease-in-out infinite;
+}
+@keyframes kills-live {
+  0%,
+  100% {
+    box-shadow: inset 0 0 4px color-mix(in srgb, var(--loss) 12%, transparent);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 8px color-mix(in srgb, var(--loss) 45%, transparent),
+      0 0 10px color-mix(in srgb, var(--loss) 18%, transparent);
+  }
+}
+.live-dot {
+  position: relative;
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 35% 30%,
+    color-mix(in srgb, white 70%, var(--dot, var(--loss))),
+    var(--dot, var(--loss)) 65%
+  );
+  box-shadow:
+    0 0 5px color-mix(in srgb, var(--dot, var(--loss)) 80%, transparent),
+    0 0 16px 5px color-mix(in srgb, var(--dot, var(--loss)) 22%, transparent);
+}
+.live-dot::before,
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 0.4px solid color-mix(in srgb, var(--dot, var(--loss)) 85%, transparent);
+  animation: live-ring 2.8s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+.live-dot::after {
+  animation-delay: 1.4s;
+}
+/* 同一顆光點的綠色版：讀轉播中（使用者 2026-11-07）。 */
+.live-dot-win {
+  --dot: var(--win);
+}
+@keyframes live-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  75%,
+  to {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+/* LIVE 標章：不用底框，光來自圓點本身；文字由亮到紅的細緻漸層。 */
+.live-badge {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--loss);
+}
+.live-badge-text {
+  font-size: 0.625rem;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--loss) 62%, var(--foreground)),
+    var(--loss)
+  );
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* BP 看板目前輪到的欄位：內側金色微光（box-shadow inset，不畫邊框、不改變尺寸）。 */
+/* BP 正在等待填入的格子：暗黃內光緩慢呼吸（使用者 2026-11-06），一輪 3.2 秒。 */
+.glow-slot {
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--glow-color, var(--accent)) 45%, transparent);
+  animation: slot-breathe 3.2s ease-in-out infinite;
+}
+/*
+ * 讀轉播的看板（ADR-150）：亮度用透明度做，由合成器執行，辨識在主執行緒忙的時候也不會卡。
+ * 外層負責換格的淡入淡出，內層負責呼吸；每格都掛著同一個動畫，換格時呼吸的節奏是連續的。
+ */
+.bp-slot-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+.bp-slot-glow.is-on {
+  opacity: 1;
+}
+.bp-slot-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 14px color-mix(in srgb, var(--glow-color, var(--accent)) 55%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--glow-color, var(--accent)) 45%, transparent),
+    0 0 12px color-mix(in srgb, var(--glow-color, var(--accent)) 20%, transparent);
+  animation: bp-slot-glow-breathe 3.2s ease-in-out infinite;
+}
+@keyframes bp-slot-glow-breathe {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+/* 轉播計時條：等粗細線，隊伍色加輕微漸層（使用者 2026-11-07）：兩端只暗一點，混黑色而不是調透明度，條變短時才不會顯得越來越亮。等速過渡略長於取樣間隔（500ms），兩次取樣之間不會停頓。 */
+.bp-timer-bar {
+  height: 100%;
+  will-change: transform;
+  border-radius: 9999px;
+  transform-origin: center;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--tone-color) 75%, black),
+    var(--tone-color) 50%,
+    color-mix(in srgb, var(--tone-color) 75%, black)
+  );
+  transition:
+    transform 520ms linear,
+    opacity 300ms ease;
+}
+.bp-timer-bar-instant {
+  transition: opacity 300ms ease;
+}
+/* 回填：一次順順地拉滿，不跟著取樣走。 */
+.bp-timer-bar-refill {
+  transition:
+    transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 300ms ease;
+}
+/* 倒數快結束：閃爍提醒。只動透明度，由合成器執行，辨識忙的時候也不會卡（ADR-150）。 */
+.bp-timer-bar-urgent {
+  animation: bp-timer-urgent 700ms ease-in-out infinite;
+}
+@keyframes bp-timer-urgent {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+/*
+ * BP 頁 讀取轉播 ⇄ 手動排列 的切換（使用者 2026-11-06）：舊介面淡出、下沉、模糊退場；新介面依 --i 錯開進場。
+ * bp-reveal：辨識填入英雄、預測換人時的顯現（由亮轉正常、略縮回）。
+ */
+.bp-exit {
+  pointer-events: none;
+  animation: bp-exit 260ms ease-in forwards;
+}
+@keyframes bp-exit {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+    filter: blur(4px);
+  }
+}
+/* 選用卡片的位置圖示：白色（路線亮白、其餘淡灰，保留造型），陰影讓它在亮的原畫上也看得清楚。 */
+.bp-role-white {
+  display: inline-flex;
+  filter: grayscale(1) brightness(1.9) drop-shadow(0 1px 2px rgb(0 0 0 / 0.8));
+}
+/* BP 區的小標與隊名（使用者 2026-11-06：文字美化）。 */
+.bp-label {
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--foreground) 55%, transparent);
+}
+.bp-team {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  /* 由亮到隊色的細緻漸層，顏色仍由 text-blue-side／text-red-side（currentColor）決定。 */
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, currentColor 82%, white),
+    currentColor 80%
+  );
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  caret-color: currentColor;
+  /* 飽和度提高（使用者 2026-11-06）；只作用在 BP 區，全站的藍紅色不變。 */
+  filter: saturate(1.45) brightness(1.08)
+    drop-shadow(0 0 10px color-mix(in srgb, currentColor 38%, transparent));
+}
+/* 隊名輸入框有 list 屬性時，瀏覽器會替下拉箭頭保留空間，文字就貼不齊格子；打字時建議清單仍會出現。 */
+.bp-team::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+.bp-team::placeholder {
+  -webkit-text-fill-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+/*
+ * 數字立體感（使用者 2026-11-06）：上亮下暗的文字漸層加極細投影。
+ * num-metal＝白調（KDA）；num-gold＝白混金（經濟）。
+ */
+.num-metal,
+.num-gold {
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.5));
+}
+.num-metal {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--foreground) 88%, white) 25%,
+    color-mix(in oklab, var(--foreground) 62%, transparent) 80%
+  );
+}
+.num-gold {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--foreground) 85%, var(--kw-gold)) 20%,
+    var(--kw-gold) 85%
+  );
+}
+/* 把數字的盒子裁到大寫字高，置中時對齊的是字形本身（字型上下留白不對稱，否則比圖示低約 0.6px）。 */
+.num-trim {
+  text-box: trim-both cap alphabetic;
+}
+/* 分頁切換中（使用者 2026-11-06）：圖示變暗、外圈金色弧線旋轉，和懸停的變亮明確不同，不會誤以為卡住。 */
+.nav-pending {
+  position: relative;
+  display: inline-flex;
+}
+.nav-pending-on > :first-child {
+  opacity: 0.35;
+}
+.nav-pending-on::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-top-color: var(--accent);
+  border-radius: 9999px;
+  animation: nav-pending-spin 700ms linear infinite;
+}
+@keyframes nav-pending-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/*
+ * 頁面捲動暗角（使用者 2026-11-06）：內容捲到精簡列下方、畫面下緣時淡入背景色並輕微模糊，比照站內捲動區的漸隱。
+ * 用 mask 讓模糊也跟著淡出，看不出硬邊；不攔截點擊。
+ */
+.scroll-edge-top,
+.scroll-edge-bottom {
+  pointer-events: none;
+  backdrop-filter: blur(3px);
+}
+.scroll-edge-top {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% - 0.75rem);
+  height: 3rem;
+  background: linear-gradient(to bottom, var(--background), transparent);
+  mask-image: linear-gradient(to bottom, #000 25%, transparent);
+}
+.scroll-edge-bottom {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 10;
+  height: 4.5rem;
+  background: linear-gradient(to top, var(--background), transparent);
+  mask-image: linear-gradient(to top, #000 25%, transparent);
+  transition: opacity 250ms ease;
+}
+/* 跟著看板一起收合的區塊（CollapsingHero）：同樣的高度動畫，收合後也拿掉與下一塊的間距。 */
+.hero-collapsible {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 500ms cubic-bezier(0.2, 0.8, 0.25, 1),
+    opacity 500ms cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+.hero-collapsible > * {
+  min-height: 0;
+  overflow: hidden;
+}
+html[data-hero-collapsed] .hero-collapsible {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+html[data-hero-collapsed] .hero-collapsible + * {
+  margin-top: 0;
+}
+/* 區塊裡有下拉選單時：展開狀態不裁切，選單才不會被切掉（隊伍頁賽事分段列）。 */
+html:not([data-hero-collapsed]) .hero-overflow > * {
+  overflow: visible;
+}
+/*
+ * 隊伍 Logo 的立體光影（使用者 2026-11-06：比照英雄頁疊圖，只有圖片、文字不用）。透明 Logo 不能像英雄圖一樣
+ * 整塊疊色（會出現方框、鏤空處被染色），所以亮部輝光與明暗都用 Logo 本身當遮罩；Logo 來自本站 /media，同來源可遮罩。
+ */
+.logo-lit {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  isolation: isolate;
+}
+/* 飽和度不要拉太高：T1 這種本來就很鮮豔的紅會刺眼（使用者 2026-11-06）。 */
+.logo-lit > :first-child {
+  filter: contrast(1.1) saturate(1.05);
+}
+.logo-lit-bloom,
+.logo-lit-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mask: var(--logo-mask) center / contain no-repeat;
+}
+.logo-lit-bloom {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: screen;
+  /* 飽和度提高、對比不要太高：高對比會把亮色推成白色，screen 疊回去 Logo 就褪色（實測 BLG 的青色被洗白）。 */
+  filter: saturate(1.3) contrast(1.4) blur(var(--logo-blur, 2.5px));
+  opacity: 0.55;
+}
+.logo-lit-shade {
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / 0.32), transparent 40%),
+    linear-gradient(to bottom, transparent 40%, rgb(0 0 0 / 0.6));
+}
+/*
+ * 紀錄頁選用頭像的陣營標示（使用者 2026-11-06）：上緣細線，中間深、往兩側淡出，和 BP 卡片同一套語言；
+ * 已結束的資料不呼吸，頭像小也不加暈染。線放在頭像上方、不壓到臉。用變數不改 color，懸停卡文字才不會被染色。
+ */
+.pick-edge {
+  position: relative;
+  display: inline-flex;
+}
+.pick-edge::before {
+  content: "";
+  position: absolute;
+  inset: -4px 0 auto;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--edge-color) 35%, transparent) 22%,
+    var(--edge-color) 50%,
+    color-mix(in srgb, var(--edge-color) 35%, transparent) 78%,
+    transparent
+  );
+  filter: saturate(1.5) brightness(1.15);
+}
+.pick-edge-blue {
+  --edge-color: var(--blue-side);
+}
+.pick-edge-red {
+  --edge-color: var(--red-side);
+}
+/* BO 勝場格（使用者 2026-11-06：改精緻）：無外框的斜切細條，已勝實心微光、未勝淡底；紅方鏡像。 */
+.bp-pip {
+  width: 1.25rem;
+  height: 4px;
+  border-radius: 1px;
+  transform: skewX(-24deg);
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.bp-pip-red {
+  transform: skewX(24deg);
+}
+.bp-pip-on {
+  background: linear-gradient(90deg, color-mix(in srgb, currentColor 85%, white), currentColor);
+  box-shadow: 0 0 10px color-mix(in srgb, currentColor 80%, transparent);
+  filter: saturate(1.45) brightness(1.2);
+}
+.bp-pip-red.bp-pip-on {
+  background: linear-gradient(270deg, color-mix(in srgb, currentColor 85%, white), currentColor);
+}
+/*
+ * 勝場燈動畫（使用者 2026-11-07：低調、和勝場數有關）：微光由外往中線依序流過已亮的燈，流過幾盞就是幾勝。
+ * - 進場：每盞依序點亮一次；之後新贏的那盞也靠同一段動畫淡入（只有它會拿到 bp-pip-on）。
+ * - 系列賽未結束（bp-pips-live）：每 8 秒流一次，紅方晚 4 秒，雙方不同時動。
+ * - 賽點（bp-pip-next）：下一盞未亮的燈極淡地呼吸。
+ * - 拿滿勝場（bp-pips-won）：不再流光，改細線穿梭（見下方）。
+ * 光暈放在 ::after 只動透明度，不做 box-shadow 動畫。
+ */
+.bp-pip {
+  --pip: 0;
+  --pip-step: calc(var(--pip) * 180ms);
+  --pip-offset: 0s;
+  position: relative;
+}
+.bp-pip-red {
+  --pip-offset: 4s;
+}
+.bp-pip-on {
+  animation: bp-pip-light 520ms ease-out var(--pip-step) backwards;
+}
+.bp-pip-on::after,
+.bp-pip-next::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+.bp-pip-on::after {
+  background: color-mix(in srgb, currentColor 45%, white);
+  box-shadow: 0 0 12px 1px currentColor;
+  animation: bp-pip-flash 760ms ease-out var(--pip-step) 1;
+}
+.bp-pips-live .bp-pip-on::after {
+  animation:
+    bp-pip-flash 760ms ease-out var(--pip-step) 1,
+    bp-pip-sweep 8s linear calc(8s + var(--pip-offset) + var(--pip-step)) infinite;
+}
+.bp-pip-next::after {
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+  animation: bp-pip-next 7s ease-in-out infinite;
+}
+/* 拿滿勝場（bp-pips-won）：每 8 秒一條細線由外往中線穿過整排燈，斜度跟燈一致；紅方鏡像。 */
+.bp-pips-won {
+  --pip-skew: -24deg;
+  --pip-dir: 1;
+  position: relative;
+}
+.bp-pips-won.bp-pips-red {
+  --pip-skew: 24deg;
+  --pip-dir: -1;
+}
+.bp-pips-won::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 1px;
+  height: 10px;
+  margin-top: -5px;
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, currentColor 35%, white),
+    transparent
+  );
+  box-shadow: 0 0 5px currentColor;
+  opacity: 0;
+  pointer-events: none;
+  animation: bp-pip-shuttle 8s linear 2s infinite;
+}
+.bp-pips-won.bp-pips-red::after {
+  right: 0;
+  left: auto;
+}
+/*
+ * 細線掃到哪盞，哪盞就短暫變亮變鮮豔再退回：主要靠飽和度與亮度，白光只加一點，才不會洗掉陣營色。
+ * --pip-hit 是細線走到這盞的時間：這盞的起點（每盞 1.625rem）÷ 細線總距離 × 走完的 1120ms（8s 的 14%）。
+ */
+.bp-pips-won .bp-pip-on {
+  --pip-hit: calc(var(--pip) * 1.625 / (var(--pips) * 1.625 - 0.375) * 1120ms);
+  animation:
+    bp-pip-light 520ms ease-out var(--pip-step) backwards,
+    bp-pip-struck 8s linear calc(2s + var(--pip-hit)) infinite;
+}
+.bp-pips-won .bp-pip-on::after {
+  animation:
+    bp-pip-flash 760ms ease-out var(--pip-step) 1,
+    bp-pip-struck-glow 8s linear calc(2s + var(--pip-hit)) infinite;
+}
+@keyframes bp-pip-struck {
+  0%,
+  12%,
+  100% {
+    filter: saturate(1.45) brightness(1.2);
+  }
+  2.5% {
+    filter: saturate(2) brightness(1.65);
+  }
+}
+@keyframes bp-pip-struck-glow {
+  0%,
+  12%,
+  100% {
+    opacity: 0;
+  }
+  2.5% {
+    opacity: 0.3;
+  }
+}
+@keyframes bp-pip-shuttle {
+  0% {
+    opacity: 0;
+    transform: translateX(0) skewX(var(--pip-skew));
+  }
+  2% {
+    opacity: 0.9;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  14%,
+  100% {
+    opacity: 0;
+    transform: translateX(calc(var(--pip-dir) * (var(--pips) * 1.625rem - 0.375rem)))
+      skewX(var(--pip-skew));
+  }
+}
+@keyframes bp-pip-light {
+  from {
+    opacity: 0.2;
+  }
+}
+@keyframes bp-pip-flash {
+  35% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes bp-pip-sweep {
+  0%,
+  9.5%,
+  100% {
+    opacity: 0;
+  }
+  3.3% {
+    opacity: 0.55;
+  }
+}
+@keyframes bp-pip-next {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.2;
+  }
+}
+/*
+ * 本局禁用的頭像（使用者 2026-11-06，比照遊戲與轉播）：略降飽和與亮度，認得出英雄但低於選用原畫一階；
+ * 斜線是細線，中間最亮、往兩端漸暗（遮罩做沿線方向的漸層），和選用卡片上緣同節奏慢速呼吸；
+ * 一點深色描邊讓亮色頭像上也看得到。Series Ban 是前幾局的紀錄，維持灰階。
+ */
+.bp-banned {
+  filter: saturate(0.75) brightness(0.75);
+}
+.bp-ban-slash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1.25px),
+    rgb(0 0 0 / 0.35) calc(50% - 1.25px),
+    rgb(0 0 0 / 0.35) calc(50% - 0.75px),
+    rgb(255 255 255 / 0.95) calc(50% - 0.75px),
+    rgb(255 255 255 / 0.95) calc(50% + 0.75px),
+    rgb(0 0 0 / 0.35) calc(50% + 0.75px),
+    rgb(0 0 0 / 0.35) calc(50% + 1.25px),
+    transparent calc(50% + 1.25px)
+  );
+  mask-image: radial-gradient(
+    circle at center,
+    #000 0%,
+    #000 25%,
+    rgb(0 0 0 / 0.5) 62%,
+    transparent 88%
+  );
+  animation: bp-edge-breathe 6s ease-in-out infinite;
+}
+/*
+ * 選用卡片的陣營標示（使用者 2026-11-06：整圈框太亂，10 張窄卡的兩側直線會變成條紋）：
+ * 上緣一條陣營色細線（中間最深、往兩側漸淺，下方一點柔光，慢速呼吸）；底部陣營色暈染，也負責把原畫收暗、襯出路線圖示。
+ * 路線圖示在這層之上（z-index 2）。
+ */
+.bp-card-tone {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.bp-card-tone::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background:
+    linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in srgb, var(--tone-color) 35%, transparent) 22%,
+        var(--tone-color) 50%,
+        color-mix(in srgb, var(--tone-color) 35%, transparent) 78%,
+        transparent
+      )
+      0 0 / 100% 2px no-repeat,
+    radial-gradient(
+      ellipse 55% 100% at 50% 0,
+      color-mix(in srgb, var(--tone-color) 38%, transparent),
+      transparent
+    );
+  filter: saturate(1.5) brightness(1.15);
+  animation: bp-edge-breathe 6s ease-in-out infinite;
+}
+/* 上緣細線的慢速呼吸（使用者 2026-11-06）；最暗時仍看得到，藍紅才不會消失。 */
+@keyframes bp-edge-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.bp-card-tone::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 38%;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--tone-color) 38%, black) 0%,
+    color-mix(in srgb, var(--tone-color) 22%, transparent) 50%,
+    transparent 100%
+  );
+}
+/* 空卡沒有原畫可襯，暈染減半，免得空卡比有英雄的卡還搶眼。 */
+.bp-card-tone-empty::after {
+  opacity: 0.45;
+}
+/*
+ * LIVE 頁 BP 區退場（使用者 2026-11-06）：局內資料一到，藍方往左、紅方往右、中間與其他往下，播完才顯示數據
+ *（總長 760ms＝STAGE_EXIT_MS）。之後 live-enter 讓數據逐一進場，只播一次。
+ */
+.bp-stage-exit {
+  pointer-events: none;
+}
+.bp-stage-exit [data-exit] {
+  animation: 620ms cubic-bezier(0.55, 0, 0.85, 0.35) forwards;
+}
+.bp-stage-exit [data-exit="left"] {
+  animation-name: bp-out-left;
+}
+.bp-stage-exit [data-exit="right"] {
+  animation-name: bp-out-right;
+}
+.bp-stage-exit [data-exit="center"],
+.bp-stage-exit [data-exit="down"] {
+  animation-name: bp-out-down;
+  animation-delay: 120ms;
+}
+@keyframes bp-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(-72px);
+    filter: blur(4px);
+  }
+}
+@keyframes bp-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(72px);
+    filter: blur(4px);
+  }
+}
+@keyframes bp-out-down {
+  to {
+    opacity: 0;
+    transform: translateY(32px);
+    filter: blur(4px);
+  }
+}
+/* 數據由下而上一塊一塊進場；每塊裡的列再依序上來（--d 是區塊延遲，子層接在後面）。 */
+.live-enter > * {
+  animation: live-rise 760ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: var(--d, 0ms);
+}
+.live-enter > * > * {
+  animation: live-rise 620ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--d, 0ms) + 140ms + var(--s, 0ms));
+}
+.live-enter > :nth-child(2) {
+  --d: 220ms;
+}
+.live-enter > :nth-child(3) {
+  --d: 440ms;
+}
+.live-enter > :nth-child(4) {
+  --d: 660ms;
+}
+.live-enter > :nth-child(5) {
+  --d: 880ms;
+}
+.live-enter > :nth-child(6) {
+  --d: 1100ms;
+}
+.live-enter > :nth-child(7) {
+  --d: 1320ms;
+}
+.live-enter > :nth-child(8) {
+  --d: 1540ms;
+}
+.live-enter > :nth-child(n + 9) {
+  --d: 1760ms;
+}
+.live-enter > * > :nth-child(2) {
+  --s: 80ms;
+}
+.live-enter > * > :nth-child(3) {
+  --s: 160ms;
+}
+.live-enter > * > :nth-child(4) {
+  --s: 240ms;
+}
+.live-enter > * > :nth-child(5) {
+  --s: 320ms;
+}
+.live-enter > * > :nth-child(n + 6) {
+  --s: 400ms;
+}
+/* 比賽結束：局內區塊由下往上依序退場（--x 從最後一塊算起），播完才換賽後版面（總長 1300ms＝FINISH_EXIT_MS）。 */
+.live-exit {
+  pointer-events: none;
+}
+.live-exit > * {
+  animation: live-sink 560ms cubic-bezier(0.4, 0, 0.6, 1) forwards;
+  animation-delay: calc(var(--x, 0) * 90ms);
+}
+.live-exit > :nth-last-child(2) {
+  --x: 1;
+}
+.live-exit > :nth-last-child(3) {
+  --x: 2;
+}
+.live-exit > :nth-last-child(4) {
+  --x: 3;
+}
+.live-exit > :nth-last-child(5) {
+  --x: 4;
+}
+.live-exit > :nth-last-child(6) {
+  --x: 5;
+}
+.live-exit > :nth-last-child(7) {
+  --x: 6;
+}
+.live-exit > :nth-last-child(8) {
+  --x: 7;
+}
+.live-exit > :nth-last-child(n + 9) {
+  --x: 8;
+}
+@keyframes live-sink {
+  to {
+    opacity: 0;
+    transform: translateY(24px);
+    filter: blur(3px);
+  }
+}
+@keyframes live-rise {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+    filter: blur(4px);
+  }
+}
+.bp-enter {
+  animation: bp-enter 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+@keyframes bp-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+    filter: blur(6px);
+  }
+}
+.bp-reveal {
+  animation: bp-reveal 600ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes bp-reveal {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+    filter: brightness(1.8);
+  }
+}
+@keyframes slot-breathe {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 6px color-mix(in srgb, var(--glow-color, var(--accent)) 22%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--glow-color, var(--accent)) 18%, transparent);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 14px color-mix(in srgb, var(--glow-color, var(--accent)) 55%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--glow-color, var(--accent)) 45%, transparent),
+      0 0 12px color-mix(in srgb, var(--glow-color, var(--accent)) 20%, transparent);
+  }
+}
+
+/*
+ * 按鈕的懸停名稱「彈開」（Tip mode="expand"）：名稱欄由 0 寬展開到內容寬，推開旁邊元素；
+ * 用 grid-template-columns 0fr→1fr 動畫寬度，緩動略帶回彈。由整個按鈕／連結觸發，不必對準圖示。
+ */
+.tip-label {
+  display: grid;
+  grid-template-columns: 0fr;
+  margin-left: 0;
+  opacity: 0;
+  transition:
+    grid-template-columns 380ms cubic-bezier(0.3, 1.35, 0.5, 1),
+    margin-left 380ms cubic-bezier(0.3, 1.35, 0.5, 1),
+    opacity 260ms ease;
+}
+.tip-label > span {
+  min-width: 0; /* grid 子元素預設 min-width:auto，會撐住寬度讓 0fr 收不起來 */
+  overflow: hidden;
+  white-space: nowrap;
+}
+/* 展開的名稱可以點（轉給同一個 Tip 裡的連結或按鈕，使用者 2026-11-06），游標同按鈕；停用時同停用游標。 */
+.tip-root:has(:is(a, button:not(:disabled))) > .tip-label {
+  cursor: pointer;
+}
+.tip-root:has(button:disabled) > .tip-label {
+  cursor: var(--cursor-blocked), not-allowed;
+}
+:is(a, button, label):hover .tip-label,
+:is(a, button, label):focus-visible .tip-label,
+.tip-root:hover > .tip-label,
+.tip-root:focus-visible > .tip-label {
+  grid-template-columns: 1fr;
+  margin-left: 0.375rem;
+  opacity: 1;
+}
+
+/* 懸停資訊卡（裝備頁）：快速淡入＋微放大，無延遲。 */
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.motion-card {
+  animation: card-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/*
+ * 英雄頁背景原畫（使用者 2026-11-05）：整頁很淡的原畫氛圍，只在頁首區域。
+ * - 英雄靠右，往左、往下以遮罩淡到底色（兩層遮罩取交集），不壓到左側標題與下方數據。
+ * - 降飽和度＋低透明度，讓暗黃與紅綠仍是頁面上唯一的彩色（UI_DESIGN「只讓關鍵處有顏色」）。
+ * - 往下捲動時逐漸淡出（捲動驅動動畫，0 → 70vh）；不支援的瀏覽器改成跟著頁面捲走，不會停在技能說明後面。
+ */
+.champion-backdrop {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 85vh;
+  z-index: -10;
+  pointer-events: none;
+  overflow: hidden;
+  -webkit-mask-image:
+    linear-gradient(to bottom, black 25%, transparent 75%),
+    linear-gradient(to left, black 35%, transparent 90%);
+  mask-image:
+    linear-gradient(to bottom, black 25%, transparent 75%),
+    linear-gradient(to left, black 35%, transparent 90%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  animation: backdrop-fade linear both;
+  animation-timeline: scroll(root);
+  animation-range: 0 70vh;
+}
+.champion-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right 20%;
+  opacity: 0.09;
+  filter: saturate(0.5);
+}
+@keyframes backdrop-fade {
+  to {
+    opacity: 0;
+  }
+}
+@supports not (animation-timeline: scroll()) {
+  .champion-backdrop {
+    position: absolute;
+  }
+}
+
+/*
+ * 半透明卡片（使用者 2026-11-05：整個網站採用）：.bg-surface 改用 --surface-glass，並加一點由上往下的明暗漸層
+ * （上緣略亮、下緣略暗，使用者 2026-11-05：框要有一點明暗或漸層；是否保留卡片改為逐頁決定）。
+ * - 深色：平均約 rgb(22 22 25 / 0.55)，疊在底色 #0b0b0c 上接近原本的 #111113；有背景圖的頁面圖會從卡片後面透出來。
+ * - 淺色：卡片是純白、比底色亮，維持不透明，只加極淡的下緣灰。
+ * - 疊在其他內容上的元素（下拉選單、對話框）必須不透明，改用 bg-[var(--surface)] 或 bg-surface-raised。
+ * 不加在 @layer 裡，優先於 Tailwind 的 bg-surface 工具類別。
+ */
+.bg-surface {
+  background-color: var(--surface-glass);
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.035),
+    rgb(255 255 255 / 0) 45%,
+    rgb(0 0 0 / 0.12)
+  );
+}
+html[data-theme="light"] .bg-surface {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0), rgb(0 0 0 / 0.025));
+}
+@media (prefers-color-scheme: light) {
+  html[data-theme="system"] .bg-surface {
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0), rgb(0 0 0 / 0.025));
+  }
+}
+/* 有背景圖的頁面（PageShell className="backdrop-glass"）：卡片加輕微模糊；只在這裡加，純底色上模糊沒有效果、只多耗效能。 */
+.backdrop-glass .bg-surface {
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+html[data-theme="light"] .backdrop-glass .bg-surface {
+  background-color: color-mix(in oklab, var(--surface) 70%, transparent);
+}
+@media (prefers-color-scheme: light) {
+  html[data-theme="system"] .backdrop-glass .bg-surface {
+    background-color: color-mix(in oklab, var(--surface) 70%, transparent);
+  }
+}
+
+/*
+ * 長條列的呼吸微光（BarRow，使用者 2026-11-05）：滑過該列時，長條上方的發光層在強調色的淡光之間緩慢明暗循環。
+ * 發光層與長條同寬，平常透明；不加減少動態效果的判斷（使用者規則）。
+ */
+/*
+ * 長條本身：由左往右逐漸加深、末端最深；最後 5px 柔化收邊（遮罩漸淡），用長條自己的邊緣當界線，
+ * 不另畫亮線（使用者 2026-11-05：末端的細亮線看起來怪）。
+ */
+/*
+ * 勝負色長條（使用者 2026-11-05：保留原版紅綠，但減少大面積純色）：由起點淡到末端實色，
+ * 視線集中在條尾的數值位置。方向用 --fade-dir 控制，鏡像的右側條改成 to left。
+ */
+.fade-win {
+  background-image: linear-gradient(
+    var(--fade-dir, to right),
+    color-mix(in srgb, var(--win) 12%, transparent),
+    var(--win)
+  );
+}
+.fade-loss {
+  background-image: linear-gradient(
+    var(--fade-dir, to right),
+    color-mix(in srgb, var(--loss) 12%, transparent),
+    var(--loss)
+  );
+}
+/* 標題列等整塊的淡色底：只在左側留一點色，往右淡出。 */
+.wash-win {
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--win) 14%, transparent),
+    transparent 60%
+  );
+}
+
+.bar-fill {
+  mask-image: linear-gradient(
+    to right,
+    rgb(0 0 0 / 0.3),
+    #000 85%,
+    #000 calc(100% - 5px),
+    rgb(0 0 0 / 0.35)
+  );
+}
+.bar-breathe {
+  opacity: 0;
+  /*
+   * 懸停微光：與長條同方向往末端加深，末端用一團橢圓柔光（像光打在邊緣）取代細亮線，
+   * 光暈往左右兩側自然散開，沒有硬邊。
+   */
+  background:
+    radial-gradient(
+      ellipse 22px 75% at 100% 50%,
+      color-mix(in oklab, var(--accent) 10%, transparent),
+      transparent
+    ),
+    linear-gradient(
+      to right,
+      transparent,
+      color-mix(in oklab, var(--accent) 5%, transparent) 45%,
+      color-mix(in oklab, var(--accent) 13%, transparent)
+    );
+  mask-image: linear-gradient(to right, #000 calc(100% - 5px), rgb(0 0 0 / 0.35));
+  transition: opacity 200ms ease;
+}
+.group\/bar:hover > .bar-breathe {
+  animation: bar-breathe 2.4s ease-in-out infinite;
+}
+@keyframes bar-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/*
+ * 符文總覽欄（ADR-080）：光柱與裝飾線上下漸隱，不留切邊；
+ * 平常各欄不規則閃爍（節奏由元件逐欄指定），懸停時整欄呼吸發光、光環同步呼吸。
+ */
+.rune-column-fade {
+  mask-image: linear-gradient(to bottom, transparent, #000 32%, #000 62%, transparent);
+}
+.rune-flicker {
+  opacity: 0.6;
+  animation: rune-flicker 5s ease-in-out infinite;
+}
+/* 懸停時光柱上下延伸範圍加大。 */
+.group:hover > .rune-column-fade {
+  mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 82%, transparent);
+}
+.group:hover > .rune-flicker {
+  animation: rune-column-breathe 2.4s ease-in-out infinite !important;
+}
+.rune-ring-breathe {
+  animation: rune-ring-breathe 2.4s ease-in-out infinite;
+}
+@keyframes rune-flicker {
+  0%,
+  100% {
+    opacity: 0.28;
+  }
+  18% {
+    opacity: 0.85;
+  }
+  31% {
+    opacity: 0.4;
+  }
+  52% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.32;
+  }
+  84% {
+    opacity: 0.75;
+  }
+}
+@keyframes rune-column-breathe {
+  0%,
+  100% {
+    opacity: 0.85;
+    filter: brightness(1);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.45);
+  }
+}
+@keyframes rune-ring-breathe {
+  0%,
+  100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/*
+ * 符文圖示不規則閃爍（使用者 2026-11-05）：亮度與光暈忽強忽弱，節奏由元件逐個指定（rune-builder 的 flicker()）。
+ * 光暈顏色取 --glow（該系顏色）。配置頁背景上下漸隱；展開中的圓格外圈閃動；候選列延伸線呼吸閃爍。
+ */
+.rune-icon-flicker {
+  animation: rune-icon-flicker 4s ease-in-out infinite;
+}
+.rune-backdrop-fade {
+  mask-image:
+    linear-gradient(to bottom, transparent, #000 10%, #000 82%, transparent),
+    linear-gradient(to right, #000 85%, transparent);
+  mask-composite: intersect;
+}
+.rune-glow-breathe {
+  animation: rune-ring-breathe 3.2s ease-in-out infinite;
+}
+/* 圓格外圈：平常隱藏，懸停時呼吸（使用者 2026-11-05：呼吸改為懸停效果）。 */
+.rune-slot-pulse {
+  opacity: 0;
+  box-shadow:
+    0 0 0 1.5px color-mix(in oklab, var(--glow) 70%, transparent),
+    0 0 18px -2px var(--glow);
+  transition: opacity 200ms ease;
+}
+.group\/slot:hover > .rune-slot-pulse {
+  animation: rune-slot-pulse 1.8s ease-in-out infinite;
+}
+/* 展開中的圓格：一道亮光沿圓框不斷繞行。 */
+.rune-slot-orbit {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0 62%,
+    color-mix(in oklab, var(--glow) 60%, transparent) 80%,
+    #fff 92%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  animation: rune-spin 2.2s linear infinite;
+}
+/* 符文系圓環外的包裹弧線：各自錯開節奏閃爍。 */
+.rune-wrap-flicker {
+  animation: rune-line-flicker 3.4s ease-in-out infinite;
+}
+/* 選定時符文由大縮小填入。 */
+.rune-fill-in {
+  animation: rune-fill-in 480ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+/* 已選路徑的白線：亮度閃爍，並有一道光由上往下流過。 */
+.rune-rail {
+  /* 底色固定；一道亮光由上往下快速掃過，掃完停一下再來，各段依序（--seg）接力往下（使用者 2026-11-05）。 */
+  background:
+    linear-gradient(to bottom, transparent 0 42%, #fff 50%, transparent 58%) 0 100% / 100% 300%
+      no-repeat,
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--glow) 40%, #fff),
+      color-mix(in oklab, var(--glow) 50%, #fff)
+    );
+  opacity: 0.85;
+  box-shadow: 0 0 6px color-mix(in oklab, var(--glow) 55%, transparent);
+  animation: rune-rail-sweep 1.8s linear infinite;
+  animation-delay: calc(var(--seg, 0) * 0.16s);
+}
+@keyframes rune-fill-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes rune-rail-flow {
+  0% {
+    background-position:
+      0 0,
+      0 100%;
+  }
+  100% {
+    background-position:
+      0 0,
+      0 0%;
+  }
+}
+.rune-line-flicker {
+  animation: rune-line-flicker 2.6s ease-in-out infinite;
+}
+@keyframes rune-icon-flicker {
+  0%,
+  100% {
+    filter: brightness(0.92) drop-shadow(0 0 1px transparent);
+  }
+  21% {
+    filter: brightness(1.18)
+      drop-shadow(0 0 6px color-mix(in oklab, var(--glow, #c8aa6e) 70%, transparent));
+  }
+  36% {
+    filter: brightness(1)
+      drop-shadow(0 0 3px color-mix(in oklab, var(--glow, #c8aa6e) 40%, transparent));
+  }
+  57% {
+    filter: brightness(1.28)
+      drop-shadow(0 0 9px color-mix(in oklab, var(--glow, #c8aa6e) 80%, transparent));
+  }
+  78% {
+    filter: brightness(0.96)
+      drop-shadow(0 0 2px color-mix(in oklab, var(--glow, #c8aa6e) 30%, transparent));
+  }
+}
+@keyframes rune-slot-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@keyframes rune-line-flicker {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  45% {
+    opacity: 0.6;
+  }
+  70% {
+    opacity: 1;
+  }
+}
+
+/*
+ * 關鍵符文（高級符文）比其他格華麗（使用者 2026-11-05）：填入時閃出該系顏色的光爆與擴散光環，
+ * 延伸線為該系顏色的雙線並帶光暈，連到它的軌道也染上該系顏色。
+ */
+.rune-burst {
+  background: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--glow) 85%, #fff 15%) 0 28%,
+    color-mix(in oklab, var(--glow) 45%, transparent) 46%,
+    transparent 70%
+  );
+  animation: rune-burst 900ms ease-out both;
+}
+.rune-burst-ring {
+  box-shadow:
+    0 0 0 2px var(--glow),
+    0 0 24px 2px var(--glow);
+  animation: rune-burst-ring 1100ms ease-out both;
+}
+.rune-line-rich {
+  box-shadow: 0 0 6px color-mix(in oklab, var(--glow) 70%, transparent);
+}
+.rune-rail-rich {
+  background:
+    linear-gradient(
+      to bottom,
+      #fff0,
+      color-mix(in oklab, var(--glow) 70%, #fff) 18%,
+      var(--glow) 50%,
+      color-mix(in oklab, var(--glow) 70%, #fff) 82%,
+      #fff0
+    ),
+    linear-gradient(to bottom, transparent 0 40%, #fff 50%, transparent 60%) 0 0 / 100% 300%
+      no-repeat;
+  box-shadow: 0 0 12px var(--glow);
+}
+@keyframes rune-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes rune-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+@keyframes rune-burst-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+/*
+ * 候選列展開／收起（使用者 2026-11-05：彈出展開、彈回收起）：候選依序由左往右彈出（--i 錯開），
+ * 延伸線由左往右長出；收起時反向。fill 用 backwards，動畫結束後不鎖住 transform（懸停放大仍有效）。
+ */
+.rune-expand [data-choice] {
+  animation: rune-pop-in 360ms cubic-bezier(0.2, 0.9, 0.3, 1.35) backwards;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+.rune-collapse [data-choice] {
+  animation: rune-pop-out 220ms ease-in both;
+}
+.rune-line-grow {
+  transform-origin: left center;
+}
+.rune-expand .rune-line-grow {
+  animation: rune-line-grow 380ms cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards;
+}
+.rune-collapse .rune-line-grow {
+  animation: rune-line-shrink 240ms ease-in both;
+}
+@keyframes rune-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-2.5rem) scale(0.3);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes rune-pop-out {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-2.5rem) scale(0.3);
+  }
+}
+@keyframes rune-line-grow {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+@keyframes rune-line-shrink {
+  0% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+
+/* 符文系圓環下方弧線：只留下半圈，兩端漸隱消逝。 */
+.rune-arc-fade {
+  mask-image:
+    linear-gradient(to bottom, transparent 55%, #000 82%),
+    linear-gradient(to right, transparent 6%, #000 34%, #000 66%, transparent 94%);
+  mask-composite: intersect;
+}
+/* 關鍵符文誇張跳出圓框：先放大衝出再落定，略透明、帶該系光暈，不完全蓋住旁邊。 */
+.rune-keystone-pop {
+  filter: drop-shadow(0 0 10px color-mix(in oklab, var(--glow) 75%, transparent));
+  animation: rune-keystone-pop 700ms cubic-bezier(0.18, 1.2, 0.3, 1) both;
+}
+.rune-spark {
+  background: color-mix(in oklab, var(--glow) 55%, #fff);
+  box-shadow: 0 0 6px 1px var(--glow);
+  animation: rune-spark 2.2s ease-in-out infinite;
+}
+@keyframes rune-rail-flicker {
+  0% {
+    opacity: 1;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  30% {
+    opacity: 0.95;
+  }
+  52% {
+    opacity: 0.7;
+  }
+  66% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 0.6;
+  }
+}
+@keyframes rune-keystone-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes rune-spark {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+  60% {
+    opacity: 0.6;
+    transform: scale(0.8);
+  }
+}
+@keyframes rune-rail-sweep {
+  0% {
+    background-position:
+      0 100%,
+      0 0;
+  }
+  22%,
+  100% {
+    background-position:
+      0 0%,
+      0 0;
+  }
+}
+
+/* 可點的元素一律手指游標（使用者 2026-11-05；Tailwind v4 的 preflight 把 button 設成 default）。 */
+button:not(:disabled),
+[role="button"],
+summary,
+select,
+label:has(input) {
+  cursor: pointer;
+}
+/* 停用的按鈕顯示禁止游標（使用者 2026-11-06：移上去要有手勢），一看就知道現在不能按，原因看懸停說明。 */
+button:disabled {
+  cursor: var(--cursor-blocked), not-allowed;
+}
+
+/*
+ * 懸停不畫底色框（使用者 2026-11-05），也不用光暈（使用者 2026-11-06）：text-shadow 會被 truncate 切成長方形，
+ * 透明 Logo 的 drop-shadow 會從鏤空處透出染色。改成文字變亮、次要文字提亮、圖片只提高亮度。
+ */
+.hover-glow {
+  transition: color 150ms ease;
+}
+.hover-glow :is(img, svg) {
+  transition: filter 200ms ease;
+}
+.hover-glow:hover {
+  color: var(--foreground);
+}
+.hover-glow:hover .text-muted {
+  color: color-mix(in oklab, var(--muted) 45%, var(--foreground));
+}
+/*
+ * 懸停持續停留後緩慢呼吸（使用者 2026-11-06）：列與按鈕用文字顏色在白與暖金之間變化，其他連結用透明度，都沒有光暈。
+ * :where() 權重為 0，本身已有動畫的元素（row-breathe 等）不受影響；延遲 0.6 秒才開始，掃過時不會閃。
+ */
+:where(.hover-glow, [class*="hover:text-"]):hover {
+  animation: hover-breathe 2.8s ease-in-out 0.6s infinite;
+}
+:where(.hover-glow):hover {
+  animation-name: hover-glow-breathe;
+}
+@keyframes hover-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+@keyframes hover-glow-breathe {
+  0%,
+  100% {
+    color: var(--foreground);
+  }
+  50% {
+    color: color-mix(in oklab, var(--foreground) 62%, var(--accent));
+  }
+}
+/* 排除 Logo 的輝光層：它的 filter 含模糊，被蓋掉就會變成一層未模糊的亮圖。 */
+.hover-glow:hover :is(img, svg):not(.logo-lit-bloom) {
+  filter: brightness(1.2) saturate(1.08);
+}
+
+/*
+ * 導覽列等圖示按鈕的懸停名稱（tip-label）：字小一號、字距；顏色由柔白到暗金，
+ * 光暈改成偏暗的古銅色調（使用者 2026-11-05：發光換成偏暗色調），只在字後面淡淡透出。
+ */
+.tip-label > span {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--foreground) 72%, transparent),
+    color-mix(in oklab, var(--accent) 60%, #000 25%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  /*
+   * 不吃外層的 text-shadow（選中 glow-on、鍵盤聚焦）：漸層裁切字加上 text-shadow 時，瀏覽器會把漸層畫成整塊方框，
+   * 點下去像多了一層底（使用者 2026-11-05 回報）。光暈只用下面的 drop-shadow。
+   */
+  text-shadow: none;
+  filter: drop-shadow(0 0 4px color-mix(in oklab, var(--accent) 30%, #000 55%));
+}
+
+/*
+ * 長條列表的列間分隔（使用者 2026-11-05：中間的分隔明顯一點）：比一般 border 亮一階的細線，
+ * 長條改成漸層後列與列之間仍分得清楚。用在包 BarRow 的 <ul>。
+ */
+.bar-list > li + li {
+  border-top: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+}
+
+/* 直條（年度趨勢等）：中性灰白、由下往上變亮，頂端柔和收邊；顏色只留給數字（使用者 2026-11-05）。 */
+.bar-column {
+  background: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--foreground) 10%, transparent),
+    color-mix(in oklab, var(--foreground) 32%, transparent)
+  );
+}
+
+/*
+ * 改版頁圖示：懸停時依判定（加強綠、削弱紅、調整金、重製暗黃，--verdict）顯示細外框；
+ * 選取時同色外框＋柔和光暈發光（使用者 2026-11-05，取代原本的金色底框）。
+ */
+/*
+ * 去背圖示的光暈與立體感（使用者 2026-11-05：地圖物件圖示要有呼吸燈或光澤）：
+ * 後方疊一份模糊的同一圖示當自身顏色的光暈，緩慢呼吸（各圖示錯開節奏）；前景加向下陰影浮起，
+ * 懸停時微微上浮放大，選中時光暈更亮。
+ */
+.icon-aura-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.icon-aura {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  filter: blur(7px) saturate(1.8);
+  opacity: 0.4;
+  /* 節奏由元件逐個指定（rift-sections 的 glowFlicker()），比照符文圖示的不規則閃爍。 */
+  animation: aura-flicker 6s ease-in-out infinite;
+}
+.icon-face {
+  position: relative;
+  display: inline-flex;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.7)) drop-shadow(0 0 1px rgb(255 255 255 / 0.15));
+  transition: transform 200ms ease;
+}
+.group:hover .icon-face {
+  transform: translateY(-1px) scale(1.07);
+}
+.is-picked .icon-aura {
+  filter: blur(8px) saturate(2.2) brightness(1.2);
+}
+/*
+ * 方形技能圖的亮部輝光（使用者 2026-11-05：讓圖裡的綠光、火光、殘影發光）：上方疊一份同一張圖，
+ * 高對比把暗部壓成黑、只留亮部，模糊後以 screen 混合疊回去，只有亮處變亮；限制在圓角內，不出方框。
+ */
+.icon-bloom-wrap {
+  position: relative;
+  display: inline-flex;
+  overflow: hidden;
+  border-radius: 0.375rem;
+}
+.icon-bloom {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: brightness(0.85) contrast(2.6) saturate(1.4) blur(2.5px);
+  opacity: 0.4;
+  /* 節奏由元件逐個指定（glowFlicker()），比照符文圖示的不規則閃爍。 */
+  animation: bloom-flicker 6s ease-in-out infinite;
+}
+.group:hover .icon-bloom,
+.is-picked .icon-bloom {
+  filter: brightness(0.95) contrast(2.5) saturate(1.5) blur(3px);
+}
+/*
+ * 靜態立體光感（LitImage：英雄個人頁頭像、物品頁圖片，使用者 2026-11-06）：亮部輝光同 icon-bloom
+ * 但不閃爍；再加左上受光、下緣背光與上緣細高光。全部限制在圓角內，不往外溢出。
+ */
+.icon-lit {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 0.375rem;
+  isolation: isolate;
+}
+/* 底圖略提對比，亮暗分得開（使用者 2026-11-06：立體感要更強）；飽和度維持原圖（太鮮豔不自然）。 */
+.icon-lit > :first-child {
+  filter: brightness(1.2) contrast(1.12) saturate(1.2);
+}
+.icon-lit-bloom {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  /* 立體是更鮮豔、對比更強（使用者 2026-11-07）：同一張圖用 overlay 疊回，亮處亮、暗處暗。
+     不用 screen 加模糊：那只會變亮，本來就亮的原畫會被洗成灰白、邊緣變軟。 */
+  mix-blend-mode: overlay;
+  filter: saturate(1.25);
+  opacity: 0.35;
+}
+/*
+ * 受光／背光以 overlay 疊上：亮處更亮、暗處更暗。用由上往下的平面光，不用左上圓形受光＋下緣重壓暗
+ * （那是球體明暗，看起來會鼓起來，使用者 2026-11-06：浮雕膨脹感）。
+ */
+.icon-lit-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.12), transparent 50%),
+    linear-gradient(to bottom, transparent 65%, rgb(0 0 0 / 0.32));
+}
+/*
+ * 玻璃反光帶（左上斜向）＋四邊一致的淡內緣光。不用左上亮線＋右下暗線：那是浮雕斜邊的畫法，
+ * 會看起來凸起（使用者 2026-11-06）。
+ */
+.icon-lit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.08) 0%,
+    rgb(255 255 255 / 0.02) 24%,
+    transparent 38%
+  );
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+/*
+ * BP 卡片（BroadcastBoard，使用者 2026-11-06）：立體光感平常收起，滑過該格才淡入；底圖同時略為提亮。
+ * 懸停判斷放在外層 li：位置圖示疊在圖上，滑到圖示上也算。
+ */
+.bp-lit .icon-lit-bloom,
+.bp-lit .icon-lit-shade,
+.bp-lit::after {
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+.bp-lit > :first-child {
+  filter: none;
+  transition: filter 250ms ease;
+}
+/* 角色卡懸停不要壓暗（使用者 2026-11-08：對比過強、暗部太深）：亮部層改 soft-light，下緣背光減半，高光靠提亮不靠拉對比。 */
+/* 只留亮部疊回（使用者 2026-11-08：眼睛這種地方要有發光感）：提高門檻後暗部、中間調都是黑色，screen 不影響；已經全白的背景也推不動。不模糊，不柔焦。 */
+.bp-lit .icon-lit-bloom {
+  mix-blend-mode: screen;
+  filter: saturate(2) contrast(2.4) brightness(0.62);
+}
+.bp-lit .icon-lit-shade {
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.04), transparent 50%),
+    linear-gradient(to bottom, transparent 75%, rgb(0 0 0 / 0.06));
+}
+/* 不用 brightness 提亮：背景本來就亮的原畫（瑟菈紛）會被推到全白（使用者 2026-11-08）。 */
+.bp-lit::after {
+  background: none;
+}
+li:hover > .bp-lit .icon-lit-bloom {
+  opacity: 0.42;
+}
+li:hover > .bp-lit .icon-lit-shade,
+li:hover > .bp-lit::after {
+  opacity: 1;
+}
+li:hover > .bp-lit > :first-child {
+  filter: contrast(0.98) saturate(1.15);
+}
+/*
+ * 持續懸停才開始緩慢呼吸（使用者 2026-11-06）：立體光感先淡入，停留 0.6 秒後亮部與底圖一起起伏，
+ * 內緣再加一圈陣營色的光；掃過時不會閃。節奏和全站懸停呼吸相同（2.8 秒）。
+ */
+li:hover > .bp-lit .icon-lit-bloom {
+  animation: bp-lit-bloom-breathe 2.8s ease-in-out 0.6s infinite;
+}
+li:hover > .bp-lit > :first-child {
+  animation: bp-lit-art-breathe 2.8s ease-in-out 0.6s infinite;
+}
+li:hover > .bp-card-tone {
+  animation: bp-tone-hover-breathe 2.8s ease-in-out 0.6s infinite;
+}
+@keyframes bp-lit-bloom-breathe {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+@keyframes bp-lit-art-breathe {
+  0%,
+  100% {
+    filter: contrast(0.98) saturate(1.15);
+  }
+  50% {
+    filter: contrast(0.98) saturate(1.22);
+  }
+}
+@keyframes bp-tone-hover-breathe {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: inset 0 0 22px color-mix(in srgb, var(--tone-color) 75%, transparent);
+  }
+}
+@keyframes bloom-flicker {
+  0%,
+  100% {
+    opacity: 0.18;
+  }
+  18% {
+    opacity: 0.42;
+  }
+  31% {
+    opacity: 0.25;
+  }
+  52% {
+    opacity: 0.55;
+  }
+  70% {
+    opacity: 0.2;
+  }
+  84% {
+    opacity: 0.4;
+  }
+}
+/*
+ * 整頁背景光暈（使用者 2026-11-05：頁面太單調、光暈要是整個背景）：選中項目主色（--glow）的大片漸層，
+ * 固定在視窗後方（掛在 body），以符文式不規則閃爍呼吸；換項目時淡入。
+ */
+.page-glow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* 緩動漸層，理由同 .team-layer-tint。 */
+  background:
+    radial-gradient(
+      ellipse 55% 60% at 72% 42%,
+      color-mix(in oklab, var(--glow, var(--accent)) 20%, transparent) 0%,
+      color-mix(in oklab, var(--glow, var(--accent)) 19.2%, transparent) 9.4%,
+      color-mix(in oklab, var(--glow, var(--accent)) 17%, transparent) 19.5%,
+      color-mix(in oklab, var(--glow, var(--accent)) 14%, transparent) 28.9%,
+      color-mix(in oklab, var(--glow, var(--accent)) 10%, transparent) 39%,
+      color-mix(in oklab, var(--glow, var(--accent)) 6.2%, transparent) 48.4%,
+      color-mix(in oklab, var(--glow, var(--accent)) 3%, transparent) 57.7%,
+      color-mix(in oklab, var(--glow, var(--accent)) 0.8%, transparent) 67.1%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 45% 50% at 18% 78%,
+      color-mix(in oklab, var(--glow, var(--accent)) 11%, transparent) 0%,
+      color-mix(in oklab, var(--glow, var(--accent)) 10.56%, transparent) 9.1%,
+      color-mix(in oklab, var(--glow, var(--accent)) 9.35%, transparent) 19%,
+      color-mix(in oklab, var(--glow, var(--accent)) 7.7%, transparent) 28.1%,
+      color-mix(in oklab, var(--glow, var(--accent)) 5.5%, transparent) 38%,
+      color-mix(in oklab, var(--glow, var(--accent)) 3.41%, transparent) 47.1%,
+      color-mix(in oklab, var(--glow, var(--accent)) 1.65%, transparent) 56.2%,
+      color-mix(in oklab, var(--glow, var(--accent)) 0.44%, transparent) 65.4%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 40% 35% at 30% 12%,
+      color-mix(in oklab, var(--glow, var(--accent)) 9%, transparent) 0%,
+      color-mix(in oklab, var(--glow, var(--accent)) 8.64%, transparent) 9.1%,
+      color-mix(in oklab, var(--glow, var(--accent)) 7.65%, transparent) 19%,
+      color-mix(in oklab, var(--glow, var(--accent)) 6.3%, transparent) 28.1%,
+      color-mix(in oklab, var(--glow, var(--accent)) 4.5%, transparent) 38%,
+      color-mix(in oklab, var(--glow, var(--accent)) 2.79%, transparent) 47.1%,
+      color-mix(in oklab, var(--glow, var(--accent)) 1.35%, transparent) 56.2%,
+      color-mix(in oklab, var(--glow, var(--accent)) 0.36%, transparent) 65.4%,
+      transparent 76%
+    );
+  animation:
+    page-glow-in 600ms ease-out both,
+    pane-glow-flicker 8s ease-in-out 600ms infinite;
+}
+/*
+ * 地圖物件美術圖（使用者 2026-11-05）：選中項目的去背渲染圖鋪在整頁背景右側，半透明、四周漸隱，
+ * 緩慢浮動；在光暈之上、內容之下。
+ */
+.page-art {
+  position: fixed;
+  right: -4vw;
+  top: 50%;
+  z-index: -1;
+  width: min(62vw, 980px);
+  height: auto;
+  max-height: 92vh;
+  object-fit: contain;
+  pointer-events: none;
+  opacity: 0.16;
+  transform: translateY(-50%);
+  mask-image: radial-gradient(ellipse 60% 60% at 50% 50%, #000 40%, transparent 78%);
+  filter: saturate(1.1);
+  animation:
+    page-art-in 700ms ease-out both,
+    page-art-float 9s ease-in-out 700ms infinite;
+}
+@keyframes page-art-in {
+  from {
+    opacity: 0;
+    transform: translateY(-48%) scale(0.97);
+  }
+}
+@keyframes page-art-float {
+  0%,
+  100% {
+    transform: translateY(-50%);
+  }
+  50% {
+    transform: translateY(-51.5%);
+  }
+}
+/*
+ * 說明面板微微的主色光暈（使用者 2026-11-05：要消融、融入背景，不要卡片感）：沒有底色、邊框與陰影，
+ * 只在內容後方放一團往外漸淡並模糊的主色光，看不出邊界。
+ */
+.pane-halo {
+  position: relative;
+  isolation: isolate;
+}
+.pane-halo::before {
+  content: "";
+  position: absolute;
+  inset: -3rem -3.5rem;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 60% 55% at 30% 30%,
+    color-mix(in oklab, var(--glow, var(--accent)) 11%, transparent),
+    transparent 72%
+  );
+  filter: blur(16px);
+}
+
+/* 列表列滑過時的 Logo 主色光（選手頁隊伍列，使用者 2026-11-05）：符文式不規則呼吸。 */
+/*
+ * 抖色雜訊（使用者 2026-11-06：光暈有破圖感）：大面積淡漸層在暗底上 8 位元色階不足、出現一圈圈色帶，
+ * 疊一層極淡的灰階雜訊打散色階。
+ */
+.page-glow::after,
+.team-layer-tint::after,
+.glow-grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--grain);
+  background-size: 120px 120px;
+  opacity: 0.09;
+}
+.row-breathe {
+  animation: pane-glow-flicker 6s ease-in-out infinite;
+}
+
+/*
+ * 隊伍列表頁、選手頁的整頁隊伍背景（TeamBackdrop，使用者 2026-11-06）：合照（或現役選手去背照並排）
+ * 半透明、往下漸隱，底下一層很淡的 Logo 主色光暈；換隊伍時新舊兩層交叉淡入淡出，不閃爍。
+ */
+.team-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  animation: team-layer-in 520ms ease-out both;
+}
+.team-layer.is-leaving {
+  animation: team-layer-out 520ms ease-out both;
+}
+@keyframes team-layer-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes team-layer-out {
+  to {
+    opacity: 0;
+  }
+}
+/* 選手頁展開某一隊時，背景慢慢消融回黑色（使用者 2026-11-06：展開後再疊合照太花）。 */
+/* 用 filter: opacity() 淡出，不和呼吸光的 opacity 動畫互相覆蓋。 */
+.team-layer-tint,
+.team-layer-photo,
+.team-layer-cutouts {
+  transition: filter 1400ms ease;
+}
+body:has(details.team-details[open]) .team-layer-tint {
+  filter: opacity(0);
+}
+body:has(details.team-details[open]) .team-layer-photo,
+body:has(details.team-details[open]) .team-layer-cutouts {
+  filter: saturate(0.85) opacity(0);
+}
+/* 滿版漸層呼吸光（使用者 2026-11-06：隊伍頁仍要整頁的呼吸光）：與地圖頁 page-glow 同一套節奏。 */
+.team-layer-tint {
+  position: absolute;
+  inset: 0;
+  /* 緩動漸層（多個色階點的 S 形淡出）：直線淡出在轉折處會看到一圈邊（使用者 2026-11-06：破圖感）。 */
+  background:
+    radial-gradient(
+      ellipse 60% 65% at 70% 40%,
+      color-mix(in oklab, var(--glow, transparent) 20%, transparent) 0%,
+      color-mix(in oklab, var(--glow, transparent) 19.2%, transparent) 9.4%,
+      color-mix(in oklab, var(--glow, transparent) 17%, transparent) 19.5%,
+      color-mix(in oklab, var(--glow, transparent) 14%, transparent) 28.9%,
+      color-mix(in oklab, var(--glow, transparent) 10%, transparent) 39%,
+      color-mix(in oklab, var(--glow, transparent) 6.2%, transparent) 48.4%,
+      color-mix(in oklab, var(--glow, transparent) 3%, transparent) 57.7%,
+      color-mix(in oklab, var(--glow, transparent) 0.8%, transparent) 67.1%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 50% 55% at 18% 78%,
+      color-mix(in oklab, var(--glow, transparent) 12%, transparent) 0%,
+      color-mix(in oklab, var(--glow, transparent) 11.52%, transparent) 9.1%,
+      color-mix(in oklab, var(--glow, transparent) 10.2%, transparent) 19%,
+      color-mix(in oklab, var(--glow, transparent) 8.4%, transparent) 28.1%,
+      color-mix(in oklab, var(--glow, transparent) 6%, transparent) 38%,
+      color-mix(in oklab, var(--glow, transparent) 3.72%, transparent) 47.1%,
+      color-mix(in oklab, var(--glow, transparent) 1.8%, transparent) 56.2%,
+      color-mix(in oklab, var(--glow, transparent) 0.48%, transparent) 65.4%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 45% 40% at 28% 12%,
+      color-mix(in oklab, var(--glow, transparent) 9%, transparent) 0%,
+      color-mix(in oklab, var(--glow, transparent) 8.64%, transparent) 9.1%,
+      color-mix(in oklab, var(--glow, transparent) 7.65%, transparent) 19%,
+      color-mix(in oklab, var(--glow, transparent) 6.3%, transparent) 28.1%,
+      color-mix(in oklab, var(--glow, transparent) 4.5%, transparent) 38%,
+      color-mix(in oklab, var(--glow, transparent) 2.79%, transparent) 47.1%,
+      color-mix(in oklab, var(--glow, transparent) 1.35%, transparent) 56.2%,
+      color-mix(in oklab, var(--glow, transparent) 0.36%, transparent) 65.4%,
+      transparent 76%
+    );
+  animation: pane-glow-flicker 8s ease-in-out infinite;
+}
+.team-layer-photo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* 完整顯示合照不裁切（使用者 2026-11-06）；框與照片同大，四邊才能一起漸隱，
+     不會露出照片的直邊（使用者 2026-11-06：破圖感）。
+     高度不夠的寬幅合照上下置中，空白才不會全留在下方（使用者 2026-11-06）。 */
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  transform: translate(-50%, -50%);
+  opacity: 0.16;
+  filter: saturate(0.85);
+  mask-image:
+    linear-gradient(to bottom, transparent 0%, #000 15%, #000 50%, transparent 100%),
+    linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+  mask-composite: intersect;
+}
+/* 選手去背照並排：放大到橫跨整個畫面（使用者 2026-11-06：圖太小不能滿版），每張平均分寬、互相略為重疊。 */
+.team-layer-cutouts {
+  position: absolute;
+  inset: 4vh -4vw auto;
+  display: flex;
+  height: 92vh;
+  align-items: flex-end;
+  justify-content: center;
+  opacity: 0.18;
+  filter: saturate(0.85);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 92%);
+}
+.team-layer-cutouts img {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  margin-inline: -3vw;
+}
+/*
+ * 隊伍頁（TeamBackdropProvider side）：Logo 直接浮在背景上，合照只放右側並往左淡出，Logo 區只留隊伍色。
+ * 用 cover 裁切：寬幅合照若完整塞進右側會變得很小。視窗窄時 Logo 排滿整列，右側沒有位置，只留隊伍色。
+ */
+.team-layer-side .team-layer-photo,
+.team-layer-side .team-layer-cutouts {
+  mask-image:
+    linear-gradient(to right, transparent 0%, #000 45%),
+    linear-gradient(to bottom, transparent 0%, #000 12%, #000 55%, transparent 100%);
+  mask-composite: intersect;
+}
+.team-layer-side .team-layer-photo {
+  inset: 0 0 0 auto;
+  width: 58%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  transform: none;
+  object-fit: cover;
+  object-position: center top;
+  opacity: 0.2;
+}
+.team-layer-side .team-layer-cutouts {
+  inset: 4vh 0 auto 42%;
+  overflow: hidden;
+}
+@media (max-width: 1100px) {
+  .team-layer-side .team-layer-photo,
+  .team-layer-side .team-layer-cutouts {
+    display: none;
+  }
+}
+
+/* 載入骨架（PageSkeleton）：延遲 150ms 淡入，灰色區塊上一道緩慢掃過的光。 */
+.skeleton-root {
+  animation: skeleton-in 300ms ease-out 150ms both;
+}
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+.skeleton {
+  display: block;
+  background: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in oklab, var(--foreground) 7%, transparent) 50%,
+      transparent 70%
+    )
+    color-mix(in oklab, var(--foreground) 5%, transparent);
+  background-size: 220% 100%;
+  animation: skeleton-sweep 1.8s ease-in-out infinite;
+}
+@keyframes skeleton-sweep {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+/*
+ * 選手頁隊伍列的兩段式展開（使用者 2026-11-06）：收合時列寬只到 30rem；點開先往下展開內容，
+ * 再往右撐滿；關閉時先縮回寬度、再往上收起。用 ::details-content 的高度轉場，不支援的瀏覽器直接開合。
+ */
+:root {
+  interpolate-size: allow-keywords;
+}
+.team-row {
+  width: min(100%, 30rem);
+  /* 關閉：先往上收（內容高度），再縮回寬度。 */
+  transition: width 520ms cubic-bezier(0.2, 0.7, 0.2, 1) 460ms;
+}
+.team-row:has(details[open]) {
+  width: 100%;
+  /* 展開：先往右撐滿（使用者 2026-11-06：隊伍人少時先往下很怪），再往下展開。 */
+  transition-delay: 0ms;
+}
+.team-details::details-content {
+  block-size: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    block-size 520ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 400ms ease,
+    content-visibility 520ms allow-discrete;
+}
+.team-details[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+  transition-delay: 460ms;
+}
+
+/* 轉會頁切換檢視：卡片依序沿垂直軸翻轉進場（使用者 2026-11-06），間隔由 --i 決定。 */
+.transfer-flip {
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+  animation: transfer-flip 620ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+@keyframes transfer-flip {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateY(-80deg);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: perspective(900px) rotateY(0);
+  }
+}
+/*
+ * 排行榜懸停（使用者 2026-11-06）：從 Logo 位置暈開隊伍色並呼吸，不要卡片感：
+ * 橢圓的上下半徑小於列高，光在碰到列的邊緣前就淡完，看不到方框。
+ * 用註冊的自訂屬性做淡入與呼吸：漸層本身不能轉場，整列的透明度又會連文字一起變。
+ */
+/* 固定表頭要不透明，列才不會透出來；等於卡片底色疊在頁面背景上。 */
+#ranking-directory {
+  --rank-head: color-mix(in oklab, var(--surface) 55%, var(--background));
+}
+@property --rank-glow {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+.rank-row {
+  --glow-shape: ellipse 44rem 1.8rem at 6.5rem 50%;
+}
+/* 賽程卡片（TeamGlowLine）：每隊一行，光從各自的 Logo 往右淡出；薄到不會和另一隊混色。左右延伸到卡片邊，淡出才不會被切掉。 */
+.team-line {
+  --glow-shape: ellipse 30rem 1rem at 1.75rem 50%;
+  margin: -0.25rem -1rem;
+  padding: 0.25rem 1rem;
+}
+.rank-row,
+.team-line {
+  /* 緩動淡出：Logo 與隊名附近保持亮，中段才退，尾端慢慢消失；直線淡出看起來像拉長的光帶。 */
+  background-image: radial-gradient(
+    var(--glow-shape),
+    color-mix(in oklab, var(--team, transparent) calc(var(--rank-glow) * 1), transparent) 0%,
+    color-mix(in oklab, var(--team, transparent) calc(var(--rank-glow) * 0.92), transparent) 25%,
+    color-mix(in oklab, var(--team, transparent) calc(var(--rank-glow) * 0.65), transparent) 45%,
+    color-mix(in oklab, var(--team, transparent) calc(var(--rank-glow) * 0.32), transparent) 65%,
+    color-mix(in oklab, var(--team, transparent) calc(var(--rank-glow) * 0.08), transparent) 85%,
+    transparent 100%
+  );
+  transition: --rank-glow 300ms ease;
+}
+@media (hover: hover) {
+  .rank-row:hover,
+  .team-card:hover .team-line {
+    --rank-glow: 30%;
+    animation: rank-glow-breathe 3.2s ease-in-out 300ms infinite;
+  }
+}
+@keyframes rank-glow-breathe {
+  50% {
+    --rank-glow: 18%;
+  }
+}
+
+/*
+ * 停在某隊卡片上：該卡依隊伍 Logo 色發光並呼吸、其他卡變暗，方便閱讀（使用者 2026-11-06）。只有能懸停的裝置才有。
+ * 外層 .transfer-glow 淡入淡出；內層呼吸（平常暫停，不耗資源）。光暈要超出卡片，所以卡片不能 overflow: hidden。
+ */
+.transfer-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+.transfer-glow > span {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: radial-gradient(
+    ellipse at 2.25rem 1.5rem,
+    color-mix(in oklab, var(--team) 20%, transparent),
+    transparent 70%
+  );
+  box-shadow:
+    0 0 28px color-mix(in oklab, var(--team) 32%, transparent),
+    inset 0 0 36px color-mix(in oklab, var(--team) 9%, transparent);
+  animation: pane-glow-flicker 6s ease-in-out infinite paused;
+}
+@media (hover: hover) {
+  .transfer-grid > li {
+    transition:
+      opacity 240ms ease,
+      background-color 240ms ease;
+  }
+  .transfer-grid:has(> li:hover) > li:not(:hover) {
+    opacity: 0.4;
+  }
+  .transfer-grid > li:hover {
+    background-color: color-mix(in oklab, var(--surface), var(--foreground) 3%);
+  }
+  .transfer-grid > li:hover > .transfer-glow {
+    opacity: 1;
+  }
+  .transfer-grid > li:hover > .transfer-glow > span {
+    animation-play-state: running;
+  }
+}
+
+@keyframes page-glow-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pane-glow-flicker {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  18% {
+    opacity: 0.9;
+  }
+  31% {
+    opacity: 0.65;
+  }
+  52% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.58;
+  }
+  84% {
+    opacity: 0.85;
+  }
+}
+
+/*
+ * 選中圖示的繞框白光（使用者 2026-11-05）：旋轉的錐形漸層只留邊框一圈，像一道光繞著跑。
+ */
+@property --orbit-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+/* 選中外框改細（使用者 2026-11-05）：1px 淡金色細線加極淡外暈；比 .patch-pick.is-picked 優先。 */
+.patch-pick.is-picked.orbit {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent),
+    0 0 10px color-mix(in oklab, var(--accent) 14%, transparent);
+  filter: none;
+}
+.patch-pick.orbit::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--orbit-angle),
+    transparent 0 62%,
+    rgb(255 255 255 / 0.35) 74%,
+    rgb(255 255 255) 84%,
+    transparent 92%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  filter: drop-shadow(0 0 3px rgb(255 255 255 / 0.8));
+  animation: orbit-spin 2.6s linear infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+@keyframes orbit-spin {
+  to {
+    --orbit-angle: 360deg;
+  }
+}
+
+/*
+ * 選中技能的亮部動態（使用者 2026-11-05：火要燒動、光可超出方框）：放大的亮部複本套擾動濾鏡
+ * （SVG #icon-flame）晃動，往上微飄、忽大忽小，以 screen 疊在圖示上，不裁切。
+ */
+.icon-flame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1;
+  mix-blend-mode: screen;
+  filter: brightness(0.95) contrast(2.8) saturate(1.9) url(#icon-flame) blur(2.5px);
+  animation: flame-dance 3.4s ease-in-out infinite;
+}
+@keyframes flame-dance {
+  0%,
+  100% {
+    opacity: 0.32;
+    transform: scale(1.16) translateY(0);
+  }
+  25% {
+    opacity: 0.55;
+    transform: scale(1.26) translateY(-3%);
+  }
+  50% {
+    opacity: 0.38;
+    transform: scale(1.2) translateY(-1%);
+  }
+  75% {
+    opacity: 0.6;
+    transform: scale(1.28) translateY(-3.5%);
+  }
+}
+
+/* 名稱兩側的漸淡細線（「— 鬼步 —」），顏色取 --glow。 */
+.name-deco {
+  display: block;
+  height: 1px;
+  width: 1.5rem;
+  background: linear-gradient(to right, transparent, var(--glow, var(--accent)));
+}
+.name-deco:last-child {
+  background: linear-gradient(to left, transparent, var(--glow, var(--accent)));
+}
+
+@keyframes aura-flicker {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.92);
+  }
+  18% {
+    opacity: 0.6;
+    transform: scale(1.08);
+  }
+  31% {
+    opacity: 0.32;
+    transform: scale(0.98);
+  }
+  52% {
+    opacity: 0.8;
+    transform: scale(1.18);
+  }
+  70% {
+    opacity: 0.28;
+    transform: scale(0.95);
+  }
+  84% {
+    opacity: 0.55;
+    transform: scale(1.06);
+  }
+}
+
+.patch-pick {
+  transition:
+    box-shadow 200ms ease,
+    filter 200ms ease;
+}
+.patch-pick:hover {
+  box-shadow: 0 0 0 1.5px color-mix(in oklab, var(--verdict) 75%, transparent);
+}
+.patch-pick.is-picked {
+  box-shadow:
+    0 0 0 1.5px var(--verdict),
+    0 0 14px 1px color-mix(in oklab, var(--verdict) 55%, transparent);
+  filter: brightness(1.12);
+}
+/*
+ * 版本變動頁（使用者 2026-11-06）：懸停時判定色細框緩慢呼吸；選中的外框更亮、閃得更明顯。
+ * 排除地圖頁的 .orbit（那邊選中用繞框白光）。選中規則寫在懸停之後，懸停已選中的項目仍以選中為準。
+ */
+.patch-pick:not(.orbit):hover {
+  animation: verdict-breathe 2.4s ease-in-out infinite;
+}
+.patch-pick.is-picked:not(.orbit) {
+  filter: brightness(1.18);
+  animation: verdict-pick-pulse 1.4s ease-in-out infinite;
+}
+@keyframes verdict-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--verdict) 50%, transparent),
+      0 0 4px color-mix(in oklab, var(--verdict) 15%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1.5px color-mix(in oklab, var(--verdict) 95%, transparent),
+      0 0 10px color-mix(in oklab, var(--verdict) 40%, transparent);
+  }
+}
+@keyframes verdict-pick-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1.5px var(--verdict),
+      0 0 12px 1px color-mix(in oklab, var(--verdict) 50%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px color-mix(in oklab, var(--verdict), white 30%),
+      0 0 22px 4px color-mix(in oklab, var(--verdict) 85%, transparent);
+  }
+}
+
+/* 卡片圓角統一縮到 8px（使用者 2026-11-05：數據密集的頁面用較小圓角）；按鈕、膠囊與頭像維持全圓。 */
+.bg-surface:is(.rounded-xl, .rounded-2xl) {
+  border-radius: 0.5rem;
+}
+
+/*
+ * 區塊小標（卡片外）：標題後接一條往右淡出的細線，讓標題列有結構、不會太素（使用者 2026-11-05）。
+ * 加在「mb-2 flex items-center gap-1.5 text-sm text-muted」這類卡片外小標上（class section-label）。
+ */
+.section-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-left: 0.5rem;
+  background: linear-gradient(
+    to right,
+    color-mix(in oklab, var(--foreground) 14%, transparent),
+    transparent 85%
+  );
+}
+
+/*
+ * 小標的淡色中文副標（使用者 2026-11-05 試做「英文主標＋淡色中文副標」）：小一號、更淡、
+ * 不跟著主標的全大寫與字距，眼睛掃過時主要看到英文，需要時再讀中文。
+ */
+.section-sub {
+  /* 窄欄時不被擠成直排（使用者 2026-11-05：Record 戰績的「戰績」被壓成兩行）。 */
+  flex-shrink: 0;
+  white-space: nowrap;
+  margin-left: 0.125rem;
+  font-size: 0.6875rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: color-mix(in oklab, var(--muted) 62%, transparent);
+  /*
+   * 中文字填滿整個字身，垂直置中時看起來比英文高（英文的視覺重心在基線附近）；往下推一點，
+   * 讓中文底部貼近英文基線（使用者 2026-11-05：中文比較高）。
+   */
+  transform: translateY(0.14em);
+}
+/*
+ * BP 頁的標題列（使用者 2026-11-07：沒對齊、不要明顯邊界）：主標、副標、資料模式對齊同一條基線，間距一致。
+ * 區塊之間靠留白分開，主標亮一階當字階；標題後接一小段往外淡出的細線，不撐滿整列。
+ */
+.bp-heading {
+  --heading-line: color-mix(in oklab, var(--foreground) 30%, transparent);
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.bp-heading::after {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 6rem;
+  height: 1px;
+  background: linear-gradient(to right, var(--heading-line), transparent);
+}
+.bp-heading-end::after {
+  background: linear-gradient(to left, var(--heading-line), transparent);
+}
+.bp-heading-center::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 6rem;
+  height: 1px;
+  background: linear-gradient(to left, var(--heading-line), transparent);
+}
+.bp-heading .bp-label {
+  color: color-mix(in oklab, var(--foreground) 78%, transparent);
+}
+.bp-heading-end {
+  flex-direction: row-reverse;
+}
+.bp-heading-center {
+  justify-content: center;
+}
+/* BP 結束時整列退場，下面的資訊跟著往上抬：高度用 grid 列從 1fr 收到 0fr，不必知道實際高度。 */
+.bp-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 700ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.bp-collapse > * {
+  min-height: 0;
+}
+/* 退場分兩段（ADR-128）：先往左右退開並淡出，播完下面的區塊才滑上來。 */
+.bp-collapse-done {
+  grid-template-rows: 0fr;
+  margin-block-end: 0;
+  transition:
+    grid-template-rows 700ms cubic-bezier(0.4, 0, 0.2, 1) 850ms,
+    margin-block-end 700ms cubic-bezier(0.4, 0, 0.2, 1) 850ms;
+}
+.bp-collapse-done > * {
+  overflow: hidden;
+}
+.bp-part-left,
+.bp-part-right,
+.bp-part-center,
+.bp-part-center li {
+  transition:
+    transform 900ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 900ms ease;
+}
+.bp-collapse-done .bp-part-left {
+  transform: translateX(-6rem);
+  opacity: 0;
+}
+.bp-collapse-done .bp-part-right {
+  transform: translateX(6rem);
+  opacity: 0;
+}
+.bp-collapse-done .bp-part-center {
+  opacity: 0;
+}
+/*
+ * 對比條裡同隊最高的那條（使用者 2026-11-07）：靜態就比其他條鮮豔，再疊一層同色慢慢變亮再變暗。
+ * 亮層用條自己的顏色（background: inherit）＋ screen，不用白色，才不會把藍洗成青、紅洗成粉；
+ * 只動亮層透明度，不重排也不重繪條本身。同組其他條（.bar-rest）稍微調暗，對比靠兩邊一起拉開。
+ */
+.bar-peak {
+  position: relative;
+  filter: saturate(1.4) brightness(1.1);
+}
+.bar-rest {
+  filter: saturate(0.8) opacity(0.75);
+}
+.bar-peak::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: bar-peak-breathe 4.5s ease-in-out infinite;
+}
+@keyframes bar-peak-breathe {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/*
+ * 英雄池外框（ADR-137）：box-shadow 不佔空間，圖示大小不變。常用又只有他用過時，往左上和右下各偏移 1px，
+ * 分成金色與陣營色兩邊。招牌不加粗，用很慢的呼吸光（使用者 2026-11-07）。
+ */
+.pool-blue {
+  --pool-side: var(--blue-side);
+}
+.pool-red {
+  --pool-side: var(--red-side);
+}
+.pool-unique {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.pool-main {
+  box-shadow: 0 0 0 1px var(--pool-side);
+}
+.pool-main-unique {
+  box-shadow:
+    -1px -1px 0 0 var(--accent),
+    1px 1px 0 0 var(--pool-side);
+}
+.pool-signature {
+  animation: pool-signature-breathe 5s ease-in-out infinite;
+}
+/* Lanes 明顯佔優的英雄：細框外微微的呼吸光。只動透明度，由合成器執行，辨識忙的時候也不會卡（ADR-150）。 */
+.lane-strong::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 7px 1px color-mix(in srgb, var(--lane-side) 80%, transparent);
+  pointer-events: none;
+  animation: lane-strong-breathe 4s ease-in-out infinite;
+}
+@keyframes lane-strong-breathe {
+  0%,
+  100% {
+    opacity: 0.1;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+@keyframes pool-signature-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--pool-side) 55%, transparent),
+      0 0 3px 0 color-mix(in srgb, var(--pool-side) 30%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px var(--pool-side),
+      0 0 10px 2px color-mix(in srgb, var(--pool-side) 75%, transparent);
+  }
+}
+/* 分數留著、只有兩側退場（ADR-135）：先往左右退開，播完再收高度，分數才不會被撐開的空白推著跳。 */
+.bp-part-left,
+.bp-part-right {
+  max-height: 20rem;
+}
+.bp-sides-left {
+  row-gap: 0;
+  transition: row-gap 700ms cubic-bezier(0.4, 0, 0.2, 1) 850ms;
+}
+.bp-sides-left .bp-part-left,
+.bp-sides-left .bp-part-right {
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    transform 900ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 900ms ease,
+    max-height 700ms cubic-bezier(0.4, 0, 0.2, 1) 850ms;
+}
+.bp-sides-left .bp-part-left {
+  transform: translateX(-6rem);
+}
+.bp-sides-left .bp-part-right {
+  transform: translateX(6rem);
+}
+.bp-collapse-done .bp-part-center li:nth-child(-n + 5) {
+  transform: translateX(-6rem);
+}
+.bp-collapse-done .bp-part-center li:nth-child(n + 6) {
+  transform: translateX(6rem);
+}
+/*
+ * 讀轉播列（使用者 2026-11-07：無邊框、邊緣漸層消失，載入後畫面在中間）：還沒有畫面時底色由中間往左右淡出。
+ * 收合時三欄：狀態｜預覽｜操作，左右同寬，預覽才真的置中。
+ */
+.bp-reader {
+  position: relative;
+  isolation: isolate;
+  padding: 0.75rem 0;
+}
+.bp-reader::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in oklab, var(--surface) 70%, transparent) 18%,
+    color-mix(in oklab, var(--surface) 70%, transparent) 82%,
+    transparent
+  );
+  transition: opacity 500ms ease;
+}
+/* 有畫面之後完全融進背景（使用者 2026-11-07）；停止分享時底色帶再淡回來。 */
+.bp-reader-active::before {
+  opacity: 0;
+}
+.bp-reader-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 1rem;
+}
+.bp-reader-row .bp-reader-preview {
+  grid-column: 2;
+  grid-row: 1;
+}
+.bp-reader-row > .contents > .bp-reader-controls {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+.bp-reader-row > .contents > .bp-reader-status {
+  grid-column: 1;
+  grid-row: 1;
+}
+/* 最近一手的賽事數據（ADR-127）與看板的選完角預測（ADR-128）：往中線滑入一次，之後留著。 */
+.bp-side-in {
+  --side-from: -0.5rem;
+  animation: bp-side-in 0.4s ease-out both;
+}
+.bp-side-in-red {
+  --side-from: 0.5rem;
+}
+@keyframes bp-side-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--side-from));
+  }
+}
+/* 每路優勢的強度（Even 全暗、Edge 一條、Strong 兩條），斜切樣式和勝場燈一致。 */
+.lane-pips {
+  display: inline-flex;
+  gap: 2px;
+}
+.lane-pip {
+  width: 0.5rem;
+  height: 3px;
+  border-radius: 1px;
+  transform: skewX(-24deg);
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.lane-pip-on {
+  background: currentColor;
+  box-shadow: 0 0 5px color-mix(in srgb, currentColor 70%, transparent);
+}
+/*
+ * 選手英雄標籤（ADR-122，使用者 2026-11-07）：Main 很輕微地呼吸；Signature 偏金，每 6 秒一道微光掃過文字，
+ * 不整個字一起閃，才夠低調。
+ */
+.mastery-main {
+  color: var(--warn);
+  animation: mastery-main-breathe 5s ease-in-out infinite;
+}
+.mastery-signature {
+  font-weight: 600;
+  background-image: linear-gradient(
+    110deg,
+    var(--kw-gold) 40%,
+    color-mix(in srgb, var(--kw-gold) 45%, white) 50%,
+    var(--kw-gold) 60%
+  );
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--kw-gold) 35%, transparent));
+  animation: mastery-signature-shine 6s ease-in-out infinite;
+}
+@keyframes mastery-main-breathe {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+@keyframes mastery-signature-shine {
+  0%,
+  70% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0% 0;
+  }
+}
+.bp-heading .section-sub {
+  margin-left: 0;
+  transform: none;
+}
+.bp-heading .align-middle {
+  align-self: center;
+}
+
+/*
+ * 物品屬性（裝備頁標頭）：不用氣泡（使用者 2026-11-05），每項依序由下往上浮現（--i 錯開），
+ * 綠色數字出現時發一下光再收回，凸顯「這件裝備給什麼」。
+ */
+.stat-pop {
+  animation: stat-pop-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 90ms + 120ms);
+}
+.stat-pop-num {
+  animation: stat-pop-glow 1100ms ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 90ms + 220ms);
+}
+@keyframes stat-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes stat-pop-glow {
+  0% {
+    text-shadow: 0 0 0 transparent;
+  }
+  30% {
+    text-shadow: 0 0 10px color-mix(in oklab, var(--win) 75%, transparent);
+  }
+  100% {
+    text-shadow: 0 0 0 transparent;
+  }
+}
+
+/*
+ * 符文總覽：滑過某一欄時，該欄的基石符文一起亮起並同步呼吸發光（使用者 2026-11-05），
+ * 取代平常各自錯開的不規則閃爍；光暈為該系顏色（--glow）。
+ */
+.group:hover .rune-key-lit {
+  animation: rune-key-lit 1.8s ease-in-out infinite !important;
+}
+@keyframes rune-key-lit {
+  0%,
+  100% {
+    filter: brightness(1.15)
+      drop-shadow(0 0 6px color-mix(in oklab, var(--glow, #c8aa6e) 70%, transparent));
+  }
+  50% {
+    filter: brightness(1.4)
+      drop-shadow(0 0 12px color-mix(in oklab, var(--glow, #c8aa6e) 95%, transparent));
+  }
+}
+
+/*
+ * Live 頁大字開賽倒數（使用者 2026-11-05）：滑過時微放大、暗黃光暈；最後 10 秒換成故障特效
+ *（ADR-097，畫在 canvas 上）；時間到顯示 Starting soon 並呼吸發光。
+ */
+.cd-hover {
+  display: inline-block;
+  cursor: default;
+  transition:
+    transform 300ms cubic-bezier(0.2, 0.9, 0.3, 1.2),
+    text-shadow 300ms ease;
+}
+.cd-hover:hover {
+  transform: scale(1.06);
+  text-shadow: 0 0 14px color-mix(in oklab, var(--accent) 45%, transparent);
+}
+/* 滑過整個倒數區塊：數字的暗黃微光從無到有慢慢呼吸，背景維持乾淨（使用者 2026-11-06）。 */
+.cd-zone:hover .cd-hover {
+  animation: cd-glow-breathe 4s ease-in-out infinite;
+}
+@keyframes cd-glow-breathe {
+  0%,
+  100% {
+    text-shadow: 0 0 6px color-mix(in oklab, var(--accent) 0%, transparent);
+  }
+  50% {
+    text-shadow: 0 0 16px color-mix(in oklab, var(--accent) 55%, transparent);
+  }
+}
+.cd-soon {
+  animation: rune-ring-breathe 1.6s ease-in-out infinite;
+}
+
+/* 陣容預測：不可能的那組抽掉，下面往上遞補，下一名從底部補上（使用者 2026-11-08）。 */
+.comp-row {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.comp-row > * {
+  min-height: 0;
+}
+/* 只在抽換動畫時裁切：平常裁切會切掉已選英雄的外框（使用者 2026-11-08）。 */
+.comp-row-in > *,
+.comp-row-out > * {
+  overflow: hidden;
+}
+.comp-row-in {
+  animation: comp-row-in 460ms cubic-bezier(0.2, 0.8, 0.2, 1) 380ms backwards;
+}
+.comp-row-out {
+  animation: comp-row-out 620ms ease forwards;
+  pointer-events: none;
+}
+@keyframes comp-row-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+@keyframes comp-row-out {
+  0% {
+    filter: grayscale(1);
+  }
+  45% {
+    grid-template-rows: 1fr;
+    opacity: 0;
+    filter: grayscale(1);
+    transform: translateX(var(--comp-out, -1.5rem));
+  }
+  100% {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    filter: grayscale(1);
+    transform: translateX(var(--comp-out, -1.5rem));
+  }
+}
+
+/* 開賽倒數最後 5 分鐘：Starts in 與日期慢慢淡出，只留數字；位置保留，數字不會跳（使用者 2026-11-08）。 */
+.cd-meta {
+  transition:
+    opacity 2400ms ease,
+    filter 2400ms ease;
+}
+.cd-meta-out {
+  opacity: 0;
+  filter: blur(2px);
+}
+/* 倒數結束：像電視關機，先壓成一條亮線，再縮成一點後消失（TV_OFF_MS），接著收起高度（COLLAPSE_MS）。 */
+.cd-shell {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.cd-collapse {
+  animation: cd-collapse 300ms ease-in 700ms forwards;
+}
+@keyframes cd-collapse {
+  to {
+    grid-template-rows: 0fr;
+  }
+}
+.cd-tv-off {
+  transform-origin: center;
+  animation: cd-tv-off 700ms cubic-bezier(0.55, 0, 0.45, 1) forwards;
+}
+@keyframes cd-tv-off {
+  0% {
+    transform: scale(1, 1);
+    filter: brightness(1);
+  }
+  40% {
+    transform: scale(1, 0.012);
+    filter: brightness(1);
+    background-color: color-mix(in oklab, var(--foreground) 85%, transparent);
+    box-shadow: 0 0 18px color-mix(in oklab, var(--foreground) 60%, transparent);
+  }
+  75% {
+    transform: scale(0.015, 0.012);
+    background-color: var(--foreground);
+    box-shadow: 0 0 22px color-mix(in oklab, var(--foreground) 80%, transparent);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0, 0);
+    background-color: var(--foreground);
+    opacity: 0;
+  }
+}
+
+/* 共用進出場（Presence，使用者 2026-11-08）：高度展開／收起並淡入淡出；動畫期間才裁切，平常不擋懸停卡。 */
+.presence {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.presence-body {
+  min-height: 0;
+}
+.presence-in > .presence-body,
+.presence-out > .presence-body {
+  overflow: hidden;
+}
+.presence-in {
+  animation: presence-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.presence-out {
+  animation: presence-out 320ms ease-in forwards;
+  pointer-events: none;
+}
+@keyframes presence-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transform: translateY(0.5rem);
+    margin-block: 0;
+  }
+}
+@keyframes presence-out {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transform: translateY(-0.25rem);
+    margin-block: 0;
+  }
+}
+
+/* 賽後表資料到位後才出現的欄位（VSPM、FB、GD@15、Score）淡入（使用者 2026-11-08）。 */
+.col-in {
+  animation: col-in 600ms ease both;
+}
+@keyframes col-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
 }

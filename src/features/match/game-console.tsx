@@ -24,6 +24,7 @@ import { formatDateTime } from "@/lib/format";
 import type { GameState } from "@/server/services/match/match-service";
 import type { ReplayEvent } from "@/server/services/match/replay";
 import { ScoreboardView } from "./scoreboard-view";
+import { NoteTip } from "@/features/common/tip";
 
 type Mode = "manual" | "replay";
 type Fetch = { at: number; error: string | null };
@@ -54,11 +55,7 @@ export function GameConsole({
   );
   return (
     <div>
-      <div
-        role="tablist"
-        aria-label="模式"
-        className="mb-4 inline-flex rounded-full border border-border p-0.5"
-      >
+      <div role="tablist" aria-label="模式" className="mb-4 inline-flex rounded-full p-0.5">
         {(["manual", "replay"] as const).map((m) => (
           <button
             key={m}
@@ -66,7 +63,7 @@ export function GameConsole({
             type="button"
             aria-selected={mode === m}
             onClick={() => setMode(m)}
-            className={`rounded-full px-4 py-1.5 text-sm ${mode === m ? "bg-foreground text-background" : "text-muted hover:text-foreground"}`}
+            className={`rounded-full px-4 py-1.5 text-sm ${mode === m ? "glow-on" : "text-muted hover:text-foreground"}`}
           >
             {m === "manual" ? "手動記錄" : "模擬重播"}
           </button>
@@ -239,10 +236,7 @@ function ManualConsole({
         timeline={goldTimeline(state.events)}
       />
 
-      <section
-        aria-labelledby="input-heading"
-        className="rounded-lg border border-border bg-surface p-4"
-      >
+      <section aria-labelledby="input-heading" className="rounded-xl bg-surface p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 id="input-heading" className="text-sm text-muted">
             記錄事件
@@ -281,7 +275,7 @@ function ManualConsole({
           {(["blue", "red"] as const).map((side) => (
             <div
               key={side}
-              className={`border-l-2 pl-3 ${side === "blue" ? "border-blue-side" : "border-red-side"}`}
+              className={`border-l pl-3 ${side === "blue" ? "border-blue-side" : "border-red-side"}`}
             >
               <p className="mb-2 text-sm font-semibold">{sideName(side)}</p>
               <div className="flex flex-wrap gap-2">
@@ -441,7 +435,7 @@ function ReplayConsole({
         redName={redName}
         timeline={goldTimeline(shown)}
       />
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-4 text-sm">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-surface p-4 text-sm">
         <EventButton
           onClick={() =>
             clockMs >= end ? (setClockMs(0), setPlaying(true)) : setPlaying((p) => !p)
@@ -509,7 +503,7 @@ function ProvenanceBar({
       <span>來源：{source}</span>
       <span>更新：{updated}</span>
       <span>最後事件：{lastEvent ? formatDateTime(lastEvent) : "—"}</span>
-      <span>延遲：未知</span>
+      <span>Delay: unknown</span>
     </div>
   );
 }
@@ -542,11 +536,11 @@ function Timeline({
         事件時間線（最新在上）
       </h2>
       {ordered.length === 0 ? (
-        <p className="rounded-lg border border-border bg-surface p-4 text-sm text-muted">
-          尚無事件
-        </p>
+        <div className="rounded-xl bg-surface p-4">
+          <NoteTip label="尚無事件" />
+        </div>
       ) : (
-        <ol className="divide-y divide-border rounded-lg border border-border bg-surface">
+        <ol className="divide-y divide-border rounded-xl bg-surface">
           {ordered.map((e) => (
             <li
               key={e.id}
@@ -607,7 +601,7 @@ function EventButton({
       type="button"
       onClick={onClick}
       aria-keyshortcuts={keyHint}
-      className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm hover:border-muted"
+      className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm hover-glow"
     >
       {children}
       {keyHint && (

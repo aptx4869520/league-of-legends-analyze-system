@@ -1,0 +1,194 @@
+import type Database from "better-sqlite3";
+
+/** 職業選手個人單排帳號與對局的讀寫（ADR-181）。 */
+export interface ProSoloqAccountRow {
+  puuid: string;
+  gameName: string;
+  tagline: string;
+  platform: string;
+  playerName: string;
+  teamName: string;
+  playerId: string | null;
+  teamId: string | null;
+  gprTeamId: string | null;
+  leagueSlug: string | null;
+  position: string | null;
+  tier: string | null;
+  division: string | null;
+  lp: number | null;
+  wins: number | null;
+  losses: number | null;
+  listedAt: string;
+  rankFetchedAt: string | null;
+}
+
+export interface ProSoloqGameRow {
+  matchId: string;
+  puuid: string;
+  gameStart: string;
+  championId: string;
+  win: boolean;
+}
+
+export interface RosterPlayer {
+  id: string;
+  handle: string;
+  aliases: string[];
+  role: string;
+}
+
+export class ProSoloqRepository {
+  constructor(private readonly db: Database.Database) {}
+
+  /** 某隊從 since 起有出賽的選手（用來核對 OP.GG 名單是否過時）；角色取出賽最多的位置。 */
+  roster(teamId: string, since: string): RosterPlayer[] {
+    const rows = this.db
+      .prepare(
+        `SELECT p.id, p.handle, p.aliases_json AS aliases, gp.role, COUNT(*) AS n
+         FROM game_participant gp
+         JOIN game g ON g.id = gp.game_id
+         JOIN series s ON s.id = g.series_id
+         JOIN player p ON p.id = gp.player_id
+         WHERE gp.team_id = ? AND s.scheduled_at >= ?
+         GROUP BY p.id, gp.role
+         ORDER BY n DESC`,
+      )
+      .all(teamId, since) as Array<{ id: string; handle: string; aliases: string; role: string }>;
+    const out = new Map<string, RosterPlayer>();
+    for (const r of rows) {
+      if (out.has(r.id)) continue;
+      let aliases: string[] = [];
+      try {
+        aliases = JSON.parse(r.aliases) as string[];
+      } catch {
+        aliases = [];
+      }
+      out.set(r.id, { id: r.id, handle: r.handle, aliases, role: r.role });
+    }
+    return [...out.values()];
+  }
+
+  /** 已解析過的 Riot ID → puuid（省下 account-v1 請求）。 */
+  puuidOf(gameName: string, tagline: string, platform: string): string | null {
+    const row = this.db
+      .prepare(
+        `SELECT puuid FROM pro_soloq_account
+         WHERE lower(game_name) = lower(?) AND lower(tagline) = lower(?) AND platform = ?`,
+      )
+      .get(gameName, tagline, platform) as { puuid: string } | undefined;
+    return row?.puuid ?? null;
+  }
+
+  upsertAccount(
+    a: Omit<ProSoloqAccountRow, "tier" | "division" | "lp" | "wins" | "losses" | "rankFetchedAt">,
+    source: string,
+  ) {
+    this.db
+      .prepare(
+        `INSERT INTO pro_soloq_account (puuid, game_name, tagline, platform, player_name, team_name,
+           player_id, team_id, gpr_team_id, league_slug, position, source, listed_at)
+         VALUES (@puuid, @gameName, @tagline, @platform, @playerName, @teamName, @playerId, @teamId,
+           @gprTeamId, @leagueSlug, @position, @source, @listedAt)
+         ON CONFLICT(puuid) DO UPDATE SET game_name = excluded.game_name, tagline = excluded.tagline,
+           platform = excluded.platform, player_name = excluded.player_name,
+           team_name = excluded.team_name, player_id = excluded.player_id, team_id = excluded.team_id,
+           gpr_team_id = excluded.gpr_team_id, league_slug = excluded.league_slug,
+           position = excluded.position, source = excluded.source, listed_at = excluded.listed_at`,
+      )
+      .run({ ...a, source });
+  }
+
+  updateRank(
+    puuid: string,
+    r: { tier: string; division: string | null; lp: number; wins: number; losses: number } | null,
+    fetchedAt: string,
+  ) {
+    this.db
+      .prepare(
+        `UPDATE pro_soloq_account SET tier = ?, division = ?, lp = ?, wins = ?, losses = ?,
+           rank_fetched_at = ? WHERE puuid = ?`,
+      )
+      .run(
+        r?.tier ?? null,
+        r?.division ?? null,
+        r?.lp ?? null,
+        r?.wins ?? null,
+        r?.losses ?? null,
+        fetchedAt,
+        puuid,
+      );
+  }
+
+  hasGame(matchId: string, puuid: string): boolean {
+    return !!this.db
+      .prepare("SELECT 1 FROM pro_soloq_game WHERE match_id = ? AND puuid = ?")
+      .get(matchId, puuid);
+  }
+
+  saveGame(g: {
+    matchId: string;
+    puuid: string;
+    platform: string;
+    gameStart: string;
+    durationS: number | null;
+    championId: string;
+    position: string | null;
+    win: boolean;
+    kills: number | null;
+    deaths: number | null;
+    assists: number | null;
+    fetchedAt: string;
+  }) {
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO pro_soloq_game (match_id, puuid, platform, game_start, duration_s,
+           champion_id, position, win, kills, deaths, assists, fetched_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        g.matchId,
+        g.puuid,
+        g.platform,
+        g.gameStart,
+        g.durationS,
+        g.championId,
+        g.position,
+        g.win ? 1 : 0,
+        g.kills,
+        g.deaths,
+        g.assists,
+        g.fetchedAt,
+      );
+  }
+
+  /** 最近一次同步列出的帳號（listed_at ≥ since）；不在最新清單的舊帳號不顯示。 */
+  accounts(since: string): ProSoloqAccountRow[] {
+    return this.db
+      .prepare(
+        `SELECT puuid, game_name AS gameName, tagline, platform, player_name AS playerName,
+           team_name AS teamName, player_id AS playerId, team_id AS teamId, gpr_team_id AS gprTeamId,
+           league_slug AS leagueSlug, position, tier, division, lp, wins, losses,
+           listed_at AS listedAt, rank_fetched_at AS rankFetchedAt
+         FROM pro_soloq_account WHERE listed_at >= ?`,
+      )
+      .all(since) as ProSoloqAccountRow[];
+  }
+
+  latestListedAt(): string | null {
+    const row = this.db.prepare("SELECT MAX(listed_at) AS t FROM pro_soloq_account").get() as {
+      t: string | null;
+    };
+    return row.t;
+  }
+
+  games(since: string): ProSoloqGameRow[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT match_id AS matchId, puuid, game_start AS gameStart, champion_id AS championId, win
+           FROM pro_soloq_game WHERE game_start >= ? ORDER BY game_start DESC`,
+        )
+        .all(since) as Array<Omit<ProSoloqGameRow, "win"> & { win: number }>
+    ).map((g) => ({ ...g, win: g.win === 1 }));
+  }
+}

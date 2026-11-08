@@ -1,0 +1,68 @@
+/**
+ * 同步名單異動（Leaguepedia RosterChanges，ADR-055）與轉會傳言（RosterRumors，最近 120 天）到
+ * data/roster-changes.json，轉會頁使用。
+ *   npm run sync:transfers                       # 預設抓最近 12 個月，只查支援聯賽的現役隊伍
+ *   npm run sync:transfers -- --since 2026-08-01
+ * 選項：--no-cache（不使用本機快取，取得最新異動）。
+ */
+import { parseArgs } from "node:util";
+import { LeaguepediaError } from "@/server/providers/leaguepedia/client";
+import { fetchRosterChanges } from "@/server/providers/leaguepedia/roster-changes";
+import { fetchContracts } from "@/server/providers/leaguepedia/contracts";
+import { fetchRosterRumors } from "@/server/providers/leaguepedia/roster-rumors";
+import { createLeaguepediaClient } from "@/server/services/esports/leaguepedia-import";
+import { writeRosterChanges } from "@/server/services/esports/roster-changes-store";
+import { getTeamService } from "@/server/services/esports/team-service";
+import { getDatabase } from "@/server/db/client";
+import { EsportsRepository } from "@/server/repositories/esports-repository";
+import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
+
+const { values } = parseArgs({
+  options: {
+    since: { type: "string" },
+    "no-cache": { type: "boolean", default: false },
+  },
+});
+const since =
+  values.since ?? new Date(Date.now() - 365 * 24 * 3_600_000).toISOString().slice(0, 10);
+const client = createLeaguepediaClient({ cache: !values["no-cache"], log: (m) => console.log(m) });
+try {
+  // 只查支援聯賽裡一年內有出賽的隊伍（轉會頁顯示的隊伍），用 Leaguepedia 隊伍頁名與顯示名查詢。
+  const db = getDatabase();
+  const esports = new EsportsRepository(db);
+  const leagueIds = new Set(
+    SUPPORTED_COMPETITIONS.filter((c) => c.kind === "league").map((c) => c.id),
+  );
+  const names = new Set<string>();
+  for (const g of getTeamService().teamsByLeague()) {
+    if (!g.competitionId || !leagueIds.has(g.competitionId)) continue;
+    for (const { team } of g.active) {
+      names.add(team.name);
+      for (const id of esports.teamExternalIds(team.id, "leaguepedia"))
+        names.add(id.replace(/^lp:team:/, ""));
+    }
+  }
+  const changes = await fetchRosterChanges(client, since, [...names]);
+  // 傳言只取最近 120 天（休賽季內），全區份量不大，不分隊伍查詢。
+  const rumorSince = new Date(Date.now() - 120 * 24 * 3_600_000).toISOString().slice(0, 10);
+  const rumors = await fetchRosterRumors(client, rumorSince);
+  // 合約只取還沒到期的（到期日在今天之後）。
+  const contracts = await fetchContracts(client, new Date().toISOString().slice(0, 10), [...names]);
+  writeRosterChanges({
+    source: "leaguepedia",
+    fetchedAt: new Date().toISOString(),
+    since,
+    changes,
+    rumors,
+    contracts,
+  });
+  console.log(
+    `Leaguepedia 請求 ${client.requests} 次：${since} 起的名單異動 ${changes.length} 筆、${rumorSince} 起的傳言 ${rumors.length} 筆、未到期合約 ${contracts.length} 筆，已寫入 data/roster-changes.json`,
+  );
+} catch (e) {
+  if (e instanceof LeaguepediaError) {
+    console.error(`讀取失敗：${e.message}`);
+    process.exit(1);
+  }
+  throw e;
+}

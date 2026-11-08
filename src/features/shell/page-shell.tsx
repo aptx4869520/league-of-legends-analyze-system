@@ -1,3 +1,5 @@
+import type { LucideIcon } from "@/features/common/icons";
+
 /**
  * 一般頁面三欄式版面（UI_DESIGN.md §4.1，參考 Sheep）。
  * 左欄＝情境、主內容、右欄＝參照；側欄可省略，主內容仍完整。
@@ -7,10 +9,13 @@ export function PageShell({
   left,
   right,
   children,
+  className = "",
 }: {
   left?: React.ReactNode;
   right?: React.ReactNode;
   children: React.ReactNode;
+  /** 頁面範圍類別（有背景圖的頁面傳 `backdrop-glass`，卡片加模糊，見 globals.css）。 */
+  className?: string;
 }) {
   const columns = left
     ? right
@@ -21,7 +26,9 @@ export function PageShell({
       : "";
 
   return (
-    <div className={`mx-auto grid w-full max-w-[1600px] gap-6 px-4 py-6 sm:px-6 ${columns}`}>
+    <div
+      className={`mx-auto grid w-full max-w-[1600px] gap-6 px-4 py-6 sm:px-6 ${columns} ${className}`}
+    >
       {/* 小螢幕時主內容排在最前面。 */}
       <main
         id="main"
@@ -30,7 +37,11 @@ export function PageShell({
         {children}
       </main>
       {left && (
-        <aside aria-label="情境資訊" className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
+        <aside
+          data-shell-left
+          aria-label="情境資訊"
+          className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1"
+        >
           {left}
         </aside>
       )}
@@ -46,24 +57,31 @@ export function PageShell({
   );
 }
 
-/** 區塊：上方小灰字標籤＋細邊框面板。 */
+/** 區塊：上方小灰字標籤（可附圖示）＋細邊框面板。 */
 export function Panel({
   label,
   id,
+  icon: Icon,
+  sub,
   children,
   className = "",
 }: {
   label: string;
+  /** 淡色中文副標（英文主標＋中文副標，使用者 2026-11-05 試做）。 */
+  sub?: string;
   id: string;
+  icon?: LucideIcon;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
-    <section aria-labelledby={id} className={className}>
-      <h2 id={id} className="mb-2 text-sm text-muted">
+    <section aria-labelledby={id} className={`motion-rise ${className}`}>
+      <h2 id={id} className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+        {Icon && <Icon size={14} aria-hidden="true" className="shrink-0" />}
         {label}
+        {sub && <span className="section-sub">{sub}</span>}
       </h2>
-      <div className="rounded-lg border border-border bg-surface p-4">{children}</div>
+      <div className="rounded-xl bg-surface p-4">{children}</div>
     </section>
   );
 }

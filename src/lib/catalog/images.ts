@@ -1,10 +1,70 @@
-/** Data Dragon 圖片 URL；離線或載入失敗時由 UI 顯示文字替代。 */
-const CDN = "https://ddragon.leagueoflegends.com/cdn";
+import championFocus from "./champion-focus.json";
+/**
+ * Data Dragon 圖片 URL，經本機快取路由 `/ddragon/cdn/`（ADR-071，路徑與 Data Dragon 相同）；
+ * 離線或載入失敗時由 UI 顯示文字替代。
+ */
+const CDN = "/ddragon/cdn";
 
 export const championImageUrl = (version: string, file: string) =>
   `${CDN}/${version}/img/champion/${file}`;
+/** 英雄直式原畫（載入畫面圖，308×560，無版本），BP 轉播樣式的選用卡片用；file 為圖示檔名（例如 Ahri.png）。 */
+/**
+ * 直式原畫的水平裁切位置（使用者 2026-11-07：卡蜜兒的臉被切掉）：原畫都置中裁切，但有些英雄的臉不在中間。
+ * 表裡是偏離中央的英雄（macOS Vision 人臉偵測，逐張看過，認不出的人工補），沒有的維持置中。
+ */
+/**
+ * 直式原畫構圖不適合卡片的英雄，改用橫式原畫（splash）並指定水平焦點（%）：
+ * 燼的直式原畫右半邊是一面破鏡子，人物偏到邊上（使用者 2026-11-08「燼的圖片怪怪的」），轉播用的是橫式原畫。
+ */
+const SPLASH_CARDS: Record<string, number> = { Jhin: 62 };
+
+export const championLoadingPosition = (file: string) => {
+  const key = file.replace(/\.png$/, "");
+  return `${SPLASH_CARDS[key] ?? (championFocus as Record<string, number>)[key] ?? 50}% 50%`;
+};
+
+export const championLoadingUrl = (file: string) => {
+  const key = file.replace(/\.png$/, "");
+  return key in SPLASH_CARDS
+    ? `${CDN}/img/champion/splash/${key}_0.jpg`
+    : `${CDN}/img/champion/loading/${key}_0.jpg`;
+};
 export const passiveImageUrl = (version: string, file: string) =>
   `${CDN}/${version}/img/passive/${file}`;
 export const spellImageUrl = (version: string, file: string) =>
   `${CDN}/${version}/img/spell/${file}`;
 export const itemImageUrl = (version: string, file: string) => `${CDN}/${version}/img/item/${file}`;
+
+/**
+ * 本機快取允許的路徑（相對 /cdn/，ADR-071）：有版本的圖示，與無版本的原畫、符文圖示。
+ * 只允許英數與少數符號，避免路徑穿越與被當成任意代理。
+ */
+const VERSIONED = /^\d+\.\d+\.\d+\/img\/(champion|item|spell|passive)\/[A-Za-z0-9_.-]+\.png$/;
+const UNVERSIONED =
+  /^img\/(champion\/(splash|loading)\/[A-Za-z0-9_]+\.jpg|perk-images\/[A-Za-z0-9_/ -]+\.png)$/;
+
+export const isDdragonImagePath = (p: string) =>
+  !p.includes("..") && (VERSIONED.test(p) || UNVERSIONED.test(p));
+
+/** 有版本的圖示內容不會變，可長期快取。 */
+export const isVersionedImagePath = (p: string) => VERSIONED.test(p);
+
+/**
+ * Data Dragon 的絕對網址轉成本機快取路徑；不符合時原樣回傳。
+ * 也解開官方改版說明用的 akamai 圖片代理（`am-a.akamaihd.net/image?f=<Data Dragon 網址>`，裁切參數忽略，
+ * 改版頁的圖示都是小圖，原圖即可）。
+ */
+export function localDdragonUrl(src: string): string;
+export function localDdragonUrl(src: string | null): string | null;
+export function localDdragonUrl(src: string | null): string | null {
+  if (!src) return src;
+  let url = src;
+  const proxy = src.match(/^https?:\/\/am-a\.akamaihd\.net\/image\?(.*)$/);
+  if (proxy) {
+    const f = new URLSearchParams(proxy[1]).get("f");
+    if (!f) return src;
+    url = f;
+  }
+  const m = url.match(/^https?:\/\/ddragon\.leagueoflegends\.com\/cdn\/([^?#]+)$/);
+  return m && isDdragonImagePath(m[1]) ? `${CDN}/${m[1]}` : src;
+}

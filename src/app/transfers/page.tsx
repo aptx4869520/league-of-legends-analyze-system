@@ -1,0 +1,278 @@
+import type { Metadata } from "next";
+import { PageSkeleton } from "@/features/common/page-skeleton";
+import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { ArrowRight, CircleEllipsis, UserRound, FileSignature } from "@/features/common/icons";
+import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
+import { TransferCardGlow } from "@/features/transfers/transfer-card-glow";
+import { TransferViews } from "@/features/transfers/transfer-views";
+import { teamLogoSrc } from "@/server/services/media/media-service";
+import { RoleIcon } from "@/features/common/viz";
+import { CompetitionMark } from "@/features/schedule/competition-mark";
+import { TeamMark } from "@/features/schedule/team-mark";
+import { PageShell } from "@/features/shell/page-shell";
+import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
+import { formatDateTime } from "@/lib/format";
+import {
+  TRANSFER_LEAGUES,
+  getTransfersService,
+  type TransferPerson,
+  type TransferRow,
+  type TransferTeam,
+} from "@/server/services/esports/transfers-service";
+
+export const metadata: Metadata = { title: "轉會 · LOL A.S" };
+
+const ROLE_NAMES: Record<string, string> = {
+  top: "Top",
+  jungle: "Jungle",
+  mid: "Mid",
+  bot: "Bot",
+  support: "Support",
+  coach: "教練",
+};
+
+/**
+ * 轉會頁（ADR-055）：賽區 Logo 分頁，每隊一張卡片列出各位置「上季 → 新賽季」。
+ * 資料來自 Leaguepedia 名單異動（npm run sync:transfers），只有官方確認的消息，沒有消息的位置顯示「—」。
+ */
+export default function TransfersPage(props: PageProps<"/transfers">) {
+  return (
+    <PageShell>
+      <h1 className="sr-only">轉會</h1>
+      <Suspense fallback={<PageSkeleton />}>
+        <Board searchParams={props.searchParams} />
+      </Suspense>
+    </PageShell>
+  );
+}
+
+async function Board({ searchParams }: Pick<PageProps<"/transfers">, "searchParams">) {
+  await connection();
+  const sp = await searchParams;
+  const league =
+    typeof sp.league === "string" && TRANSFER_LEAGUES.includes(sp.league) ? sp.league : "lck";
+  const board = getTransfersService().board(league);
+  // 整頁切換（使用者 2026-11-06）：in＝看位置換誰（預設）；out＝看上季選手去哪。寫在網址，可分享、重新整理不變。
+  const view: "in" | "out" = sp.view === "out" ? "out" : "in";
+  const code = (id: string) => SUPPORTED_COMPETITIONS.find((c) => c.id === id)?.code ?? id;
+  // 兩種檢視都先在伺服器產生，切換只在瀏覽器換清單，點擊後立即翻轉（使用者 2026-11-06：原本要等伺服器回應）。
+  const list = (v: "in" | "out") =>
+    !board || board.teams.length === 0 ? (
+      <NoteTip label="這個賽區還沒有比賽資料。" />
+    ) : (
+      <ul className="transfer-grid grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
+        {board.teams.map((t, i) => (
+          <TeamCard key={t.team.id} t={t} index={i} view={v} />
+        ))}
+      </ul>
+    );
+  return (
+    <TransferViews
+      initial={view}
+      league={league}
+      leagues={TRANSFER_LEAGUES.map((id) => ({
+        id,
+        code: code(id),
+        mark: <CompetitionMark competition={{ id }} size={22} />,
+      }))}
+      period={board ? `${board.previous.year} ${board.previous.split ?? ""}` : null}
+      note={
+        board && (
+          <InfoTip
+            align="right"
+            label={`左欄為上季（${board.previous.year} ${board.previous.split ?? ""}）實際上場最多的選手，右欄為 ${board.since} 之後 Leaguepedia 記錄的官方異動（同一天離隊又加入＝續約，綠色循環圖示）。名字後的小字年份為合約到期年（Leaguepedia Contracts）；沒有異動但合約在 60 天後才到期的選手視為留隊。沒有官方消息的位置，若 Leaguepedia 收錄了傳言，以暗黃色省略號圖示＋淡色斜體顯示（未經官方證實，懸停看日期與消息來源）；都沒有顯示「—」。${board.fetchedAt ? `資料取得時間 ${formatDateTime(board.fetchedAt)}（npm run sync:transfers 更新）。` : "尚未同步，請執行 npm run sync:transfers。"}`}
+          />
+        )
+      }
+      views={{ in: list("in"), out: list("out") }}
+    />
+  );
+}
+
+function TeamCard({ t, index, view }: { t: TransferTeam; index: number; view: "in" | "out" }) {
+  return (
+    <li
+      // 切換檢視時卡片依序翻轉進場（transfer-flip，使用者 2026-11-06）；外層 key 帶檢視，切換即重新播放。
+      className="transfer-flip relative isolate rounded-xl bg-surface"
+      style={{ "--i": index } as React.CSSProperties}
+    >
+      <TransferCardGlow src={teamLogoSrc(t.team.id)} />
+      <Link
+        href={`/teams/${t.team.id}`}
+        className="flex items-center gap-2.5 border-b border-border/60 px-4 py-3 hover-glow"
+      >
+        <TeamMark team={t.team} size={26} />
+        <span className="truncate font-semibold">{t.team.name}</span>
+      </Link>
+      <ul className="divide-y divide-border/40">
+        {t.rows.map((r) => (
+          <Row key={r.role} r={r} view={view} />
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+function Person({ p, strong }: { p: TransferPerson; strong: boolean }) {
+  const cls = strong ? "font-semibold text-foreground" : "text-muted";
+  return p.playerId ? (
+    <Link href={`/players/${p.playerId}`} className={`truncate hover:text-warn ${cls}`}>
+      {p.name}
+    </Link>
+  ) : (
+    <span className={`truncate ${cls}`}>{p.name}</span>
+  );
+}
+
+/**
+ * 一個位置：上季（淡色）→ 新賽季（換人白字加粗；續約加 Re-signed；離隊紅字 Left；
+ * 沒有官方消息但有傳言時淡色斜體加 Rumor，懸停列出所有傳言與來源；都沒有「—」）。
+ */
+function Row({ r, view }: { r: TransferRow; view: "in" | "out" }) {
+  return (
+    // 欄寬都設最小 0，傳言或長隊名只會截斷、不會溢出到左欄；新賽季欄稍寬（使用者 2026-11-06）。
+    <li className="grid grid-cols-[1.25rem_minmax(0,1fr)_0.75rem_minmax(0,1.3fr)] items-center gap-2 px-4 py-2 text-sm">
+      <Tip label={ROLE_NAMES[r.role]} mode="float">
+        {r.role === "coach" ? (
+          <UserRound size={16} aria-hidden="true" className="text-muted" />
+        ) : (
+          <RoleIcon role={r.role} size={16} />
+        )}
+      </Tip>
+      <span className="min-w-0 truncate text-muted">{r.prev?.name ?? "—"}</span>
+      <ArrowRight size={12} aria-hidden="true" className="text-muted/50" />
+      <span className="flex min-w-0 items-center justify-end gap-1.5 text-right">
+        {view === "out" ? (
+          <OutCell r={r} />
+        ) : r.next ? (
+          <>
+            {/* 狀態用圖示、文字懸停浮出，空間留給選手名（使用者 2026-11-06：名字被裁掉）。 */}
+            {r.status === "renewed" && (
+              <Tip label="Re-signed" mode="float" align="right" className="shrink-0">
+                <FileSignature size={12} aria-hidden="true" className="text-win" />
+                <span className="sr-only">Re-signed</span>
+              </Tip>
+            )}
+            <Person p={r.next} strong={r.status === "new"} />
+            {r.contractEnd && (
+              <Tip
+                label={`合約至 ${r.contractEnd}（Leaguepedia）`}
+                mode="float"
+                align="right"
+                className="shrink-0"
+              >
+                <span className="text-[0.625rem] text-muted tabular-nums">
+                  {`'${r.contractEnd.slice(2, 4)}`}
+                </span>
+              </Tip>
+            )}
+          </>
+        ) : r.status === "left" ? (
+          <span className="text-xs text-loss">Left</span>
+        ) : r.rumors.length > 0 ? (
+          <RumorCell r={r} />
+        ) : (
+          <span className="text-muted/60">—</span>
+        )}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * 「去哪」檢視的右欄：留隊（Stays＋合約年）、官方確定加入他隊（白字隊名）、傳言（省略號圖示＋淡色斜體，
+ * 懸停列出全部與來源）、確定離隊去向未知（Left）、沒有消息（—）。
+ */
+function OutCell({ r }: { r: TransferRow }) {
+  const o = r.out;
+  if (o.kind === "stay")
+    return (
+      <span className="flex items-center gap-1.5">
+        <span className="text-xs text-win">Stays</span>
+        {o.contractEnd && (
+          <Tip label={`合約至 ${o.contractEnd}（Leaguepedia）`} mode="float" align="right">
+            <span className="text-[0.625rem] text-muted tabular-nums">
+              {`'${o.contractEnd.slice(2, 4)}`}
+            </span>
+          </Tip>
+        )}
+      </span>
+    );
+  if (o.kind === "joined")
+    return (
+      <span className="truncate font-semibold text-foreground">{shortTeam(o.team ?? "")}</span>
+    );
+  if (o.kind === "rumor") {
+    const lines = o.rumors.map(
+      (x) =>
+        `${x.date.slice(5).replace("-", "/")} → ${shortTeam(x.team)}${LEAGUE_CODES[x.team] ? "（隊伍未定）" : ""}${x.site ? `，${x.site}` : ""}`,
+    );
+    return (
+      <Tip
+        label={`Rumor：傳言，未經官方證實。${lines.join("。")}。${o.contractEnd ? `目前合約至 ${o.contractEnd}。` : ""}來源：Leaguepedia 收錄的傳聞`}
+        mode="float"
+        align="right"
+        nowrap
+        className="min-w-0 max-w-full"
+      >
+        <span className="flex min-w-0 items-center justify-end gap-1.5 text-muted italic">
+          <CircleEllipsis size={12} aria-hidden="true" className="shrink-0 text-warn/80" />
+          <span className="sr-only">Rumor</span>
+          <span className="truncate">{shortTeam(o.team ?? "")}</span>
+          {o.rumors.length > 1 && (
+            <span className="shrink-0 text-[0.625rem] not-italic tabular-nums">
+              +{o.rumors.length - 1}
+            </span>
+          )}
+        </span>
+      </Tip>
+    );
+  }
+  if (o.kind === "left") return <span className="text-xs text-loss">Left</span>;
+  return <span className="text-muted/60">—</span>;
+}
+
+/** 傳言的原隊伍只寫到聯賽時，改用聯賽代碼。 */
+const LEAGUE_CODES: Record<string, string> = {
+  "LoL Pro League": "LPL",
+  "LoL Champions Korea": "LCK",
+  "LoL EMEA Championship": "LEC",
+  "League of Legends Championship Series": "LCS",
+  "LoL Championship Series": "LCS",
+  "League of Legends Championship Pacific": "LCP",
+  "LoL Championship Pacific": "LCP",
+  "Campeonato Brasileiro de League of Legends": "CBLOL",
+};
+const shortTeam = (team: string) => LEAGUE_CODES[team] ?? team;
+
+/** 傳言（未經官方證實）：顯示傳出要加入的最新一人，懸停列出全部（日期、原隊伍、消息來源網站）。 */
+function RumorCell({ r }: { r: TransferRow }) {
+  const top = r.rumors[0]!;
+  const lines = r.rumors.map(
+    (x) =>
+      `${x.date.slice(5).replace("-", "/")} ${x.name}（自 ${shortTeam(x.team)}）${x.site ? `，${x.site}` : ""}`,
+  );
+  return (
+    <Tip
+      label={`Rumor：傳言，未經官方證實。${lines.join("。")}。來源：Leaguepedia 收錄的傳聞`}
+      mode="float"
+      align="right"
+      // 每筆傳言維持一行（使用者 2026-11-06：斷行不好讀），提示放寬到 30rem。
+      nowrap
+      className="min-w-0 max-w-full"
+    >
+      <span className="flex min-w-0 items-center justify-end gap-1.5 text-muted italic">
+        <CircleEllipsis size={12} aria-hidden="true" className="shrink-0 text-warn/80" />
+        <span className="sr-only">Rumor</span>
+        <span className="truncate">{top.name}</span>
+        {r.rumors.length > 1 && (
+          <span className="shrink-0 text-[0.625rem] not-italic tabular-nums">
+            +{r.rumors.length - 1}
+          </span>
+        )}
+      </span>
+    </Tip>
+  );
+}

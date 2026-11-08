@@ -1,0 +1,297 @@
+/**
+ * 轉會頁（ADR-055）：某聯賽每隊「上季陣容 → 新賽季陣容」。
+ * - 上季陣容：本機資料庫中該隊在此聯賽最近一個分段實際上場的選手（每個位置取出場最多者）；教練取目前的名單。
+ * - 新賽季陣容：Leaguepedia 名單異動（`npm run sync:transfers`）中，該聯賽最後一場比賽之後的加入／離隊／續約。
+ * - 官方確認的異動優先；沒有官方消息的位置若有傳言（RosterRumors），附上傳言並標示 Rumor 與來源；都沒有顯示「—」。
+ */
+import type Database from "better-sqlite3";
+import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
+import type { Competition, Team } from "@/lib/domain/esports";
+import { splitOf } from "@/lib/esports/tournament";
+import {
+  TRANSFER_ROLES,
+  displayName,
+  nameKey,
+  nextRoster,
+  slotStatus,
+  transferRole,
+  type TransferRole,
+  type TransferStatus,
+} from "@/lib/esports/transfers";
+import { getDatabase } from "@/server/db/client";
+import { EsportsRepository } from "@/server/repositories/esports-repository";
+import { ProvenanceRepository } from "@/server/repositories/provenance-repository";
+import type { RosterChange } from "@/server/providers/leaguepedia/roster-changes";
+import type { RosterRumor } from "@/server/providers/leaguepedia/roster-rumors";
+import { readRosterChanges } from "./roster-changes-store";
+import { TeamService } from "./team-service";
+
+export interface TransferPerson {
+  name: string;
+  /** 本機選手 ID（對得到時，可連到選手頁）。 */
+  playerId: string | null;
+}
+
+/**
+ * 未經證實的傳言：傳出 name 要從 team 加入這個位置。上季選手要去哪裡不列
+ * （使用者 2026-11-06：只顯示換誰，否則很亂）。
+ */
+export interface TransferRumor {
+  name: string;
+  team: string;
+  date: string;
+  site: string;
+}
+
+/** 「去哪」檢視：上季選手的下一步（使用者 2026-11-06 加的整頁切換）。 */
+export interface TransferOut {
+  /** stay＝續約或合約 60 天後才到期；joined＝官方異動加入他隊；rumor＝傳言；left＝確定離隊、去向未知。 */
+  kind: "stay" | "joined" | "rumor" | "left" | "unknown";
+  /** joined／rumor 的隊伍（rumor 取最新一筆）。 */
+  team: string | null;
+  contractEnd: string | null;
+  /** 去向傳言（新到舊）。 */
+  rumors: Array<{ team: string; date: string; site: string }>;
+}
+
+export interface TransferRow {
+  role: TransferRole;
+  prev: TransferPerson | null;
+  next: TransferPerson | null;
+  status: TransferStatus;
+  /** 沒有官方消息時的傳言（新到舊）；有官方消息時為空。 */
+  rumors: TransferRumor[];
+  /** 新賽季選手的合約到期日（YYYY-MM-DD，Leaguepedia Contracts）；查不到時為 null。 */
+  contractEnd: string | null;
+  /** 上季選手的去向（「去哪」檢視）。 */
+  out: TransferOut;
+}
+
+export interface TransferTeam {
+  team: Team;
+  rows: TransferRow[];
+  /** 有任何異動（續約、換人、離隊）。 */
+  changed: boolean;
+}
+
+export interface TransferBoard {
+  competition: Competition;
+  /** 上季所屬年份與分段（例如 2026 Rounds 3-4）。 */
+  previous: { year: number; split: string | null };
+  /** 異動起算日（此聯賽最後一場比賽的日期）。 */
+  since: string;
+  teams: TransferTeam[];
+  /** 名單異動資料的取得時間；尚未同步時為 null。 */
+  fetchedAt: string | null;
+}
+
+/** 世界賽資格賽、升降級賽等附屬賽段：不算「上季」的正式分段。 */
+const isSideEvent = (stage: string | null) => !!stage && /regional|qualif|promotion/i.test(stage);
+
+/** 轉會頁的聯賽（設定檔順序）。 */
+export const TRANSFER_LEAGUES = SUPPORTED_COMPETITIONS.filter((c) => c.kind === "league").map(
+  (c) => c.id,
+);
+
+export class TransfersService {
+  private readonly esports: EsportsRepository;
+  private readonly provenance: ProvenanceRepository;
+  private readonly teamService: TeamService;
+
+  constructor(db: Database.Database) {
+    this.esports = new EsportsRepository(db);
+    this.provenance = new ProvenanceRepository(db);
+    this.teamService = new TeamService(db);
+  }
+
+  board(competitionId: string): TransferBoard | null {
+    const competition = this.esports.competition(competitionId);
+    if (!competition) return null;
+    const all = this.esports
+      .listSeries({ competitionIds: [competitionId] })
+      .filter((s) => s.status === "completed" && !isSideEvent(s.stage));
+    if (all.length === 0) return null;
+    const last = all.reduce((a, b) => (b.scheduledAt > a.scheduledAt ? b : a));
+    const since = last.scheduledAt.slice(0, 10);
+    const data = readRosterChanges();
+    const changes = (data?.changes ?? []).filter((c) => c.date > since);
+    const rumors = (data?.rumors ?? []).filter((r) => r.date > since);
+    const today = new Date().toISOString().slice(0, 10);
+    // 「沒有消息但合約未到期＝留隊」只認 60 天後才到期的合約：休賽季前後到期的舊約（例如 11/16）不算留隊。
+    const heldCutoff = new Date(Date.now() + 60 * 24 * 3_600_000).toISOString().slice(0, 10);
+    const contracts = (data?.contracts ?? []).filter((c) => c.end > today);
+
+    const group = this.teamService.teamsByLeague().find((g) => g.competitionId === competitionId);
+    const teams = (group?.active ?? []).map(({ team }) => {
+      const keys = new Set(
+        [
+          team.name,
+          ...team.aliases,
+          ...this.esports
+            .teamExternalIds(team.id, "leaguepedia")
+            .map((id) => id.replace(/^lp:team:/, "")),
+        ].map(nameKey),
+      );
+      const own = changes.filter((c) => keys.has(nameKey(c.team)));
+      const roster = nextRoster(own);
+      const prev = this.previousLineup(team.id, competitionId);
+      const rows = TRANSFER_ROLES.map((role) => {
+        const p = prev.get(role) ?? null;
+        const n = roster.slots[role][0] ?? null;
+        const status = slotStatus(p?.name ?? null, n, roster);
+        // 傳言只補在沒有官方消息的位置，而且只列「誰要加入這個位置」（同一人同隊只留最新一筆）；
+        // 上季選手本人的傳言（續留或離開）不列。
+        const slotRumors: TransferRumor[] =
+          status !== "unknown"
+            ? []
+            : rumors
+                .filter(
+                  (r) =>
+                    keys.has(nameKey(r.to)) &&
+                    transferRole(r.role) === role &&
+                    !(p && nameKey(displayName(r.player)) === nameKey(p.name)),
+                )
+                .map((r) => ({
+                  name: displayName(r.player),
+                  team: r.from,
+                  date: r.date,
+                  site: r.site,
+                }))
+                .filter(
+                  (r, i, all) => all.findIndex((x) => x.name === r.name && x.team === r.team) === i,
+                );
+        // 合約：同隊同人取最晚到期日。沒有異動也沒有傳言、但上季選手合約未到期時，視為留隊（顯示名字＋到期年）。
+        const contractOf = (name: string) =>
+          contracts
+            .filter(
+              (c) => keys.has(nameKey(c.team)) && nameKey(displayName(c.player)) === nameKey(name),
+            )
+            .reduce<string | null>((m, c) => (!m || c.end > m ? c.end : m), null);
+        let next = n ? { name: displayName(n.player), playerId: this.playerId(n.player) } : null;
+        let contractEnd = next ? contractOf(next.name) : null;
+        if (!next && status === "unknown" && slotRumors.length === 0 && p) {
+          const held = contractOf(p.name);
+          if (held && held > heldCutoff) {
+            next = p;
+            contractEnd = held;
+          }
+        }
+        return {
+          role,
+          prev: p,
+          next,
+          status,
+          rumors: slotRumors,
+          contractEnd,
+          out: this.outOf(p, keys, { changes, rumors, n, contractOf, heldCutoff }),
+        };
+      });
+      return {
+        team,
+        rows,
+        changed: rows.some((r) => r.status !== "unknown" || r.rumors.length > 0),
+      };
+    });
+    const year = Number(last.scheduledAt.slice(0, 4));
+    return {
+      competition,
+      previous: { year, split: splitOf(last.stage, last.competition.kind) },
+      since,
+      // 有異動的隊伍排前面，其餘維持賽區頁的順序。
+      teams: teams.sort((a, b) => Number(b.changed) - Number(a.changed)),
+      fetchedAt: data?.fetchedAt ?? null,
+    };
+  }
+
+  /**
+   * 上季選手的去向：官方續約 ＞ 官方異動加入他隊 ＞ 傳言 ＞ 合約 60 天後才到期（留隊）＞ 確定離隊 ＞ 沒有消息。
+   * 合約在身仍可能被買斷轉隊，所以傳言排在合約之前（例如 Cuzz 合約到 2027，但傳出轉 DN SOOPers）。
+   * 異動資料只涵蓋支援聯賽的隊伍，去其他聯賽的官方消息可能查不到（會落到傳言或 Left）。
+   */
+  private outOf(
+    p: TransferPerson | null,
+    keys: Set<string>,
+    ctx: {
+      changes: readonly RosterChange[];
+      rumors: readonly RosterRumor[];
+      n: { player: string } | null;
+      contractOf: (name: string) => string | null;
+      heldCutoff: string;
+    },
+  ): TransferOut {
+    const none: TransferOut = { kind: "unknown", team: null, contractEnd: null, rumors: [] };
+    if (!p) return none;
+    const me = nameKey(p.name);
+    const isMe = (player: string) => nameKey(displayName(player)) === me;
+    const held = ctx.contractOf(p.name);
+    if (ctx.n && isMe(ctx.n.player))
+      return { kind: "stay", team: null, contractEnd: held, rumors: [] };
+    const joined = ctx.changes
+      .filter((c) => c.direction === "join" && isMe(c.player) && !keys.has(nameKey(c.team)))
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (joined) return { kind: "joined", team: joined.team, contractEnd: null, rumors: [] };
+    const rumors = ctx.rumors
+      .filter((r) => isMe(r.player) && keys.has(nameKey(r.from)) && !keys.has(nameKey(r.to)))
+      .map((r) => ({ team: r.to, date: r.date, site: r.site }))
+      .filter((r, i, all) => all.findIndex((x) => x.team === r.team) === i);
+    if (rumors.length > 0)
+      return { kind: "rumor", team: rumors[0].team, contractEnd: held, rumors };
+    if (held && held > ctx.heldCutoff)
+      return { kind: "stay", team: null, contractEnd: held, rumors: [] };
+    const left = ctx.changes.some(
+      (c) => c.direction === "leave" && isMe(c.player) && keys.has(nameKey(c.team)),
+    );
+    return left ? { kind: "left", team: null, contractEnd: null, rumors: [] } : none;
+  }
+
+  /** 該隊在此聯賽最近一個分段（同年份＋分段）每個位置出場最多的選手；教練取目前的名單。 */
+  private previousLineup(teamId: string, competitionId: string) {
+    const out = new Map<TransferRole, TransferPerson>();
+    const series = this.esports
+      .seriesOfTeam(teamId)
+      .filter(
+        (s) =>
+          s.competitionId === competitionId && s.status === "completed" && !isSideEvent(s.stage),
+      );
+    if (series.length === 0) return out;
+    const latest = series[0];
+    const key = (s: (typeof series)[number]) =>
+      `${s.scheduledAt.slice(0, 4)}|${splitOf(s.stage, s.competition.kind)}`;
+    const ids = new Set(series.filter((s) => key(s) === key(latest)).map((s) => s.id));
+    const gameIds = new Set(
+      this.esports
+        .teamGames(teamId)
+        .filter((g) => ids.has(g.seriesId))
+        .map((g) => g.id),
+    );
+    const counts = new Map<string, { role: TransferRole; name: string; id: string; n: number }>();
+    for (const p of this.esports.teamParticipants(teamId)) {
+      if (!gameIds.has(p.gameId)) continue;
+      const k = `${p.role}|${p.player.id}`;
+      const c = counts.get(k) ?? {
+        role: p.role as TransferRole,
+        name: p.player.handle,
+        id: p.player.id,
+        n: 0,
+      };
+      c.n += 1;
+      counts.set(k, c);
+    }
+    for (const c of [...counts.values()].sort((a, b) => b.n - a.n))
+      if (!out.has(c.role)) out.set(c.role, { name: c.name, playerId: c.id });
+    // 教練名單是同步當天才建立（staff-sync），取今天的名單。
+    const coach = this.esports
+      .roster(teamId, new Date().toISOString().slice(0, 10))
+      .find((r) => r.role === "coach");
+    if (coach) out.set("coach", { name: coach.player.handle, playerId: coach.playerId });
+    return out;
+  }
+
+  private playerId(page: string): string | null {
+    return this.provenance.resolveExternalId("leaguepedia", "player", `lp:player:${page}`);
+  }
+}
+
+export function getTransfersService(): TransfersService {
+  return new TransfersService(getDatabase());
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openDatabase } from "@/server/db/client";
-import { PredictionService } from "./prediction-service";
+import { OTHER_REGION, PredictionService, teamRegions } from "./prediction-service";
 
 function seed() {
   const db = openDatabase(":memory:");
@@ -26,6 +26,24 @@ function seed() {
 }
 
 describe("PredictionService", () => {
+  it("describes the matchup with pre-series data only", () => {
+    const c = new PredictionService(seed()).context("future")!;
+    expect(c.team1.recent).toEqual({ wins: 6, games: 6 });
+    expect(c.team2.recent).toEqual({ wins: 0, games: 6 });
+    expect(c.headToHead).toEqual({ team1Wins: 6, team2Wins: 0 });
+    expect(c.team1.blue.games + c.team1.red.games).toBe(6);
+    expect(new PredictionService(seed()).context("missing")).toBeNull();
+  });
+
+  it("scores the backtest overall and hides groups smaller than the minimum", () => {
+    const r = new PredictionService(seed()).segments();
+    // 兩隊各需 5 局歷史：只有第 6 局納入；系列賽沒有比分，不納入。
+    expect(r.game.overall.n).toBe(1);
+    expect(r.game.overall.accuracy).toBe(1);
+    expect(r.game.byCompetition).toEqual([]);
+    expect(r.series.overall.n).toBe(0);
+  });
+
   it("favours the stronger team and returns a full score distribution", () => {
     const p = new PredictionService(seed()).predictSeries("future")!;
     expect(p.sufficient).toBe(true);
@@ -53,8 +71,21 @@ describe("PredictionService", () => {
 
   it("builds a model card with backtest metrics", () => {
     const card = new PredictionService(seed()).modelCard();
-    expect(card).toMatchObject({ modelVersion: "elo-k32-v1", games: 6, teams: 2 });
+    expect(card).toMatchObject({ modelVersion: "elo-k32-r16-v3", games: 6, teams: 2 });
     expect(card.trainedRange.from).toBe("2026-01-01T10:00:00Z");
     expect(card.backtest.n).toBe(1);
+  });
+});
+
+describe("teamRegions", () => {
+  it("uses the latest domestic league before the game, else the first after, else OTHER", () => {
+    const regionOf = teamRegions([
+      { team: "t", at: "2025-03-01", region: "NA" },
+      { team: "t", at: "2026-03-01", region: "EMEA" },
+    ]);
+    expect(regionOf("t", "2025-01-01")).toBe("NA");
+    expect(regionOf("t", "2025-10-01")).toBe("NA");
+    expect(regionOf("t", "2026-10-01")).toBe("EMEA");
+    expect(regionOf("u", "2026-10-01")).toBe(OTHER_REGION);
   });
 });

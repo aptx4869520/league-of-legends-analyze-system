@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DataDragonClient, DataDragonError, type JsonFetcher } from "./client";
 import { fixtureFetcher } from "./fixture-fetcher";
-import { stripMarkup } from "./normalize";
+import { normalizeItems, stripMarkup } from "./normalize";
+import { versionsSchema } from "./schemas";
 import { compareVersions, selectVersion } from "./versions";
 
 describe("versions", () => {
@@ -40,11 +41,11 @@ describe("DataDragonClient with fixtures", () => {
     expect(ahri.abilities.map((a) => a.key)).toEqual(["P", "Q", "W", "E", "R"]);
   });
 
-  it("normalizes items with recipe links and plain-text descriptions", async () => {
+  it("normalizes items with recipe links and raw markup descriptions", async () => {
     const items = await client.items("16.21.1", "zh_TW");
     const ie = items.find((i) => i.id === "3031")!;
     expect(ie.from).toEqual(["1055"]);
-    expect(ie.description).not.toMatch(/</);
+    expect(ie.description).toMatch(/<stats>/);
     expect(ie.maps).toEqual(["11", "12"]);
   });
 
@@ -70,5 +71,52 @@ describe("DataDragonClient validation", () => {
     await expect(new DataDragonClient(swapped).items("16.21.1", "zh_TW")).rejects.toThrow(
       /Version mismatch/,
     );
+  });
+});
+
+describe("versionsSchema", () => {
+  it("drops legacy lolpatch entries but rejects lists without any valid version", () => {
+    expect(versionsSchema.parse(["16.21.1", "16.20.1", "lolpatch_7.20"])).toEqual([
+      "16.21.1",
+      "16.20.1",
+    ]);
+    expect(versionsSchema.safeParse(["lolpatch_7.20"]).success).toBe(false);
+  });
+});
+
+describe("normalizeItems", () => {
+  it("skips placeholder items with an empty name", () => {
+    const item = (name: string) => ({
+      name,
+      description: "",
+      gold: { base: 0, total: 0, sell: 0, purchasable: false },
+      image: { full: "x.png" },
+    });
+    const items = normalizeItems(
+      { version: "16.21.1", data: { "1001": item("鞋子"), "772140": item("") } } as Parameters<
+        typeof normalizeItems
+      >[0],
+      "zh_TW",
+    );
+    expect(items.map((i) => i.id)).toEqual(["1001"]);
+  });
+
+  it("skips items hidden from every shop (hideFromAll, e.g. 2421 Shattered Armguard)", () => {
+    const base = {
+      description: "",
+      gold: { base: 0, total: 0, sell: 0, purchasable: true },
+      image: { full: "x.png" },
+    };
+    const items = normalizeItems(
+      {
+        version: "16.21.1",
+        data: {
+          "2420": { ...base, name: "探索者護腕" },
+          "2421": { ...base, name: "破碎的護腕", hideFromAll: true },
+        },
+      } as Parameters<typeof normalizeItems>[0],
+      "zh_TW",
+    );
+    expect(items.map((i) => i.id)).toEqual(["2420"]);
   });
 });

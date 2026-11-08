@@ -52,9 +52,19 @@
 
 - [ ] F-01 Riot API adapter（進行中：金鑰設定頁與平台狀態驗證已完成，ADR-018）：routing、rate-limit headers、429 backoff、403/404/5xx 與 key 遮罩。
 - [ ] F-02 只用使用者授權的 key 執行本地 smoke test；記錄實測端點，不保存帳號私密資料。
-- [ ] F-03 候選賽事 provider 完成授權審查表與一週穩定性 spike，再決定是否接入。
+- [>] F-03 候選賽事 provider（進行中）：Leaguepedia Cargo adapter、匯入服務與 `npm run import:leaguepedia` 已完成並有測試（DATA_SOURCES §8.1）；2026 世界賽、LCK、LPL 已實際匯入，世界賽與 Sheep 交叉比對一致。待辦：一週穩定性觀察（匯入時伺服器 SQLITE_CORRUPT 已修正，ADR-076）。
+- [x] F-07 單排爬取（ADR-026）：Riot API 韓服菁英單排，`npm run crawl:soloq`（昨天／3 天／7 天），英雄頁可切換單排數據。
+- [x] F-06 Wiki 係數（ADR-022、ADR-023）：Meraki adapter、`npm run sync:wiki`（存 `data/cache/meraki/items.json`、`champions.json`）；裝備比價格與屬性、技能比冷卻與消耗，只顯示通過檢查的數值；英雄頁加等級屬性、資訊欄與資料表檢視。
+- [x] F-08 Oracle's Elixir 只補欄位（ADR-030）：`npm run enrich:oracles`，2026 年已補 2,576 局的首物件旗標。
+- [x] F-09 Oracle's Elixir 歷史匯入（ADR-031，方案 B），依序：
+  - [x] F-09a（2026-11-03 完成，備份 `data/backups/app-20261103T135157-before-team-merge.sqlite`；合併後重跑補欄位，本機 2026 年對局 2,630 局中 2,620 局有首物件）合併改名造成的重複隊伍（3 組）：`npm run merge:teams` 預覽 → 備份 → 確認；改寫 series／game／參賽者／名單／隊伍數據／外部 ID 對應，刪除舊隊伍列。驗收：DK 以外的 BRION、DRX、MVK 隊伍頁戰績合併、無孤兒資料。
+  - [x] F-09b（2026-11-03 完成；年份以 `scheduled_at` 的公曆年計，LCP 2025-10 的升降級賽 18 局因此歸 2025 年，其他 2026 年數字不變）賽事分段鍵加年份（`lck~2024~Spring`），英雄、裝備頁職業賽數據預設今年並可切換年份。驗收：現有頁面數字不變（目前只有 2026 年資料）。
+  - [x] F-09c（2026-11-03 完成，ADR-032；`npm run import:oracles-history -- --year <年>`，2024 年預覽：2,474 局、LCK 10 隊全部對上、無錯誤，尚未寫入）歷史匯入器：OE 代碼→本機賽事對照（含聯盟沿革）、2025-10-01 截止、隊伍／選手對應（名稱、冠名規則、人工對照檔 `data/oe-team-aliases.json`），每年預覽列出新增隊伍與對不到的名稱；`--confirm` 前備份。驗收：用 2024 年檔案預覽，LCK 隊伍全部對到本機。
+  - [x] F-09d 使用者已下載 2014–2026 年 CSV（2026-11-03），放在 `data/imports/oracles/`。OE 代碼盤點：LCK 自 2016 年（2014 無、2015 僅 8 局）、LPL 自 2016 年；EU LCS（–2018）→LEC、NA LCS（–2018）→LCS、LMS（2015–2019）與 PCS（2020–2024）→LCP、LTA N／LTA S（2025）→LCS／CBLOL；2025 年的 PCS 已是 LCP 底下的次級聯賽，不併入；VCS、LJL、LLA 不在收錄範圍；2025 年 `LTA`（南北合併季後賽 40 局）歸屬待定。
+  - [x] F-09e（2026-11-03 完成，備份 `data/backups/app-20261103T142745-before-oracles-2025.sqlite`）逐年匯入（由新到舊），每年抽查一支隊伍的勝負與 OE 頁面一致。2014–2025 共 28,000 餘局；12 年抽查全部一致（以 OE CSV 為準）。
+  - [x] F-09f（2026-11-03 完成）Elo 休賽季回歸（`elo-k32-v2`）與回測更新；隊伍頁雷達、平均時長比較限定同年份。全部 27,845 局回測：Log Loss 0.6390 → 0.6371、Brier 0.2237 → 0.2232。
 - [!] F-04 職業賽 live adapter：需先完成 DATA_SOURCES live gate。
-- [ ] F-05 Polymarket 盤口（唯讀參考，ADR-017 已確認方式）：完成條款審查後，以公開唯讀 API 取得比賽盤口價格，與模型估計並列顯示並標示來源與時間；預設關閉、不提供下注連結、不做交易。詳見 DATA_SOURCES §7。
+- [ ] F-05 Polymarket 盤口（唯讀參考，ADR-017 已確認方式）：完成條款審查後，以公開唯讀 API 取得比賽盤口價格，與模型估計並列顯示並標示來源與時間；預設關閉、不串接錢包、不做交易。詳見 DATA_SOURCES §7。
 
 ## Epic H：分析與 AI（詳見 `AI_ANALYSIS.md`）
 

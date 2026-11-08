@@ -2,21 +2,73 @@ import type Database from "better-sqlite3";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
 import { championImageUrl } from "@/lib/catalog/images";
 import type { Competition, Role, SeriesView, Team } from "@/lib/domain/esports";
-import { average, share, sumKda, type Average } from "@/lib/stats/kda";
+import { average, formatKda, formatSigned, share, sumKda, type Average } from "@/lib/stats/kda";
+import { radarProfile, type RadarAxis, type RadarAxisSpec } from "@/lib/stats/radar";
 import { getDatabase } from "@/server/db/client";
 import { CatalogRepository } from "@/server/repositories/catalog-repository";
 import { EsportsRepository } from "@/server/repositories/esports-repository";
 import { DEFAULT_LOCALE } from "@/server/services/catalog/catalog-service";
 import { computeStandings, type ChampionRef, type StandingRow } from "./schedule-service";
 import { toKdaSummary, type KdaSummary, type Rate } from "./team-service";
+import {
+  expandTeamNames,
+  latestChampionRow,
+  readResults,
+  type StoredResult,
+} from "./tournament-results";
+import { teamNameKey } from "@/lib/esports/placements";
 
 export interface CompetitionSummary {
   competition: Competition;
   years: number[];
   seriesCount: number;
+  /** 已結束的系列賽數。 */
+  completedCount: number;
   firstAt: string | null;
   lastAt: string | null;
   ongoing: boolean;
+}
+
+export interface CompetitionChampion {
+  /** 對不到本機隊伍時為 null，改顯示 name。 */
+  team: Team | null;
+  name: string;
+  year: string;
+  /** 分段名稱（Season Playoffs 等）；整屆只有一段的賽事為 null。 */
+  split: string | null;
+}
+
+/** 名次檔的一列 → 冠軍資料：從最近的比賽往回找隊伍，隊名可能被後來的隊伍沿用。 */
+function toChampion(
+  row: StoredResult,
+  renames: ReturnType<typeof readResults>["renames"],
+  series: readonly SeriesView[],
+): CompetitionChampion {
+  const keys = new Set(
+    expandTeamNames([row.team, ...(row.teamPage ? [row.teamPage] : [])], renames),
+  );
+  const team =
+    series
+      .toReversed()
+      .flatMap((s) => [s.team1, s.team2])
+      .find((t) => !!t && [t.name, ...t.aliases].some((name) => keys.has(teamNameKey(name)))) ??
+    null;
+  const segments = row.page.split("/");
+  return {
+    team,
+    name: row.team,
+    year: row.dateStart.slice(0, 4),
+    split: segments.length > 1 ? segments.at(-1)! : null,
+  };
+}
+
+/** 賽事頁一列的資料：摘要加上上屆冠軍、下一場與這一屆的進度。 */
+export interface CompetitionOverview extends CompetitionSummary {
+  champion: CompetitionChampion | null;
+  /** 進行中或下一場；當屆已打完為 null。 */
+  next: SeriesView | null;
+  /** 下一場所在年份的進度（不混入歷年場數）；沒有下一場時為 null。 */
+  edition: { year: string; completed: number; total: number } | null;
 }
 
 export interface PlayerStatRow {
@@ -31,10 +83,19 @@ export interface PlayerStatRow {
   kda: KdaSummary;
   damagePerMin: Average;
   csPerMin: Average;
+  goldPerMin: Average;
   goldDiff15: Average;
   csDiff15: Average;
+  xpDiff15: Average;
   /** 參團率：(K+A) / 隊伍擊殺；隊伍擊殺未知的局不計入。 */
   killParticipation: Average;
+  visionPerMin: Average;
+  /** 傷害、經濟佔全隊比例：全隊加總未知的局不計入。 */
+  damageShare: Average;
+  goldShare: Average;
+  /** 每單位經濟打出的傷害。 */
+  damagePerGold: Average;
+  deathsPerGame: Average;
   /** 最常用的英雄（最多 3 隻）。 */
   champions: ChampionRef[];
 }
@@ -66,6 +127,131 @@ export interface ChampionStatRow {
   roles: Role[];
 }
 
+/** 選手雷達：在選手出場最多的賽事（最近一年）中，與同位置選手比較的百分位。 */
+export interface PlayerRadar {
+  competition: Competition;
+  year: number;
+  role: Role;
+  /** 同位置、本期間有出場的選手數（含本人）。 */
+  peers: number;
+  axes: RadarAxis[];
+}
+
+/** 整年跨賽事的同位置排名（選手頁表現列表與看板雷達，使用者 2026-11-04 參考 Sheep Esports）。 */
+export interface PlayerYearRanking {
+  year: number;
+  role: Role;
+  /** 同位置、當年出場至少 MIN_PEER_GAMES 局的選手數（含本人）。 */
+  peers: number;
+  /** 本人當年局數、勝場與勝率。 */
+  games: number;
+  wins: number;
+  rate: number | null;
+  /** 雷達圖的軸。 */
+  axes: RadarAxis[];
+  /** 表現列表的全部項目（含雷達的軸）。 */
+  metrics: RadarAxis[];
+}
+
+/** 排名母體的最低局數：一兩局的極端值不列入比較。 */
+const MIN_PEER_GAMES = 5;
+
+const mergeAverage = (list: Average[]): Average => {
+  const known = list.filter((a) => a.value !== null && a.games > 0);
+  const games = known.reduce((n, a) => n + a.games, 0);
+  return {
+    value: games > 0 ? known.reduce((sum, a) => sum + a.value! * a.games, 0) / games : null,
+    games,
+  };
+};
+
+/** 同一位選手在各賽事（或不同隊伍）的數據合併：平均依局數加權，KDA 加總後重算。 */
+export function mergePlayerRows(rows: PlayerStatRow[]): PlayerStatRow {
+  const first = rows[0];
+  const byRole = new Map<Role, number>();
+  for (const r of rows) byRole.set(r.role, (byRole.get(r.role) ?? 0) + r.games);
+  const games = rows.reduce((n, r) => n + r.games, 0);
+  const wins = rows.reduce((n, r) => n + r.wins, 0);
+  const decided = rows.reduce((n, r) => n + (r.rate === null ? 0 : r.games), 0);
+  const sum = (f: (r: PlayerStatRow) => number) => rows.reduce((n, r) => n + f(r), 0);
+  return {
+    ...first,
+    role: [...byRole.entries()].sort((a, b) => b[1] - a[1])[0][0],
+    games,
+    wins,
+    rate: decided > 0 ? wins / decided : null,
+    kda: toKdaSummary({
+      kills: sum((r) => r.kda.kills),
+      deaths: sum((r) => r.kda.deaths),
+      assists: sum((r) => r.kda.assists),
+      games: sum((r) => r.kda.games),
+    }),
+    damagePerMin: mergeAverage(rows.map((r) => r.damagePerMin)),
+    csPerMin: mergeAverage(rows.map((r) => r.csPerMin)),
+    goldPerMin: mergeAverage(rows.map((r) => r.goldPerMin)),
+    goldDiff15: mergeAverage(rows.map((r) => r.goldDiff15)),
+    csDiff15: mergeAverage(rows.map((r) => r.csDiff15)),
+    xpDiff15: mergeAverage(rows.map((r) => r.xpDiff15)),
+    killParticipation: mergeAverage(rows.map((r) => r.killParticipation)),
+    visionPerMin: mergeAverage(rows.map((r) => r.visionPerMin)),
+    damageShare: mergeAverage(rows.map((r) => r.damageShare)),
+    goldShare: mergeAverage(rows.map((r) => r.goldShare)),
+    damagePerGold: mergeAverage(rows.map((r) => r.damagePerGold)),
+    deathsPerGame: mergeAverage(rows.map((r) => r.deathsPerGame)),
+  };
+}
+
+const kdaNumber = (k: KdaSummary) => (k.ratio === "perfect" ? Number.POSITIVE_INFINITY : k.ratio);
+
+/**
+ * 選手雷達的軸（ADR-104）；使用者 2026-11-04 參考 Sheep Esports：KDA、CS/m、GPM、DMG/m、KP、CSD15、XPD15、GD15，順時針）。
+ * 參考圖還有首殺參與（FB%），單局選手數據沒有這個欄位，所以不列。
+ */
+export const RADAR_AXES: ReadonlyArray<RadarAxisSpec<PlayerStatRow>> = [
+  {
+    key: "kda",
+    label: "KDA",
+    value: (r) => kdaNumber(r.kda),
+    format: (v) => formatKda(Number.isFinite(v) ? v : "perfect"),
+  },
+  { key: "csm", label: "CS/m", value: (r) => r.csPerMin.value, format: (v) => v.toFixed(1) },
+  { key: "gpm", label: "GPM", value: (r) => r.goldPerMin.value, format: (v) => v.toFixed(0) },
+  { key: "dpm", label: "DMG/m", value: (r) => r.damagePerMin.value, format: (v) => v.toFixed(0) },
+  { key: "vspm", label: "VSPM", value: (r) => r.visionPerMin.value, format: (v) => v.toFixed(2) },
+  {
+    key: "csd15",
+    label: "CSD15",
+    value: (r) => r.csDiff15.value,
+    format: (v) => formatSigned(v, 1),
+  },
+  { key: "xpd15", label: "XPD15", value: (r) => r.xpDiff15.value, format: (v) => formatSigned(v) },
+  { key: "gd15", label: "GD15", value: (r) => r.goldDiff15.value, format: (v) => formatSigned(v) },
+];
+
+const percent = (v: number) => `${(v * 100).toFixed(1)}%`;
+
+/** 同位置表現列表的項目：雷達的軸，加上和雷達軸相關性較高、放圖上會重複的數據（ADR-104）。 */
+export const PERFORMANCE_AXES: ReadonlyArray<RadarAxisSpec<PlayerStatRow>> = [
+  ...RADAR_AXES,
+  // KP 穩定度最低、和勝率幾乎無關，看打法不看強弱，所以不放雷達（ADR-104）。
+  {
+    key: "kp",
+    label: "KP",
+    value: (r) => r.killParticipation.value,
+    format: (v) => `${Math.round(v * 100)}%`,
+  },
+  { key: "dmgShare", label: "DMG%", value: (r) => r.damageShare.value, format: percent },
+  { key: "goldShare", label: "Gold%", value: (r) => r.goldShare.value, format: percent },
+  { key: "dpg", label: "DPG", value: (r) => r.damagePerGold.value, format: (v) => v.toFixed(2) },
+  {
+    // 越少越好：比較時用負值，名次與百分位才會把死得少的排前面。
+    key: "deaths",
+    label: "Deaths",
+    value: (r) => (r.deathsPerGame.value === null ? null : -r.deathsPerGame.value),
+    format: (v) => Math.abs(v).toFixed(1),
+  },
+];
+
 export interface CompetitionDetail {
   competition: Competition;
   year: number | null;
@@ -73,6 +259,8 @@ export interface CompetitionDetail {
   firstAt: string | null;
   lastAt: string | null;
   stages: Array<{ stage: string; teams: Team[] }>;
+  /** 這一年各分段的冠軍（依結束日）；名次檔還沒有結果時為空陣列。 */
+  titles: CompetitionChampion[];
   upcoming: SeriesView[];
   results: SeriesView[];
   standings: StandingRow[];
@@ -125,6 +313,11 @@ export class CompetitionService {
   }
 
   list(): CompetitionSummary[] {
+    return this.withSeries().map(({ summary }) => summary);
+  }
+
+  /** 各賽事的摘要與全部系列賽（賽事頁還要用系列賽，同一份資料不重查）。 */
+  private withSeries(): Array<{ summary: CompetitionSummary; series: SeriesView[] }> {
     const known = new Map(this.esports.competitions().map((c) => [c.id, c]));
     const nowIso = this.now().toISOString();
     return SUPPORTED_COMPETITIONS.map((c) => known.get(c.id))
@@ -132,17 +325,125 @@ export class CompetitionService {
       .map((competition) => {
         const series = this.esports.listSeries({ competitionIds: [competition.id] });
         return {
-          competition,
-          years: this.esports.competitionYears(competition.id),
-          seriesCount: series.length,
-          firstAt: series[0]?.scheduledAt ?? null,
-          lastAt: series.at(-1)?.scheduledAt ?? null,
-          ongoing: series.some(
-            (s) =>
-              s.status === "in_progress" || (s.status === "scheduled" && s.scheduledAt >= nowIso),
-          ),
+          series,
+          summary: {
+            competition,
+            years: this.esports.competitionYears(competition.id),
+            seriesCount: series.length,
+            completedCount: series.filter((s) => s.status === "completed").length,
+            firstAt: series[0]?.scheduledAt ?? null,
+            lastAt: series.at(-1)?.scheduledAt ?? null,
+            ongoing: series.some(
+              (s) =>
+                s.status === "in_progress" || (s.status === "scheduled" && s.scheduledAt >= nowIso),
+            ),
+          },
         };
       });
+  }
+
+  overview(): CompetitionOverview[] {
+    const results = readResults();
+    const nowIso = this.now().toISOString();
+    return this.withSeries().map(({ summary, series }) => {
+      const next =
+        series.find((s) => s.status === "in_progress") ??
+        series.find((s) => s.status === "scheduled" && s.scheduledAt >= nowIso) ??
+        null;
+      const year = next?.scheduledAt.slice(0, 4);
+      const inEdition = year ? series.filter((s) => s.scheduledAt.startsWith(year)) : [];
+      const row = latestChampionRow(results.rows, summary.competition.id);
+      const champion = row ? toChampion(row, results.renames, series) : null;
+      return {
+        ...summary,
+        champion,
+        next,
+        edition: year
+          ? {
+              year,
+              completed: inEdition.filter((s) => s.status === "completed").length,
+              total: inEdition.length,
+            }
+          : null,
+      };
+    });
+  }
+
+  playerRadar(playerId: string): PlayerRadar | null {
+    let best: { detail: CompetitionDetail; row: PlayerStatRow } | null = null;
+    for (const c of this.list()) {
+      const d = this.detail(c.competition.id);
+      const row = d?.players.find((p) => p.playerId === playerId);
+      if (d && d.year !== null && row && (!best || row.games > best.row.games))
+        best = { detail: d, row };
+    }
+    if (!best || best.detail.year === null) return null;
+    const peers = best.detail.players.filter((p) => p.role === best.row.role);
+    return {
+      competition: best.detail.competition,
+      year: best.detail.year,
+      role: best.row.role,
+      peers: peers.length,
+      axes: radarProfile(best.row, peers, RADAR_AXES),
+    };
+  }
+
+  /** 某年所有支援賽事的選手數據（依選手分組）；整理一次約 0.8 秒，快取 10 分鐘。 */
+  private readonly yearRowsCache = new Map<
+    number,
+    { at: number; rows: Map<string, PlayerStatRow[]> }
+  >();
+
+  private yearRows(competitions: string[], year: number): Map<string, PlayerStatRow[]> {
+    const now = this.now().getTime();
+    const hit = this.yearRowsCache.get(year);
+    if (hit && now - hit.at < 10 * 60_000) return hit.rows;
+    const rows = new Map<string, PlayerStatRow[]>();
+    for (const id of competitions) {
+      if (!this.esports.competitionYears(id).includes(year)) continue;
+      const d = this.detail(id, year);
+      if (!d || d.year !== year) continue;
+      for (const r of d.players) rows.set(r.playerId, [...(rows.get(r.playerId) ?? []), r]);
+    }
+    this.yearRowsCache.set(year, { at: now, rows });
+    return rows;
+  }
+
+  /**
+   * 整年跨賽事的同位置排名：取本人最近有出賽的年份，合併當年所有支援賽事的選手數據，
+   * 與同位置、至少 MIN_PEER_GAMES 局的選手比較（本人局數不足也照算，只是不影響母體門檻）。
+   */
+  playerYearRanking(playerId: string, requestedYear?: number | null): PlayerYearRanking | null {
+    const competitions = this.list().map((c) => c.competition.id);
+    let year: number | null = requestedYear ?? null;
+    if (year === null)
+      for (const id of competitions) {
+        const d = this.detail(id);
+        if (d?.year != null && d.players.some((p) => p.playerId === playerId))
+          year = Math.max(year ?? d.year, d.year);
+      }
+    if (year === null) return null;
+    const rowsByPlayer = this.yearRows(competitions, year);
+    const mine = rowsByPlayer.get(playerId);
+    if (!mine) return null;
+    const target = mergePlayerRows(mine);
+    const peers = [...rowsByPlayer.entries()]
+      .map(([id, rows]) => (id === playerId ? target : mergePlayerRows(rows)))
+      .filter(
+        (r) => r.role === target.role && (r.playerId === playerId || r.games >= MIN_PEER_GAMES),
+      );
+    const metrics = radarProfile(target, peers, PERFORMANCE_AXES);
+    const radarKeys = new Set(RADAR_AXES.map((a) => a.key));
+    return {
+      year,
+      role: target.role,
+      peers: peers.length,
+      games: target.games,
+      wins: target.wins,
+      rate: target.rate,
+      axes: metrics.filter((m) => radarKeys.has(m.key)),
+      metrics,
+    };
   }
 
   /** `year` 不在資料中時改用最近一年；完全沒有比賽時 year 為 null。 */
@@ -159,6 +460,7 @@ export class CompetitionService {
       firstAt: null,
       lastAt: null,
       stages: [],
+      titles: [],
       upcoming: [],
       results: [],
       standings: [],
@@ -177,7 +479,10 @@ export class CompetitionService {
       return teamCache.get(id) ?? null;
     };
 
-    const stages = [...groupBy(series, (s) => s.stage ?? "其他").entries()].map(([stage, list]) => {
+    // 參賽隊伍依大階段分組：賽段名稱「階段 · 輪次」只取前段（例如 "Cup · Week 1" → "Cup"），
+    // 避免聯賽每週一個區塊。
+    const phaseOf = (stage: string | null) => (stage ?? "其他").split(" · ")[0];
+    const stages = [...groupBy(series, (s) => phaseOf(s.stage)).entries()].map(([stage, list]) => {
       const teams = new Map<string, Team>();
       for (const s of list) for (const t of [s.team1, s.team2]) if (t) teams.set(t.id, t);
       return {
@@ -186,8 +491,21 @@ export class CompetitionService {
       };
     });
 
+    const results = readResults();
+    const titles = results.rows
+      .filter(
+        (r) =>
+          r.competitionId === competitionId &&
+          r.decisive &&
+          r.placeNumber === 1 &&
+          r.dateStart.startsWith(String(year)),
+      )
+      .sort((a, b) => (a.dateEnd ?? a.dateStart).localeCompare(b.dateEnd ?? b.dateStart))
+      .map((r) => toChampion(r, results.renames, series));
+
     return {
       ...empty,
+      titles,
       firstAt: series[0]?.scheduledAt ?? null,
       lastAt: series.at(-1)?.scheduledAt ?? null,
       stages,
@@ -209,7 +527,8 @@ export class CompetitionService {
     const playerRows = this.esports.competitionPlayerRows(competitionId, from, to);
     const teamRows = this.esports.competitionTeamRows(competitionId, from, to);
     const version = this.catalog.activePatch(this.locale)?.version ?? null;
-    const names = version ? this.catalog.championNames(version, this.locale) : new Map();
+    // 賽事統計：英雄名稱用英文。
+    const names = version ? this.catalog.championNamesEnglish(version, this.locale) : new Map();
     const champion = (id: string): ChampionRef => {
       const c = names.get(id);
       return {
@@ -237,6 +556,17 @@ export class CompetitionService {
     }
     const perMin = (v: number | null | undefined, minutes: number | null) =>
       v === null || v === undefined || minutes === null ? null : v / minutes;
+    // 全隊單局總傷害、總經濟：五人任一未知則未知，佔比不計入。
+    const teamTotals = new Map<string, { damage: number | null; gold: number | null }>();
+    for (const [key, list] of groupBy(playerRows, (r) => `${r.gameId}|${r.teamId}`)) {
+      const total = (pick: (s: NonNullable<(typeof list)[number]["stats"]>) => number | null) => {
+        const vs = list.map((r) => (r.stats ? pick(r.stats) : null));
+        return vs.some((v) => v === null) ? null : (vs as number[]).reduce((a, b) => a + b, 0);
+      };
+      teamTotals.set(key, { damage: total((s) => s.damage), gold: total((s) => s.gold) });
+    }
+    const ratio = (v: number | null | undefined, whole: number | null | undefined) =>
+      v === null || v === undefined || !whole ? null : v / whole;
 
     const players: PlayerStatRow[] = [
       ...groupBy(playerRows, (r) => `${r.playerId}|${r.teamId}`).values(),
@@ -255,8 +585,10 @@ export class CompetitionService {
         kda: toKdaSummary(sumKda(list.map((r) => r.stats))),
         damagePerMin: average(list.map((r) => perMin(r.stats?.damage, r.minutes))),
         csPerMin: average(list.map((r) => perMin(r.stats?.cs, r.minutes))),
+        goldPerMin: average(list.map((r) => perMin(r.stats?.gold, r.minutes))),
         goldDiff15: average(list.map((r) => r.stats?.goldDiff15)),
         csDiff15: average(list.map((r) => r.stats?.csDiff15)),
+        xpDiff15: average(list.map((r) => r.stats?.xpDiff15)),
         killParticipation: average(
           list.map((r) => {
             const tk = teamKills.get(`${r.gameId}|${r.teamId}`);
@@ -265,6 +597,17 @@ export class CompetitionService {
             return (st.kills + st.assists) / tk;
           }),
         ),
+        visionPerMin: average(list.map((r) => perMin(r.stats?.visionScore, r.minutes))),
+        damageShare: average(
+          list.map((r) =>
+            ratio(r.stats?.damage, teamTotals.get(`${r.gameId}|${r.teamId}`)?.damage),
+          ),
+        ),
+        goldShare: average(
+          list.map((r) => ratio(r.stats?.gold, teamTotals.get(`${r.gameId}|${r.teamId}`)?.gold)),
+        ),
+        damagePerGold: average(list.map((r) => ratio(r.stats?.damage, r.stats?.gold))),
+        deathsPerGame: average(list.map((r) => r.stats?.deaths)),
         champions: mostCommon(list.map((r) => r.championId).filter((c): c is string => !!c))
           .slice(0, 3)
           .map(champion),

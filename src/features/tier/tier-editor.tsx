@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchToggle } from "@/features/common/search-toggle";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
@@ -10,7 +11,6 @@ import {
 } from "@/app/tier/actions";
 import { GameImage } from "@/features/catalog/game-image";
 import { championImageUrl } from "@/lib/catalog/images";
-import { CHAMPION_TAG_LABELS } from "@/lib/catalog/labels";
 import { formatDateTime } from "@/lib/format";
 import {
   addTier,
@@ -221,7 +221,7 @@ export function TierEditor({
           新增
         </ToolButton>
         <ToolButton onClick={exportFile}>匯出</ToolButton>
-        <label className="inline-flex h-9 cursor-pointer items-center rounded-md border border-border px-3 text-sm text-muted hover:text-foreground focus-within:outline focus-within:outline-2 focus-within:outline-accent">
+        <label className="inline-flex h-9 cursor-pointer items-center rounded-md bg-surface-raised px-3 text-sm text-muted hover:text-foreground focus-within:text-foreground">
           匯入
           <input
             type="file"
@@ -254,7 +254,7 @@ export function TierEditor({
       </div>
 
       {(importPreview || importError) && (
-        <div role="alert" className="mt-3 rounded-md border border-border bg-surface p-3 text-sm">
+        <div role="alert" className="mt-3 rounded-md bg-surface p-3 text-sm">
           {importError ? (
             <p className="text-loss">{importError}</p>
           ) : (
@@ -299,7 +299,7 @@ export function TierEditor({
           {list.tiers.map((t, i) => (
             <li
               key={t.id}
-              className="flex min-h-[4.5rem] rounded-lg border border-border bg-surface"
+              className="flex min-h-[4.5rem] rounded-xl bg-surface"
               {...dropHandlers(t.id)}
             >
               <div
@@ -329,21 +329,21 @@ export function TierEditor({
               </ul>
               <div className="grid shrink-0 grid-cols-2 content-center gap-1 p-2">
                 <IconButton
-                  label={`${t.label} 上移`}
+                  label={`Move ${t.label} Up`}
                   onClick={() => setList((l) => moveTier(l, t.id, -1))}
                   disabled={i === 0}
                 >
                   ↑
                 </IconButton>
                 <IconButton
-                  label={`${t.label} 下移`}
+                  label={`Move ${t.label} Down`}
                   onClick={() => setList((l) => moveTier(l, t.id, 1))}
                   disabled={i === list.tiers.length - 1}
                 >
                   ↓
                 </IconButton>
                 <IconButton
-                  label={`${t.label} 換顏色`}
+                  label={`Change ${t.label} Color`}
                   onClick={() =>
                     setList((l) =>
                       updateTier(l, t.id, {
@@ -363,7 +363,7 @@ export function TierEditor({
                   />
                 </IconButton>
                 <IconButton
-                  label={`刪除 ${t.label}`}
+                  label={`Delete ${t.label}`}
                   onClick={() => setList((l) => removeTier(l, t.id))}
                   disabled={list.tiers.length <= 1}
                 >
@@ -379,7 +379,7 @@ export function TierEditor({
               disabled={list.tiers.length >= 20}
               className="w-full rounded-lg border border-dashed border-border py-3 text-sm text-muted hover:text-foreground disabled:opacity-40"
             >
-              ＋ 新增 Tier
+              + Add Tier
             </button>
           </li>
         </ol>
@@ -387,23 +387,24 @@ export function TierEditor({
         {/* 英雄池 */}
         <section
           aria-labelledby="pool-heading"
-          className="rounded-lg border border-border bg-surface p-3"
+          className="rounded-xl bg-surface p-3"
           {...dropHandlers(null)}
         >
-          <h2 id="pool-heading" className="text-sm text-muted">
-            英雄池 <span className="tabular-nums">（{pool.length}）</span>
-          </h2>
-          <label className="sr-only" htmlFor="pool-search">
-            搜尋英雄池
-          </label>
-          <input
-            id="pool-search"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜尋"
-            className="mt-2 h-8 w-full rounded-md border border-border bg-background px-2 text-sm placeholder:text-muted"
-          />
+          <div className="flex items-center gap-2">
+            <h2 id="pool-heading" className="text-sm text-muted">
+              英雄池 <span className="tabular-nums">（{pool.length}）</span>
+            </h2>
+            {/* 搜尋一律在列的最右側（UI_DESIGN 原則 26）。 */}
+            <span className="ml-auto">
+              <SearchToggle
+                value={query}
+                onChange={setQuery}
+                label="Search pool"
+                placeholder="Search pool"
+                width="w-32"
+              />
+            </span>
+          </div>
           <div role="group" aria-label="職業篩選" className="mt-2 flex flex-wrap gap-1">
             {[null, ...tags].map((t) => (
               <button
@@ -411,9 +412,9 @@ export function TierEditor({
                 type="button"
                 aria-pressed={tag === t}
                 onClick={() => setTag(t)}
-                className={`rounded-full px-2 py-0.5 text-xs ${tag === t ? "bg-foreground text-background" : "border border-border text-muted"}`}
+                className={`rounded-full px-2 py-0.5 text-xs ${tag === t ? "glow-on" : "bg-surface-raised text-muted"}`}
               >
-                {t ? (CHAMPION_TAG_LABELS[t] ?? t) : "全部"}
+                {t ?? "All"}
               </button>
             ))}
           </div>
@@ -438,7 +439,7 @@ function ToolButton({
     <button
       type="button"
       onClick={onClick}
-      className={`h-9 rounded-md border border-border px-3 text-sm ${danger ? "text-loss" : "text-muted hover:text-foreground"}`}
+      className={`h-9 rounded-md bg-surface-raised px-3 text-sm ${danger ? "text-loss" : "text-muted hover:text-foreground"}`}
     >
       {children}
     </button>
@@ -463,7 +464,7 @@ function IconButton({
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-6 w-6 items-center justify-center rounded text-xs text-muted hover:bg-surface-raised hover:text-foreground disabled:opacity-30"
+      className="flex h-6 w-6 items-center justify-center rounded text-xs text-muted hover-glow hover:text-foreground disabled:opacity-30"
     >
       {children}
     </button>

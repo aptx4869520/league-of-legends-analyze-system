@@ -33,8 +33,8 @@ describe("ScheduleService", () => {
   });
 
   it("computes standings from completed series only", () => {
-    const rows = new ScheduleService(db, "zh_TW").standings("worlds");
-    expect(rows.map((r) => [r.team.code, r.wins, r.losses])).toEqual([
+    const st = new ScheduleService(db, "zh_TW").standings("worlds")!;
+    expect(st.rows.map((r) => [r.team.code, r.wins, r.losses])).toEqual([
       ["SCM", 1, 0],
       ["HBL", 0, 1],
     ]);

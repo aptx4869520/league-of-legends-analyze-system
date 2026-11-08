@@ -1,3 +1,4 @@
+import { startersOf } from "./draft-predictor";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -78,5 +79,17 @@ describe("DraftService", () => {
       side: "red",
       players: [{ handle: "Fjord", games: 1, wins: 1 }],
     });
+  });
+});
+
+describe("startersOf", () => {
+  it("同位置只留最近上場的選手，沒紀錄的不會蓋掉有紀錄的", () => {
+    const entries = [
+      { playerId: "sub", role: "jungle" as const },
+      { playerId: "main", role: "jungle" as const },
+      { playerId: "mid", role: "mid" as const },
+    ];
+    const last: Record<string, number> = { sub: -1, main: 100, mid: 50 };
+    expect(startersOf(entries, (id) => last[id]).map((e) => e.playerId)).toEqual(["main", "mid"]);
   });
 });

@@ -102,7 +102,7 @@ npm run sync:catalog -- --version 16.21    # 指定 patch
 npm run sync:catalog -- --source fixture   # 離線示範資料（自製，ADR-016）
 ```
 
-資料庫預設在 `data/app.sqlite`（不入庫），啟動時自動套用 migration；可用環境變數 `DATABASE_PATH` 改位置。健康檢查：`GET /api/v1/health`。
+資料庫預設在 `data/app.sqlite`（不入庫），啟動時自動套用 migration；可用環境變數 `DATABASE_PATH` 改位置。開發時實體檔要放在專案資料夾外，`data/app.sqlite` 只放連結，否則開發伺服器執行中其他程序寫入會造成 `SQLITE_CORRUPT`（ADR-076）：`mkdir -p ~/.lol-as/data && ln -s ~/.lol-as/data/app.sqlite data/app.sqlite`（已有資料庫時先把 `app.sqlite*` 搬過去）。健康檢查：`GET /api/v1/health`。
 
 ## 開發啟動門檻
 

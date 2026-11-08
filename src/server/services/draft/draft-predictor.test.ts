@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { FEATURES } from "@/lib/draft/choice-model";
+import { DraftPredictor } from "./draft-predictor";
+
+const DAY = 86_400_000;
+const NOW = Date.parse("2026-11-01T00:00:00Z");
+
+/** 一局一隊的選用：英雄依序放不同位置。 */
+function game(id: string, teamId: string, champions: string[], daysAgo: number, won = true) {
+  const roles = ["top", "jungle", "mid", "bot", "support"] as const;
+  return champions.map((championId, i) => ({
+    gameId: id,
+    playerId: `${teamId}-${roles[i]}`,
+    handle: `${teamId}-${roles[i]}`,
+    teamId,
+    role: roles[i],
+    championId,
+    won,
+    at: NOW - daysAgo * DAY,
+  }));
+}
+
+const xOf = (rows: ReturnType<DraftPredictor["features"]>, id: string, feature: string) =>
+  rows.find((r) => r.championId === id)!.x[FEATURES.indexOf(feature as (typeof FEATURES)[number])];
+
+const context = (actingPicks: string[], actingTeam = "aaa") => ({
+  phase: "pick" as const,
+  acting: [],
+  opposing: [],
+  actingPicks,
+  opposingPicks: [],
+  unavailable: new Set(actingPicks),
+  actingTeam,
+  opposingTeam: null,
+  before: NOW,
+});
+
+describe("DraftPredictor 搭配因素", () => {
+  // aaa 隊選 Rell 時固定配 Rumble；bbb 隊選 Rell 時配別人。
+  const picks = [
+    ...game("g1", "aaa", ["Rumble", "Vi", "Ahri", "Jinx", "Rell"], 10),
+    ...game("g2", "aaa", ["Rumble", "Sejuani", "Azir", "Kaisa", "Rell"], 8),
+    ...game("g3", "aaa", ["Rumble", "Vi", "Orianna", "Xayah", "Rell"], 6),
+    ...game("g4", "aaa", ["Gnar", "Vi", "Ahri", "Jinx", "Nautilus"], 5),
+    ...game("g5", "bbb", ["Gnar", "Sejuani", "Azir", "Kaisa", "Rell"], 9),
+    ...game("g6", "bbb", ["Aatrox", "Maokai", "Orianna", "Xayah", "Rell"], 7),
+    ...game("g7", "bbb", ["Rumble", "Maokai", "Ahri", "Sivir", "Braum"], 4),
+  ];
+  const predictor = new DraftPredictor(picks, []);
+
+  it("隊伍固定組合只看這支隊：同樣選了 Rell，aaa 配 Rumble 的分數比 bbb 高", () => {
+    const own = xOf(predictor.features(context(["Rell"], "aaa")), "Rumble", "teamCombo");
+    const other = xOf(predictor.features(context(["Rell"], "bbb")), "Rumble", "teamCombo");
+    expect(own).toBeGreaterThan(other);
+  });
+
+  it("還沒選英雄時固定組合對所有候選同值，不影響機率", () => {
+    const rows = predictor.features(context([]));
+    expect(new Set(rows.map((r) => r.x[FEATURES.indexOf("teamCombo")])).size).toBe(1);
+    expect(new Set(rows.map((r) => r.x[FEATURES.indexOf("comboBest")])).size).toBe(1);
+  });
+
+  it("最強搭配取最強的一組，不會被其他已選英雄沖淡", () => {
+    const rows = predictor.features(context(["Rell", "Braum"]));
+    const best = xOf(rows, "Rumble", "comboBest");
+    const mean = xOf(rows, "Rumble", "synergy");
+    expect(best).toBeGreaterThanOrEqual(mean);
+  });
+
+  it("當天之後的比賽不算，回測不會偷看結果", () => {
+    const future = new DraftPredictor(
+      game("g9", "aaa", ["Rumble", "Vi", "Ahri", "Jinx", "Rell"], -1),
+      [],
+    );
+    const row = future.features(context(["Rell"]));
+    expect(row.every((r) => r.x[FEATURES.indexOf("teamCombo")] === Math.log(0.02))).toBe(true);
+  });
+});
+
+describe("DraftPredictor.pools 招牌與常用", () => {
+  it("常用要 8 局以上，勝率不低於 50% 也不低於他的平均", () => {
+    // 整體 65%：Gnar 50% 雖然過 50%，但低於他的平均，不算常用。
+    const rows = [
+      ...Array.from({ length: 12 }, (_, i) => game(`a${i}`, "aaa", ["Rumble"], 5 + i, i < 10)),
+      ...Array.from({ length: 8 }, (_, i) => game(`b${i}`, "aaa", ["Gnar"], 20 + i, i < 4)),
+      ...Array.from({ length: 8 }, (_, i) => game(`c${i}`, "aaa", ["Ornn"], 40 + i, i < 7)),
+    ].flat();
+    const [p] = new DraftPredictor(rows, []).pools(
+      [{ playerId: "aaa-top", handle: "Top", role: "top" }],
+      NOW,
+    );
+    const tag = (id: string) => p.champions.find((c) => c.championId === id)?.mastery;
+    expect(tag("Gnar")).toBeNull();
+    expect(tag("Ornn")).toBe("Main");
+  });
+
+  it("和即時對位同一套標準：用最多局且 60% 以上是招牌，其他 8 局 50% 以上是常用", () => {
+    const rows = [
+      ...Array.from({ length: 10 }, (_, i) => game(`a${i}`, "aaa", ["Rumble"], 5 + i, i < 7)),
+      ...Array.from({ length: 8 }, (_, i) => game(`b${i}`, "aaa", ["Gnar"], 20 + i, i < 5)),
+      ...Array.from({ length: 8 }, (_, i) => game(`c${i}`, "aaa", ["Ornn"], 40 + i, i < 3)),
+      ...game("d", "aaa", ["Aatrox"], 3),
+    ].flat();
+    const [p] = new DraftPredictor(rows, []).pools(
+      [{ playerId: "aaa-top", handle: "Top", role: "top" }],
+      NOW,
+    );
+    const tag = (id: string) => p.champions.find((c) => c.championId === id)?.mastery;
+    expect(tag("Rumble")).toBe("Signature");
+    expect(tag("Gnar")).toBe("Main");
+    expect(tag("Ornn")).toBeNull();
+    expect(tag("Aatrox")).toBeNull();
+  });
+});

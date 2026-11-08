@@ -76,7 +76,8 @@ describe("convertOracleCsv", () => {
     });
     expect(lck.games.map((g) => g.ordinal)).toEqual([1, 2, 3]);
     const worlds = r.bundle!.series.find((s) => s.competition === "worlds")!;
-    expect(worlds).toMatchObject({ bestOf: 5, stage: "Playoffs" });
+    // 階段為「分段 · 階段」，與 Leaguepedia 匯入的格式一致。
+    expect(worlds).toMatchObject({ bestOf: 5, stage: "Split 2 · Playoffs" });
     expect(r.bundle!.teams.find((t) => t.externalId === "oe:team:nwr")!.code).toBe("NWR");
     expect(r.warnings.join("\n")).toMatch(/無法對應的英雄名稱.*Ahri/);
     expect(r.bundle!.rosters.find((x) => x.player === "oe:player:ash")).toMatchObject({

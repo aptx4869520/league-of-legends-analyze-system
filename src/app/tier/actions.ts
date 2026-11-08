@@ -1,5 +1,7 @@
 "use server";
 
+import { SOLOQ_WINDOWS, type SoloqWindow } from "@/server/services/soloq/soloq-crawl";
+import { createTierListFromAuto } from "@/server/services/tier/auto-tier-service";
 import { getTierService } from "@/server/services/tier/tier-service";
 
 /*
@@ -20,4 +22,27 @@ export async function importTierListAction(list: unknown) {
 
 export async function deleteTierListAction(id: string): Promise<boolean> {
   return getTierService().remove(String(id ?? ""));
+}
+
+/** 以系統 Tier 為起點建立新的手排表（ADR-052）；來源與篩選條件在這裡重新驗證。 */
+export async function createTierListFromAutoAction(input: {
+  source?: "pro" | "soloq";
+  competitionIds?: string[];
+  year?: number | null;
+  patch?: string | null;
+  window?: string;
+  name: string;
+}): Promise<string> {
+  const name = String(input.name ?? "").slice(0, 40) || "系統 Tier（起點）";
+  if (input.source === "soloq") {
+    const window = (SOLOQ_WINDOWS as readonly string[]).includes(String(input.window))
+      ? (input.window as SoloqWindow)
+      : "7d";
+    return createTierListFromAuto({ kind: "soloq", window }, name);
+  }
+  const competitionIds = (input.competitionIds ?? []).filter((c) => /^[a-z0-9-]{1,40}$/.test(c));
+  const year = Number.isInteger(input.year) ? input.year : null;
+  const patch =
+    typeof input.patch === "string" && /^\d+\.\d+$/.test(input.patch) ? input.patch : null;
+  return createTierListFromAuto({ kind: "pro", filter: { competitionIds, year, patch } }, name);
 }

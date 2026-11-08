@@ -10,11 +10,16 @@ describe("navigation", () => {
 
   it("shows feature tabs when enabled", () => {
     const items = visibleNavItems(NAV_ITEMS, (key) => key === "catalog");
-    expect(items.map((i) => i.href)).toEqual(["/", "/champions", "/items"]);
-    expect(visibleNavItems(NAV_ITEMS, (k) => k === "draftBoard").map((i) => i.href)).toEqual([
+    expect(items.map((i) => i.href)).toEqual(["/", "/champions", "/items", "/rift", "/patches"]);
+    expect(visibleNavItems(NAV_ITEMS, (k) => k === "liveAnalysis").map((i) => i.href)).toEqual([
       "/",
-      "/draft",
+      "/live",
     ]);
+    // BP 模擬緊接在 Tier 之後（ADR-035）。
+    const hrefs = NAV_ITEMS.map((i) => i.href);
+    expect(hrefs.indexOf("/bp")).toBe(hrefs.indexOf("/tier") + 1);
+    // 地圖內容在裝備右邊（ADR-078）。
+    expect(hrefs.indexOf("/rift")).toBe(hrefs.indexOf("/items") + 1);
   });
 
   it("marks the home tab active only on the exact path", () => {
