@@ -571,6 +571,43 @@ svg.lucide {
     opacity: 0;
   }
 }
+/*
+ * LIVE 標章進場（使用者 2026-11-09）：燈先以無色慢慢出現，再逐漸亮成紅色，最後 LIVE 字樣才慢慢浮現。
+ * 只在標章掛上時播一次（頁面定時更新不會重建元件）；擴散光圈等燈亮了才開始。
+ */
+.live-badge .live-dot {
+  animation: live-dot-in 1.6s ease-out backwards;
+}
+.live-badge .live-dot::before {
+  animation-delay: 1.6s;
+}
+.live-badge .live-dot::after {
+  animation-delay: 3s;
+}
+@keyframes live-dot-in {
+  0% {
+    opacity: 0;
+    filter: grayscale(1) brightness(0.75);
+  }
+  45% {
+    opacity: 1;
+    filter: grayscale(1) brightness(0.75);
+  }
+  100% {
+    opacity: 1;
+    filter: none;
+  }
+}
+.live-badge .live-badge-text {
+  animation: live-text-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 1.5s backwards;
+}
+@keyframes live-text-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+    filter: blur(3px);
+  }
+}
 /* LIVE 標章：不用底框，光來自圓點本身；文字由亮到紅的細緻漸層。 */
 .live-badge {
   position: relative;
