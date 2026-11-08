@@ -49,7 +49,14 @@ const windowAt = (t: number) => ({
   ],
 });
 
-function setup(now: Date, options: { failDetails?: () => boolean } = {}) {
+function setup(
+  now: Date,
+  options: {
+    failDetails?: () => boolean;
+    /** 帶時間的 window 查詢回 404（來源時有時無）。 */
+    missing?: (startingTime: string) => boolean;
+  } = {},
+) {
   const urls: string[] = [];
   const fetchImpl = async (url: string) => {
     urls.push(url);
@@ -92,6 +99,7 @@ function setup(now: Date, options: { failDetails?: () => boolean } = {}) {
         ],
       });
     const at = new URL(url).searchParams.get("startingTime");
+    if (at && options.missing?.(at)) return new Response("", { status: 404 });
     const t = at ? Math.min(Date.parse(at), now.getTime() - 60_000) - START : 0;
     return Response.json(windowAt(t));
   };
@@ -140,6 +148,27 @@ describe("LiveGameService.game", () => {
     }
     expect(fresh).not.toBe(first);
     expect(urls.length).toBeGreaterThan(count);
+  });
+
+  it("帶時間的查詢回 404 時往前 10 秒再試，不退回開頭影格", async () => {
+    const now = new Date(START + 11 * 60_000);
+    const exact = new Date(Math.floor((now.getTime() - 60_000) / 10_000) * 10_000).toISOString();
+    const { service } = setup(now, { missing: (at) => at === exact });
+    const view = await service.game("ev1");
+    expect(view!.statsFrozen).toBe(false);
+    expect(view!.elapsedMs).toBeGreaterThan(9 * 60_000);
+  });
+
+  it("之後的查詢全部 404 時保留已有進度的畫面，不被開頭影格蓋掉", async () => {
+    const now = new Date(START + 11 * 60_000);
+    let gone = false;
+    const { service } = setup(now, { missing: () => gone });
+    const first = await service.game("ev1");
+    gone = true;
+    now.setTime(now.getTime() + 20_000);
+    const later = await service.game("ev1");
+    expect(later).toBe(first);
+    expect(later!.elapsedMs).toBeGreaterThan(0);
   });
 
   it("keeps the last player details when a later details request fails", async () => {

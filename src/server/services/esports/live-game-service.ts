@@ -34,6 +34,8 @@ import { readArchive } from "./match-archive-store";
 
 const SUPPORTED = new Set(SUPPORTED_COMPETITIONS.map((c) => c.id));
 const LAG = 60_000;
+/** 帶時間的查詢回 404 時，往前（每次 10 秒）再試的次數。 */
+const WINDOW_RETRIES = 5;
 const GAME_TTL = 10_000;
 const BACKFILL_STEP = 60_000;
 const BACKFILL_MAX = 90;
@@ -313,7 +315,7 @@ export class LiveGameService {
     }
 
     const fetchImpl = this.options.fetchImpl;
-    const at = new Date(now - LAG);
+    let at = new Date(now - LAG);
     let window: Awaited<ReturnType<typeof fetchWindow>>;
     let fresh: Awaited<ReturnType<typeof fetchDetails>> | null;
     try {
@@ -321,6 +323,16 @@ export class LiveGameService {
         fetchWindow(game.id, at, fetchImpl),
         fetchDetails(game.id, at, fetchImpl).catch(() => null),
       ]);
+      // 來源對部分時間點回 404、前後的時間點卻有資料（2026-11-09 T1 vs BLG G1 實測）：
+      // 往前每次退 10 秒再試，最多 WINDOW_RETRIES 次，才退回開頭影格。
+      for (let i = 1; !window && i <= WINDOW_RETRIES; i++) {
+        const earlier = new Date(now - LAG - i * 10_000);
+        window = await fetchWindow(game.id, earlier, fetchImpl);
+        if (window) {
+          at = earlier;
+          fresh ??= await fetchDetails(game.id, earlier, fetchImpl).catch(() => null);
+        }
+      }
     } catch (err) {
       // 連不上時沿用上一次的畫面（ADR-043；view.fetchedAt 仍是原本的取得時間），下次請求再試。
       if (cached && cached.view.state !== "unstarted") return cached.view;
@@ -330,6 +342,15 @@ export class LiveGameService {
     // 退回開頭影格，至少有 10 隻英雄與路線；statsFrozen 讓畫面標示數字不是即時的（ADR-126）。
     let statsFrozen = false;
     if (!window) {
+      // 已經有真正進度的畫面時，不用開頭影格蓋掉它（否則面板會以為剛開局、顯示等待數據）；
+      // 快取時間不更新，下次請求再試。
+      if (
+        cached &&
+        cached.view.state !== "unstarted" &&
+        !cached.view.statsFrozen &&
+        cached.view.elapsedMs > 0
+      )
+        return cached.view;
       window = await fetchWindow(game.id, undefined, fetchImpl).catch(() => null);
       statsFrozen = !!window;
     }
