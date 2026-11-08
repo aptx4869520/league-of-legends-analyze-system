@@ -635,6 +635,13 @@ describe("readTimerBar（計時條由兩端往中線縮）", () => {
     expect(detectBroadcastTurn(px, bluePick, redPick)?.side).toBe("red");
   });
 
+  it("換位階段的青色條讀成 swap，不算藍方、也不算輪到誰（使用者 2026-11-09）", () => {
+    const px = frame(100, 900, [0, 233, 250]);
+    expect(readTimerBar(px, bluePick, redPick)?.side).toBe("swap");
+    expect(readTimerBar(frame(100, 900, [0, 125, 224]), bluePick, redPick)?.side).toBe("blue");
+    expect(detectBroadcastTurn(px, bluePick, redPick)).toBeNull();
+  });
+
   it("左右不對稱或太短的色塊不算計時條", () => {
     expect(readTimerBar(frame(300, 900, RED), bluePick, redPick)).toBeNull();
     expect(readTimerBar(frame(498, 502, RED), bluePick, redPick)).toBeNull();

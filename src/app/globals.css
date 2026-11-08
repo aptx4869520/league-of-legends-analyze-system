@@ -32,6 +32,8 @@
   --warn: #f0a742;
   --off: #6e6e76;
   --blue-side: #4a8cff;
+  /* 換位階段（選完後換位置、換符文）的計時條，比照轉播的青色。 */
+  --swap-bar: #2fd6f2;
   --red-side: #f0565c;
   /* 圖表分類色（dataviz 參考色盤，深色步階；已用驗證器對 #141416 通過）。依實體固定順序指派。 */
   --series-1: #3987e5;
@@ -79,6 +81,8 @@ html[data-theme="light"] {
   --warn: #a15c00;
   --off: #8b8b93;
   --blue-side: #2563eb;
+  /* 換位階段（選完後換位置、換符文）的計時條，比照轉播的青色。 */
+  --swap-bar: #0e9fbf;
   --red-side: #c93138;
   /* 淺色步階：三色對白底 <3:1，圖表須附直接標籤或表格。 */
   --series-1: #2a78d6;
@@ -124,6 +128,8 @@ html[data-theme="light"] {
     --warn: #a15c00;
     --off: #8b8b93;
     --blue-side: #2563eb;
+    /* 換位階段（選完後換位置、換符文）的計時條，比照轉播的青色。 */
+    --swap-bar: #0e9fbf;
     --red-side: #c93138;
     --series-1: #2a78d6;
     --series-2: #eb6834;
@@ -690,6 +696,27 @@ svg.lucide {
 }
 .bp-timer-bar-instant {
   transition: opacity 300ms ease;
+}
+/* LIVE 頁等待局內數據：文字慢慢亮起又淡掉的呼吸（使用者 2026-11-09，取代原本的卡片）。 */
+.live-wait {
+  animation: live-wait 2.4s ease-in-out infinite;
+}
+@keyframes live-wait {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+/* 結束：往中線收到 0、亮一下再淡出（使用者 2026-11-09：結束時會剩一小段停在中間）。 */
+.bp-timer-bar-ending {
+  transition:
+    transform 480ms cubic-bezier(0.5, 0, 0.75, 0),
+    opacity 480ms ease-in,
+    filter 480ms ease-out;
+  filter: brightness(1.8) drop-shadow(0 0 6px var(--tone-color));
 }
 /* 回填：一次順順地拉滿，不跟著取樣走。 */
 .bp-timer-bar-refill {

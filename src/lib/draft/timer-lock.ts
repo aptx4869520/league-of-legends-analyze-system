@@ -36,6 +36,15 @@ export function nextTimerLock(
   /** 條正在哪一方跑（短暫讀不到仍算在跑）。 */
   running: "blue" | "red" | null;
 } {
+  // 換位階段的青色條（選完後換位置、換符文）：已經沒有人在選，最後一手不再擋著（使用者 2026-11-09：
+  // 最後一手停在希維爾、凱莎上猶豫就被當成已選）。不回報鎖定：換位條出現那一刻卡片才換成真正選的英雄，
+  // 用鎖定前的紀錄會拿到猶豫時停留的那隻，交給一般規則（連續幾張認到同一隻）採用。
+  if (reading?.side === "swap")
+    return {
+      state: { side: null, ratio: 0, pending: false, misses: 0 },
+      locked: null,
+      running: null,
+    };
   if (!reading) {
     // 見底後消失：不用等下一條出現在另一方，這一手直接定案。
     if (state.side && state.misses === 0 && state.ratio <= EXPIRED_RATIO)

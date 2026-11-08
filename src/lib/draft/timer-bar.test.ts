@@ -61,6 +61,14 @@ describe("nextTimerBar", () => {
     });
   });
 
+  it("快見底時讀不到＝這一輪結束，立刻收掉", () => {
+    const s = nextTimerBar(nextTimerBar(null, { side: "blue", ratio: 0.5 }), {
+      side: "blue",
+      ratio: 0.1,
+    });
+    expect(nextTimerBar(s, null)).toMatchObject({ ratio: 0, visible: false, ending: true });
+  });
+
   it("短暫讀不到時保留，連續讀不到才收起來", () => {
     let s = nextTimerBar(null, { side: "red", ratio: 0.5 });
     for (let i = 1; i < TIMER_HOLD_TICKS; i++) {
@@ -68,7 +76,8 @@ describe("nextTimerBar", () => {
       expect(s).toMatchObject({ ratio: 0.5, visible: true });
     }
     s = nextTimerBar(s, null);
-    expect(s).toMatchObject({ ratio: 0.5, visible: false });
+    // 收起時往中線縮到 0 並淡出，不留一小段停在原地（使用者 2026-11-09）。
+    expect(s).toMatchObject({ ratio: 0, visible: false, ending: true });
     expect(nextTimerBar(s, { side: "red", ratio: 0.45 })).toMatchObject({
       instant: true,
       visible: true,

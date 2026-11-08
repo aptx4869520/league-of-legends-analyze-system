@@ -5,7 +5,8 @@ import type { TimerBarReading } from "./screen-recognition";
  * 只讓讀取條自己重繪，不牽動整個 BP 頁。
  */
 export interface TimerBarState {
-  side: "blue" | "red";
+  /** `swap`：選完後換位置、換符文階段的青色條（使用者 2026-11-09：那條也要呈現）。 */
+  side: TimerBarReading["side"];
   ratio: number;
   /** 第一次出現或收起後再出現：直接顯示，不要從舊長度縮放過去。 */
   instant: boolean;
@@ -18,6 +19,8 @@ export interface TimerBarState {
   urgent: boolean;
   /** 連續讀不到的張數。 */
   misses: number;
+  /** 結束：往中線收到 0 並淡出（使用者 2026-11-09：結束時會剩一小段停在中間）。 */
+  ending: boolean;
 }
 
 /** 連續這麼多張讀不到才收起來（約 3 秒）：轉場、字卡蓋過時不閃。 */
@@ -36,14 +39,26 @@ export function nextTimerBar(
   if (!reading) {
     if (!prev) return null;
     const misses = prev.misses + 1;
-    // 讀不到時保留長度，但不閃：這一輪可能已經結束了。
-    return { ...prev, misses, instant: false, urgent: false, visible: misses < TIMER_HOLD_TICKS };
+    // 快見底時讀不到＝這一輪結束了：直接往中線收掉。其他時候可能是轉場、字卡蓋住，先保留長度（不閃），
+    // 連續讀不到夠久才收掉；收掉一律縮到 0 並淡出，不留一小段停在原地。
+    const ending = prev.ending || prev.ratio <= TIMER_URGENT_RATIO || misses >= TIMER_HOLD_TICKS;
+    return {
+      ...prev,
+      misses,
+      instant: false,
+      urgent: false,
+      refilling: false,
+      ending,
+      ratio: ending ? 0 : prev.ratio,
+      visible: !ending,
+    };
   }
   const base = {
     side: reading.side,
     visible: true,
     misses: 0,
     lastReading: reading.ratio,
+    ending: false,
   };
   const show = (ratio: number, instant = false) => ({
     ...base,

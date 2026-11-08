@@ -34,10 +34,16 @@ export function BroadcastTimerBar({ store }: { store: TimerBarStore }) {
     <div aria-hidden="true" data-exit="center" className="h-full">
       {bar && (
         <div
-          className={`bp-timer-bar ${bar.instant ? "bp-timer-bar-instant" : ""} ${bar.urgent ? "bp-timer-bar-urgent" : ""} ${bar.refilling ? "bp-timer-bar-refill" : ""}`}
+          className={`bp-timer-bar ${bar.instant ? "bp-timer-bar-instant" : ""} ${bar.urgent ? "bp-timer-bar-urgent" : ""} ${bar.refilling ? "bp-timer-bar-refill" : ""} ${bar.ending ? "bp-timer-bar-ending" : ""}`}
           style={
             {
-              "--tone-color": bar.side === "blue" ? "var(--blue-side)" : "var(--red-side)",
+              // 換位階段（選完後換位置、換符文）的條是青色，比照轉播（使用者 2026-11-09）。
+              "--tone-color":
+                bar.side === "swap"
+                  ? "var(--swap-bar)"
+                  : bar.side === "blue"
+                    ? "var(--blue-side)"
+                    : "var(--red-side)",
               transform: `scaleX(${bar.ratio})`,
               opacity: bar.visible ? 1 : 0,
             } as React.CSSProperties

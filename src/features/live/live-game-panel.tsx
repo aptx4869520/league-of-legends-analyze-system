@@ -366,15 +366,16 @@ export function LiveGamePanel({
           <StartCountdown at={item.startTime} onGone={() => setCountdownGone(true)} />
         ) : holdBody && (exiting || dataReady) ? null : view && warmingUp(view) ? (
           // 剛開局來源只有開頭影格（金錢都是 0）：不顯示整排 0，等數據進來（使用者 2026-11-08）。
-          <p className="flex items-center gap-2 rounded-xl bg-surface p-6 text-sm text-muted">
-            Waiting for live stats…
+          // 不用卡片，文字呼吸（使用者 2026-11-09）：等待時不佔一塊版面。
+          <p className="flex items-center gap-2 py-2 text-sm text-muted">
+            <span className="live-wait">Waiting for live stats…</span>
             <NoteTip label="剛開局時 LoL Esports 的局內數據還沒準備好，通常 1～2 分鐘內出現，這裡每 5 秒重試一次。" />
           </p>
         ) : !view || view.state === "unstarted" || !view.blue || !view.red ? (
           // 第一次載入才顯示；已查過但還沒有局內資料時不佔版面（使用者 2026-11-07：等待訊息拿掉）。
           !view && !error ? (
-            <p className="flex items-center gap-2 rounded-xl bg-surface p-6 text-sm text-muted">
-              Loading game data…
+            <p className="flex items-center gap-2 py-2 text-sm text-muted">
+              <span className="live-wait">Loading game data…</span>
               <NoteTip label="第一次查看要補齊經濟走勢，約需數秒。" />
             </p>
           ) : null

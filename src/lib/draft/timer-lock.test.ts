@@ -141,3 +141,17 @@ describe("valueAtLock", () => {
     expect(valueAtLock([])).toBeNull();
   });
 });
+
+describe("換位階段（使用者 2026-11-09）", () => {
+  it("青色換位條出現：不再有人在選，也不回報鎖定（交給一般規則採用最後一手）", () => {
+    let state = createTimerLock();
+    for (const ratio of [0.9, 0.6, 0.3])
+      state = nextTimerLock(state, { side: "blue", ratio }).state;
+    const swap = nextTimerLock(state, { side: "swap", ratio: 1 });
+    expect(swap).toMatchObject({ locked: null, running: null });
+    expect(nextTimerLock(swap.state, { side: "swap", ratio: 0.9 })).toMatchObject({
+      locked: null,
+      running: null,
+    });
+  });
+});

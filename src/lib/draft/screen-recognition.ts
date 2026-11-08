@@ -760,19 +760,28 @@ export function isSideTint(c: { r: number; g: number; b: number }, side: "blue" 
     : c.r >= 70 && Math.max(c.g, c.b) / c.r <= 0.42;
 }
 
-/** 計時條這一點的陣營色；不是陣營色時為 null。 */
-function barSideAt(px: Pixels, x: number, y: number): "blue" | "red" | null {
+/**
+ * 換位階段（選完後換位置、換符文）的計時條是青色（實測 0,233,250），藍方的條是 0,125,224：
+ * 綠色很高就是換位條，不算藍方（使用者 2026-11-09：最後一手沒鎖定卻被當成已選）。
+ */
+const isSwapBar = (r: number, g: number, b: number) => g > 190 && b > 200 && r < 90;
+
+/** 計時條這一點的顏色：陣營色或換位階段的青色；都不是時為 null。 */
+function barSideAt(px: Pixels, x: number, y: number): TimerBarReading["side"] | null {
   if (x < 0 || x >= px.width) return null;
   const i = (y * px.width + Math.floor(x)) * 4;
   const r = px.data[i];
+  const g = px.data[i + 1];
   const b = px.data[i + 2];
+  if (isSwapBar(r, g, b)) return "swap";
   if (b - r > 60 && b > 100) return "blue";
   if (r - b > 60 && r > 110) return "red";
   return null;
 }
 
 export interface TimerBarReading {
-  side: "blue" | "red";
+  /** 哪一方的條；`swap`：選完後換位置、換符文階段的青色條，不屬於任何一方。 */
+  side: "blue" | "red" | "swap";
   /** 剩餘長度占雙方選用區總寬的比例（0–1）。 */
   ratio: number;
 }
@@ -827,7 +836,8 @@ export function detectBroadcastTurn(
   for (let x = Math.floor(x0); x < x1; x += step) {
     if (x < 0 || x >= px.width) continue;
     const i = (y * px.width + x) * 4;
-    const [r, , b] = [px.data[i], px.data[i + 1], px.data[i + 2]];
+    const [r, g, b] = [px.data[i], px.data[i + 1], px.data[i + 2]];
+    if (isSwapBar(r, g, b)) continue;
     if (b - r > 60 && b > 100) blue++;
     else if (r - b > 60 && r > 110) red++;
     total++;
@@ -835,7 +845,8 @@ export function detectBroadcastTurn(
   const clear =
     total > 0 && Math.max(blue, red) >= total * 0.08 && (blue >= red * 3 || red >= blue * 3);
   // 最後幾秒條很短，取樣數不夠：改看中線往外的條，黃光才不會在倒數尾端消失。
-  const side = clear ? (blue > red ? "blue" : "red") : readTimerBar(px, bluePick, redPick)?.side;
+  const bar = readTimerBar(px, bluePick, redPick)?.side;
+  const side = clear ? (blue > red ? "blue" : "red") : bar === "swap" ? undefined : bar;
   if (!side) return null;
   const strip = side === "blue" ? bluePick : redPick;
   const slots = stripSlots(strip);

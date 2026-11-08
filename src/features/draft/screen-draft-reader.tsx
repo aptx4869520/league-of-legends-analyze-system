@@ -110,6 +110,8 @@ const AUTO_SAVE_KEY = "lolas.bp-auto-save.v1";
 const NEW_DRAFT_TICKS = 10;
 /** 輪到誰：換人要連續 2 張相同；看不到計時條要連續 6 張（約 3 秒）才算。 */
 const TURN_STABLE_TICKS = 2;
+/** 辨識用畫面的最大寬度（轉播影片本身是 1080p）。 */
+const FRAME_MAX_WIDTH = 1920;
 const TURN_CLEAR_TICKS = 6;
 /** 預覽畫布寬度（只用來顯示與框選；辨識讀原始畫面）。框選時放大顯示，解析度跟著提高。 */
 const PREVIEW_WIDTH = 1024;
@@ -897,7 +899,9 @@ export function ScreenDraftReader({
     );
     // 禁用格有內容的數量（認不出來的也算）：還沒禁完的階段不可能有那幾格選用。
     const maxPick = maxPickIndex(bans.filter((r) => r.champ || !darkNow.has(r.id)).length);
-    // 最後一格之後可能沒有下一輪計時條（換位階段條還在跑），連續 5 秒同一隻就放行。
+    // 只剩最後一手（換位整方更新 swapAssign 用）。最後一手的定案靠換位階段的青色條：條一出現就不再擋
+    //（timer-lock）。原本「連續 5 秒同一隻就放行」會把選手猶豫時停留的英雄當成已選（使用者 2026-11-09：
+    // 停在希維爾、凱莎上都被採用，實際選的是庫奇），已拿掉。
     const lastPick =
       (["blue", "red"] as const).reduce(
         (n, s) => n + stable.current[s].pick.filter(Boolean).length,
@@ -920,7 +924,7 @@ export function ScreenDraftReader({
             ? lockedBans.get(r.id)!
             : r.kind === "pick" && r.i > maxPick && !current && !steady && !banGateOff.current
               ? null
-              : r.id === heldId || (barHeld.has(r.id) && !(lastPick && steady))
+              : r.id === heldId || barHeld.has(r.id)
                 ? current
                 : r.tentative
                   ? stabilizeTentative(h, current)
@@ -1027,11 +1031,19 @@ export function ScreenDraftReader({
         ? [still.naturalWidth, still.naturalHeight]
         : [video?.videoWidth ?? 0, video?.videoHeight ?? 0];
       if (w === 0) return;
+      // 先縮到最寬 FRAME_MAX_WIDTH 再讀像素（使用者 2026-11-09：讀轉播時卡頓）：Retina 螢幕分享是 3840×2080，
+      // 每 0.5 秒讀一次整張要 26–42ms 主執行緒；1920 寬約 6ms。轉播影片本身是 1080p，框選位置都是比例，不受影響。
+      const scale = Math.min(1, FRAME_MAX_WIDTH / w);
+      const fw = Math.round(w * scale);
+      const fh = Math.round(h * scale);
       const frame = (frameRef.current ??= document.createElement("canvas"));
-      frame.width = w;
-      frame.height = h;
+      // 大小沒變就不重設：設定寬高會清空並重新配置整張畫布。
+      if (frame.width !== fw || frame.height !== fh) {
+        frame.width = fw;
+        frame.height = fh;
+      }
       const ctx = frame.getContext("2d", { willReadFrequently: true })!;
-      ctx.drawImage(still ?? video!, 0, 0);
+      ctx.drawImage(still ?? video!, 0, 0, fw, fh);
       // 上一輪還在背景比對時這一輪只更新預覽，不重疊（比對通常在 0.5 秒內做完）。
       if (!drawing && !busy.current) {
         busy.current = true;
@@ -1152,11 +1164,13 @@ export function ScreenDraftReader({
     onActiveChange?.(active);
   }, [active, onActiveChange]);
   const loading = active && (refsReady.ban === 0 || refsReady.pick === 0);
+  // 十手都選完：轉播切到遊戲畫面看不到 BP 是正常的，不提示重新框選，第二行繼續顯示禁選進度（使用者 2026-11-09）。
+  const draftDone = !!progress && progress.picks[0] + progress.picks[1] >= 10;
   const instruction = drawing
     ? `Drag to box ${STRIPS.find((s) => s.key === drawing)!.label} (exactly 5 slots)`
     : loading
       ? "Loading champion art…"
-      : overlayMissing
+      : overlayMissing && !draftDone
         ? "Can't see the draft · Reselect if it stays"
         : banStripSuspect
           ? "Ban slots may be off · Reselect bans"

@@ -1067,7 +1067,8 @@ function LaneVersus({
           )}
         </span>
       </span>
-      <p className="flex flex-wrap items-center gap-x-2 leading-snug">
+      {/* 不換行、四項平均分散（使用者 2026-11-09：H2H 到三位數時 Score 被擠到下一行）。 */}
+      <p className="flex items-center justify-between gap-x-1 leading-snug whitespace-nowrap">
         <Labeled
           label="H2H"
           value={m ? String(m.games) : "–"}
