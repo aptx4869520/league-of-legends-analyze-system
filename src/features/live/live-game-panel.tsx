@@ -149,6 +149,8 @@ export function LiveGamePanel({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [countdownGone, setCountdownGone] = useState(false);
+  /** 這個面板是在開賽前掛載的（只在掛載時決定一次）。 */
+  const [openedBeforeStart] = useState(item.state === "unstarted");
   const waitCountdown = item.state === "unstarted" && !countdownGone;
   const live = view ? view.state === "in_game" || view.state === "paused" : false;
 
@@ -186,6 +188,14 @@ export function LiveGamePanel({
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在掛載時執行
   }, []);
+
+  // 賽程從未開賽變成進行中：立刻抓一次局內資料，不等下一輪輪詢（使用者 2026-11-09）。
+  useEffect(() => {
+    if (!openedBeforeStart || item.state !== "inProgress") return;
+    const id = setTimeout(() => void load(null), 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在狀態改變時執行
+  }, [item.state]);
 
   const warming = !!view && warmingUp(view);
   useEffect(() => {
@@ -260,7 +270,9 @@ export function LiveGamePanel({
   const stageActive = !!draftKey && !doneKeys.includes(draftKey);
   const exiting = stageActive && exitKey === draftKey;
   // 還不知道這一局有沒有資料時先不顯示，重新整理比賽中的頁面才不會閃一下 BP 區。
-  const known = !!view || !!error || item.state === "unstarted";
+  // 開賽前就開著的頁面例外（使用者 2026-11-09：變成 LIVE 時 BP 面板消失一下又出現）：BP 區原本就在顯示，
+  // 不因賽程狀態變成進行中而重新等局內資料。
+  const known = !!view || !!error || item.state === "unstarted" || openedBeforeStart;
   // 正在看要 BP 的這一局：退場播完才顯示數據。自己點選其他局時照常顯示。
   const holdBody = stageActive && selected === null && view?.gameNumber === draft?.gameNumber;
 
