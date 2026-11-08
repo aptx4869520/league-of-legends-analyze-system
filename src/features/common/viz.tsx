@@ -141,6 +141,46 @@ export function BarRow({
 }
 
 /** 小型水平比例條（行內使用）。 */
+/**
+ * 比例條底軌的頭尾刻度（使用者 2026-11-08：比例條要有頭尾細線）：頭端（0）較淡、尾端（滿格）較亮，
+ * 滿格時尾端換成長條的顏色。放在 `relative` 的底軌裡；`from` 是長條長出來的那一側。
+ * 只用在「單一數值、有底軌」的比例條，雙方對拉、整條填滿的對比條不用。
+ */
+export function BarTicks({
+  from = "left",
+  full = false,
+  fullClass = "bg-current",
+  height = 5,
+  head = true,
+}: {
+  from?: "left" | "right";
+  full?: boolean;
+  fullClass?: string;
+  /** 刻度高度（px）；h-0.5 的條用 5、h-1 的條用 7。 */
+  height?: number;
+  /** 畫頭端刻度；兩段由中線往外長的條，中線已有間隙，不畫（使用者 2026-11-08：中線疊成兩條）。 */
+  head?: boolean;
+}) {
+  // 圓頭短線，與比例條的圓角一致（使用者 2026-11-08：線條圓弧、刻度直線，要統一）。
+  const tick = "absolute top-1/2 w-0.5 -translate-y-1/2 rounded-full";
+  return (
+    <>
+      {head && (
+        <span
+          aria-hidden="true"
+          className={`${tick} ${from === "left" ? "left-0" : "right-0"} bg-foreground/15`}
+          style={{ height }}
+        />
+      )}
+      <span
+        aria-hidden="true"
+        className={`${tick} ${from === "left" ? "right-0" : "left-0"} ${full ? fullClass : "bg-foreground/30"}`}
+        style={{ height }}
+      />
+    </>
+  );
+}
+
 export function MiniBar({
   ratio,
   className = "bg-foreground/60",
@@ -150,11 +190,20 @@ export function MiniBar({
   className?: string;
   width?: string;
 }) {
+  const full = ratio !== null && ratio >= 1;
+  // 滿格時尾端刻度改成長條末端的顏色（漸層取末端色：勝綠、敗紅；純色沿用），使用者 2026-11-08。
+  const fullTick = className.includes("fade-win")
+    ? "bg-win"
+    : className.includes("fade-loss")
+      ? "bg-loss"
+      : className;
   return (
+    // 底軌維持原色；頭尾各一條短刻度標出比例條的範圍（尾端＝滿格，頭端較淡），使用者 2026-11-08 選定。
     <span
       aria-hidden="true"
-      className={`inline-block h-0.5 rounded-full bg-surface-raised ${width}`}
+      className={`relative inline-block h-0.5 rounded-full bg-surface-raised ${width}`}
     >
+      <BarTicks full={full} fullClass={fullTick} />
       {ratio !== null && (
         <span
           className={`motion-grow-x block h-0.5 rounded-full ${className}`}
@@ -272,6 +321,22 @@ export function RoleIcon({
   size?: number;
   className?: string;
 }) {
+  // 全部路線（使用者 2026-11-08）：上、中、下三條路線同時亮起，取代星號等通用圖示。
+  // 用細線畫（使用者 2026-11-08：實心三條路拼起來太粗，像一個方塊）：上路 L、下路 L、中路斜線。
+  if (role === "all") {
+    return (
+      <svg width={size} height={size} viewBox="0 0 34 34" className={className} aria-hidden="true">
+        <path
+          d="M6 28V6h22M28 6v22H6M24.5 9.5l-15 15"
+          fill="none"
+          className="stroke-warn"
+          strokeWidth={2.75}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
   const shape = ROLE_SHAPES[role];
   return (
     <svg width={size} height={size} viewBox="0 0 34 34" className={className} aria-hidden="true">

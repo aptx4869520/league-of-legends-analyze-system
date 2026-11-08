@@ -143,42 +143,62 @@ function Row({ r, view }: { r: TransferRow; view: "in" | "out" }) {
       </Tip>
       <span className="min-w-0 truncate text-muted">{r.prev?.name ?? "—"}</span>
       <ArrowRight size={12} aria-hidden="true" className="text-muted/50" />
-      <span className="flex min-w-0 items-center justify-end gap-1.5 text-right">
-        {view === "out" ? (
-          <OutCell r={r} />
-        ) : r.next ? (
-          <>
-            {/* 狀態用圖示、文字懸停浮出，空間留給選手名（使用者 2026-11-06：名字被裁掉）。 */}
-            {r.status === "renewed" && (
-              <Tip label="Re-signed" mode="float" align="right" className="shrink-0">
-                <FileSignature size={12} aria-hidden="true" className="text-win" />
-                <span className="sr-only">Re-signed</span>
-              </Tip>
-            )}
-            <Person p={r.next} strong={r.status === "new"} />
-            {r.contractEnd && (
-              <Tip
-                label={`合約至 ${r.contractEnd}（Leaguepedia）`}
-                mode="float"
-                align="right"
-                className="shrink-0"
-              >
-                <span className="text-[0.625rem] text-muted tabular-nums">
-                  {`'${r.contractEnd.slice(2, 4)}`}
-                </span>
-              </Tip>
-            )}
-          </>
-        ) : r.status === "left" ? (
-          <span className="text-xs text-loss">Left</span>
-        ) : r.rumors.length > 0 ? (
-          <RumorCell r={r} />
-        ) : (
-          <span className="text-muted/60">—</span>
-        )}
+      {/* 名字與尾端註記（合約年、+N）分兩欄：註記欄固定寬度，有沒有註記名字都靠同一條右緣對齊（使用者 2026-11-08）。 */}
+      <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_1.25rem] items-center gap-1">
+        <span className="flex min-w-0 items-center justify-end gap-1.5 text-right">
+          {view === "out" ? (
+            <OutCell r={r} />
+          ) : r.next ? (
+            <>
+              {/* 狀態用圖示、文字懸停浮出，空間留給選手名（使用者 2026-11-06：名字被裁掉）。 */}
+              {r.status === "renewed" && (
+                <Tip label="Re-signed" mode="float" align="right" className="shrink-0">
+                  <FileSignature size={12} aria-hidden="true" className="text-win" />
+                  <span className="sr-only">Re-signed</span>
+                </Tip>
+              )}
+              <Person p={r.next} strong={r.status === "new"} />
+            </>
+          ) : r.status === "left" ? (
+            <span className="text-xs text-loss">Left</span>
+          ) : r.rumors.length > 0 ? (
+            <RumorCell r={r} />
+          ) : (
+            <span className="text-muted/60">—</span>
+          )}
+        </span>
+        <Suffix r={r} view={view} />
       </span>
     </li>
   );
+}
+
+/** 尾端註記：合約到期年（'28，懸停看完整日期）或傳言還有幾筆（+N）；沒有就留空，欄寬不變。 */
+function Suffix({ r, view }: { r: TransferRow; view: "in" | "out" }) {
+  const contract =
+    view === "out"
+      ? r.out.kind === "stay"
+        ? r.out.contractEnd
+        : null
+      : r.next
+        ? r.contractEnd
+        : null;
+  const more =
+    view === "out"
+      ? r.out.kind === "rumor"
+        ? r.out.rumors.length - 1
+        : 0
+      : !r.next && r.status !== "left"
+        ? r.rumors.length - 1
+        : 0;
+  if (contract)
+    return (
+      <Tip label={`合約至 ${contract}（Leaguepedia）`} mode="float" align="right">
+        <span className="text-[0.625rem] text-muted tabular-nums">{`'${contract.slice(2, 4)}`}</span>
+      </Tip>
+    );
+  if (more > 0) return <span className="text-[0.625rem] text-muted tabular-nums">+{more}</span>;
+  return <span />;
 }
 
 /**
@@ -187,19 +207,7 @@ function Row({ r, view }: { r: TransferRow; view: "in" | "out" }) {
  */
 function OutCell({ r }: { r: TransferRow }) {
   const o = r.out;
-  if (o.kind === "stay")
-    return (
-      <span className="flex items-center gap-1.5">
-        <span className="text-xs text-win">Stays</span>
-        {o.contractEnd && (
-          <Tip label={`合約至 ${o.contractEnd}（Leaguepedia）`} mode="float" align="right">
-            <span className="text-[0.625rem] text-muted tabular-nums">
-              {`'${o.contractEnd.slice(2, 4)}`}
-            </span>
-          </Tip>
-        )}
-      </span>
-    );
+  if (o.kind === "stay") return <span className="text-xs text-win">Stays</span>;
   if (o.kind === "joined")
     return (
       <span className="truncate font-semibold text-foreground">{shortTeam(o.team ?? "")}</span>
@@ -207,7 +215,7 @@ function OutCell({ r }: { r: TransferRow }) {
   if (o.kind === "rumor") {
     const lines = o.rumors.map(
       (x) =>
-        `${x.date.slice(5).replace("-", "/")} → ${shortTeam(x.team)}${LEAGUE_CODES[x.team] ? "（隊伍未定）" : ""}${x.site ? `，${x.site}` : ""}`,
+        `${x.date.slice(5).replace("-", "/")} → ${shortTeam(x.team)}${LEAGUE_CODES[x.team] ? "（隊伍未定）" : ""}${x.site ? `，消息來源：${x.site}` : ""}`,
     );
     return (
       <Tip
@@ -221,11 +229,6 @@ function OutCell({ r }: { r: TransferRow }) {
           <CircleEllipsis size={12} aria-hidden="true" className="shrink-0 text-warn/80" />
           <span className="sr-only">Rumor</span>
           <span className="truncate">{shortTeam(o.team ?? "")}</span>
-          {o.rumors.length > 1 && (
-            <span className="shrink-0 text-[0.625rem] not-italic tabular-nums">
-              +{o.rumors.length - 1}
-            </span>
-          )}
         </span>
       </Tip>
     );
@@ -252,7 +255,7 @@ function RumorCell({ r }: { r: TransferRow }) {
   const top = r.rumors[0]!;
   const lines = r.rumors.map(
     (x) =>
-      `${x.date.slice(5).replace("-", "/")} ${x.name}（自 ${shortTeam(x.team)}）${x.site ? `，${x.site}` : ""}`,
+      `${x.date.slice(5).replace("-", "/")} ${x.name}（自 ${shortTeam(x.team)}）${x.site ? `，消息來源：${x.site}` : ""}`,
   );
   return (
     <Tip
@@ -267,11 +270,6 @@ function RumorCell({ r }: { r: TransferRow }) {
         <CircleEllipsis size={12} aria-hidden="true" className="shrink-0 text-warn/80" />
         <span className="sr-only">Rumor</span>
         <span className="truncate">{top.name}</span>
-        {r.rumors.length > 1 && (
-          <span className="shrink-0 text-[0.625rem] not-italic tabular-nums">
-            +{r.rumors.length - 1}
-          </span>
-        )}
       </span>
     </Tip>
   );

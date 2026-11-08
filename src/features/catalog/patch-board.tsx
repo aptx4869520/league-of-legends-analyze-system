@@ -113,7 +113,7 @@ export function PatchBoard({ entities }: { entities: BoardEntity[] }) {
                                 aria-label={e.name}
                                 // 選取：該判定顏色的發光（外框＋光暈）；懸停：依加強／削弱等判定顯示對應顏色的細外框
                                 //（使用者 2026-11-05）。
-                                className={`patch-pick block rounded-lg p-0.5 ${e.id === selectedId ? "is-picked" : ""}`}
+                                className={`patch-pick lit-host block rounded-lg p-0.5 ${e.id === selectedId ? "is-picked" : ""}`}
                                 style={{ ["--verdict" as string]: VERDICT_COLOR[v.key] }}
                               >
                                 <EntityIcon e={e} />
@@ -210,6 +210,18 @@ function Detail({ e, verdict }: { e: BoardEntity; verdict: PatchVerdict }) {
 
 /** 項目圖示：官方附圖或遊戲內圖示；角色調整用路線圖示；都沒有時用段落圖示，一律 40px 方格。 */
 function EntityIcon({ e }: { e: BoardEntity }) {
+  // 英雄頭像：與 BP 卡片同一套立體光感，懸停按鈕（.lit-host）才淡入、停留後呼吸（使用者 2026-11-08）。
+  if (e.kind === "champion" && e.icon && !e.iconFramed) {
+    return (
+      <span className="icon-lit bp-lit size-10 rounded-md">
+        {/* eslint-disable-next-line @next/next/no-img-element -- Data Dragon 英雄頭像 */}
+        <img src={e.icon} alt="" className="size-10 object-cover" />
+        {/* eslint-disable-next-line @next/next/no-img-element -- 同一張圖的亮部疊層，純裝飾 */}
+        <img src={e.icon} alt="" aria-hidden="true" className="icon-lit-bloom" />
+        <span aria-hidden="true" className="icon-lit-shade" />
+      </span>
+    );
+  }
   if (e.icon && !e.iconFramed) {
     // eslint-disable-next-line @next/next/no-img-element -- Data Dragon／官方說明附圖
     return <img src={e.icon} alt="" className="size-10 shrink-0 rounded-md object-contain" />;

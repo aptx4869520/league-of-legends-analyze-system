@@ -699,6 +699,9 @@ svg.lucide {
   font-weight: 600;
   letter-spacing: 0.2em;
   text-transform: uppercase;
+  /* 字距也會加在最後一個字母後面，整段看起來往左偏（使用者 2026-11-09：BAN／PICK 沒置中）；用等量負邊距抵掉，
+     置中與靠右對齊才會對準。 */
+  margin-right: -0.2em;
   color: color-mix(in oklab, var(--foreground) 55%, transparent);
 }
 .bp-team {
@@ -1308,6 +1311,38 @@ html:not([data-hero-collapsed]) .hero-overflow > * {
     opacity: 0;
     transform: translateY(14px) scale(0.96);
     filter: blur(6px);
+  }
+}
+/* LIVE 頁倒數結束、整塊收起後 BP 區各區塊一個接一個往上浮進場（使用者 2026-11-09），延遲由 DraftStage 依位置設定。 */
+.bp-rise {
+  animation: bp-rise 560ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes bp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+    filter: blur(4px);
+  }
+}
+/* 藍方（左側）從左邊滑進、紅方（右側）從右邊滑進；置中與下方的區塊往上浮（使用者 2026-11-09）。 */
+.bp-rise[data-exit="left"] {
+  animation-name: bp-rise-from-left;
+}
+.bp-rise[data-exit="right"] {
+  animation-name: bp-rise-from-right;
+}
+@keyframes bp-rise-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+    filter: blur(4px);
+  }
+}
+@keyframes bp-rise-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+    filter: blur(4px);
   }
 }
 .bp-reveal {
@@ -2208,24 +2243,30 @@ button:disabled {
 .bp-lit::after {
   background: none;
 }
-li:hover > .bp-lit .icon-lit-bloom {
+li:hover > .bp-lit .icon-lit-bloom,
+.lit-host:hover .bp-lit .icon-lit-bloom {
   opacity: 0.42;
 }
 li:hover > .bp-lit .icon-lit-shade,
-li:hover > .bp-lit::after {
+.lit-host:hover .bp-lit .icon-lit-shade,
+li:hover > .bp-lit::after,
+.lit-host:hover .bp-lit::after {
   opacity: 1;
 }
-li:hover > .bp-lit > :first-child {
+li:hover > .bp-lit > :first-child,
+.lit-host:hover .bp-lit > :first-child {
   filter: contrast(0.98) saturate(1.15);
 }
 /*
  * 持續懸停才開始緩慢呼吸（使用者 2026-11-06）：立體光感先淡入，停留 0.6 秒後亮部與底圖一起起伏，
  * 內緣再加一圈陣營色的光；掃過時不會閃。節奏和全站懸停呼吸相同（2.8 秒）。
  */
-li:hover > .bp-lit .icon-lit-bloom {
+li:hover > .bp-lit .icon-lit-bloom,
+.lit-host:hover .bp-lit .icon-lit-bloom {
   animation: bp-lit-bloom-breathe 2.8s ease-in-out 0.6s infinite;
 }
-li:hover > .bp-lit > :first-child {
+li:hover > .bp-lit > :first-child,
+.lit-host:hover .bp-lit > :first-child {
   animation: bp-lit-art-breathe 2.8s ease-in-out 0.6s infinite;
 }
 li:hover > .bp-card-tone {
@@ -2651,7 +2692,7 @@ body:has(details.team-details[open]) .team-layer-cutouts {
  */
 /* 固定表頭要不透明，列才不會透出來；等於卡片底色疊在頁面背景上。 */
 #ranking-directory {
-  --rank-head: color-mix(in oklab, var(--surface) 55%, var(--background));
+  --rank-head: var(--table-head);
 }
 @property --rank-glow {
   syntax: "<percentage>";
@@ -3523,5 +3564,136 @@ body:has(details.team-details[open]) .team-layer-cutouts {
   from {
     opacity: 0;
     transform: translateY(2px);
+  }
+}
+
+/*
+ * 三欄第一行切齊（AGENTS 第 9 條，使用者 2026-11-08：很多頁面沒對齊，一次解決，ADR-196）：
+ * 側欄第一個標題固定 36px 高、內容垂直置中；主欄第一行（篩選列、返回連結）一律 h-9，
+ * 三欄第一行的中心因此落在同一條線。標題本身已是 flex items-center。
+ */
+[data-shell-side] > :first-child > .section-label:first-child,
+[data-shell-side] > .section-label:first-child {
+  min-height: 2.25rem;
+}
+
+/*
+ * 表頭與資料列要有色差（使用者 2026-11-08：所有表格的 TITLE 都要有色差以利閱讀，ADR-198）：
+ * 卡片底色混入 7% 前景色當表頭底（深色模式較亮、淺色模式較暗），表頭文字比一般灰字亮一階。
+ * 全站 thead 一律套用；固定表頭（sticky）因此也不透明。各表的圓角仍由自己的 class 決定。
+ */
+:root {
+  --table-head: color-mix(in oklab, var(--foreground) 7%, var(--surface));
+}
+thead th {
+  background-color: var(--table-head);
+  color: color-mix(in oklab, var(--foreground) 72%, transparent);
+}
+
+/*
+ * 符文總覽懸停光環（vfx-*.png）去掉最內圈細線（使用者 2026-11-08）：五張素材在光環圓心 (104, 108) 外
+ * 半徑 44–46px 有一圈獨立的淡細線，主光環的內側光暈從 50px 起。以光環圓心為中心的圓形遮罩：48px 內全透明、
+ * 51px 起完整顯示（素材 211×246，換成寬高百分比）。遮罩中心＝旋轉中心，光環旋轉時細線不會露出。
+ */
+.rune-vfx-inner-mask {
+  mask-image: radial-gradient(24.17% 20.73% at 49.29% 43.9%, transparent 94%, #000 100%);
+  -webkit-mask-image: radial-gradient(24.17% 20.73% at 49.29% 43.9%, transparent 94%, #000 100%);
+}
+
+/*
+ * 小型數據表（預測頁回測、校準、Elo 排行，使用者 2026-11-08：右邊爆版、標題置中、美化）：
+ * 表頭底色帶兩端圓角，首尾欄加內距，文字不貼邊；列高一致、懸停微光。數字欄置中由各表自己用 text-center。
+ */
+.data-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.data-table th,
+.data-table td {
+  padding: 0.5rem 0.5rem;
+  /* 比例條＋數字的格子和純數字的格子同一條水平線。 */
+  vertical-align: middle;
+}
+.data-table thead th {
+  padding-block: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.data-table thead th:first-child {
+  border-radius: 0.375rem 0 0 0.375rem;
+  padding-left: 0.75rem;
+}
+.data-table thead th:last-child {
+  border-radius: 0 0.375rem 0.375rem 0;
+  padding-right: 0.75rem;
+}
+.data-table tbody tr > :first-child {
+  padding-left: 0.75rem;
+}
+.data-table tbody tr > :last-child {
+  padding-right: 0.75rem;
+}
+.data-table tbody tr + tr > * {
+  border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+}
+
+/*
+ * 下拉選單收合時的按鈕圖示（FilterMenu，使用者 2026-11-08：Role 收合時和旁邊圖示同色）：
+ * 路線圖示的暗黃路線與「全部路線」線條改用文字顏色（灰、懸停或展開時變亮）；地圖外框維持較淡的灰。展開後的清單不受影響。
+ */
+.menu-icon-mono .fill-warn {
+  fill: currentColor;
+}
+.menu-icon-mono .stroke-warn {
+  stroke: currentColor;
+}
+
+/*
+ * 預測命中徽章（使用者 2026-11-09）：彈出放大、陣營色光暈閃一次，停約 1.5 秒後淡出（共 2.2 秒，與元件移除時間一致）。
+ */
+.pred-hit {
+  animation: pred-hit-life 2.2s ease-out forwards;
+}
+.pred-hit-blue {
+  --hit-color: var(--blue-side);
+}
+.pred-hit-red {
+  --hit-color: var(--red-side);
+}
+@keyframes pred-hit-life {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--hit-color) 70%, transparent);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.12);
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--hit-color) 35%, transparent);
+  }
+  25% {
+    transform: scale(1);
+    box-shadow: 0 0 0 10px color-mix(in oklab, var(--hit-color) 0%, transparent);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/*
+ * 預測名單的進場（使用者 2026-11-09：快速連續選角時卡一下）：只淡入、微微上移，280ms，
+ * 不用 bp-reveal 的放大加亮光濾鏡（filter 動畫在十幾張圖上同時跑，重繪成本高、看起來閃）。
+ */
+.pred-reveal {
+  animation: pred-reveal 280ms ease-out backwards;
+}
+@keyframes pred-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
   }
 }

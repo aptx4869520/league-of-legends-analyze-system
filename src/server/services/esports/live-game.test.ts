@@ -124,6 +124,24 @@ describe("LiveGameService.game", () => {
     expect(urls.length).toBe(count);
   });
 
+  it("stale 模式：快取過期時先回舊資料、背景更新，下一次拿到新的", async () => {
+    const now = new Date(START + 11 * 60_000);
+    const { service, urls } = setup(now);
+    const first = await service.game("ev1");
+    const count = urls.length;
+    now.setTime(now.getTime() + 20_000);
+    const stale = await service.game("ev1", null, { stale: true });
+    // 立刻回傳同一筆舊資料，背景更新。
+    expect(stale).toBe(first);
+    let fresh = stale;
+    for (let i = 0; i < 50 && fresh === first; i++) {
+      await new Promise((r) => setTimeout(r, 0));
+      fresh = await service.game("ev1", null, { stale: true });
+    }
+    expect(fresh).not.toBe(first);
+    expect(urls.length).toBeGreaterThan(count);
+  });
+
   it("keeps the last player details when a later details request fails", async () => {
     const now = new Date(START + 11 * 60_000);
     let fail = false;

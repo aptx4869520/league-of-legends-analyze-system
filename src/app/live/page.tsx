@@ -106,14 +106,15 @@ async function LiveContent({ searchParams }: PageProps<"/live">) {
     byState("completed")[0] ??
     null;
   // 第一次查看某局要補齊經濟走勢（數十次請求），不讓整頁等它：逾時就交給面板在瀏覽器端載入。
-  const game = selected
-    ? await Promise.race([
-        service.game(selected.eventId).catch(() => null),
+  // 單局資料、英雄目錄、盤口、各局摘要彼此無關，同時開始、最後一起等（LIVE 提速，使用者 2026-11-09）：
+  // 原本依序等待，最差要加總約 7 秒，現在取最慢的一項（約 4 秒）。
+  const gamePromise = selected
+    ? Promise.race([
+        service.game(selected.eventId, null, { stale: true }).catch(() => null),
         new Promise<null>((r) => setTimeout(() => r(null), INITIAL_GAME_WAIT_MS)),
       ])
-    : null;
-
-  const { version, champions, runes, spells } = await liveCatalog();
+    : Promise.resolve(null);
+  const catalogPromise = liveCatalog();
   // 賽程列的光暈要取色，只能用本機 Logo（外部圖片瀏覽器不讓讀像素）；BP 區也用同一份，不多查一次。
   const activeTeamList = bpTeams();
   const scheduleLogos = Object.fromEntries(
@@ -141,7 +142,7 @@ async function LiveContent({ searchParams }: PageProps<"/live">) {
       : null;
   const marketSlug = selected ? marketSlugFor([selected.eventId, selected.localSeriesId]) : null;
   // 市場勝率（Polymarket）與 B 站預測：預設關閉，使用者在 .env.local 設 MARKET_ODDS=on 才會連線；兩者並行取得。
-  const [market, kalshi, bookmaker, bilibili, hupu] = await Promise.all([
+  const marketsPromise = Promise.all([
     selected && selected.state !== "completed"
       ? Promise.race([
           getMarketService()
@@ -191,19 +192,25 @@ async function LiveContent({ searchParams }: PageProps<"/live">) {
         ])
       : null,
   ]);
-  const hupuPeople = liveHupuPeople(detail?.games ?? [], game?.players ?? []);
   // 種子序（Leaguepedia 匯入時寫入 data/team-seeds.json），依 lolesports 隊伍順序。
   const seedList =
     selected && competitionIdForLeague(selected.leagueSlug)
       ? teamSeeds(competitionIdForLeague(selected.leagueSlug)!, selected.startTime.slice(0, 4))
       : [];
   const seeds = selected ? selected.teams.map((t) => findTeamSeed(seedList, t)) : [];
-  const summaries = selected
-    ? await Promise.race([
-        service.gameSummaries(selected.eventId).catch(() => []),
+  const summariesPromise = selected
+    ? Promise.race([
+        service.gameSummaries(selected.eventId, { stale: true }).catch(() => []),
         new Promise<LiveGameSummary[]>((r) => setTimeout(() => r([]), INITIAL_GAME_WAIT_MS)),
       ])
-    : [];
+    : Promise.resolve([] as LiveGameSummary[]);
+  const [
+    game,
+    { version, champions, runes, spells },
+    [market, kalshi, bookmaker, bilibili, hupu],
+    summaries,
+  ] = await Promise.all([gamePromise, catalogPromise, marketsPromise, summariesPromise]);
+  const hupuPeople = liveHupuPeople(detail?.games ?? [], game?.players ?? []);
   const winners: Record<number, string> = Object.fromEntries(
     summaries.filter((g) => g.winner).map((g) => [g.number, g.winner!]),
   );

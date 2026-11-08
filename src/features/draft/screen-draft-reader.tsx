@@ -53,7 +53,10 @@ import {
   stabilize,
   stabilizeTentative,
   canReuseMatch,
+  cropForMatch,
+  type Match,
   STABLE_FRAMES,
+  swapAssign,
   THRESHOLDS,
   stripSlots,
   type Pixels,
@@ -62,10 +65,11 @@ import {
   type SideSlots,
   type SlotKind,
 } from "@/lib/draft/screen-recognition";
+import type { MatchJob, MatchWorkerRequest, MatchWorkerResponse } from "./match-worker";
 
 /** 讀轉播的說明，放在工具列的標題旁（使用者 2026-11-07：讀取列只留圖示）。 */
 export const READ_BROADCAST_INFO =
-  "分享轉播分頁，或把截圖拖到讀取列。畫面只在這個瀏覽器處理，不會上傳。禁用格用英雄頭像比對；選用格用全部造型的頭像比對（本機需先執行 npm run sync:skins；沒有時只認得預設造型），認不出的格子留空，請手動補，開賽後即時資料也會補上；同一格連續 3 次（約 1.5 秒）相同才採用。選用階段滑鼠停留的英雄也可能先被讀到，選定後會自動更正；認不出的格子可以手動補。轉播版面換了就按框選重來。資料模式：手動。";
+  "分享轉播分頁，或把截圖拖到讀取列。畫面只在這個瀏覽器處理，不會上傳。禁用格用英雄頭像比對；選用格用全部造型的頭像比對（本機需先執行 npm run sync:skins；沒有時只認得預設造型），認不出的格子留空，請手動補，開賽後即時資料也會補上；同一格連續 3 次（約 1.5 秒）相同才採用；看得到計時條時，換邊的瞬間就確認上一手（禁用、選用都是）。比對在背景執行緒進行，不會讓畫面卡頓。選用階段滑鼠停留的英雄也可能先被讀到，選定後會自動更正；認不出的格子可以手動補。轉播版面換了就按框選重來。資料模式：手動。";
 
 export interface ReaderChampion {
   id: string;
@@ -320,6 +324,8 @@ export function ScreenDraftReader({
   const lostFrames = useRef(0);
   const [refsReady, setRefsReady] = useState({ ban: 0, pick: 0 });
   const [error, setError] = useState<string | null>(null);
+  /** 按下開始分享後、畫面載入前（選擇視窗開著）：圖示維持黃色。 */
+  const [starting, setStarting] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const previewRef = useRef<HTMLCanvasElement>(null);
@@ -357,6 +363,7 @@ export function ScreenDraftReader({
         r[0]?.values.length ?? null,
       );
       refs.current.ban = [...r, ...learned];
+      syncWorkerRefs();
       setRefsReady((s) => ({ ...s, ban: r.length }));
     });
     return () => {
@@ -374,11 +381,13 @@ export function ScreenDraftReader({
     pickLoad.current = aspect;
     refs.current.pick = [];
     packed.current = null;
+    syncWorkerRefs();
     void loadSkinReferences(aspect).then(async (skins) => {
       if (pickLoad.current !== aspect) return;
       if (skins) {
         packed.current = skins;
         pickSource.current = "skins";
+        syncWorkerRefs();
         setRefsReady((s) => ({ ...s, pick: skins.championIds.length }));
         return;
       }
@@ -386,7 +395,68 @@ export function ScreenDraftReader({
       if (pickLoad.current !== aspect) return;
       refs.current.pick = r;
       pickSource.current = "splash";
+      syncWorkerRefs();
       setRefsReady((s) => ({ ...s, pick: r.length }));
+    });
+  }
+  /**
+   * 比對的背景執行緒（使用者 2026-11-09：讀轉播時畫面卡卡的）。參考圖載入或換掉時同步過去；
+   * 瀏覽器不支援或建立失敗時退回主執行緒比對（結果相同，只是會卡）。
+   */
+  const worker = useRef<Worker | null>(null);
+  const busy = useRef(false);
+  const workerSeq = useRef(0);
+  const workerWaits = useRef(new Map<number, (r: MatchWorkerResponse) => void>());
+  useEffect(() => {
+    let w: Worker | null = null;
+    try {
+      w = new Worker(new URL("./match-worker.ts", import.meta.url), { type: "module" });
+    } catch {
+      return;
+    }
+    w.onmessage = (e: MessageEvent<MatchWorkerResponse>) => {
+      const done = workerWaits.current.get(e.data.seq);
+      workerWaits.current.delete(e.data.seq);
+      done?.(e.data);
+    };
+    worker.current = w;
+    syncWorkerRefs();
+    const waits = workerWaits.current;
+    return () => {
+      w?.terminate();
+      worker.current = null;
+      waits.clear();
+    };
+    // syncWorkerRefs 只讀 ref。
+  }, []);
+  function syncWorkerRefs() {
+    worker.current?.postMessage({
+      type: "refs",
+      ban: refs.current.ban,
+      pick: refs.current.pick,
+      packed: packed.current,
+    } satisfies MatchWorkerRequest);
+  }
+  /** 一批格子交給背景執行緒比對；沒有背景執行緒時在這裡比（同一份函式）。 */
+  function matchInWorker(jobs: MatchJob[]): Promise<Map<string, Match>> {
+    const local = () =>
+      new Map(
+        jobs.map((j) => [
+          j.id,
+          j.kind === "pick" && packed.current
+            ? matchPacked(j.px, j.rect, packed.current)
+            : matchSlot(j.px, j.rect, j.kind, refs.current[j.kind]),
+        ]),
+      );
+    const w = worker.current;
+    if (!w) return Promise.resolve(local());
+    const seq = ++workerSeq.current;
+    return new Promise((resolve) => {
+      workerWaits.current.set(seq, (r) => resolve(new Map(r.results.map((x) => [x.id, x.match]))));
+      // 只傳裁下的小塊（每格約數十 KB），轉移所有權不複製。
+      w.postMessage({ type: "match", seq, jobs } satisfies MatchWorkerRequest, {
+        transfer: jobs.map((j) => j.px.data.buffer),
+      });
     });
   }
   /** 每格上一次的取樣與結果：畫面沒變就不重新比對（選用格比對較慢，每格約 40ms）。 */
@@ -628,7 +698,7 @@ export function ScreenDraftReader({
     return turn;
   }
 
-  function recognize(px: Pixels) {
+  async function recognize(px: Pixels) {
     const next = emptySlots();
     let changed = false;
     const darkNow = new Set<string>();
@@ -642,6 +712,20 @@ export function ScreenDraftReader({
       dist: number;
       tentative: boolean;
     }> = [];
+    // 先找出畫面有變、要重新比對的格子，裁下周圍一起送到背景執行緒比對（使用者 2026-11-09：主執行緒每輪卡
+    // 64–343ms）；畫面沒變的格子沿用上次結果。比對完再接著做後面的判斷，結果與原本在主執行緒比對相同。
+    const cells: Array<{
+      id: string;
+      side: "blue" | "red";
+      kind: SlotKind;
+      i: number;
+      slot: Rect;
+      rect: Rect;
+      sample: Float32Array;
+      contrast: number;
+      reuse: boolean;
+    }> = [];
+    const jobs: MatchJob[] = [];
     for (const s of STRIPS) {
       const r = strips[s.key];
       const side = s.key.startsWith("blue") ? "blue" : "red";
@@ -669,47 +753,48 @@ export function ScreenDraftReader({
         const rect = kind === "pick" ? pickSampleRect(slot, side) : slot;
         const { values: sample, contrast } = signature(px, rect, SAMPLE_SPECS[kind]);
         const prev = lastSample.current.get(id);
-        const m =
-          prev && canReuseMatch(prev, sample, contrast)
-            ? prev
-            : (() => {
-                const r2 =
-                  kind === "pick" && packed.current
-                    ? matchPacked(px, rect, packed.current)
-                    : matchSlot(px, rect, kind, refs.current[kind]);
-                return {
-                  values: sample,
-                  contrast,
-                  id: r2.championId,
-                  dist: r2.best,
-                  tentative: r2.tentative === true,
-                  empty: r2.empty === true,
-                };
-              })();
-        // 對比太低，或最像學過的空格，都算空格。
-        const dark = isDarkCard(px, rect);
-        darkNow.add(id);
-        if (!dark) darkNow.delete(id);
-        // 半透明空格會透出影片，對比不一定低：暗格也算空，除非非常確定是某隻英雄（深色原畫）。
-        const sure = !!m.id && !m.tentative;
-        const blank =
-          m.empty === true ||
-          (kind === "pick" && dark && !sure) ||
-          // 已確定認得的暗色原畫（奧恩）不因對比度低被當空格（ADR-141）。
-          (!(kind === "pick" && sure) &&
-            signature(px, slot, SAMPLE_SPECS[kind]).contrast < THRESHOLDS.minContrast);
-        const seen = [...(blankHistory.current.get(id) ?? []), blank].slice(-STABLE_FRAMES.sure);
-        blankHistory.current.set(id, seen);
-        lastSample.current.set(id, { ...m, values: sample, contrast });
-        raw.push({
-          id,
-          side,
-          kind,
-          i,
-          champ: kind === "pick" && blank ? null : m.id,
-          dist: m.dist,
-          tentative: m.tentative === true,
-        });
+        const reuse = !!prev && canReuseMatch(prev, sample, contrast);
+        cells.push({ id, side, kind, i, slot, rect, sample, contrast, reuse });
+        if (!reuse) jobs.push({ id, kind, ...cropForMatch(px, rect) });
+      });
+    }
+    const fresh = jobs.length > 0 ? await matchInWorker(jobs) : new Map<string, Match>();
+    for (const { id, side, kind, i, slot, rect, sample, contrast, reuse } of cells) {
+      const r2 = fresh.get(id);
+      const m =
+        reuse || !r2
+          ? lastSample.current.get(id)!
+          : {
+              values: sample,
+              contrast,
+              id: r2.championId,
+              dist: r2.best,
+              tentative: r2.tentative === true,
+              empty: r2.empty === true,
+            };
+      // 對比太低，或最像學過的空格，都算空格。
+      const dark = isDarkCard(px, rect);
+      darkNow.add(id);
+      if (!dark) darkNow.delete(id);
+      // 半透明空格會透出影片，對比不一定低：暗格也算空，除非非常確定是某隻英雄（深色原畫）。
+      const sure = !!m.id && !m.tentative;
+      const blank =
+        m.empty === true ||
+        (kind === "pick" && dark && !sure) ||
+        // 已確定認得的暗色原畫（奧恩）不因對比度低被當空格（ADR-141）。
+        (!(kind === "pick" && sure) &&
+          signature(px, slot, SAMPLE_SPECS[kind]).contrast < THRESHOLDS.minContrast);
+      const seen = [...(blankHistory.current.get(id) ?? []), blank].slice(-STABLE_FRAMES.sure);
+      blankHistory.current.set(id, seen);
+      lastSample.current.set(id, { ...m, values: sample, contrast });
+      raw.push({
+        id,
+        side,
+        kind,
+        i,
+        champ: kind === "pick" && blank ? null : m.id,
+        dist: m.dist,
+        tentative: m.tentative === true,
       });
     }
     // 沒把握的畫面也存，之後才學得到：選用格有內容卻認不出來也算（使用者 2026-11-08：趙信沒有存檔可學）。
@@ -789,6 +874,17 @@ export function ScreenDraftReader({
           break;
         }
       }
+    // 禁用也用計時條定案（使用者 2026-11-09：重播時 BAN 要等一陣子才抓到）：那一方的條結束（換邊或重新裝滿）
+    // ＝這一手禁用已鎖定，直接採用鎖定前最後認到的英雄（至少認到兩張，valueAtLock），不必再等連續 3 張。
+    // 鎖定前仍照一般規則（連續 3 張）採用，所以選手停在某隻英雄上猶豫時不會先被當成禁用。
+    const lockedBans = new Map<string, string>();
+    if (lockTick.locked)
+      stable.current[lockTick.locked].ban.forEach((v, i) => {
+        if (v) return;
+        const id = `${lockTick.locked}-ban-${i}`;
+        const at = valueAtLock(history.current.get(id) ?? []);
+        if (at) lockedBans.set(id, at);
+      });
     // 只擋還可能在選的格子：中途才開始讀時，前面已鎖定的不用等計時條。
     const running = lockTick.running;
     const barHeld = new Set(
@@ -820,13 +916,15 @@ export function ScreenDraftReader({
       const proposed =
         r.id === lockedId
           ? lockedValue
-          : r.kind === "pick" && r.i > maxPick && !current && !steady && !banGateOff.current
-            ? null
-            : r.id === heldId || (barHeld.has(r.id) && !(lastPick && steady))
-              ? current
-              : r.tentative
-                ? stabilizeTentative(h, current)
-                : stabilize(h, current, STABLE_FRAMES.sure);
+          : lockedBans.has(r.id)
+            ? lockedBans.get(r.id)!
+            : r.kind === "pick" && r.i > maxPick && !current && !steady && !banGateOff.current
+              ? null
+              : r.id === heldId || (barHeld.has(r.id) && !(lastPick && steady))
+                ? current
+                : r.tentative
+                  ? stabilizeTentative(h, current)
+                  : stabilize(h, current, STABLE_FRAMES.sure);
       const run = champ ? 0 : (blankRuns.current.get(r.id) ?? 0) + 1;
       blankRuns.current.set(r.id, run);
       const value = guardSlot({
@@ -868,6 +966,28 @@ export function ScreenDraftReader({
       const held = h.length >= STABLE_FRAMES.override && h.every((v) => v && v === h[0]);
       if (!held && !stable.current[side].pick[Number(i)]) next[side].pick[Number(i)] = null;
     }
+    // 換位整方一次更新（swapAssign）：只在選完（或只剩最後一手）之後，換位一定發生在選完之後。
+    if (lastPick || allPicksFilled)
+      for (const side of ["blue", "red"] as const) {
+        const seen = stable.current[side].pick.map((_, i) => {
+          const h = (history.current.get(`${side}-pick-${i}`) ?? []).slice(-STABLE_FRAMES.sure);
+          return h.length === STABLE_FRAMES.sure && h.every((v) => v !== null && v === h[0])
+            ? h[0]
+            : null;
+        });
+        const other = side === "blue" ? "red" : "blue";
+        const others = new Set(
+          [
+            ...stable.current[other].pick,
+            ...stable.current.blue.ban,
+            ...stable.current.red.ban,
+          ].filter((v): v is string => !!v),
+        );
+        const swapped = swapAssign(stable.current[side].pick, seen, others, lastPick ? 1 : 0);
+        if (!swapped) continue;
+        next[side].pick = swapped;
+        if (swapped.some((v, i) => v !== stable.current[side].pick[i])) changed = true;
+      }
     stable.current = next;
     captureFrame(changed, unsureFrame());
     // 轉播上紅方禁用由最外側（右）往內填，由左往右讀要反過來，第一禁才會在第 1 格。
@@ -912,7 +1032,13 @@ export function ScreenDraftReader({
       frame.height = h;
       const ctx = frame.getContext("2d", { willReadFrequently: true })!;
       ctx.drawImage(still ?? video!, 0, 0);
-      if (!drawing) recognize(ctx.getImageData(0, 0, frame.width, frame.height));
+      // 上一輪還在背景比對時這一輪只更新預覽，不重疊（比對通常在 0.5 秒內做完）。
+      if (!drawing && !busy.current) {
+        busy.current = true;
+        void recognize(ctx.getImageData(0, 0, frame.width, frame.height)).finally(() => {
+          busy.current = false;
+        });
+      }
       drawPreview();
     };
     tick();
@@ -959,6 +1085,7 @@ export function ScreenDraftReader({
 
   async function start() {
     setError(null);
+    setStarting(true);
     try {
       const s = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: 2 },
@@ -973,6 +1100,8 @@ export function ScreenDraftReader({
       setStream(s);
     } catch {
       setError("Screen sharing was not started.");
+    } finally {
+      setStarting(false);
     }
   }
 
@@ -1078,12 +1207,13 @@ export function ScreenDraftReader({
         <div className="bp-reader-controls shrink-0">
           <div className="flex items-center gap-1 text-muted">
             {!active ? (
-              // 主要操作：圖示維持亮色；文字懸停往左展開，圖示不動，滑鼠才不會對不到（使用者 2026-11-06）。
+              // 文字懸停往左展開，圖示不動，滑鼠才不會對不到（使用者 2026-11-06）。
+              // 平常白色，懸停或正在開啟分享（選畫面、載入畫面）時才變黃（使用者 2026-11-09）。
               <button
                 type="button"
                 onClick={start}
                 aria-label="Start Sharing"
-                className="inline-flex flex-row-reverse items-center p-1.5 text-accent"
+                className={`inline-flex flex-row-reverse items-center p-1.5 transition-colors ${starting ? "text-accent" : "text-foreground hover:text-accent"}`}
               >
                 <Play size={16} aria-hidden="true" />
                 <span aria-hidden="true" className="tip-label">

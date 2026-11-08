@@ -1,5 +1,7 @@
+import { CompareToggle } from "@/features/compare/compare-select";
 import Link from "next/link";
 import { GameImage } from "@/features/catalog/game-image";
+import { RankMovement } from "@/features/rankings/rank-movement";
 import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
 import { RoleIcon, roleName, gamesLabel } from "@/features/common/viz";
 import { championImageUrl } from "@/lib/catalog/images";
@@ -22,7 +24,7 @@ import type {
 export type ChampionStatsName = { name: string; slug: string; image: string; version: string };
 
 /** 少於這個場次不分級（UI_DESIGN §1 第 40 條）：幾場的數字會把色階撐歪。 */
-const MIN_GRADED_PICKS = 10;
+export const MIN_GRADED_PICKS = 10;
 /** 同路比較對象少於這個數就不比（賽事篩選後可能只剩幾隻）。 */
 const MIN_ROLE_PEERS = 5;
 /** 離中間值多遠算值得注意。 */
@@ -39,30 +41,106 @@ const ROLE_NEUTRAL = ["dtpm"] as const;
 type NeutralKey = (typeof ROLE_NEUTRAL)[number];
 type PerfKey = GradedKey | NeutralKey;
 
-const COLUMNS: ReadonlyArray<{ label: string; tip: string }> = [
-  { label: "BP%", tip: "Ban Pick 率：出場加禁用占總局數。" },
-  { label: "Ban%", tip: "禁用率。" },
-  { label: "Games", tip: "出場局數。" },
-  { label: "WR", tip: "勝率與勝敗場。" },
-  { label: "Lane WR", tip: "贏線率：15 分鐘對位金錢領先的比例。" },
-  { label: "CP%", tip: "Counter Pick 率：比對位對手晚選的比例，只算有 BP 順序的局。" },
-  { label: "KP%", tip: "參團率：（擊殺＋助攻）占全隊擊殺。" },
-  { label: "KDA", tip: "（擊殺＋助攻）÷ 死亡，括號是場均擊殺／死亡／助攻。" },
-  { label: "GD@15", tip: "15 分鐘對位金差的場均。" },
-  { label: "CSD@15", tip: "15 分鐘對位補刀差的場均。" },
-  { label: "CSM", tip: "每分鐘補刀。" },
-  { label: "GPM", tip: "每分鐘金錢（分均金錢）。" },
-  { label: "DPM", tip: "每分鐘對英雄傷害（分均輸出）。" },
-  { label: "DMG%", tip: "傷害占全隊對英雄傷害的比例。" },
-  { label: "DTPM", tip: "每分鐘承受傷害（分均承傷）。" },
-  { label: "VSPM", tip: "每分鐘視野分。" },
+const COLUMNS: ReadonlyArray<{ key: SortKey; label: string; tip: string }> = [
   {
+    key: "bp",
+    label: "BP%",
+    tip: "Ban Pick 率（Fearless：被選、被禁，或被同系列前面的局選走而鎖定）占總局數。",
+  },
+  { key: "ban", label: "Ban%", tip: "禁用率。" },
+  { key: "games", label: "Games", tip: "出場局數。" },
+  { key: "wr", label: "WR", tip: "勝率與勝敗場。" },
+  { key: "lane", label: "Lane WR", tip: "贏線率：15 分鐘對位金錢領先的比例。" },
+  { key: "cp", label: "CP%", tip: "Counter Pick 率：比對位對手晚選的比例，只算有 BP 順序的局。" },
+  { key: "kp", label: "KP%", tip: "參團率：（擊殺＋助攻）占全隊擊殺。" },
+  { key: "kda", label: "KDA", tip: "（擊殺＋助攻）÷ 死亡，括號是場均擊殺／死亡／助攻。" },
+  { key: "gd15", label: "GD@15", tip: "15 分鐘對位金差的場均。" },
+  { key: "csd15", label: "CSD@15", tip: "15 分鐘對位補刀差的場均。" },
+  { key: "csm", label: "CSM", tip: "每分鐘補刀。" },
+  { key: "gpm", label: "GPM", tip: "每分鐘金錢（分均金錢）。" },
+  { key: "dpm", label: "DPM", tip: "每分鐘對英雄傷害（分均輸出）。" },
+  { key: "dmg", label: "DMG%", tip: "傷害占全隊對英雄傷害的比例。" },
+  { key: "dtpm", label: "DTPM", tip: "每分鐘承受傷害（分均承傷）。" },
+  { key: "vspm", label: "VSPM", tip: "每分鐘視野分。" },
+  {
+    key: "score",
     label: "Score",
     tip: "同主要位置的百分位：調整後勝率與 BP% 各半。圈越長、顏色越亮分數越高。",
   },
 ];
 
 const dash = <span className="text-muted">—</span>;
+
+/** 可排序的欄位（使用者 2026-11-08：表頭點了切換高低）；name 是英雄名稱。 */
+export const STATS_SORT_KEYS = [
+  "name",
+  "bp",
+  "ban",
+  "games",
+  "wr",
+  "lane",
+  "cp",
+  "kp",
+  "kda",
+  "gd15",
+  "csd15",
+  "csm",
+  "gpm",
+  "dpm",
+  "dmg",
+  "dtpm",
+  "vspm",
+  "score",
+] as const;
+export type SortKey = (typeof STATS_SORT_KEYS)[number];
+
+/** 排序用的值；沒有資料時為 null（一律排最後）。 */
+function sortValue(
+  key: SortKey,
+  c: ChampionStat,
+  perf: ChampionPerformance | undefined,
+  name: string | undefined,
+  score: number | null,
+): number | string | null {
+  switch (key) {
+    case "name":
+      return name ?? null;
+    case "bp":
+      return c.presence;
+    case "ban":
+      return c.banRate;
+    case "games":
+      return c.picks;
+    case "wr":
+      return c.winRate.rate;
+    case "lane":
+      return perf?.laneWinRate ?? null;
+    case "cp":
+      return perf?.counterRate ?? null;
+    case "kp":
+      return perf?.kp ?? null;
+    case "kda":
+      return perf?.kda ?? null;
+    case "gd15":
+      return perf?.gd15 ?? null;
+    case "csd15":
+      return perf?.csd15 ?? null;
+    case "csm":
+      return perf?.cspm ?? null;
+    case "gpm":
+      return perf?.gpm ?? null;
+    case "dpm":
+      return perf?.dpm ?? null;
+    case "dmg":
+      return perf?.damageShare ?? null;
+    case "dtpm":
+      return perf?.dtpm ?? null;
+    case "vspm":
+      return perf?.vspm ?? null;
+    case "score":
+      return score;
+  }
+}
 
 /** Score 專用的圓環：圈的長度是分數，顏色跟著分數區間。 */
 export function ScoreRing({ score }: { score: number }) {
@@ -112,6 +190,10 @@ export function ChampionStatsTable({
   onlyChampion = null,
   minGames = null,
   hideUnpicked = false,
+  sort = { key: "bp", desc: true },
+  sortHref,
+  previous,
+  previousLabel = "Last week",
 }: {
   result: StatsResult;
   performance: ReadonlyMap<string, ChampionPerformance>;
@@ -122,6 +204,13 @@ export function ChampionStatsTable({
   minGames?: number | null;
   /** 指定路線或選手時，只有禁用、沒有出場的英雄不列。 */
   hideUnpicked?: boolean;
+  /** 目前排序（網址 sort／dir）；預設 BP% 高到低。 */
+  sort?: { key: SortKey; desc: boolean };
+  /** 點表頭換排序的網址；沒給時表頭不能點。 */
+  sortHref?: (key: SortKey, desc: boolean) => string;
+  /** 一週前同樣篩選的數據（名次升降用，使用者 2026-11-08）；沒給時不顯示升降欄。 */
+  previous?: { result: StatsResult; performance: ReadonlyMap<string, ChampionPerformance> } | null;
+  previousLabel?: string;
 }) {
   if (result.games === 0) {
     return (
@@ -146,14 +235,48 @@ export function ChampionStatsTable({
       .flatMap((c) => performance.get(c.championId)?.[key] ?? []);
     return values.length >= MIN_ROLE_PEERS ? values : null;
   };
-  const rows = all
-    .map((c, i) => ({ c, rank: i + 1 }))
-    .filter(
-      ({ c }) =>
-        (!onlyChampion || c.championId === onlyChampion) &&
-        (!minGames || c.picks >= minGames) &&
-        (!hideUnpicked || c.picks > 0),
-    );
+  // 篩選＋Tier＋排序：現在與一週前（名次升降）用同一套。
+  const ordered = (source: ChampionStat[], perfOf: ReadonlyMap<string, ChampionPerformance>) =>
+    source
+      .filter(
+        (c) =>
+          (!onlyChampion || c.championId === onlyChampion) &&
+          (!minGames || c.picks >= minGames) &&
+          (!hideUnpicked || c.picks > 0),
+      )
+      .map((c) => {
+        const tier = championTier(c.championId, source, MIN_GRADED_PICKS);
+        const value = sortValue(
+          sort.key,
+          c,
+          perfOf.get(c.championId),
+          names.get(c.championId)?.name,
+          tier?.score ?? null,
+        );
+        return { c, tier, value };
+      })
+      .sort((a, b) => {
+        // 沒有資料的排最後，不論高低；同值依 BP% 原順序。
+        if (a.value === null || b.value === null)
+          return a.value === null ? (b.value === null ? 0 : 1) : -1;
+        const cmp =
+          typeof a.value === "number" && typeof b.value === "number"
+            ? a.value - b.value
+            : String(a.value).localeCompare(String(b.value), "zh-Hant");
+        return sort.desc ? -cmp : cmp;
+      })
+      .map((r, i) => ({ ...r, rank: i + 1 }));
+  const rows = ordered(all, performance);
+  // 依名稱排序時名次升降沒有意義，不顯示。
+  const movement = !!previous && previous.result.games > 0 && sort.key !== "name";
+  const previousRank = new Map(
+    movement
+      ? ordered(previous.result.champions, previous.performance).map((r) => [
+          r.c.championId,
+          r.rank,
+        ])
+      : [],
+  );
   if (rows.length === 0) {
     return (
       <div className="rounded-xl bg-surface p-6">
@@ -162,8 +285,30 @@ export function ChampionStatsTable({
     );
   }
   const th = "px-1.5 py-2 font-normal";
+  const ariaSort = (key: SortKey) =>
+    sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined;
+  // 表頭：點同一欄切換高低；換欄時數字預設高到低、名稱預設 A→Z。
+  const head = (key: SortKey, label: string) =>
+    sortHref ? (
+      <Link
+        href={sortHref(key, sort.key === key ? !sort.desc : key !== "name")}
+        scroll={false}
+        className={`group/sort relative inline-flex items-center ${sort.key === key ? "glow-on" : "hover:text-foreground"}`}
+      >
+        {label}
+        {/* 目前排序的欄位顯示 ↓／↑；其他欄滑過時淡淡顯示 ↕，提示可以點（使用者 2026-11-08）。箭頭浮在文字右側、不佔寬度，表頭文字仍與下方數字置中對齊。 */}
+        <span
+          aria-hidden="true"
+          className={`absolute left-full ml-0.5 ${sort.key === key ? "" : "opacity-0 transition-opacity group-hover/sort:opacity-50"}`}
+        >
+          {sort.key === key ? (sort.desc ? "↓" : "↑") : "↕"}
+        </span>
+      </Link>
+    ) : (
+      <span>{label}</span>
+    );
   return (
-    <div className="overflow-x-auto rounded-xl bg-surface">
+    <div data-region className="overflow-x-auto rounded-xl bg-surface">
       <table className="w-full min-w-[76rem] text-sm">
         <caption className="sr-only">英雄職業賽數據</caption>
         <thead>
@@ -171,23 +316,33 @@ export function ChampionStatsTable({
             <th scope="col" className={`${th} w-8 text-center`}>
               #
             </th>
-            <th scope="col" className={`${th} text-left`}>
-              Champion
+            {movement && (
+              <th scope="col" className={`${th} w-9`}>
+                <span className="sr-only">Rank change</span>
+              </th>
+            )}
+            <th scope="col" className={`${th} text-left`} aria-sort={ariaSort("name")}>
+              {head("name", "Champion")}
             </th>
             <th scope="col" className={`${th} text-center`}>
               Role
             </th>
             {COLUMNS.map((col) => (
-              <th key={col.label} scope="col" className={`${th} text-center whitespace-nowrap`}>
+              <th
+                key={col.label}
+                scope="col"
+                className={`${th} text-center whitespace-nowrap`}
+                aria-sort={ariaSort(col.key)}
+              >
                 <Tip label={col.tip} mode="float" side="bottom">
-                  <span>{col.label}</span>
+                  {head(col.key, col.label)}
                 </Tip>
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ c, rank }) => {
+          {rows.map(({ c, rank, tier }) => {
             const perf = performance.get(c.championId);
             const role = c.roles[0]?.role;
             const eligible = c.picks >= MIN_GRADED_PICKS;
@@ -205,6 +360,11 @@ export function ChampionStatsTable({
               <Row
                 key={c.championId}
                 rank={rank}
+                movement={
+                  movement
+                    ? { previous: previousRank.get(c.championId) ?? null, label: previousLabel }
+                    : null
+                }
                 c={c}
                 perf={perf}
                 n={names.get(c.championId)}
@@ -220,15 +380,17 @@ export function ChampionStatsTable({
                       ? usageTone(percentileIn(perf.counterRate, usage.counter))
                       : "text-muted",
                 }}
-                tier={championTier(c.championId, all, MIN_GRADED_PICKS)}
+                tier={tier}
               />
             );
           })}
         </tbody>
       </table>
-      <p className="flex items-center gap-1.5 border-t border-border px-4 py-2 text-xs text-muted">
+      {/* 表格的說明圖示一律放右下角（使用者 2026-11-08）。 */}
+      <p className="flex items-center justify-end gap-1.5 border-t border-border px-4 py-2 text-xs text-muted">
         {gamesLabel(result.games)}
         <InfoTip
+          align="right"
           label={`禁用只來自 BP 看板紀錄與匯入資料（${result.gamesWithBans} 局）。少於 ${MIN_GRADED_PICKS} 場的英雄不分級。WR 用完整色階，Score 用單色明暗；KDA、KP%、CSM、GPM、DPM、DMG%、VSPM 只標同主要位置前後 10%；Lane WR 超過 50%±8%、GD@15 超過 ±${GD_STRONG}、CSD@15 超過 ±${CSD_STRONG} 才上色；BP%、Ban%、Games、CP%、DTPM 沒有好壞，越亮表示越多。`}
         />
       </p>
@@ -238,6 +400,7 @@ export function ChampionStatsTable({
 
 function Row({
   rank,
+  movement,
   c,
   perf,
   n,
@@ -248,6 +411,8 @@ function Row({
   tier,
 }: {
   rank: number;
+  /** 名次升降（一週前的名次）；null 時不顯示這欄。 */
+  movement: { previous: number | null; label: string } | null;
   c: ChampionStat;
   perf: ChampionPerformance | undefined;
   n: ChampionStatsName | undefined;
@@ -279,17 +444,34 @@ function Row({
       </span>
     );
   return (
-    <tr className="border-t border-border/60 hover-glow">
+    <tr
+      data-team-search={n ? `${n.name} ${n.slug}`.toLowerCase() : undefined}
+      className="group/rank border-t border-border/60 hover-glow"
+    >
       <td className="px-1.5 py-1 text-center text-xs text-muted tabular-nums">{rank}</td>
+      {movement && (
+        <td className="px-0 py-1">
+          <RankMovement rank={rank} previous={movement.previous} label={movement.label} />
+        </td>
+      )}
       <td className="px-1.5 py-1">
         {n ? (
-          <Link
-            href={`/champions/${n.slug}${versionQuery}`}
-            className="flex items-center gap-2 hover:text-accent"
-          >
-            <GameImage src={championImageUrl(n.version, n.image)} alt="" label={n.name} size={26} />
-            <span className="truncate">{n.name}</span>
-          </Link>
+          // 名稱旁的天平按鈕：勾兩隻英雄進比對頁（ADR-200）；搜尋比對名稱與代稱。
+          <span className="flex items-center gap-1">
+            <Link
+              href={`/champions/${n.slug}${versionQuery}`}
+              className="flex min-w-0 flex-1 items-center gap-2 hover:text-accent"
+            >
+              <GameImage
+                src={championImageUrl(n.version, n.image)}
+                alt=""
+                label={n.name}
+                size={26}
+              />
+              <span className="truncate">{n.name}</span>
+            </Link>
+            <CompareToggle kind="champion" id={n.slug} label={n.name} />
+          </span>
         ) : (
           <span className="text-muted">#{c.championId}</span>
         )}

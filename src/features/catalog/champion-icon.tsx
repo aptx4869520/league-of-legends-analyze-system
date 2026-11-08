@@ -46,6 +46,7 @@ export function ChampionIcon({
   className = "",
   note,
   details,
+  lit = false,
 }: {
   slug: string;
   version: string;
@@ -57,6 +58,8 @@ export function ChampionIcon({
   note?: string;
   /** 卡片技能上方的數據列（[標題, 內容]）。 */
   details?: Array<[string, string]>;
+  /** 懸停時加 BP 卡片同款的立體光感（ADR-166）。 */
+  lit?: boolean;
 }) {
   const [hover, setHover] = useState<DOMRect | null>(null);
   const [data, setData] = useState<CardData | null>(null);
@@ -85,18 +88,28 @@ export function ChampionIcon({
       onFocus={show}
       onMouseLeave={hide}
       onBlur={hide}
-      className="inline-flex shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40"
+      className={`inline-flex shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40 ${lit ? "lit-host" : ""}`}
       aria-label={note ? `${name}（${note}）` : name}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element -- Data Dragon 英雄頭像 */}
-      <img
-        src={src}
-        alt=""
-        width={size}
-        height={size}
-        className={className}
-        style={{ width: size, height: size }}
-      />
+      {lit ? (
+        <span className={`icon-lit bp-lit ${className}`} style={{ width: size, height: size }}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- Data Dragon 英雄頭像 */}
+          <img src={src} alt="" width={size} height={size} style={{ width: size, height: size }} />
+          {/* eslint-disable-next-line @next/next/no-img-element -- 同一張圖的亮部疊層，純裝飾 */}
+          <img src={src} alt="" aria-hidden="true" className="icon-lit-bloom" />
+          <span aria-hidden="true" className="icon-lit-shade" />
+        </span>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- Data Dragon 英雄頭像
+        <img
+          src={src}
+          alt=""
+          width={size}
+          height={size}
+          className={className}
+          style={{ width: size, height: size }}
+        />
+      )}
       {hover && data && (
         <ChampionCard
           champion={data.data}

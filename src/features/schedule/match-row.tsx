@@ -9,6 +9,10 @@ import { teamLogoSrc } from "@/server/services/media/media-service";
 import { CompetitionMark } from "./competition-mark";
 import { TeamGlowLine } from "./team-glow-line";
 import { TeamLogoLink } from "./team-mark";
+import { FormStrip } from "./form-strip";
+import { TeamHalo } from "./team-halo";
+import { Scale } from "@/features/common/icons";
+import type { FormEntry } from "@/server/services/esports/team-service";
 
 /** 比賽列（UI_DESIGN §5.1，參考 Sheep Matches）。 */
 export function MatchRow({
@@ -125,17 +129,28 @@ function TeamLine({
 }
 
 /**
- * 置中對戰列（賽事頁「比賽」分頁，參考 Sheep Event › Matches）：
- * 左＝時間／日期／BO，中＝「隊伍 標誌 比分 : 比分 標誌 隊伍」，右＝賽段與狀態。
+ * 置中對戰列（賽事頁「比賽」分頁，參考 Sheep Event › Matches；使用者 2026-11-08 美化）：
+ * 左＝時間／日期／BO（未開打加倒數），中＝鏡像的「隊名 Logo 比分或 VS Logo 隊名」，隊名單行；
+ * 未開打時隊名下方是近 5 場、整個對戰區下方一條模型勝率的分段比例條（只有領先段上色）；
+ * 右＝賽段（單行）與狀態。滑過整列時兩隊 Logo 各自暈開隊伍色光（TeamHalo）。
  */
 export function MatchLine({
   series,
   team1Probability = null,
+  form1 = [],
+  form2 = [],
+  showDate = true,
 }: {
   series: SeriesView;
   team1Probability?: number | null;
+  /** 日期已在分組標題時不重複顯示（賽事頁依日期分組，使用者 2026-11-08）。 */
+  showDate?: boolean;
+  /** 兩隊開賽前的近期系列賽（由新到舊）；只有未開打的比賽傳。 */
+  form1?: FormEntry[];
+  form2?: FormEntry[];
 }) {
   const scored = series.team1Score !== null && series.team2Score !== null;
+  const upcoming = series.status === "scheduled";
   const winner =
     series.status === "completed" && scored
       ? series.team1Score! > series.team2Score!
@@ -143,11 +158,37 @@ export function MatchLine({
         : 2
       : null;
   const tone = (side: 1 | 2) =>
-    winner === null ? "" : winner === side ? "font-semibold" : "text-muted";
+    winner === null ? "" : winner === side ? "font-semibold text-foreground" : "text-muted";
+  const p1 = team1Probability;
+  const lead = p1 === null || p1 === 0.5 ? null : p1 > 0.5 ? 1 : 2;
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const probTip = "模型估計的系列賽勝率（非預言）";
+  const team = (side: 1 | 2) => {
+    const t = side === 1 ? series.team1 : series.team2;
+    const form = side === 1 ? form1 : form2;
+    return (
+      <span
+        className={`flex min-w-0 items-center gap-3 ${side === 1 ? "justify-end" : "flex-row-reverse justify-end"} ${tone(side)}`}
+      >
+        <span className={`flex min-w-0 flex-col gap-1 ${side === 1 ? "items-end" : "items-start"}`}>
+          <span className="max-w-full truncate text-base">
+            <span className="hidden md:inline">{t?.name ?? "TBD"}</span>
+            <span className="md:hidden">{t?.code ?? "TBD"}</span>
+          </span>
+          <FormStrip form={form} mirror={side === 2} className="hidden md:flex" />
+        </span>
+        {/* 滑過整列時，從這隊的 Logo 暈開隊伍色光（只在 Logo 周圍淡出，不切方框）。 */}
+        <span className="relative isolate hidden shrink-0 sm:block">
+          <TeamHalo src={t ? teamLogoSrc(t.id) : null} side={side} />
+          <TeamLogoLink team={t} size={40} />
+        </span>
+      </span>
+    );
+  };
   return (
     // 延伸連結：同 MatchRow。
     <div
-      className={`relative grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3 px-4 py-3 hover-glow sm:grid-cols-[4.5rem_minmax(0,1fr)_9rem] ${
+      className={`group/match relative grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-4 px-4 py-4 sm:grid-cols-[5rem_minmax(0,1fr)_17rem] ${
         series.status === "in_progress" ? "border-l border-loss" : "border-l border-transparent"
       }`}
     >
@@ -157,49 +198,76 @@ export function MatchLine({
         className="absolute inset-0 focus-visible:outline-none"
       />
       <span className="text-xs leading-5 text-muted tabular-nums">
-        <span className="block text-sm text-foreground">{formatTime(series.scheduledAt)}</span>
-        {formatDateTime(series.scheduledAt).split(" ")[0]}
-        <span className="block">BO{series.bestOf}</span>
-      </span>
-      <span className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-        <span className={`flex min-w-0 items-center justify-end gap-2 ${tone(1)}`}>
-          <span className="truncate">{series.team1?.code ?? "TBD"}</span>
-          <span className="hidden sm:contents">
-            <TeamLogoLink team={series.team1} size={28} />
-          </span>
+        <span className="block text-base text-foreground">{formatTime(series.scheduledAt)}</span>
+        <span className="block">
+          {showDate && `${formatDateTime(series.scheduledAt).split(" ")[0]} · `}BO{series.bestOf}
         </span>
-        <span className="flex w-14 items-center justify-center gap-1.5 text-xl sm:w-20 sm:gap-2 font-bold tabular-nums">
+        {upcoming && <StartsIn at={series.scheduledAt} className="block text-accent" />}
+      </span>
+      <span className="grid grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3">
+        {team(1)}
+        <span className="flex justify-center">
           {scored ? (
-            <>
+            <span className="flex items-center gap-2 text-2xl font-bold tabular-nums">
               <span className={tone(1)}>{series.team1Score}</span>
               <span className="text-sm text-muted">:</span>
               <span className={tone(2)}>{series.team2Score}</span>
-            </>
+            </span>
           ) : (
-            <span className="text-xs font-normal text-muted">VS</span>
+            <span className="text-xs tracking-widest text-muted">VS</span>
           )}
         </span>
-        <span className={`flex min-w-0 items-center gap-2 ${tone(2)}`}>
-          <span className="hidden sm:contents">
-            <TeamLogoLink team={series.team2} size={28} />
+        {team(2)}
+        {/* 模型勝率：橫跨整個對戰區的分段比例條，兩端標百分比（使用者 2026-11-08：不要小小一條）。 */}
+        {p1 !== null && !scored && (
+          <span className="col-span-3 grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-xs tabular-nums">
+            <Tip label={probTip} mode="float">
+              <span
+                className={`block text-right ${lead === 1 ? "font-semibold text-foreground" : "text-muted"}`}
+              >
+                {pct(p1)}
+              </span>
+            </Tip>
+            <span aria-hidden="true" className="flex h-1 w-full gap-0.5">
+              <span
+                className={`motion-grow-x h-full rounded-l-full ${lead === 1 ? "bg-accent/60" : "bg-foreground/15"}`}
+                style={{ width: `${p1 * 100}%` }}
+              />
+              <span
+                className={`motion-grow-x h-full flex-1 rounded-r-full ${lead === 2 ? "bg-accent/60" : "bg-foreground/15"}`}
+                style={{ transformOrigin: "right" }}
+              />
+            </span>
+            <Tip label={probTip} mode="float">
+              <span
+                className={`block ${lead === 2 ? "font-semibold text-foreground" : "text-muted"}`}
+              >
+                {pct(1 - p1)}
+              </span>
+            </Tip>
           </span>
-          <span className="truncate">{series.team2?.code ?? "TBD"}</span>
-        </span>
+        )}
       </span>
-      <span className="col-span-2 flex flex-col items-start gap-1 text-xs text-muted sm:col-span-1 sm:items-end">
-        {series.stage && <span className="tracking-wide uppercase">{series.stage}</span>}
+      <span className="col-span-2 flex items-center justify-end gap-2 text-xs text-muted sm:col-span-1">
+        {series.stage && (
+          <Tip label={series.stage} mode="float">
+            <span className="block max-w-[14rem] truncate tracking-wide whitespace-nowrap uppercase">
+              {series.stage}
+            </span>
+          </Tip>
+        )}
         <StatusBadge status={series.status} dataMode={series.dataMode} />
-        {team1Probability !== null && (
-          <span className="tabular-nums" title="模型估計的系列賽勝率，非預言">
-            <span className="sr-only">模型估計勝率：</span>
-            <span className={probabilityTone(team1Probability)}>
-              {Math.round(team1Probability * 100)}%
-            </span>
-            {" · "}
-            <span className={probabilityTone(1 - team1Probability)}>
-              {Math.round((1 - team1Probability) * 100)}%
-            </span>
-          </span>
+        {/* 這場的兩隊直接進比對頁（使用者 2026-11-08：各分類都要能拉出來比較）。 */}
+        {series.team1 && series.team2 && (
+          <Tip label="Compare teams" mode="float">
+            <Link
+              href={`/compare/teams?a=${encodeURIComponent(series.team1.id)}&b=${encodeURIComponent(series.team2.id)}`}
+              aria-label={`Compare ${series.team1.name} and ${series.team2.name}`}
+              className="relative z-10 inline-flex rounded-full p-1 text-muted hover:text-foreground"
+            >
+              <Scale size={14} aria-hidden="true" />
+            </Link>
+          </Tip>
         )}
       </span>
     </div>

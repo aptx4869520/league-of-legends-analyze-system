@@ -5,7 +5,7 @@
  *
  *   npm run backtest:draft-hits
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import modelFile from "../src/lib/draft/draft-model.json";
 import { mergeSides, selfEvalRates, type SelfEvalPoint } from "../src/lib/draft/self-eval";
@@ -15,6 +15,8 @@ import { replayHits } from "../src/server/services/draft/draft-analysis";
 import { DraftPredictor } from "../src/server/services/draft/draft-predictor";
 
 const OUT = path.join(process.cwd(), "data", "cache", "draft-self-eval.json");
+/** 每個模型版本一筆 Skill vs Meta（ADR-238）：模型換版就多一個點，用來看系統有沒有進步。 */
+const HISTORY = path.join(process.cwd(), "data", "cache", "draft-skill-history.json");
 const testFrom = modelFile.train.to;
 const db = getDatabase();
 const predictor = DraftPredictor.load(db);
@@ -95,5 +97,33 @@ writeFileSync(
 const r = selfEvalRates(points);
 const pct = (v: number | null) => (v === null ? "—" : `${(v * 100).toFixed(1)}%`);
 console.log(
-  `回測 ${points.length} 局（${testFrom} 起，${((Date.now() - started) / 1000).toFixed(1)} 秒）：禁用 ${pct(r.ban)}、選用 ${pct(r.pick)}、合計 ${pct(r.all)}`,
+  `回測 ${points.length} 局（${testFrom} 起，${((Date.now() - started) / 1000).toFixed(1)} 秒）：禁用 ${pct(r.ban)}、選用 ${pct(r.pick)}、合計 ${pct(r.all)}、Skill vs Meta ${pct(r.skill)}`,
 );
+
+type SkillRecord = {
+  modelVersion: string;
+  generatedAt: string;
+  testFrom: string;
+  games: number;
+  skill: number | null;
+  top5: number | null;
+};
+let history: SkillRecord[] = [];
+if (existsSync(HISTORY)) {
+  try {
+    history = JSON.parse(readFileSync(HISTORY, "utf8")) as SkillRecord[];
+  } catch {
+    history = [];
+  }
+}
+// 同一版權重只留最新一筆（每天回測的測試區間會往後移）。
+history = history.filter((h) => h.modelVersion !== modelFile.version);
+history.push({
+  modelVersion: modelFile.version,
+  generatedAt: new Date().toISOString(),
+  testFrom,
+  games: points.length,
+  skill: r.skill,
+  top5: r.all,
+});
+writeFileSync(HISTORY, `${JSON.stringify(history, null, 1)}\n`);

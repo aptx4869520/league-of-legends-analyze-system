@@ -35,6 +35,12 @@ interface Result {
 
 /** 抽掉的動畫時間，和 globals.css 的 comp-row-out 一致。 */
 const OUT_MS = 620;
+/**
+ * 陣容預測的瀏覽器端快取（LIVE 提速，使用者 2026-11-09）：面板會被搬到右欄而重新掛載，
+ * 同一組請求內容 60 秒內直接用上一筆，不重抓。
+ */
+const COMP_CACHE_MS = 60_000;
+const compCache = new Map<string, { at: number; data: Result | null }>();
 const pct = (v: number) => (v < 0.01 ? "<1%" : `${Math.round(v * 100)}%`);
 
 /** 新一輪的結果套到畫面：留下的不動，不在裡面的標成抽掉，新的接在後面。 */
@@ -75,7 +81,8 @@ export function CompForecastSlot(props: PanelProps) {
     () => document.getElementById(COMPS_SLOT_ID),
     () => null,
   );
-  if (!slot) return <CompForecastPanel {...props} limit={3} side={false} />;
+  // 手動模式（沒有側欄插槽）：中欄夠寬，每隊也列 5 組（使用者 2026-11-08：空間足夠，舒展一點）。
+  if (!slot) return <CompForecastPanel {...props} limit={5} side={false} />;
   return createPortal(<CompForecastPanel {...props} limit={5} side />, slot);
 }
 
@@ -112,22 +119,32 @@ function CompForecastPanel({
     const live = (side: Side) => shown.current[side].filter((r) => !r.out).map((r) => r.roles);
     let removal: number | undefined;
     const timer = window.setTimeout(() => {
-      fetch("/api/v1/draft/comps", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          blueTeamId: t.blue,
-          redTeamId: t.red,
-          blue: d.blue,
-          red: d.red,
-          limit,
-          unavailable: u,
-          keep: { blue: live("blue"), red: live("red") },
-        }),
-        signal: ctrl.signal,
-      })
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      const body = JSON.stringify({
+        blueTeamId: t.blue,
+        redTeamId: t.red,
+        blue: d.blue,
+        red: d.red,
+        limit,
+        unavailable: u,
+        keep: { blue: live("blue"), red: live("red") },
+      });
+      const hit = compCache.get(body);
+      (hit && Date.now() - hit.at < COMP_CACHE_MS
+        ? Promise.resolve({ data: hit.data })
+        : fetch("/api/v1/draft/comps", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body,
+            signal: ctrl.signal,
+          })
+            .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+            .then((j: { data: Result | null }) => {
+              compCache.set(body, { at: Date.now(), data: j.data });
+              return j;
+            })
+      )
         .then((j: { data: Result | null }) => {
+          if (ctrl.signal.aborted) return;
           setResult(j.data);
           if (!j.data) {
             setRows({ blue: [], red: [] });
@@ -148,7 +165,7 @@ function CompForecastPanel({
         .catch(() => {
           // 連不上就留著上一筆，下一手再試（AGENTS 第 10 條）。
         });
-    }, 100);
+    }, 30); // 合併連續變動（讀轉播時一次更新好幾格），30ms 足夠且幾乎不覺得等（使用者 2026-11-09：BP 要更順）。
     return () => {
       window.clearTimeout(timer);
       window.clearTimeout(removal);
@@ -208,7 +225,7 @@ function CompForecastPanel({
           <span className="bp-label">Comps</span>
           {note}
         </p>
-        <div className="grid gap-x-8 gap-y-3 md:grid-cols-2">
+        <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
           {(["blue", "red"] as const).map((side) => (
             <Presence key={side} show={rows[side].length > 0}>
               <TeamComps
@@ -251,12 +268,18 @@ function TeamComps({
   // 側欄：五格與機率平分寬度，不用固定尺寸，否則會撐寬右欄、把主欄擠窄（使用者 2026-11-08）。
   const line = stacked
     ? "grid grid-cols-[2.25rem_repeat(5,minmax(0,1fr))] items-center gap-x-4"
-    : `flex items-center gap-1.5 ${mirror ? "justify-end" : ""}`;
+    : `flex items-center gap-3 ${mirror ? "justify-end" : ""}`;
   // 五隻都選完只剩實際陣容，不用機率。
   const done = locked.length >= 5;
+  // 機率一律貼著英雄那一側（藍方靠左、紅方靠右），左右才對稱（使用者 2026-11-08）。
+  // 手動模式再往中線推一點、字級跟 40px 頭像成比例（14px）；側欄維持原尺寸。
   const pctColumn = (content: React.ReactNode) => (
     <span
-      className={`w-8 shrink-0 text-[11px] tabular-nums ${pctFirst ? "text-left" : "text-right"}`}
+      className={`shrink-0 tabular-nums ${
+        stacked
+          ? "w-8 text-left text-[11px]"
+          : `w-12 text-sm ${mirror ? "mr-4 text-right" : "ml-4 text-left"}`
+      }`}
     >
       {content}
     </span>
@@ -270,10 +293,11 @@ function TeamComps({
           {name}
         </p>
       )}
-      <div className={`${line} ${stacked ? "mb-2.5" : ""}`} aria-hidden="true">
+      {/* 路線圖示與英雄之間多留一點空間（使用者 2026-11-08）。 */}
+      <div className={`${line} ${stacked ? "mb-2.5" : "mb-3.5"}`} aria-hidden="true">
         {pctFirst && pctColumn(null)}
         {order.map((role) => (
-          <span key={role} className={`flex justify-center text-muted ${stacked ? "" : "w-9"}`}>
+          <span key={role} className={`flex justify-center text-muted ${stacked ? "" : "w-10"}`}>
             <RoleIcon role={role} size={14} />
           </span>
         ))}
@@ -287,7 +311,7 @@ function TeamComps({
             style={{ "--comp-out": mirror ? "1.5rem" : "-1.5rem" } as React.CSSProperties}
           >
             <div>
-              <div className={`${line} ${stacked ? "pb-2" : "pb-1"}`}>
+              <div className={`${line} pb-2`}>
                 {pctFirst && pctColumn(done ? null : <ProbabilityText value={row.probability} />)}
                 {order.map((role) => (
                   <CompCell
@@ -327,7 +351,7 @@ function CompCell({
   /** 跟著格子寬度縮放（側欄）。 */
   fluid?: boolean;
 }) {
-  const box = fluid ? "aspect-square w-full max-w-9" : "size-9";
+  const box = fluid ? "aspect-square w-full max-w-9" : "size-10";
   // 已選的外框畫在頭像上方的內側（使用者 2026-11-08：外框在格子外會被裁掉一邊）。
   const frame = locked ? (
     <span
@@ -350,6 +374,8 @@ function CompCell({
           alt={champion.name}
           width={36}
           height={36}
+          loading="lazy"
+          decoding="async"
           className={`absolute inset-0 block size-full rounded object-cover transition-opacity duration-300 ${locked ? "" : "opacity-70"}`}
         />
       </ChampionHover>

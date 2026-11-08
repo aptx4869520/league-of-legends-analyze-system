@@ -8,7 +8,7 @@ const ids = (v: unknown, max = 5): string[] =>
 /**
  * 下一手禁選預測（AI_ANALYSIS §6.2）。POST
  * { blueTeamId?, redTeamId?, blue: { bans, picks }, red: { bans, picks }, first?, unavailable? }，
- * 英雄用本專案的英雄 ID（Data Dragon key）。隊伍可省略，省略時只依版本計算。
+ * `limit` 候選數（1–20，預設 10）。英雄用本專案的英雄 ID（Data Dragon key）。隊伍可省略，省略時只依版本計算。
  */
 export async function POST(request: Request) {
   await connection();
@@ -20,6 +20,11 @@ export async function POST(request: Request) {
   };
   const team = (v: unknown) => (typeof v === "string" && v ? v : null);
   const teams = { blue: team(body.blueTeamId), red: team(body.redTeamId) };
+  // 候選數：預設 10；手動模式版面夠大時取 20（使用者 2026-11-08）。上限 20 防止異常請求。
+  const limit =
+    typeof body.limit === "number" && Number.isInteger(body.limit)
+      ? Math.min(20, Math.max(1, body.limit))
+      : 10;
   const result = getDraftPredictor().predict({
     state: {
       blue: side(body.blue),
@@ -33,6 +38,7 @@ export async function POST(request: Request) {
     teams,
     before: Date.now(),
     unavailable: ids(body.unavailable, 40),
+    limit,
   });
   return Response.json({
     data: result,

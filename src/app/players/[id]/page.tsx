@@ -23,6 +23,7 @@ import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamNews } from "@/features/schedule/team-news";
 import { CollapsingHero } from "@/features/player/collapsing-hero";
 import { SectionJump, type JumpSection } from "@/features/common/section-jump";
+import { CompareLink } from "@/features/compare/compare-select";
 import { PlayerInsightsView, type ChampionPatchLine } from "@/features/player/player-insights";
 import { patchVerdict } from "@/lib/catalog/patch-tone";
 import { championPatchHistory } from "@/server/services/catalog/patch-notes-service";
@@ -332,17 +333,23 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
       left={<LeftColumn p={p} upcoming={teamProfile?.upcoming ?? null} />}
       right={<RightColumn p={p} id={id} href={href("champions")} />}
     >
-      {year !== null && (
-        <ScopeBar
-          years={years}
-          tournaments={tournaments}
-          year={year}
-          tournament={tournament}
-          games={p.record.games}
-          yearHref={(y) => query(tab, y, null)}
-          tournamentHref={(k) => query(tab, null, k)}
-        />
-      )}
+      {/* 範圍列右側是比對入口（ADR-188）：本人放左邊，右邊在比對頁挑。 */}
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          {year !== null && (
+            <ScopeBar
+              years={years}
+              tournaments={tournaments}
+              year={year}
+              tournament={tournament}
+              games={p.record.games}
+              yearHref={(y) => query(tab, y, null)}
+              tournamentHref={(k) => query(tab, null, k)}
+            />
+          )}
+        </div>
+        <CompareLink href={`/compare/players?a=${encodeURIComponent(id)}`} />
+      </div>
       <CollapsingHero hero={hero} compact={compact} />
 
       {/* 分頁：細線底線標示目前分頁（不畫按鈕框）；換分頁不捲回頂端。 */}

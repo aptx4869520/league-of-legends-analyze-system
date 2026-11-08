@@ -96,7 +96,7 @@ export interface PlayerStatRow {
   /** 每單位經濟打出的傷害。 */
   damagePerGold: Average;
   deathsPerGame: Average;
-  /** 最常用的英雄（最多 3 隻）。 */
+  /** 最常用的英雄（最多 5 隻，使用者 2026-11-08）。 */
   champions: ChampionRef[];
 }
 
@@ -609,7 +609,7 @@ export class CompetitionService {
         damagePerGold: average(list.map((r) => ratio(r.stats?.damage, r.stats?.gold))),
         deathsPerGame: average(list.map((r) => r.stats?.deaths)),
         champions: mostCommon(list.map((r) => r.championId).filter((c): c is string => !!c))
-          .slice(0, 3)
+          .slice(0, 5)
           .map(champion),
       };
     });

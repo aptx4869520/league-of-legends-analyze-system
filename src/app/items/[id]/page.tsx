@@ -152,7 +152,7 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href={`/items${versionQuery}`}
-          className="flex h-5 w-fit items-center text-sm text-muted hover:text-foreground"
+          className="flex h-9 w-fit items-center text-sm text-muted hover:text-foreground"
         >
           ← Items
         </Link>

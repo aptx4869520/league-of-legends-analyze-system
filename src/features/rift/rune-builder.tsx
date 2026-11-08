@@ -442,7 +442,7 @@ function StyleOverview({
                     src={columnAsset(s.id, "vfx")}
                     alt=""
                     aria-hidden="true"
-                    className="size-full origin-[49.29%_43.9%] animate-[spin_14s_linear_infinite]"
+                    className="rune-vfx-inner-mask size-full origin-[49.29%_43.9%] animate-[spin_14s_linear_infinite]"
                   />
                 </span>
               </span>

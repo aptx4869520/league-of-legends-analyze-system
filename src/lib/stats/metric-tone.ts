@@ -30,6 +30,26 @@ export const scoreText = (score: number | null | undefined, digits = 0): string 
 /** 色階說明（懸停用）。 */
 export const scoreLegend = (): string => SCORE_TIERS.map((t) => t.label).join("、");
 
+/**
+ * 單排近況評分（`formScore`，0–100、50 普通）的級距色（使用者 2026-11-08：分級距顏色、做成圓環，不只用黃色）。
+ * 評分會往 50 收，實際多落在 30–70，所以級距比百分位 Score 窄：65 以上金色（突出）、55 以上綠、
+ * 45–55 白、35 以上淡紅、35 以下紅。
+ */
+export const FORM_SCORE_TIERS = [
+  { from: 65, label: "65 以上金色", text: "text-kw-gold" },
+  { from: 55, label: "55–65 綠色", text: "text-win" },
+  { from: 45, label: "45–55 白色", text: "text-foreground/85" },
+  { from: 35, label: "35–45 淡紅", text: "text-loss/75" },
+  { from: 0, label: "35 以下紅色", text: "text-loss" },
+] as const;
+
+export function formScoreTone(score: number | null): string {
+  if (score === null) return "text-muted";
+  return (
+    FORM_SCORE_TIERS.find((t) => score >= t.from) ?? FORM_SCORE_TIERS[FORM_SCORE_TIERS.length - 1]
+  ).text;
+}
+
 /** 預測命中率（0–1）：回測整體約 56%，60% 以上才算表現好。 */
 export const HIT_RATE_GOOD = 0.6;
 export function hitRateTone(rate: number | null): string {

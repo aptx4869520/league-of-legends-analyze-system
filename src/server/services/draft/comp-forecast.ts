@@ -94,7 +94,8 @@ function slotCandidates(predictor: DraftPredictor, input: CompInput) {
         const x = [
           Math.log((poolSum > 0 ? (usage?.champions.get(id) ?? 0) / poolSum : 0) + 0.01),
           Math.log1p(((habit.get(id) ?? 0) / habitMax) * 10),
-          Math.log((m?.presence ?? 0) + 0.01),
+          // 陣容預測的是選用：用 Fearless 可選局比例（被鎖定的局不算分母）。
+          Math.log((m?.fearlessPresence ?? m?.presence ?? 0) + 0.01),
           Math.log((m?.roles[role] ?? 0) + 0.02),
         ];
         map.set(id, { championId: id, x });

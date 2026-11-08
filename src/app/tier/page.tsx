@@ -106,14 +106,19 @@ async function TierContent({ searchParams }: Pick<PageProps<"/tier">, "searchPar
 
   return (
     <div className="mt-4">
-      {tabs}
-      <p className="mt-4 mb-3 text-xs text-muted">
-        資料模式：手動 · 英雄資料版本 {version}
-        {current.filters.version &&
-          current.filters.version !== version &&
-          `（此表建立於 ${current.filters.version}）`}
-      </p>
-      <TierEditor key={current.id} initial={current} lists={lists} champions={champions} />
+      {/* 分頁與工具列同一排；資料模式改成工具列右側小字，仍一直可見（AGENTS 第 4 條）。 */}
+      <TierEditor
+        key={current.id}
+        initial={current}
+        lists={lists}
+        champions={champions}
+        tabs={tabs}
+        meta={`Manual · v${version}${
+          current.filters.version && current.filters.version !== version
+            ? `（建立於 ${current.filters.version}）`
+            : ""
+        }`}
+      />
     </div>
   );
 }

@@ -28,6 +28,7 @@ export interface ChampionStat {
   games: number;
   pickRate: number;
   banRate: number;
+  /** Fearless BP%：被選、被禁或被同系列前面的局選走（鎖定）的局數 ÷ 總局數。 */
   presence: number;
   winRate: RateWithInterval;
   roles: Array<{ role: string; picks: number }>;
@@ -232,6 +233,38 @@ export class StatsService {
         )
         .all() as Array<{ y: number }>
     ).map((r) => r.y);
+  }
+
+  /**
+   * 範圍內最新一場已結束對局的日期（YYYY-MM-DD）；沒有比賽時為 null。
+   * 數據表的名次升降用它往前推 7 天當「上一期」（使用者 2026-11-08）。
+   */
+  latestGameDate(input: StatsFilter = {}): string | null {
+    const { where, args } = scope(this.withStages(input));
+    const row = this.db
+      .prepare(
+        `SELECT MAX(substr(s.scheduled_at, 1, 10)) AS d FROM game g JOIN series s ON s.id = g.series_id
+         WHERE ${where.join(" AND ")}`,
+      )
+      .get(args) as { d: string | null };
+    return row.d;
+  }
+
+  /**
+   * 名次升降的「上一期」（使用者 2026-11-08，比照排行頁 ▲▼）：同樣的篩選，只算到範圍內最新一場的 7 天前。
+   * 使用者自己設了更早的 to 時取較早者；from 晚於一週前、或範圍內沒有比賽時回傳 null（不顯示升降）。
+   */
+  previousWeekFilter<F extends StatsFilter>(filter: F): { filter: F; label: string } | null {
+    const latest = this.latestGameDate(filter);
+    if (!latest) return null;
+    const weekAgo = new Date(Date.parse(`${latest}T00:00:00Z`) - 7 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    if (filter.from && weekAgo < filter.from) return null;
+    return {
+      filter: { ...filter, to: filter.to && filter.to < weekAgo ? filter.to : weekAgo },
+      label: `As of ${weekAgo.slice(5).replace("-", "/")}`,
+    };
   }
 
   /** 最近一場已結束對局的版本；BP 頁沒有直播版本時顯示。 */
@@ -669,6 +702,95 @@ export class StatsService {
     return { rows: rows.slice(0, options.limit ?? rows.length), total: rows.length };
   }
 
+  /**
+   * 第一輪禁、選率（使用者 2026-11-08：BP 選角列 FB%、FP%）：前 12 手（6 禁＋6 選，draft_action.seq ≤ 12）
+   * 裡被禁、被選的局數 ÷ 有禁選順序資料的局數。沒有禁選順序的局（只匯入賽後禁用）不列入分母。
+   */
+  championPhaseOne(input: StatsFilter = {}): {
+    games: number;
+    bans: Map<string, number>;
+    picks: Map<string, number>;
+  } {
+    const filter = this.withStages(input);
+    const { where, args } = scope(filter);
+    const from = `FROM draft_action da JOIN game g ON g.id = da.game_id JOIN series s ON s.id = g.series_id
+         WHERE ${where.join(" AND ")}`;
+    const games = (
+      this.db.prepare(`SELECT COUNT(DISTINCT da.game_id) AS n ${from}`).get(args) as { n: number }
+    ).n;
+    const rows = this.db
+      .prepare(
+        `SELECT da.champion_id AS c, da.type AS type, COUNT(DISTINCT da.game_id) AS n ${from}
+           AND da.seq <= 12 AND da.champion_id IS NOT NULL GROUP BY da.champion_id, da.type`,
+      )
+      .all(args) as Array<{ c: string; type: "ban" | "pick"; n: number }>;
+    const rate = (type: "ban" | "pick") =>
+      new Map(
+        rows
+          .filter((r) => r.type === type)
+          .map((r) => [r.c, games > 0 ? Math.min(1, r.n / games) : 0]),
+      );
+    return { games, bans: rate("ban"), picks: rate("pick") };
+  }
+
+  /**
+   * Fearless BP（使用者 2026-11-08：比賽的 BP 統計一律用無懼選角條件；與 BP 頁賽事數據 ADR-124 同算法）：
+   * 每一局「有出場」＝這局被選（依篩選的路線／選手）、被禁，或被同系列前面的局選走而鎖定。
+   * 鎖定只在該系列真的是 Fearless 時才算（整個系列沒有同一隻英雄被選兩次；2025 年仍有少數舊賽制）；
+   * 前面的局不在篩選範圍（例如換了版本）也照樣算，因為鎖定是賽制事實。回傳英雄 → 出場局數。
+   */
+  private fearlessPresence(
+    where: string[],
+    args: Record<string, unknown>,
+    filter: StatsFilter,
+    bansByGame: ReadonlyMap<string, readonly string[]>,
+  ): Map<string, number> {
+    const cond = where.join(" AND ");
+    const scoped = this.db
+      .prepare(
+        `SELECT g.id AS gameId, gp.champion_id AS c
+         FROM game_participant gp JOIN game g ON g.id = gp.game_id JOIN series s ON s.id = g.series_id
+         WHERE ${cond} AND gp.champion_id IS NOT NULL${pickScope(filter)}`,
+      )
+      .all(args) as Array<{ gameId: string; c: string }>;
+    const gamesInScope = this.db
+      .prepare(
+        `SELECT g.id AS id, g.series_id AS sid, g.ordinal AS o
+         FROM game g JOIN series s ON s.id = g.series_id
+         WHERE ${cond} AND EXISTS (SELECT 1 FROM game_participant gp WHERE gp.game_id = g.id AND gp.champion_id IS NOT NULL)`,
+      )
+      .all(args) as Array<{ id: string; sid: string; o: number }>;
+    // 同系列所有局的選用（不受篩選限制），用來算鎖定與判斷是不是 Fearless。
+    const seriesPicks = this.db
+      .prepare(
+        `SELECT g.series_id AS sid, g.ordinal AS o, gp.champion_id AS c
+         FROM game_participant gp JOIN game g ON g.id = gp.game_id
+         WHERE gp.champion_id IS NOT NULL AND g.series_id IN (
+           SELECT DISTINCT g.series_id FROM game g JOIN series s ON s.id = g.series_id WHERE ${cond})`,
+      )
+      .all(args) as Array<{ sid: string; o: number; c: string }>;
+    const bySeries = new Map<string, Array<{ o: number; c: string }>>();
+    for (const p of seriesPicks) bySeries.set(p.sid, [...(bySeries.get(p.sid) ?? []), p]);
+    const fearless = new Set(
+      [...bySeries].filter(([, l]) => new Set(l.map((p) => p.c)).size === l.length).map(([s]) => s),
+    );
+    const picksByGame = new Map<string, string[]>();
+    for (const p of scoped) picksByGame.set(p.gameId, [...(picksByGame.get(p.gameId) ?? []), p.c]);
+    const count = new Map<string, number>();
+    for (const g of gamesInScope) {
+      const locked = fearless.has(g.sid)
+        ? (bySeries.get(g.sid) ?? []).filter((p) => p.o < g.o).map((p) => p.c)
+        : [];
+      const here = new Set([
+        ...(picksByGame.get(g.id) ?? []),
+        ...(bansByGame.get(g.id) ?? []),
+        ...locked,
+      ]);
+      for (const c of here) count.set(c, (count.get(c) ?? 0) + 1);
+    }
+    return count;
+  }
+
   championStats(input: StatsFilter = {}): StatsResult {
     const filter = this.withStages(input);
     const { where, args } = scope(filter);
@@ -733,6 +855,7 @@ export class StatsService {
       e.roles.set(p.role, (e.roles.get(p.role) ?? 0) + p.picks);
     }
     for (const [c, n] of bans) entry(c).bans += n;
+    const present = this.fearlessPresence(where, args, filter, bansByGame);
 
     const champions = [...map.entries()].map(([championId, e]) => ({
       championId,
@@ -742,7 +865,7 @@ export class StatsService {
       games,
       pickRate: games > 0 ? e.picks / games : 0,
       banRate: gamesWithBans > 0 ? e.bans / gamesWithBans : 0,
-      presence: games > 0 ? Math.min(1, (e.picks + e.bans) / games) : 0,
+      presence: games > 0 ? Math.min(1, (present.get(championId) ?? 0) / games) : 0,
       winRate: rateWithInterval(e.wins, e.picks),
       roles: [...e.roles.entries()]
         .map(([role, n]) => ({ role, picks: n }))

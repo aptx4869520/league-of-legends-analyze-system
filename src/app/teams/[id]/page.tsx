@@ -18,6 +18,7 @@ import { HonorsCard, PlacementMark } from "@/features/schedule/placement";
 import { TeamNews } from "@/features/schedule/team-news";
 import { CollapsingHero } from "@/features/player/collapsing-hero";
 import { SectionJump, type JumpSection } from "@/features/common/section-jump";
+import { CompareLink } from "@/features/compare/compare-select";
 import { PageShell, Panel } from "@/features/shell/page-shell";
 import {
   formatPct,
@@ -255,13 +256,17 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
         <div>
           <Link
             href="/teams"
-            className="flex h-5 w-fit items-center text-sm text-muted hover:text-foreground"
+            className="flex h-9 w-fit items-center text-sm text-muted hover:text-foreground"
           >
             ← Teams
           </Link>
           {/* 賽事分段列放在標頭上方，不加外框，作為標頭的範圍說明。 */}
-          <div className="mt-4">
-            <TournamentBar p={p} href={href} />
+          {/* 賽事分段列右側是比對入口（ADR-188）：本隊放左邊，右邊在比對頁挑。 */}
+          <div className="mt-4 flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <TournamentBar p={p} href={href} />
+            </div>
+            <CompareLink href={`/compare/teams?a=${encodeURIComponent(p.team.id)}`} />
           </div>
         </div>
       </div>

@@ -6,12 +6,28 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { GameImage } from "@/features/catalog/game-image";
 import { ChampionHover } from "@/features/catalog/champion-icon";
-import { formatPct, MiniBar, RateValue, RoleBadge, rateTone } from "@/features/common/viz";
+import { RoleIcon, formatPct, RateValue, RoleBadge, rateTone } from "@/features/common/viz";
 import { FilterMenu } from "@/features/common/filter-menu";
 import { LogoGlow } from "@/features/common/logo-glow";
-import { DistributionStrip } from "@/features/common/charts";
 import { Bracket, StageBoard } from "@/features/schedule/bracket";
 import { MatchLine } from "@/features/schedule/match-row";
+import { outlierPercentileTone, percentileIn } from "@/lib/stats/metric-tone";
+import { findTeamSeed, teamSeeds } from "@/server/services/esports/team-seeds";
+import { ChampionStatsTable } from "@/features/stats/champion-stats-table";
+import { getStatsService } from "@/server/services/stats/stats-service";
+import { getCatalogService } from "@/server/services/catalog/catalog-service";
+import { TeamSearch } from "@/features/schedule/team-search";
+import { CompareToggle, CompareTray } from "@/features/compare/compare-select";
+import { groupByDay } from "@/server/services/esports/schedule-service";
+
+// 例如「Sun, Nov 15」，與首頁賽程的日期標題相同。
+const dayLabel = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  month: "short",
+  day: "numeric",
+  weekday: "short",
+});
+import { getTeamService } from "@/server/services/esports/team-service";
 import { buildBracket, knockoutColumns, phaseColumns } from "@/lib/esports/bracket";
 import { buildSwiss } from "@/lib/esports/stage-graph";
 import { STAGE_PHASES, stagePhase } from "@/lib/esports/tournament";
@@ -26,16 +42,13 @@ import { formatFullDate } from "@/lib/format";
 import { formatKda, formatSigned, type Average } from "@/lib/stats/kda";
 import {
   getCompetitionService,
-  type ChampionStatRow,
   type CompetitionDetail,
   type PlayerStatRow,
   type TeamStatRow,
 } from "@/server/services/esports/competition-service";
 import type { ChampionRef } from "@/server/services/esports/schedule-service";
 import type { KdaSummary, Rate } from "@/server/services/esports/team-service";
-import { getPredictionService } from "@/server/services/predict/prediction-service";
 import {
-  Asterisk,
   CalendarDays,
   CalendarRange,
   ChartColumn,
@@ -54,6 +67,8 @@ import {
   LayoutDashboard,
 } from "@/features/common/icons";
 import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
+import { RankRow } from "@/features/rankings/rank-row";
+import { teamLogoSrc } from "@/server/services/media/media-service";
 
 type Tab = "overview" | "matches" | "stats";
 type StatView = "players" | "teams" | "champions";
@@ -139,7 +154,8 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
     const p = new URLSearchParams();
     if (m.year !== null && m.year !== d.years[0]) p.set("year", String(m.year));
     if (m.tab !== "overview") p.set("tab", m.tab);
-    if (m.tab === "overview" && m.phase && m.phase !== defaultPhase) p.set("phase", m.phase);
+    // 階段在每個分頁都有效：右欄戰績依階段分類（使用者 2026-11-08），總覽的賽程圖也跟著。
+    if (m.phase && m.phase !== defaultPhase) p.set("phase", m.phase);
     if (m.tab === "matches") p.set("list", m.list);
     if (m.tab === "stats") {
       if (m.view !== "players") p.set("view", m.view);
@@ -150,28 +166,46 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
     return `/competitions/${d.competition.id}${s ? `?${s}` : ""}`;
   };
   const others = service.list();
-  // 右欄戰績跟著階段（瑞士輪的戰績才看得出誰晉級）。
-  const phaseSeries =
-    q.tab === "overview" && q.phase
-      ? [...d.results, ...d.upcoming].filter((s) => stagePhase(s.stage) === q.phase)
-      : null;
-  const phaseLabel = phaseSeries ? phases.find((p) => p.key === q.phase)?.label : null;
+  // 右欄戰績依階段分類（入圍賽、瑞士輪／小組賽、淘汰賽；使用者 2026-11-08），每個分頁都一樣。
+  const phaseSeries = q.phase
+    ? [...d.results, ...d.upcoming].filter((s) => stagePhase(s.stage) === q.phase)
+    : null;
 
   return (
     <PageShell
       right={
         <Panel
-          label={`Record · ${phaseLabel ?? `${d.competition.code} ${d.year ?? ""}`}`}
+          label={`Record · ${d.competition.code} ${d.year ?? ""}`}
           sub="戰績"
           id="standings-heading"
           icon={ListOrdered}
         >
+          {phases.length > 0 && (
+            <nav aria-label="階段" className="mb-3 flex flex-wrap justify-center gap-1">
+              {phases.map((ph) => (
+                <Link
+                  key={ph.key}
+                  href={href({ phase: ph.key })}
+                  scroll={false}
+                  aria-current={q.phase === ph.key ? "page" : undefined}
+                  className={`rounded-full px-2.5 py-1 text-xs ${q.phase === ph.key ? "glow-on" : "text-muted hover-glow hover:text-foreground"}`}
+                >
+                  {ph.label}
+                </Link>
+              ))}
+            </nav>
+          )}
           <StandingsTable rows={phaseSeries ? computeStandings(phaseSeries) : d.standings} />
-          <InfoTip className="mt-3" label="依已匯入的系列賽勝敗計算，非官方積分榜。" />
+          {/* 表格的說明圖示一律放右下角（使用者 2026-11-08）。 */}
+          <div className="mt-3 flex justify-end">
+            <InfoTip label="依已匯入的系列賽勝敗計算，非官方積分榜。" align="right" />
+          </div>
         </Panel>
       }
     >
       {/* 賽事切換比照排行頁的賽區導覽（使用者 2026-11-06）：只放 Logo、名稱懸停展開，把左欄的寬度還給主畫面。 */}
+      {/* 勾選兩列後從底部進比對頁（ADR-188）。 */}
+      <CompareTray />
       <nav aria-label="賽事" className="flex flex-wrap items-center gap-1">
         <Link
           href="/competitions"
@@ -337,19 +371,28 @@ function Overview({
     (s) => stagePhase(s.stage) === q.phase,
   );
   const columns = phaseColumns(inPhase);
+  // 各階段的隊伍依種子序排（使用者 2026-11-08）：Leaguepedia 種子表的順序（賽區＋種子號），
+  // 對不到種子的隊伍排最後、依簡稱。沒有種子資料時維持依簡稱排序。
+  const seeds = d.year !== null ? teamSeeds(d.competition.id, String(d.year)) : [];
+  const seedOf = (t: Team) => {
+    const found = findTeamSeed(seeds, t);
+    return found ? { index: seeds.indexOf(found), label: `${found.league} #${found.seed}` } : null;
+  };
+  const bySeed = (a: Team, b: Team) =>
+    (seedOf(a)?.index ?? Number.POSITIVE_INFINITY) -
+      (seedOf(b)?.index ?? Number.POSITIVE_INFINITY) || a.code.localeCompare(b.code);
   // 國際賽的隊伍依階段合併（來源的 Play-In Day 1～4 是同一個階段）；其他賽事依分段。
-  const teamRows = phases.length
-    ? phases.map((p) => {
-        const teams = new Map<string, Team>();
-        for (const s of [...d.results, ...d.upcoming])
-          if (stagePhase(s.stage) === p.key)
-            for (const t of [s.team1, s.team2]) if (t) teams.set(t.id, t);
-        return {
-          stage: p.label,
-          teams: [...teams.values()].sort((a, b) => a.code.localeCompare(b.code)),
-        };
-      })
-    : d.stages;
+  const teamRows = (
+    phases.length
+      ? phases.map((p) => {
+          const teams = new Map<string, Team>();
+          for (const s of [...d.results, ...d.upcoming])
+            if (stagePhase(s.stage) === p.key)
+              for (const t of [s.team1, s.team2]) if (t) teams.set(t.id, t);
+          return { stage: p.label, teams: [...teams.values()] };
+        })
+      : d.stages
+  ).map((r) => ({ ...r, teams: [...r.teams].sort(bySeed) }));
   const swiss = q.phase === "groups" ? buildSwiss(inPhase) : null;
   const teamsById = new Map(
     inPhase.flatMap((s) => [s.team1, s.team2]).flatMap((t) => (t ? [[t.id, t] as const] : [])),
@@ -443,7 +486,12 @@ function Overview({
               ) : (
                 <span className="flex flex-wrap items-center gap-2 sm:grid sm:grid-cols-16 sm:gap-0">
                   {s.teams.map((t) => (
-                    <Tip key={t.id} label={t.name} mode="float" nowrap>
+                    <Tip
+                      key={t.id}
+                      label={seedOf(t) ? `${t.name} · ${seedOf(t)!.label}` : t.name}
+                      mode="float"
+                      nowrap
+                    >
                       <TeamLogoLink team={t} size={26} />
                     </Tip>
                   ))}
@@ -471,9 +519,12 @@ function Matches({
   href: (n: Partial<Query>) => string;
 }) {
   const list = q.list === "schedule" ? d.upcoming : d.results;
-  const predictions = q.list === "schedule" ? getPredictionService().predictMany(list) : new Map();
+  // 賽程列不顯示模型勝率（使用者 2026-11-08：「可以不要有勝率」）。
+  // 未開打的比賽：兩隊開賽前的近 5 場（使用者 2026-11-08）；賽果清單不取，避免每列多查兩次。
+  const formOf = (teamId: string | undefined, before: string) =>
+    q.list === "schedule" && teamId ? getTeamService().form(teamId, before, 5) : [];
   return (
-    <section aria-label="比賽">
+    <section id="comp-matches" aria-label="比賽">
       <div className="flex items-center justify-between">
         <div role="group" aria-label="檢視" className="flex rounded-full p-0.5">
           {(["schedule", "results"] as const).map((v) => (
@@ -491,26 +542,65 @@ function Matches({
             </Link>
           ))}
         </div>
-        <span className="text-xs text-muted tabular-nums">{list.length} Series</span>
+        <span className="flex items-center gap-2">
+          <span className="text-xs text-muted tabular-nums">{list.length} Series</span>
+          {/* 依隊名搜尋比賽（使用者 2026-11-08）；沒有符合的日期整組隱藏。 */}
+          <TeamSearch
+            key={q.list}
+            rootId="comp-matches"
+            label="Search matches"
+            placeholder="Search teams"
+            emptyText="No matches found"
+          />
+        </span>
       </div>
       {list.length === 0 ? (
         <div className="mt-4 rounded-xl bg-surface p-6 text-center">
           <NoteTip label={q.list === "schedule" ? "沒有尚未開打的比賽" : "尚無已結束的比賽"} />
         </div>
       ) : (
-        <ul className="mt-4 divide-y divide-border">
-          {list.map((s) => {
-            const p = predictions.get(s.id);
-            return (
-              <li key={s.id}>
-                <MatchLine
-                  series={s}
-                  team1Probability={p?.sufficient ? p.team1SeriesProbability : null}
-                />
-              </li>
-            );
-          })}
-        </ul>
+        // 依日期分組（使用者 2026-11-08）：每天一個標題（同首頁賽程），列表維持無框，以留白與細線分隔。
+        <div className="mt-4 space-y-6">
+          {groupByDay(list).map((g) => (
+            <section key={g.date} data-region aria-labelledby={`day-${g.date}`}>
+              <h3
+                id={`day-${g.date}`}
+                className="mb-1 flex items-center gap-2 px-4 text-sm font-semibold"
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-flex size-6 items-center justify-center rounded bg-surface-raised text-muted"
+                >
+                  <CalendarDays size={14} />
+                </span>
+                {dayLabel.format(new Date(`${g.date}T00:00:00Z`))}
+                <span className="text-xs font-normal text-muted">
+                  {g.series.length} {g.series.length === 1 ? "match" : "matches"}
+                </span>
+              </h3>
+              <ul className="divide-y divide-border/60 border-t border-border/60">
+                {g.series.map((s) => {
+                  return (
+                    <li
+                      key={s.id}
+                      data-team-search={[s.team1?.name, s.team1?.code, s.team2?.name, s.team2?.code]
+                        .filter(Boolean)
+                        .join(" ")
+                        .toLowerCase()}
+                    >
+                      <MatchLine
+                        series={s}
+                        showDate={false}
+                        form1={formOf(s.team1?.id, s.scheduledAt)}
+                        form2={formOf(s.team2?.id, s.scheduledAt)}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
     </section>
   );
@@ -518,31 +608,90 @@ function Matches({
 
 /* ---------- 統計 ---------- */
 
-/** 選手數據分佈帶（KDA、DPM、CS/m）；只畫數值已知的選手。 */
-function PlayerDistributions({ rows }: { rows: PlayerStatRow[] }) {
-  const strip = (value: (r: PlayerStatRow) => number | null) =>
-    rows.flatMap((r) => {
-      const v = value(r);
-      return v === null || !Number.isFinite(v)
-        ? []
-        : [{ id: r.playerId, label: r.handle, value: v }];
-    });
-  const kda = strip((r) => (r.kda.ratio === "perfect" ? null : r.kda.ratio));
-  if (kda.length < 3) return null;
+/** 「各項數據前 3 名」的最低局數：一兩局的極端值不上榜。 */
+const MIN_LEADER_GAMES = 3;
+
+/**
+ * 各項數據前 3 名（使用者 2026-11-08：原本的藍色分布圖點太多、看不出誰是誰，改成前 3 名）：
+ * KDA、DPM、CS/m、GD@15、KP% 並排，名次＋隊伍 Logo＋選手＋數值，第 1 名加粗；不包卡片，以留白與細線分隔。
+ */
+function PlayerLeaders({ rows }: { rows: PlayerStatRow[] }) {
+  const eligible = rows.filter((r) => r.games >= MIN_LEADER_GAMES);
+  if (eligible.length < 3) return null;
+  const metrics: Array<{
+    key: string;
+    label: string;
+    value: (r: PlayerStatRow) => number | null;
+    format: (r: PlayerStatRow, v: number) => string;
+  }> = [
+    {
+      key: "kda",
+      label: "KDA",
+      value: (r) => kdaValue(r.kda),
+      format: (r) => formatKda(r.kda.ratio),
+    },
+    {
+      key: "dpm",
+      label: "DPM",
+      value: (r) => r.damagePerMin.value,
+      format: (_, v) => Math.round(v).toString(),
+    },
+    { key: "csm", label: "CS/m", value: (r) => r.csPerMin.value, format: (_, v) => v.toFixed(1) },
+    {
+      key: "gd15",
+      label: "GD@15",
+      value: (r) => r.goldDiff15.value,
+      format: (_, v) => formatSigned(v, 0),
+    },
+    {
+      key: "kp",
+      label: "KP%",
+      value: (r) => r.killParticipation.value,
+      format: (_, v) => formatPct(v, 0),
+    },
+  ];
   return (
-    <div className="mb-6 grid gap-4 md:grid-cols-3">
-      <DistributionStrip title="KDA" points={kda} format={(v) => v.toFixed(1)} />
-      <DistributionStrip
-        title="DPM"
-        points={strip((r) => r.damagePerMin.value)}
-        format={(v) => v.toFixed(0)}
-      />
-      <DistributionStrip
-        title="CS/m"
-        points={strip((r) => r.csPerMin.value)}
-        format={(v) => v.toFixed(1)}
-      />
-    </div>
+    <section
+      aria-label="各項數據前 3 名"
+      className="mb-6 grid gap-x-6 gap-y-5 sm:grid-cols-3 xl:grid-cols-5"
+    >
+      {metrics.map((m) => {
+        const top = eligible
+          .flatMap((r) => {
+            const v = m.value(r);
+            return v === null || Number.isNaN(v) ? [] : [{ r, v }];
+          })
+          .sort((a, b) => b.v - a.v)
+          .slice(0, 3);
+        if (top.length === 0) return null;
+        return (
+          <div key={m.key} className="min-w-0">
+            <h3 className="mb-1.5 border-b border-border/60 pb-1.5 text-xs text-muted">
+              {m.label}
+            </h3>
+            <ol className="space-y-1.5">
+              {top.map(({ r, v }, i) => (
+                <li key={r.playerId} className="flex items-center gap-2 text-sm">
+                  <span className="w-3 text-xs text-muted tabular-nums">{i + 1}</span>
+                  <TeamMark team={r.team} size={18} />
+                  <Link
+                    href={`/players/${r.playerId}`}
+                    className={`min-w-0 flex-1 truncate hover:text-accent ${i === 0 ? "font-semibold" : ""}`}
+                  >
+                    {r.handle}
+                  </Link>
+                  <span
+                    className={`tabular-nums ${i === 0 ? "font-semibold text-foreground" : "text-foreground/80"}`}
+                  >
+                    {m.format(r, v)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        );
+      })}
+    </section>
   );
 }
 
@@ -566,6 +715,11 @@ interface Column<T> {
   key: string;
   label: string;
   title?: string;
+  /**
+   * 顯示優先級（使用者 2026-11-08：資料量依優先級配置符合版面）：1 一定顯示；
+   * 2 表格寬 60rem 以上才顯示；3 表格寬 76rem 以上才顯示（容器查詢，跟著表格實際寬度）。
+   */
+  priority?: 1 | 2 | 3;
   value: (r: T) => number | null;
   render: (r: T, max: number) => React.ReactNode;
 }
@@ -580,7 +734,7 @@ function Stats({
   href: (n: Partial<Query>) => string;
 }) {
   return (
-    <section aria-label="統計">
+    <section id="comp-stats" aria-label="統計">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="統計類別" className="flex gap-1">
           {(
@@ -604,34 +758,56 @@ function Stats({
             </Link>
           ))}
         </div>
-        {q.view !== "teams" && (
-          <div role="group" aria-label="路線" className="flex">
-            <Link
-              href={href({ role: null })}
-              aria-current={q.role === null ? "page" : undefined}
-              className={`flex items-center px-2.5 py-1.5 ${q.role === null ? "glow-on" : "text-muted hover:text-foreground"}`}
-            >
-              <Tip label="All Roles">
-                <Asterisk size={16} />
-              </Tip>
-            </Link>
-            {ROLES.map((r) => (
+        <span className="ml-auto flex items-center gap-1">
+          {q.view !== "teams" && (
+            <div role="group" aria-label="路線" className="flex">
               <Link
-                key={r}
-                href={href({ role: r })}
-                aria-current={q.role === r ? "page" : undefined}
-                className={`flex items-center px-2.5 py-1.5 ${q.role === r ? "glow-on" : "text-muted hover:text-foreground"}`}
+                href={href({ role: null })}
+                aria-current={q.role === null ? "page" : undefined}
+                className={`flex items-center px-2.5 py-1.5 ${q.role === null ? "glow-on" : "text-muted hover:text-foreground"}`}
               >
-                <RoleBadge role={r} className="" mode="expand" />
+                <Tip label="All Roles">
+                  <RoleIcon role="all" size={16} />
+                </Tip>
               </Link>
-            ))}
-          </div>
-        )}
+              {ROLES.map((r) => (
+                <Link
+                  key={r}
+                  href={href({ role: r })}
+                  aria-current={q.role === r ? "page" : undefined}
+                  className={`flex items-center px-2.5 py-1.5 ${q.role === r ? "glow-on" : "text-muted hover:text-foreground"}`}
+                >
+                  <RoleBadge role={r} className="" mode="expand" />
+                </Link>
+              ))}
+            </div>
+          )}
+          {/* 搜尋放篩選列最右側（使用者 2026-11-08：各分類都要能搜尋）；換分類或路線時重設。 */}
+          <TeamSearch
+            key={`${q.view}-${q.role ?? ""}`}
+            rootId="comp-stats"
+            label={
+              q.view === "teams"
+                ? "Search teams"
+                : q.view === "champions"
+                  ? "Search champions"
+                  : "Search players"
+            }
+            placeholder={
+              q.view === "teams"
+                ? "Search teams"
+                : q.view === "champions"
+                  ? "Search champions"
+                  : "Search players"
+            }
+            emptyText="No results"
+          />
+        </span>
       </div>
       <div className="mt-4">
         {q.view === "players" ? (
           <>
-            <PlayerDistributions rows={d.players.filter((p) => !q.role || p.role === q.role)} />
+            <PlayerLeaders rows={d.players.filter((p) => !q.role || p.role === q.role)} />
             <PlayerTable
               rows={d.players.filter((p) => !q.role || p.role === q.role)}
               q={q}
@@ -641,11 +817,8 @@ function Stats({
         ) : q.view === "teams" ? (
           <TeamTable rows={d.teams} q={q} href={href} />
         ) : (
-          <ChampionTable
-            rows={d.champions.filter((c) => !q.role || c.roles[0] === q.role)}
-            q={q}
-            href={href}
-          />
+          // 英雄改用英雄頁的數據表（使用者 2026-11-08：參考英雄頁的版本），範圍是這屆賽事＋該年＋路線。
+          <CompetitionChampionStats competitionId={d.competition.id} year={d.year} role={q.role} />
         )}
       </div>
       <InfoTip
@@ -665,6 +838,9 @@ function StatTable<T>({
   lead,
   leadLabel,
   href,
+  teamOf,
+  searchOf,
+  compareOf,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -674,6 +850,12 @@ function StatTable<T>({
   lead: (r: T) => React.ReactNode;
   leadLabel: string;
   href: (n: Partial<Query>) => string;
+  /** 這一列的隊伍：滑過時從 Logo 暈開隊伍色光暈（同排行頁）；英雄表不傳。 */
+  teamOf?: (r: T) => string | null;
+  /** 搜尋比對用的小寫文字（篩選列的搜尋，使用者 2026-11-08）。 */
+  searchOf?: (r: T) => string;
+  /** 加入比對的對象（名稱旁的天平按鈕，ADR-188）；英雄表不傳。 */
+  compareOf?: (r: T) => { kind: "team" | "player"; id: string; label: string } | null;
 }) {
   if (rows.length === 0) {
     return (
@@ -691,50 +873,87 @@ function StatTable<T>({
       ),
     ]),
   );
+  const show = (c: Column<T>) =>
+    c.priority === 3
+      ? "hidden @min-[76rem]:table-cell"
+      : c.priority === 2
+        ? "hidden @min-[60rem]:table-cell"
+        : "";
+  // 樣式比照隊伍／選手數據表（使用者 2026-11-08）：圓角外框、表頭獨立一條且置中、列滑過有隊伍色光暈。
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[44rem] text-sm">
+    <div data-region className="@container overflow-x-auto rounded-xl bg-surface">
+      <table className="w-full min-w-[40rem] text-sm">
         <thead>
-          <tr className="border-b border-border text-xs text-muted">
-            <th scope="col" className="w-8 py-2 pr-2 text-left font-normal">
+          <tr className="h-9 text-xs text-muted [&>th]:bg-[var(--rank-head)] [&>th:first-child]:rounded-tl-xl [&>th:last-child]:rounded-tr-xl">
+            <th scope="col" className="w-10 px-1.5 text-center font-normal">
               #
             </th>
-            <th scope="col" className="px-2 py-2 text-left font-normal">
+            <th scope="col" className="px-1.5 text-left font-normal">
               {leadLabel}
             </th>
             {columns.map((c) => (
               <th
                 key={c.key}
                 scope="col"
-                className="px-2 py-2 text-right font-normal"
+                className={`px-1.5 text-center font-normal whitespace-nowrap ${show(c)}`}
                 aria-sort={c.key === active.key ? "descending" : undefined}
               >
-                <Link
-                  href={href({ sort: c.key })}
-                  title={c.title}
-                  className={
-                    c.key === active.key ? "font-semibold text-foreground" : "hover:text-foreground"
-                  }
-                >
-                  {c.label}
-                  {c.key === active.key && <span aria-hidden="true"> ↓</span>}
-                </Link>
+                <Tip label={c.title ?? c.label} mode="float" side="bottom">
+                  <Link
+                    href={href({ sort: c.key })}
+                    className={
+                      c.key === active.key
+                        ? "font-semibold text-foreground"
+                        : "hover:text-foreground"
+                    }
+                  >
+                    {c.label}
+                    {c.key === active.key && <span aria-hidden="true"> ↓</span>}
+                  </Link>
+                </Tip>
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {sorted.map((r, i) => (
-            <tr key={rowKey(r)} className="border-t border-border">
-              <td className="py-2 pr-2 text-muted tabular-nums">{i + 1}</td>
-              <td className="px-2 py-2">{lead(r)}</td>
-              {columns.map((c) => (
-                <td key={c.key} className="px-2 py-2 text-right tabular-nums">
-                  {c.render(r, maxOf.get(c.key) ?? 0)}
+          {sorted.map((r, i) => {
+            const cmp = compareOf?.(r) ?? null;
+            const search = searchOf?.(r);
+            const cells = (
+              <>
+                <td className="px-1.5 py-2 text-center text-xs text-muted tabular-nums">{i + 1}</td>
+                <td className="px-1.5 py-2">
+                  {cmp ? (
+                    <span className="flex items-center gap-1">
+                      <span className="min-w-0 flex-1">{lead(r)}</span>
+                      <CompareToggle kind={cmp.kind} id={cmp.id} label={cmp.label} />
+                    </span>
+                  ) : (
+                    lead(r)
+                  )}
                 </td>
-              ))}
-            </tr>
-          ))}
+                {columns.map((c) => (
+                  <td key={c.key} className={`px-1.5 py-2 text-center tabular-nums ${show(c)}`}>
+                    {c.render(r, maxOf.get(c.key) ?? 0)}
+                  </td>
+                ))}
+              </>
+            );
+            const team = teamOf?.(r) ?? null;
+            return team ? (
+              <RankRow key={rowKey(r)} logo={teamLogoSrc(team)} glowAt="3.25rem" search={search}>
+                {cells}
+              </RankRow>
+            ) : (
+              <tr
+                key={rowKey(r)}
+                data-team-search={search}
+                className="group/rank border-t border-border/60 hover-glow"
+              >
+                {cells}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -745,16 +964,6 @@ const dash = <span className="text-muted">–</span>;
 
 function avgCell(a: Average, fmt: (v: number) => string) {
   return a.value === null ? dash : fmt(a.value);
-}
-
-function barCell(a: Average, max: number, fmt: (v: number) => string) {
-  if (a.value === null) return dash;
-  return (
-    <span className="inline-flex flex-col items-end gap-1">
-      {fmt(a.value)}
-      <MiniBar ratio={max > 0 ? a.value / max : null} className="fade-win" width="w-14" />
-    </span>
-  );
 }
 
 function signedCell(a: Average, digits = 0) {
@@ -780,11 +989,11 @@ function kdaCell(k: KdaSummary) {
 
 function ChampionIcons({ champions }: { champions: ChampionRef[] }) {
   return (
-    <span className="flex justify-end gap-1">
+    <span className="flex justify-center gap-0.5">
       {champions.map((c) =>
         c.image ? (
           <ChampionHover key={c.id} src={c.image}>
-            <GameImage src={c.image} alt={c.name ?? c.id} label={c.name ?? "?"} size={24} />
+            <GameImage src={c.image} alt={c.name ?? c.id} label={c.name ?? "?"} size={22} />
           </ChampionHover>
         ) : (
           <span key={c.id} className="text-xs text-muted">
@@ -805,6 +1014,11 @@ function PlayerTable({
   q: Query;
   href: (n: Partial<Query>) => string;
 }) {
+  // DPM 依路線差很多（輔助本來就低）：上色只和同路線的選手比。
+  const dpmPeers = new Map<string, number[]>();
+  for (const r of rows)
+    if (r.damagePerMin.value !== null)
+      dpmPeers.set(r.role, [...(dpmPeers.get(r.role) ?? []), r.damagePerMin.value]);
   const columns: Column<PlayerStatRow>[] = [
     { key: "games", label: "Games", value: (r) => r.games, render: (r) => r.games },
     {
@@ -815,11 +1029,46 @@ function PlayerTable({
     },
     { key: "kda", label: "KDA", value: (r) => kdaValue(r.kda), render: (r) => kdaCell(r.kda) },
     {
+      key: "kp",
+      label: "KP%",
+      title: "參團率",
+      value: (r) => avgValue(r.killParticipation),
+      render: (r) => avgCell(r.killParticipation, (v) => formatPct(v, 0)),
+    },
+    {
+      key: "dmgShare",
+      label: "DMG%",
+      title: "傷害佔全隊比例",
+      priority: 2,
+      value: (r) => avgValue(r.damageShare),
+      render: (r) => avgCell(r.damageShare, (v) => formatPct(v, 0)),
+    },
+    {
       key: "dpm",
       label: "DPM",
       title: "分均傷害",
       value: (r) => avgValue(r.damagePerMin),
-      render: (r, max) => barCell(r.damagePerMin, max, (v) => Math.round(v).toString()),
+      // 不畫長條：與其他欄一致，只讓同路線裡突出的數字上色（使用者 2026-11-08，UI_DESIGN 第 40 條）。
+      render: (r) =>
+        r.damagePerMin.value === null ? (
+          dash
+        ) : (
+          <span
+            className={outlierPercentileTone(
+              percentileIn(r.damagePerMin.value, dpmPeers.get(r.role) ?? []),
+            )}
+          >
+            {Math.round(r.damagePerMin.value)}
+          </span>
+        ),
+    },
+    {
+      key: "gpm",
+      label: "GPM",
+      title: "分均經濟",
+      priority: 2,
+      value: (r) => avgValue(r.goldPerMin),
+      render: (r) => avgCell(r.goldPerMin, (v) => Math.round(v).toString()),
     },
     {
       key: "csm",
@@ -839,15 +1088,49 @@ function PlayerTable({
       key: "csd15",
       label: "CSD@15",
       title: "15 分鐘補刀差",
+      priority: 2,
       value: (r) => avgValue(r.csDiff15),
       render: (r) => signedCell(r.csDiff15, 1),
     },
     {
-      key: "kp",
-      label: "KP%",
-      title: "參團率",
-      value: (r) => avgValue(r.killParticipation),
-      render: (r) => avgCell(r.killParticipation, (v) => formatPct(v, 0)),
+      key: "xpd15",
+      label: "XPD@15",
+      title: "15 分鐘經驗差",
+      priority: 3,
+      value: (r) => avgValue(r.xpDiff15),
+      render: (r) => signedCell(r.xpDiff15),
+    },
+    {
+      key: "vspm",
+      label: "VSPM",
+      title: "分均視野分數",
+      priority: 2,
+      value: (r) => avgValue(r.visionPerMin),
+      render: (r) => avgCell(r.visionPerMin, (v) => v.toFixed(2)),
+    },
+    {
+      key: "goldShare",
+      label: "Gold%",
+      title: "經濟佔全隊比例",
+      priority: 3,
+      value: (r) => avgValue(r.goldShare),
+      render: (r) => avgCell(r.goldShare, (v) => formatPct(v, 0)),
+    },
+    {
+      key: "dpg",
+      label: "DPG",
+      title: "每單位經濟打出的傷害",
+      priority: 3,
+      value: (r) => avgValue(r.damagePerGold),
+      render: (r) => avgCell(r.damagePerGold, (v) => v.toFixed(2)),
+    },
+    {
+      key: "deaths",
+      label: "Deaths",
+      title: "場均死亡（越少越好；排序由多到少）",
+      priority: 3,
+      value: (r) => avgValue(r.deathsPerGame),
+      render: (r) => avgCell(r.deathsPerGame, (v) => v.toFixed(1)),
     },
     {
       key: "champs",
@@ -863,6 +1146,11 @@ function PlayerTable({
       sort={q.sort}
       defaultSort="kda"
       rowKey={(r) => `${r.playerId}|${r.team?.id ?? ""}`}
+      teamOf={(r) => r.team?.id ?? null}
+      searchOf={(r) =>
+        [r.handle, r.team?.name, r.team?.code].filter(Boolean).join(" ").toLowerCase()
+      }
+      compareOf={(r) => ({ kind: "player", id: r.playerId, label: r.handle })}
       leadLabel="Player"
       href={href}
       lead={(r) => (
@@ -889,6 +1177,19 @@ function TeamTable({
 }) {
   const columns: Column<TeamStatRow>[] = [
     { key: "games", label: "Games", value: (r) => r.games, render: (r) => r.games },
+    {
+      // 勝敗獨立一欄、和表頭對齊（使用者 2026-11-08：原本黏在隊名旁）。
+      key: "record",
+      label: "W–L",
+      title: "單局勝敗",
+      value: (r) => r.wins,
+      render: (r) => (
+        <span className="whitespace-nowrap">
+          {r.wins}
+          <span className="text-muted">–{r.games - r.wins}</span>
+        </span>
+      ),
+    },
     {
       key: "wr",
       label: "WR",
@@ -953,6 +1254,9 @@ function TeamTable({
       sort={q.sort}
       defaultSort="wr"
       rowKey={(r) => r.team.id}
+      teamOf={(r) => r.team.id}
+      searchOf={(r) => [r.team.name, r.team.code].join(" ").toLowerCase()}
+      compareOf={(r) => ({ kind: "team", id: r.team.id, label: r.team.name })}
       leadLabel="Team"
       href={href}
       lead={(r) => (
@@ -961,91 +1265,40 @@ function TeamTable({
           <Link href={`/teams/${r.team.id}`} className="font-semibold hover:text-warn">
             {r.team.code}
           </Link>
-          <span className="text-xs text-muted tabular-nums">
-            {r.wins}W – {r.games - r.wins}L
-          </span>
         </span>
       )}
     />
   );
 }
 
-function ChampionTable({
-  rows,
-  q,
-  href,
+/** 賽事頁的英雄數據：與英雄頁數據檢視同一張表（BP%、Ban%、對線、Score 等），範圍鎖定這屆賽事。 */
+function CompetitionChampionStats({
+  competitionId,
+  year,
+  role,
 }: {
-  rows: ChampionStatRow[];
-  q: Query;
-  href: (n: Partial<Query>) => string;
+  competitionId: string;
+  year: number | null;
+  role: Role | null;
 }) {
-  const columns: Column<ChampionStatRow>[] = [
-    {
-      key: "picks",
-      label: "Picks",
-      value: (r) => r.picks,
-      render: (r, max) => (
-        <span className="inline-flex flex-col items-end gap-1">
-          {r.picks}
-          <MiniBar ratio={max > 0 ? r.picks / max : null} className="fade-win" width="w-14" />
-        </span>
-      ),
-    },
-    {
-      key: "wr",
-      label: "WR",
-      value: (r) => r.rate,
-      render: (r) => <RateValue rate={r.rate} games={r.picks} />,
-    },
-    { key: "kda", label: "KDA", value: (r) => kdaValue(r.kda), render: (r) => kdaCell(r.kda) },
-    {
-      key: "dpm",
-      label: "DPM",
-      title: "分均傷害",
-      value: (r) => avgValue(r.damagePerMin),
-      render: (r, max) => barCell(r.damagePerMin, max, (v) => Math.round(v).toString()),
-    },
-    {
-      key: "csm",
-      label: "CSM",
-      title: "分均補刀",
-      value: (r) => avgValue(r.csPerMin),
-      render: (r) => avgCell(r.csPerMin, (v) => v.toFixed(1)),
-    },
-    { key: "players", label: "Players", value: (r) => r.players, render: (r) => r.players },
-  ];
+  const stats = getStatsService();
+  const filter = { competitionIds: [competitionId], year, role };
+  const catalog = getCatalogService();
+  const version = catalog.resolveVersion().version;
+  // 統計表用英文名稱（與原本的賽事英雄表、選手頁一致）。
+  const names = new Map(
+    [...(version ? catalog.championNamesEnglish(version) : new Map())].map(([id, c]) => [
+      id,
+      { name: c.name, slug: c.slug, image: c.image, version: version! },
+    ]),
+  );
   return (
-    <StatTable
-      rows={rows}
-      columns={columns}
-      sort={q.sort}
-      defaultSort="picks"
-      rowKey={(r) => r.champion.id}
-      leadLabel="Champion"
-      href={href}
-      lead={(r) => (
-        <span className="flex items-center gap-2">
-          {r.champion.image ? (
-            <ChampionHover src={r.champion.image}>
-              <GameImage src={r.champion.image} alt="" label={r.champion.name ?? "?"} size={28} />
-            </ChampionHover>
-          ) : (
-            <span className="h-7 w-7 shrink-0 rounded bg-surface-raised" />
-          )}
-          {r.champion.slug ? (
-            <Link href={`/champions/${r.champion.slug}`} className="font-semibold hover:text-warn">
-              {r.champion.name}
-            </Link>
-          ) : (
-            <span className="text-muted">英雄 #{r.champion.id}</span>
-          )}
-          <span className="flex gap-1">
-            {r.roles.slice(0, 2).map((x) => (
-              <RoleBadge key={x} role={x} size={14} />
-            ))}
-          </span>
-        </span>
-      )}
+    <ChampionStatsTable
+      result={stats.championStats(filter)}
+      performance={stats.championPerformance(filter)}
+      names={names}
+      versionQuery=""
+      hideUnpicked={!!role}
     />
   );
 }

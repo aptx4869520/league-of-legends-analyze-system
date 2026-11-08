@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { levelValues } from "@/lib/catalog/spell-tooltip";
-import { spellScaling, spellUpgrades } from "./spell-upgrades";
+import { petPassive, spellScaling, spellUpgrades } from "./spell-upgrades";
 
 describe("summoner spell upgrades", () => {
   it("逐級數值：內插 1→18 級線性，斷點等級起改用新的每級加成", () => {
@@ -37,6 +37,7 @@ describe("summoner spell upgrades", () => {
         SmiteUpgradedDamage: 1000,
         Smite2ndUpgradedDamage: 1400,
         FirstPVPDamage: 40,
+        SecondPVPDamage: 60,
         SmiteSlowAmount: 0.2,
         SmiteSlowDuration: 2,
       },
@@ -46,7 +47,57 @@ describe("summoner spell upgrades", () => {
     expect(smite[0].text).toContain("1000");
     expect(smite[1].text).toContain("1400");
     expect(smite[1].variants).toHaveLength(3);
+    // 兩階對英雄的傷害分開代入。
+    expect(smite[0].text).toContain("造成 40 真實傷害");
+    expect(smite[1].text).toContain("造成 60 真實傷害");
+    // 沒給寵物數值時只有名稱，沒有被動說明。
+    expect(smite[1].variants!.every((v) => v.text === undefined && v.detail === undefined)).toBe(
+      true,
+    );
     expect(spellUpgrades("SummonerSmite", { dataValues: {}, calculations: {} })).toEqual([]);
     expect(spellUpgrades("SummonerHeal", undefined)).toEqual([]);
+  });
+});
+
+describe("原始本能重擊的寵物被動", () => {
+  const pets = {
+    "1101": {
+      dataValues: {
+        AvatarMaxStacks: 100,
+        AvatarSlowAmount: 0.3,
+        AvatarSlowDuration: 3,
+        AvatarBurnDuration: 4,
+        AvatarMaxHPBurnTotal: 0.05,
+      },
+      calculations: {},
+    },
+    "1102": {
+      dataValues: { AvatarCampMoveSpeed: 0.3, CampMSDuration: 1.5, AvatarEnhancedCampMS: 0.45 },
+      calculations: {},
+    },
+    "1103": {
+      dataValues: { AvatarDamageCD: 10 },
+      calculations: {
+        MaxShield: {
+          kind: "breakpoints" as const,
+          level1: 200,
+          perLevel: 0,
+          breakpoints: [{ level: 11, perLevel: 20 }],
+          percent: false,
+        },
+      },
+    },
+  };
+  it("三種寵物的被動都從遊戲數值代入", () => {
+    expect(petPassive("1101", pets)?.text).toContain("緩速 30%");
+    expect(petPassive("1101", pets)?.detail).toContain("5% 最大生命");
+    expect(petPassive("1102", pets)?.text).toContain("提升至 45%");
+    // 護盾 200，11 級起每級 +20：18 級 360。
+    expect(petPassive("1103", pets)?.text).toContain("200–360 永久護盾（依等級）");
+    expect(petPassive("1103", pets)?.detail).toContain("200–360 生命（依等級）的永久護盾");
+  });
+  it("缺數值時不顯示", () => {
+    expect(petPassive("1102", { "1102": { dataValues: {}, calculations: {} } })).toBeUndefined();
+    expect(petPassive("1101", null)).toBeUndefined();
   });
 });

@@ -53,7 +53,7 @@ function Tile({
   );
 }
 
-/** 標題旁的職業賽數字：勝率（紅綠，樣本不足灰色）、選用率、禁用率、BP%（選用＋禁用）。 */
+/** 標題旁的職業賽數字：勝率（紅綠，樣本不足灰色）、選用率、禁用率、BP%（Fearless：選、禁或被鎖定）。 */
 export function ProStatTiles({
   stat,
   result,
@@ -99,7 +99,7 @@ export function ProStatTiles({
       />
       <Tile
         icon={ClipboardList}
-        label="BP%（選用＋禁用）"
+        label="BP%（Fearless：被選、被禁，或被同系列前面的局選走而鎖定）"
         value={pct(stat?.presence ?? 0)}
         bar={<MiniBar ratio={stat?.presence ?? 0} className="bg-accent" width="w-full" />}
         sub={

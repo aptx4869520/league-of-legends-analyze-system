@@ -69,6 +69,7 @@ export function AutoTierBoard({
         name={c.name}
         size={size}
         className="rounded-md"
+        lit
         note={extra.note}
         details={extra.details}
       />

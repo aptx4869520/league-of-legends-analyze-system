@@ -29,6 +29,7 @@ export function RadarChart({
   fillOpacity = 0.16,
   gridFill = 0.035,
   gridStrength = 1,
+  compare,
 }: {
   axes: RadarAxis[];
   size?: number;
@@ -58,6 +59,11 @@ export function RadarChart({
   gridFill?: number;
   /** 格線與軸線的亮度倍數（看板上調暗，使用者 2026-11-05）。 */
   gridStrength?: number;
+  /**
+   * 比對頁的第二組（ADR-188）：依軸 key 對齊，畫在主圖形下方；資訊卡同時列出雙方。
+   * 不傳時與原本完全相同。
+   */
+  compare?: { axes: RadarAxis[]; color: string; subject: string };
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -78,6 +84,10 @@ export function RadarChart({
   };
   const ring = (ratio: number) => axes.map((_, i) => at(i, ratio).join(",")).join(" ");
   const shape = axes.map((a, i) => at(i, a.percentile ?? 0).join(",")).join(" ");
+  const other = compare ? new Map(compare.axes.map((a) => [a.key, a])) : null;
+  const otherShape = other
+    ? axes.map((a, i) => at(i, other.get(a.key)?.percentile ?? 0).join(",")).join(" ")
+    : null;
 
   // 依滑鼠相對圓心的角度吸附到最近的軸。
   const onMove = (e: React.PointerEvent) => {
@@ -168,6 +178,35 @@ export function RadarChart({
           className="motion-pop"
           style={{ transformBox: "view-box", transformOrigin: `${cx}px ${cy}px` }}
         >
+          {compare && otherShape && (
+            <>
+              <polygon
+                points={otherShape}
+                fill={compare.color}
+                fillOpacity={fillOpacity}
+                stroke={compare.color}
+                strokeWidth={1.5}
+                strokeLinejoin="round"
+              />
+              {axes.map((a, i) => {
+                const p = other!.get(a.key)?.percentile;
+                if (p == null || (dots !== "all" && i !== active)) return null;
+                const [x, y] = at(i, p);
+                return (
+                  <circle
+                    key={`cmp-${a.key}`}
+                    cx={x}
+                    cy={y}
+                    r={i === active ? 5.5 : 3.5}
+                    fill={compare.color}
+                    stroke="var(--surface)"
+                    strokeWidth={1.25}
+                    style={{ transition: "r 160ms ease" }}
+                  />
+                );
+              })}
+            </>
+          )}
           <polygon
             points={shape}
             fill={color}
@@ -276,7 +315,16 @@ export function RadarChart({
             <p className="font-semibold text-foreground">{card.a.label}</p>
             <div className="mt-2 border-t border-border/60 pt-2">
               <p className="flex items-center justify-between gap-4">
-                <span className="text-muted">{subject}</span>
+                <span className="flex items-center gap-1.5 text-muted">
+                  {compare && (
+                    <span
+                      aria-hidden="true"
+                      className="size-2 rounded-full"
+                      style={{ background: color }}
+                    />
+                  )}
+                  {subject}
+                </span>
                 <span className="flex items-center gap-1.5">
                   <span className="text-sm font-semibold text-foreground tabular-nums">
                     {card.a.display}
@@ -290,6 +338,34 @@ export function RadarChart({
                   )}
                 </span>
               </p>
+              {compare &&
+                (() => {
+                  const o = other!.get(card.a.key);
+                  return (
+                    <p className="mt-1 flex items-center justify-between gap-4">
+                      <span className="flex items-center gap-1.5 text-muted">
+                        <span
+                          aria-hidden="true"
+                          className="size-2 rounded-full"
+                          style={{ background: compare.color }}
+                        />
+                        {compare.subject}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="text-sm font-semibold text-foreground tabular-nums">
+                          {o?.display ?? "–"}
+                        </span>
+                        {o && o.rank !== null && (
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[0.6875rem] font-semibold tabular-nums ${rankTone(o)}`}
+                          >
+                            第 {o.rank}／{o.total}
+                          </span>
+                        )}
+                      </span>
+                    </p>
+                  );
+                })()}
               <p className="mt-1 flex items-center justify-between gap-4">
                 <span className="text-muted">中位數</span>
                 <span className="text-muted tabular-nums">{card.a.median ?? "–"}</span>

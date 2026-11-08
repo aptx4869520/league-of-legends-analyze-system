@@ -3,6 +3,7 @@
  */
 import {
   championImageUrl,
+  championCardZoom,
   championLoadingPosition,
   championLoadingUrl,
 } from "@/lib/catalog/images";
@@ -26,6 +27,9 @@ export function bpPlayedPatch(version: string | null): string | null {
 export interface BpChampionStats {
   /** 禁選率（0–1）。 */
   presence: number;
+  /** 第一輪（前 12 手）被禁、被選的比例；沒有禁選順序資料時為 null。 */
+  firstBan: number | null;
+  firstPick: number | null;
   picks: number;
   bans: number;
   wins: number;
@@ -42,19 +46,21 @@ function championStatsById(now = new Date()): Map<string, BpChampionStats> {
   if (statsCache && statsCache.year === year && now.getTime() - statsCache.at < STATS_TTL_MS) {
     return statsCache.byId;
   }
+  const stats = getStatsService();
+  const p1 = stats.championPhaseOne({ year });
   const byId = new Map(
-    getStatsService()
-      .championStats({ year })
-      .champions.map((c) => [
-        c.championId,
-        {
-          presence: c.presence,
-          picks: c.picks,
-          bans: c.bans,
-          wins: c.wins,
-          winRate: c.winRate.sufficient ? c.winRate.rate : null,
-        },
-      ]),
+    stats.championStats({ year }).champions.map((c) => [
+      c.championId,
+      {
+        presence: c.presence,
+        firstBan: p1.games > 0 ? (p1.bans.get(c.championId) ?? 0) : null,
+        firstPick: p1.games > 0 ? (p1.picks.get(c.championId) ?? 0) : null,
+        picks: c.picks,
+        bans: c.bans,
+        wins: c.wins,
+        winRate: c.winRate.sufficient ? c.winRate.rate : null,
+      },
+    ]),
   );
   statsCache = { at: now.getTime(), year, byId };
   return byId;
@@ -73,6 +79,7 @@ export function bpChampions(version: string) {
       image: championImageUrl(version, c.image),
       loading: championLoadingUrl(c.image),
       loadingPosition: championLoadingPosition(c.image),
+      loadingZoom: championCardZoom(c.image),
       positions: wiki?.byId[c.id]?.positions ?? [],
       stats: stats.get(c.id) ?? null,
     }))

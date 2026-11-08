@@ -5,6 +5,13 @@ import { formatDateTime } from "@/lib/format";
 import { selfEvalReport, type SelfEvalReport } from "@/server/services/draft/self-eval-service";
 
 const pct = (v: number | null, d = 1) => (v === null ? "—" : `${(v * 100).toFixed(d)}%`);
+/** Skill vs Meta 帶正負號：+5.9%。 */
+const signed = (v: number | null, d = 1) =>
+  v === null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(d)}%`;
+const skillTone = (v: number | null) =>
+  v === null ? "text-muted" : v > 0 ? "text-win" : v < 0 ? "text-loss" : "";
+const SKILL_NOTE =
+  "Skill vs Meta：系統給「實際選出的英雄」的機率，跟只看版本熱門（同一模型不給隊伍與選手資訊）相比準多少，用 log loss 算（ADR-238）。正值＝比只看版本熱門準；跟基準比可以抵銷不同賽事、版本本身好不好猜的差異，跨時期才能比。";
 const LINES = [
   { key: "pick", label: "Pick", color: "var(--win)" },
   { key: "ban", label: "Ban", color: "var(--accent)" },
@@ -13,10 +20,11 @@ const LINES = [
 /**
  * 選角自評（使用者 2026-11-07，ADR-139）：預測的英雄有沒有被選到，用來看模型有沒有學到東西，不是勝率。
  * 回測看不同時期準不準，擬合紀錄才看得出進步，比賽紀錄是實際讀轉播時的表現；三種分開標示，不混在一起算。
+ * 主指標是 Skill vs Meta（ADR-238）；Top-5 命中率留作參考。Progress 每個模型版本一筆，用來看系統有沒有越來越好。
  */
 export function SelfEvalSection() {
   const report = selfEvalReport();
-  const { backtest, live, fits, window } = report;
+  const { backtest, live, fits, window, progress } = report;
   return (
     <section aria-labelledby="self-eval-heading">
       <div className="mb-3 flex items-center gap-2">
@@ -28,7 +36,7 @@ export function SelfEvalSection() {
           Prediction Hit
           <span className="section-sub">選角自評</span>
         </h2>
-        <InfoTip label="實際禁選的英雄落在系統當下預測前 5 名的比例，用來看預測模型有沒有進步，不是勝率。Backtest 用目前的權重重播歷史比賽（這些比賽沒有拿來訓練權重），看得出不同時期準不準；Model Updates 是每次重新訓練時，新舊權重在同一批比賽的比較，這才代表模型有沒有進步；Live 是實際讀轉播時的表現。" />
+        <InfoTip label="主數字是 Skill vs Meta：系統比只看版本熱門準多少（log loss），正值越大越好。Pick／Ban／All 是實際禁選落在預測前 5 名的比例，留作參考，不是勝率。Backtest 用目前的權重重播歷史比賽（這些比賽沒有拿來訓練權重），看得出不同時期準不準；Model Updates 是每次重新訓練時，新舊權重在同一批比賽的比較，這才代表模型有沒有進步；Live 是實際讀轉播時的表現。" />
       </div>
       <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         <div className="min-w-0">
@@ -48,6 +56,7 @@ export function SelfEvalSection() {
           )}
         </div>
         <div className="min-w-0 space-y-6">
+          <ProgressBlock progress={progress} />
           <LiveBlock live={live} />
           <FitTable fits={fits} />
         </div>
@@ -60,55 +69,65 @@ function Legend({ report }: { report: SelfEvalReport }) {
   const recent = report.backtest!.recent;
   return (
     <dl className="mb-2 flex flex-wrap items-end gap-x-8 gap-y-2">
+      <div className="flex flex-col gap-0.5">
+        <dt className="flex items-center gap-1.5 text-xs text-muted">
+          <span aria-hidden="true" className="h-0.5 w-3 rounded-full bg-warn" />
+          Skill vs Meta
+          <InfoTip label={SKILL_NOTE} />
+        </dt>
+        <dd className={`text-2xl font-bold tabular-nums ${skillTone(recent.skill)}`}>
+          {signed(recent.skill)}
+        </dd>
+      </div>
       {LINES.map((l) => (
         <div key={l.key} className="flex flex-col gap-0.5">
-          <dt className="flex items-center gap-1.5 text-xs text-muted">
-            <span
-              aria-hidden="true"
-              className="h-0.5 w-3 rounded-full"
-              style={{ background: l.color }}
-            />
-            {l.label}
-          </dt>
-          <dd className="text-2xl font-bold tabular-nums">{pct(recent[l.key])}</dd>
+          <dt className="flex items-center gap-1.5 text-xs text-muted">{l.label}</dt>
+          <dd className="text-lg tabular-nums">{pct(recent[l.key])}</dd>
         </div>
       ))}
       <div className="flex flex-col gap-0.5">
         <dt className="text-xs text-muted">All</dt>
-        <dd className="text-2xl font-bold tabular-nums text-muted">{pct(recent.all)}</dd>
+        <dd className="text-lg tabular-nums text-muted">{pct(recent.all)}</dd>
       </div>
       <dd className="pb-1 text-xs text-muted">Last {recent.games} Games</dd>
     </dl>
   );
 }
 
+/**
+ * Skill vs Meta 的滾動走勢（ADR-238）：0 的位置畫一條較明顯的線（以上＝比只看版本熱門準）。
+ * 全部是同一版權重重播，看的是不同時期好不好猜；進步看右側 Progress。
+ */
 function TrendChart({ series }: { series: NonNullable<SelfEvalReport["backtest"]>["series"] }) {
-  if (series.length < 2) return <NoteTip label="局數還不夠畫走勢。" />;
+  const values = series.map((s) => s.skill).filter((v): v is number => v !== null);
+  if (values.length < 2)
+    return (
+      <NoteTip label="局數還不夠畫走勢（或回測檔是舊版、沒有機率紀錄，重跑 npm run backtest:draft-hits）。" />
+    );
   const W = 720;
   const H = 180;
-  const PAD = { l: 34, r: 8, t: 8, b: 20 };
-  const values = series.flatMap((s) => [s.ban, s.pick]).filter((v): v is number => v !== null);
-  const low = Math.floor(Math.min(...values) * 10) / 10;
-  const high = Math.ceil(Math.max(...values) * 10) / 10;
+  const PAD = { l: 38, r: 8, t: 8, b: 20 };
+  const STEP = 0.05;
+  const low = Math.min(0, Math.floor(Math.min(...values) / STEP) * STEP);
+  const high = Math.max(STEP, Math.ceil(Math.max(...values) / STEP) * STEP);
   const x = (i: number) => PAD.l + (i / (series.length - 1)) * (W - PAD.l - PAD.r);
   const y = (v: number) => PAD.t + ((high - v) / (high - low || 1)) * (H - PAD.t - PAD.b);
   const ticks: number[] = [];
-  for (let v = low; v <= high + 1e-9; v += 0.1) ticks.push(Math.round(v * 10) / 10);
+  for (let v = low; v <= high + 1e-9; v += STEP) ticks.push(Math.round(v * 100) / 100);
   const dates = [0, Math.floor((series.length - 1) / 2), series.length - 1];
+  const last = series.at(-1)!.skill;
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`選角自評走勢，最近一點：選用 ${pct(series.at(-1)!.pick)}、禁用 ${pct(series.at(-1)!.ban)}`}
+      aria-label={`Skill vs Meta 走勢，最近一點 ${signed(last)}`}
       className="block h-auto w-full"
     >
       <defs>
-        {LINES.map((l) => (
-          <linearGradient key={l.key} id={`self-eval-${l.key}`} x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stopColor={l.color} stopOpacity="0.3" />
-            <stop offset="1" stopColor={l.color} />
-          </linearGradient>
-        ))}
+        <linearGradient id="self-eval-skill" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="var(--warn)" stopOpacity="0.3" />
+          <stop offset="1" stopColor="var(--warn)" />
+        </linearGradient>
       </defs>
       {ticks.map((v) => (
         <g key={v}>
@@ -118,11 +137,11 @@ function TrendChart({ series }: { series: NonNullable<SelfEvalReport["backtest"]
             y1={y(v)}
             y2={y(v)}
             stroke="var(--border)"
-            strokeOpacity="0.5"
+            strokeOpacity={v === 0 ? 1 : 0.5}
             strokeWidth="1"
           />
           <text x={PAD.l - 6} y={y(v) + 3} textAnchor="end" fontSize="10" fill="var(--muted)">
-            {Math.round(v * 100)}%
+            {signed(v, 0)}
           </text>
         </g>
       ))}
@@ -138,23 +157,58 @@ function TrendChart({ series }: { series: NonNullable<SelfEvalReport["backtest"]
           {series[i].at.slice(5, 10).replace("-", "/")}
         </text>
       ))}
-      {LINES.map((l) => (
-        <polyline
-          key={l.key}
-          fill="none"
-          stroke={`url(#self-eval-${l.key})`}
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-          // 水平線的 bounding box 高度是 0，漸層會失效；這裡的走勢不會完全水平，真的發生時只是線變淡。
-          points={series
-            .flatMap((s, i) => {
-              const v = s[l.key];
-              return v === null ? [] : [`${x(i).toFixed(1)},${y(v).toFixed(1)}`];
-            })
-            .join(" ")}
-        />
-      ))}
+      <polyline
+        fill="none"
+        stroke="url(#self-eval-skill)"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+        points={series
+          .flatMap((s, i) =>
+            s.skill === null ? [] : [`${x(i).toFixed(1)},${y(s.skill).toFixed(1)}`],
+          )
+          .join(" ")}
+      />
     </svg>
+  );
+}
+
+/** 每個模型版本一筆 Skill vs Meta（新到舊）：這一欄才看得出系統有沒有越來越好。 */
+function ProgressBlock({ progress }: { progress: SelfEvalReport["progress"] }) {
+  return (
+    <div>
+      <h3 className="mb-1 flex items-center gap-1.5 text-xs text-muted">
+        Progress
+        <InfoTip label="每個模型版本一筆 Skill vs Meta（每天回測時更新目前版本，模型重新訓練換版後多一筆）。往上代表系統越來越準。跟只看版本熱門比，所以不同時期的測試比賽也能比較；只有一筆時還看不出趨勢。" />
+      </h3>
+      {progress.length === 0 ? (
+        <p className="text-sm text-muted">No records yet</p>
+      ) : (
+        <ul className="space-y-1 text-xs tabular-nums">
+          {progress.slice(0, 6).map((p, i) => {
+            const prev = progress[i + 1]?.skill ?? null;
+            const delta = p.skill !== null && prev !== null ? p.skill - prev : null;
+            return (
+              <li key={p.modelVersion} className="flex items-center gap-2">
+                <Tip
+                  label={`模型 ${p.modelVersion}：回測 ${p.games} 局（${p.testFrom} 起），Top-5 命中 ${pct(p.top5)}。`}
+                  mode="float"
+                >
+                  <span className="text-muted">{p.generatedAt.slice(0, 10)}</span>
+                </Tip>
+                <span className={`ml-auto text-sm font-semibold ${skillTone(p.skill)}`}>
+                  {signed(p.skill)}
+                </span>
+                <span
+                  className={`w-12 text-right ${delta === null ? "text-muted" : skillTone(delta)}`}
+                >
+                  {delta === null ? "–" : signed(delta)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -171,8 +225,11 @@ function LiveBlock({ live }: { live: SelfEvalReport["live"] }) {
       ) : (
         <>
           <p className="flex items-baseline gap-2 tabular-nums">
-            <span className="text-2xl font-bold">{pct(overall.all)}</span>
+            <span className={`text-2xl font-bold ${skillTone(overall.skill)}`}>
+              {overall.skill === null ? pct(overall.all) : signed(overall.skill)}
+            </span>
             <span className="text-xs text-muted">
+              {overall.skill !== null && <>Top-5 {pct(overall.all, 0)} · </>}
               Ban {pct(overall.ban, 0)} · Pick {pct(overall.pick, 0)} · {gamesLabel(games.length)}
             </span>
           </p>

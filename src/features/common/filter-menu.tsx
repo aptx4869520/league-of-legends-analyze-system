@@ -12,10 +12,13 @@ export interface FilterMenuItem {
   label: string;
   href: string;
   active: boolean;
+  /** 選項圖示（賽區 Logo、路線圖示等）；按鈕顯示目前選中項目的圖示，沒有就用選單的 icon。 */
+  icon?: ReactNode;
 }
 
 /**
- * 展開收合式篩選選單：平常只顯示「圖示＋目前的值」，點開才列出全部選項（使用者 2026-11-04 要求篩選列精簡）。
+ * 展開收合式篩選選單：平常只顯示「圖示＋下箭頭」，點開時目前的值橫向展開、同時列出全部選項
+ * （使用者 2026-11-04 要求篩選列精簡；2026-11-08 改成平常不顯示文字）。目前的值懸停可看。
  * 點選項後換頁；點外面或按 Esc 收起。按鈕不畫邊框（UI_DESIGN 原則 13）。
  */
 export function FilterMenu({
@@ -23,7 +26,6 @@ export function FilterMenu({
   icon,
   items,
   align = "left",
-  plain = false,
 }: {
   /** 選單名稱（懸停說明與無障礙標籤），例如「年份」。 */
   label: string;
@@ -31,7 +33,7 @@ export function FilterMenu({
   items: FilterMenuItem[];
   /** 清單對齊按鈕的左緣或右緣；放在頁面右側時用 right，避免清單超出畫面。 */
   align?: "left" | "right";
-  /** 不畫底色（放在無底色的篩選列裡，使用者 2026-11-05）。 */
+  /** 舊參數：按鈕已一律不畫底色（2026-11-08 改成只顯示圖示），保留型別讓既有呼叫不必改。 */
   plain?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -43,6 +45,8 @@ export function FilterMenu({
     if (open && listRef.current) popIn(listRef.current);
   }, [open]);
   const current = items.find((i) => i.active) ?? items[0];
+  // 選了第一項（預設）以外的值時按鈕維持亮色：文字收起來後，靠亮度看出有篩選。
+  const filtered = current !== items[0];
 
   useEffect(() => {
     if (!open) return;
@@ -61,21 +65,29 @@ export function FilterMenu({
   if (items.length <= 1) return null;
   return (
     <div ref={ref} className="relative">
-      <Tip label={label} mode="float">
+      {/* 收合時文字藏起來，懸停說明帶目前的值。 */}
+      <Tip label={`${label}: ${current?.label ?? ""}`} mode="float">
         <button
           type="button"
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-label={`${label}：${current?.label ?? ""}`}
           onClick={() => setOpen((v) => !v)}
-          className={`inline-flex h-8 items-center gap-1.5 rounded-full ${plain ? "px-2" : "px-2"} text-xs tabular-nums hover:text-foreground focus-visible:text-foreground focus-visible:outline-none ${open ? "text-foreground" : "text-muted"}`}
+          className={`inline-flex h-8 items-center rounded-full px-2 text-xs tabular-nums hover:text-foreground focus-visible:text-foreground focus-visible:outline-none ${open || filtered ? "text-foreground" : "text-muted"}`}
         >
-          {icon}
-          <span>{current?.label}</span>
+          {/* 收合時按鈕上的圖示一律跟著文字顏色（灰、懸停變亮），路線圖示的暗黃也一樣（使用者 2026-11-08）。 */}
+          <span className="menu-icon-mono inline-flex">{current?.icon ?? icon}</span>
+          {/* 平常只有圖示＋下箭頭，點開時文字橫向展開（使用者 2026-11-08，全站）。 */}
+          <span
+            aria-hidden="true"
+            className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity,margin] duration-300 ease-out ${open ? "ml-1.5 max-w-48 opacity-100" : "ml-0 max-w-0 opacity-0"}`}
+          >
+            {current?.label}
+          </span>
           <ChevronDown
             size={13}
             aria-hidden="true"
-            className={`transition-transform ${open ? "rotate-180" : ""}`}
+            className={`ml-1 transition-transform ${open ? "rotate-180" : ""}`}
           />
         </button>
       </Tip>
@@ -92,8 +104,9 @@ export function FilterMenu({
               <Link
                 href={i.href}
                 onClick={() => setOpen(false)}
-                className={`block rounded-md px-3 py-1.5 text-xs whitespace-nowrap tabular-nums ${i.active ? "glow-on" : "text-muted hover-glow hover:text-foreground"}`}
+                className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-xs whitespace-nowrap tabular-nums ${i.active ? "glow-on" : "text-muted hover-glow hover:text-foreground"}`}
               >
+                {i.icon}
                 {i.label}
               </Link>
             </li>

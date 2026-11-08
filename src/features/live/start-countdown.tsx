@@ -197,7 +197,14 @@ function CountdownGlitch({ startAt }: { startAt: number }) {
  * 一般內容不移除、只隱藏，由它撐住區塊高度，特效疊在上面，切換時版面不會跳動。
  * 開發環境可在網址加 ?cdtest=1，3 秒後從 10 開始重播，方便檢查。
  */
-export function StartCountdown({ at }: { at: string }) {
+export function StartCountdown({
+  at,
+  onGone,
+}: {
+  at: string;
+  /** 倒數連同結束動畫都播完（整塊收起）時呼叫：LIVE 頁的 BP 區接著進場（使用者 2026-11-09）。 */
+  onGone?: () => void;
+}) {
   const [target, setTarget] = useState(() => new Date(at).getTime());
   const [phase, setPhase] = useState<ReturnType<typeof countdownPhase>["phase"]>("count");
 
@@ -208,6 +215,10 @@ export function StartCountdown({ at }: { at: string }) {
     return () => window.clearTimeout(id);
   }, []);
 
+  const onGoneRef = useRef(onGone);
+  useEffect(() => {
+    onGoneRef.current = onGone;
+  }, [onGone]);
   const startAt = target - GLITCH_LEAD_MS;
   useEffect(() => {
     if (Number.isNaN(target)) return;
@@ -216,6 +227,7 @@ export function StartCountdown({ at }: { at: string }) {
       const now = Date.now();
       const { phase: p, next } = countdownPhase(now, target);
       setPhase(p);
+      if (p === "gone") onGoneRef.current?.();
       if (next !== null) id = window.setTimeout(check, Math.min(next - now, LONGEST_WAIT_MS));
     };
     check();

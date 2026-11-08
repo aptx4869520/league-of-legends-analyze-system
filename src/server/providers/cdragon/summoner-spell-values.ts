@@ -35,3 +35,36 @@ export async function fetchSummonerSpellValues(
     return null;
   }
 }
+
+/** 打野寵物道具（熾爪、馭風、重踏）的遊戲數值，原始本能重擊的寵物被動用；檔案約 16MB，由呼叫端快取。 */
+export async function fetchJunglePetValues(
+  ddragonVersion: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Record<string, SpellBinValues> | null> {
+  try {
+    const res = await fetchImpl(
+      `${CDRAGON}/${cdragonVersion(ddragonVersion)}/game/items.cdtb.bin.json`,
+      { signal: AbortSignal.timeout(60_000) },
+    );
+    if (!res.ok) return null;
+    const bin = (await res.json()) as Record<string, Record<string, unknown> | undefined>;
+    const out: Record<string, SpellBinValues> = {};
+    for (const id of ["1101", "1102", "1103"]) {
+      const item = bin[`Items/${id}`];
+      if (!item) continue;
+      // 道具的數值與計算式結構和技能相同，只是欄位名稱不同：轉成技能格式後共用解析。
+      const values = parseSpellBin({
+        mSpell: {
+          DataValues: ((item.mDataValues as Array<{ mName: string; mValue?: number }>) ?? []).map(
+            (v) => ({ name: v.mName, values: v.mValue === undefined ? [] : [v.mValue] }),
+          ),
+          mSpellCalculations: item.mItemCalculations ?? {},
+        },
+      });
+      if (values) out[id] = values;
+    }
+    return Object.keys(out).length > 0 ? out : null;
+  } catch {
+    return null;
+  }
+}

@@ -117,6 +117,8 @@ const counts = (t: LiveWindowFrame["blueTeam"]): LiveTeamCounts => ({
 
 export class LiveGameService {
   private readonly games = new Map<string, { at: number; view: LiveGameView }>();
+  /** 背景更新中的局（`stale` 模式先回舊資料時用，同一局不重複抓）。 */
+  private readonly gameRefreshing = new Map<string, Promise<unknown>>();
   private readonly gold = new Map<string, GoldTrack>();
   /** 已打完的局 → 勝方隊伍代碼（推斷不出為 null）與兩隊擊殺。 */
   private readonly finished = new Map<string, Pick<LiveGameSummary, "winner" | "kills">>();
@@ -177,7 +179,8 @@ export class LiveGameService {
    * 各局摘要：已打完的局用最後一筆資料記下兩隊擊殺與推斷勝方（每局只查一次、永久記在記憶體）；
    * 進行中的局用單局資料（快取 10 秒）；未開始的局不列。擊殺以隊伍代碼為鍵。
    */
-  async gameSummaries(eventId: string): Promise<LiveGameSummary[]> {
+  /** `stale`：進行中的局快取過期時先回舊資料、背景更新（見 `game`）。 */
+  async gameSummaries(eventId: string, { stale = false } = {}): Promise<LiveGameSummary[]> {
     const event = await this.event(eventId);
     // 掉出賽程時間窗的舊賽事改讀賽後存檔（ADR-072）。
     if (!event) return readArchive(eventId)?.summaries ?? [];
@@ -207,7 +210,7 @@ export class LiveGameService {
         const f = this.finished.get(g.id)!;
         out.push({ number: g.number, state: "completed", ...f });
       } else if (g.state === "inProgress") {
-        const view = await this.game(eventId, g.number).catch(() => null);
+        const view = await this.game(eventId, g.number, { stale }).catch(() => null);
         const kills: Record<string, number> = {};
         if (view?.blue && view.red) {
           kills[view.blue.code] = view.blue.kills;
@@ -240,7 +243,17 @@ export class LiveGameService {
   }
 
   /** 選定賽事的某一局（未指定時：進行中的局，否則最後一局已打完的）。 */
-  async game(eventId: string, gameNumber?: number | null): Promise<LiveGameView | null> {
+  async game(
+    eventId: string,
+    gameNumber?: number | null,
+    options: {
+      /**
+       * 快取過期時先回舊資料、背景更新（LIVE 頁伺服器端渲染用，使用者 2026-11-09：頁面每分鐘重新整理不必等來源）。
+       * 瀏覽器端輪詢（API）不用：要拿最新的一筆。
+       */
+      stale?: boolean;
+    } = {},
+  ): Promise<LiveGameView | null> {
     const event = await this.event(eventId);
     if (!event) {
       // 掉出賽程時間窗的舊賽事改讀賽後存檔（ADR-072）：指定局，否則最後一局。
@@ -268,6 +281,16 @@ export class LiveGameService {
     // 已結束的局不會再變，快取較久。
     if (cached && now - cached.at < (cached.view.state === "finished" ? 10 * GAME_TTL : GAME_TTL))
       return cached.view;
+    if (options.stale && cached?.view.blue) {
+      if (!this.gameRefreshing.has(key))
+        this.gameRefreshing.set(
+          key,
+          this.game(eventId, game.number)
+            .catch(() => null)
+            .finally(() => this.gameRefreshing.delete(key)),
+        );
+      return cached.view;
+    }
 
     const empty: LiveGameView = {
       eventId,

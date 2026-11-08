@@ -11,7 +11,10 @@ import {
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DDRAGON_BASE_URL } from "@/server/providers/ddragon/client";
-import { fetchSummonerSpellValues } from "@/server/providers/cdragon/summoner-spell-values";
+import {
+  fetchJunglePetValues,
+  fetchSummonerSpellValues,
+} from "@/server/providers/cdragon/summoner-spell-values";
 import { parseItemText, type TextRun } from "@/lib/catalog/item-text";
 import { resolveSpellTooltip, type SpellBinValues } from "@/lib/catalog/spell-tooltip";
 import { buildPerkData, type PerkData } from "@/lib/map/perks";
@@ -94,6 +97,25 @@ async function summonerValues(version: string): Promise<Record<string, SpellBinV
   return values;
 }
 
+/** 打野寵物道具數值（CommunityDragon）；依版本快取在 data/cache/ddragon/<版本>/jungle-pet-values.json。 */
+async function junglePetValues(version: string): Promise<Record<string, SpellBinValues> | null> {
+  const file = path.join(
+    process.cwd(),
+    "data",
+    "cache",
+    "ddragon",
+    version,
+    "jungle-pet-values.json",
+  );
+  if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
+  const values = await fetchJunglePetValues(version);
+  if (values) {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(values));
+  }
+  return values;
+}
+
 /**
  * 符文配置頁用的官方用戶端符文資料（CommunityDragon perkstyles.json／perks.json 台服文字，ADR-079）；
  * 依版本快取在 data/cache/cdragon/<主版本.次版本>/zh_tw/。取不到時回傳 null。
@@ -151,7 +173,7 @@ export async function loadRuneCatalog(
   }
   for (const [id, [name, file]] of Object.entries(SHARDS))
     runes[Number(id)] = { name, icon: img(`perk-images/StatMods/${file}`) };
-  const values = await summonerValues(version);
+  const [values, pets] = await Promise.all([summonerValues(version), junglePetValues(version)]);
   const spells: RuneCatalog["spells"] = {};
   for (const s of Object.values(spellsRaw.data))
     spells[s.key] = {
@@ -167,7 +189,7 @@ export async function loadRuneCatalog(
       modes: s.modes ?? [],
       id: s.id,
       scaling: spellScaling(values?.[s.id]),
-      upgrades: spellUpgrades(s.id, values?.[s.id]),
+      upgrades: spellUpgrades(s.id, values?.[s.id], pets),
     };
   return { runes, spells };
 }

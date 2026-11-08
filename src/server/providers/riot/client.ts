@@ -232,6 +232,23 @@ export function normalizeTimeline(
   return out;
 }
 
+/** 時間軸第 N 分鐘各格（slot 0–9）的總金錢；那一分鐘不存在（提早結束）時為空。 */
+export function goldAtMinute(raw: unknown, minute: number): Map<number, number> {
+  const frames =
+    (
+      raw as {
+        info?: { frames?: Array<{ participantFrames?: Record<string, { totalGold?: unknown }> }> };
+      }
+    )?.info?.frames ?? [];
+  const out = new Map<number, number>();
+  const frame = frames[minute];
+  for (const [id, f] of Object.entries(frame?.participantFrames ?? {})) {
+    const gold = num(f.totalGold);
+    if (gold !== null && gold !== undefined) out.set(Number(id) - 1, gold);
+  }
+  return out;
+}
+
 /** 單排爬取用的 Riot API client：限速、429 依 Retry-After 重試；金鑰不出現在錯誤或日誌。 */
 export class RiotApiClient {
   private lastRequestAt = 0;
@@ -326,6 +343,16 @@ export class RiotApiClient {
         skills: timeline.get(p.slot)?.skills ?? null,
       })),
     };
+  }
+
+  /** 第 15 分鐘各格的總金錢（每日戰況的 GD@15，ADR-218）：另外抓一次時間軸。 */
+  async goldAt15(platform: RiotPlatform, matchId: string): Promise<Map<number, number>> {
+    return goldAtMinute(
+      await this.get(
+        `https://${RIOT_REGIONS[platform]}.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(matchId)}/timeline`,
+      ),
+      15,
+    );
   }
 
   /** Riot ID → puuid（account-v1，任何區域路由都查得到全球帳號）；查無此人回傳 null。 */

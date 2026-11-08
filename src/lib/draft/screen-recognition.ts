@@ -298,6 +298,32 @@ export function stabilizeTentative(
  */
 export const GUARD_CLEAR_TICKS = 60;
 
+/**
+ * 換位整方一次更新（使用者 2026-11-09：最後一手選完馬上換位，那格卡住、其他英雄消失一下）。
+ * 一格一格判斷時，換過去的英雄被「已在別格」擋住、原本的格子又要連續 5 秒才改，中間會有英雄暫時不在任何一格。
+ * 換位是同一方的英雄互換位置，所以整方一起看：每格連續幾張都認成同一隻（`seen`，認不出的格子維持原值），
+ * 組出來的新排列若是乾淨的換位——至少一隻已記錄的英雄移到別格、沒有重複、不撞到其他格（`others`）、
+ * 新出現的英雄最多 `allowNew` 隻（還沒採用的最後一手）——就整方採用；否則回傳 null，照原本的規則走。
+ */
+export function swapAssign(
+  current: ReadonlyArray<string | null>,
+  seen: ReadonlyArray<string | null>,
+  others: ReadonlySet<string>,
+  allowNew: number,
+): Array<string | null> | null {
+  const moved = seen.some((v, i) => v !== null && v !== current[i] && current.includes(v));
+  if (!moved) return null;
+  const result = current.map((v, i) => seen[i] ?? v);
+  const filled = result.filter((v): v is string => v !== null);
+  if (new Set(filled).size !== filled.length) return null;
+  if (filled.some((v) => others.has(v))) return null;
+  const known = new Set(current.filter(Boolean));
+  if (filled.filter((v) => !known.has(v)).length > allowNew) return null;
+  // 已記錄的英雄不能因為換位就不見（例如只認到一半的換位）。
+  if ([...known].some((v) => !filled.includes(v as string))) return null;
+  return result;
+}
+
 export function guardSlot(options: {
   current: string | null;
   /** 穩定判定算出來的新值。 */
@@ -1014,4 +1040,28 @@ export function detectLeftTeam(
   const ba = logoScore(px, regions.left, b) + logoScore(px, regions.right, a);
   const margin = ab - ba;
   return { left: Math.abs(margin) < SIDE_MARGIN ? null : margin > 0 ? "a" : "b", margin };
+}
+
+/**
+ * 比對前把一格周圍裁下來（背景執行緒用，使用者 2026-11-09：轉播辨識卡畫面）：禁用格比對時最多往外挪約 23%
+ *（位移 ±18%＋放大 10% 的一半），四邊各多留 `margin`（預設 30%）就涵蓋所有取樣點；畫面邊緣照原本裁掉，
+ * 超出畫面的點本來就略過，所以結果與用整張畫面比對完全相同。回傳裁下的像素與換算後的格子位置。
+ */
+export function cropForMatch(px: Pixels, rect: Rect, margin = 0.3): { px: Pixels; rect: Rect } {
+  const x0 = Math.max(0, Math.floor(rect.x - rect.w * margin));
+  const y0 = Math.max(0, Math.floor(rect.y - rect.h * margin));
+  const x1 = Math.min(px.width, Math.ceil(rect.x + rect.w * (1 + margin)));
+  const y1 = Math.min(px.height, Math.ceil(rect.y + rect.h * (1 + margin)));
+  const width = Math.max(0, x1 - x0);
+  const height = Math.max(0, y1 - y0);
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const from = ((y0 + y) * px.width + x0) * 4;
+    data.set(px.data.subarray(from, from + width * 4), y * width * 4);
+  }
+  // 原畫面的邊界外在裁切後仍是邊界外：裁到畫面邊緣時，該側不留空白，取樣點的越界判斷一致。
+  return {
+    px: { data, width, height },
+    rect: { x: rect.x - x0, y: rect.y - y0, w: rect.w, h: rect.h },
+  };
 }

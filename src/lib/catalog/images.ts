@@ -1,3 +1,4 @@
+import cardFocus from "./champion-card-focus.json";
 import championFocus from "./champion-focus.json";
 /**
  * Data Dragon 圖片 URL，經本機快取路由 `/ddragon/cdn/`（ADR-071，路徑與 Data Dragon 相同）；
@@ -21,6 +22,20 @@ const SPLASH_CARDS: Record<string, number> = { Jhin: 62 };
 export const championLoadingPosition = (file: string) => {
   const key = file.replace(/\.png$/, "");
   return `${SPLASH_CARDS[key] ?? (championFocus as Record<string, number>)[key] ?? 50}% 50%`;
+};
+
+/**
+ * 選用卡片的放大裁切（使用者 2026-11-09：比照轉播，原畫放大到上半身）：以臉為中心放大 CARD_ZOOM 倍。
+ * champion-card-focus.json 是直式原畫裡臉的位置（%，macOS Vision 人臉偵測；偵測不到的取水平焦點、
+ * 高度 15%，偏上放大才不會切到頭），全部看過對照圖。用 transform 放大，臉的位置不動、四周不會露出空白。
+ * 改用橫式原畫的英雄（SPLASH_CARDS）本來就是近景，不放大。
+ */
+const CARD_ZOOM = 1.45;
+export const championCardZoom = (file: string) => {
+  const key = file.replace(/\.png$/, "");
+  if (key in SPLASH_CARDS) return undefined;
+  const [x, y] = (cardFocus as unknown as Record<string, [number, number]>)[key] ?? [50, 15];
+  return { transformOrigin: `${x}% ${y}%`, transform: `scale(${CARD_ZOOM})` };
 };
 
 export const championLoadingUrl = (file: string) => {

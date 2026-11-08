@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { applyFinalDraft } from "@/lib/draft/simulator";
 import {
   BpSimulator,
@@ -17,6 +17,10 @@ export interface DraftFinal {
   blue: { code: string; picks: string[] };
   red: { code: string; picks: string[] };
 }
+
+/** 倒數結束後逐塊進場：每塊間隔與單塊時間（與 CSS .bp-rise 一致）。 */
+const RISE_STEP_MS = 100;
+const RISE_MS = 560;
 
 /** BP 區分區塊退場的總時間（與 CSS bp-out-* 的時間加延遲一致）。 */
 export const STAGE_EXIT_MS = 760;
@@ -35,6 +39,7 @@ export function DraftStage({
   hidden,
   exiting,
   imminent,
+  slowEnter = false,
 }: {
   draft: LiveDraft | null;
   /** 有局內資料時的最終 BP：寫回該局存檔（換位後的真正位置、藍紅方），下一局的 Series Ban 也用它。 */
@@ -47,6 +52,8 @@ export function DraftStage({
   exiting: boolean;
   /** 一小時內開賽或系列賽進行中。 */
   imminent: boolean;
+  /** 倒數結束後才出現：用比較慢的進場。 */
+  slowEnter?: boolean;
 }) {
   // 開賽後校正存檔（使用者 2026-11-06：BP 結束後選手換位，存下的是選的順序）：選用改成真正的位置並標記已確認；
   // 隊名改成實際藍紅方。這一局沒讀過也寫入選用，讓 Series Ban 能累計。
@@ -73,14 +80,51 @@ export function DraftStage({
     }
   }, [finalKey]);
 
-  if (hidden || !draft) return null;
+  // 倒數結束後的進場：各區塊（退場用的 data-exit 標記）依畫面位置由上到下、由左到右一個接一個往上浮進場，
+  // 第一塊立刻開始（使用者 2026-11-09）。動畫結束後拿掉延遲，退場動畫才不會被延後。
+  const sectionRef = useRef<HTMLElement>(null);
+  const shown = !hidden && !!draft;
+  useLayoutEffect(() => {
+    const section = sectionRef.current;
+    if (!slowEnter || !shown || !section) return;
+    const blocks = [...section.querySelectorAll<HTMLElement>("[data-exit]")]
+      .filter((el) => !el.querySelector("[data-exit]"))
+      .map((el) => ({ el, r: el.getBoundingClientRect() }))
+      .filter(({ r }) => r.width > 0 && r.height > 0)
+      .sort((a, b) => a.r.top - b.r.top)
+      // 上緣差不到 48px 的算同一排（藍方標頭、禁用列、紅方標頭高度差幾像素），同一排由左到右。
+      .reduce<Array<Array<{ el: HTMLElement; r: DOMRect }>>>((rows, item) => {
+        const row = rows.at(-1);
+        if (row && item.r.top - row[0].r.top < 48) row.push(item);
+        else rows.push([item]);
+        return rows;
+      }, [])
+      .flatMap((row) => row.sort((a, b) => a.r.left - b.r.left))
+      .map(({ el }) => el);
+    blocks.forEach((el, k) => {
+      el.style.animationDelay = `${k * RISE_STEP_MS}ms`;
+      el.classList.add("bp-rise");
+    });
+    const clear = window.setTimeout(
+      () =>
+        blocks.forEach((el) => {
+          el.classList.remove("bp-rise");
+          el.style.animationDelay = "";
+        }),
+      blocks.length * RISE_STEP_MS + RISE_MS,
+    );
+    return () => window.clearTimeout(clear);
+  }, [slowEnter, shown]);
+
+  if (!shown) return null;
   return (
     // data-bp-stage：快開賽或系列賽進行中時 LIVE 頁收起左欄賽程，英雄卡才放得寬（見 globals.css 的 .live-shell）；
     // 離開賽還久時賽程還用得到，不收（讀轉播時由 BpSimulator 另外標記）。
     <section
       data-bp-stage={imminent ? "" : undefined}
       aria-label="BP"
-      className={exiting ? "bp-stage-exit" : "bp-enter"}
+      ref={sectionRef}
+      className={exiting ? "bp-stage-exit" : slowEnter ? "" : "bp-enter"}
     >
       <BpSimulator
         key={`${draft.eventId}-${draft.gameNumber}`}

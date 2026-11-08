@@ -1,0 +1,414 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { ChampionIcon } from "@/features/catalog/champion-icon";
+import { RadarChart } from "@/features/common/charts";
+import { FilterMenu } from "@/features/common/filter-menu";
+import { ArrowLeftRight, CalendarDays } from "@/features/common/icons";
+import { PageSkeleton } from "@/features/common/page-skeleton";
+import { InfoTip, NoteTip } from "@/features/common/tip";
+import { RoleIcon, roleName } from "@/features/common/viz";
+import { ComparePicker } from "@/features/compare/compare-picker";
+import { CompareRow, CompareSection, type CompareValue } from "@/features/compare/compare-row";
+import { TeamMark } from "@/features/schedule/team-mark";
+import { PageShell } from "@/features/shell/page-shell";
+import { rankScore, tierLabel } from "@/lib/domain/pro-soloq";
+import { comparePlayers, type PlayerCompareSide } from "@/server/services/compare/compare-service";
+import { getCatalogService } from "@/server/services/catalog/catalog-service";
+
+export const metadata: Metadata = { title: "Compare Players · LOL A.S" };
+
+/** 兩名選手比對（ADR-188）：/compare/players?a=…&b=…&y=… */
+export default function ComparePlayersPage(props: PageProps<"/compare/players">) {
+  return (
+    <Suspense
+      fallback={
+        <PageShell>
+          <PageSkeleton className="" />
+        </PageShell>
+      }
+    >
+      <ComparePlayers {...props} />
+    </Suspense>
+  );
+}
+
+const pct = (r: number | null) => (r === null ? "–" : `${(r * 100).toFixed(1)}%`);
+const val = (value: number | null, display: string): CompareValue => ({ value, display });
+const kdaText = (k: number | "perfect" | null) =>
+  k === "perfect" ? "Perfect" : k === null ? "–" : k.toFixed(2);
+const kdaValue = (k: number | "perfect" | null) => (k === "perfect" ? 99 : k);
+
+/** 表現列表要比的項目（playerYearRanking 的 metrics key），越小越好的另外標。 */
+const METRICS: Array<{ key: string; hint: string; lowerIsBetter?: boolean }> = [
+  { key: "kda", hint: "(擊殺＋助攻)／死亡" },
+  { key: "kp", hint: "擊殺參與率" },
+  { key: "dmgShare", hint: "隊伍傷害占比" },
+  { key: "goldShare", hint: "隊伍經濟占比" },
+  { key: "dpm", hint: "每分鐘對英雄傷害" },
+  { key: "gpm", hint: "每分鐘經濟" },
+  { key: "csm", hint: "每分鐘補刀" },
+  { key: "vspm", hint: "每分鐘視野分數" },
+  { key: "gd15", hint: "15 分鐘對位經濟差" },
+  { key: "csd15", hint: "15 分鐘對位補刀差" },
+  { key: "xpd15", hint: "15 分鐘對位經驗差" },
+  { key: "dpg", hint: "每單位經濟打出的傷害" },
+  // metrics 的 deaths 已存成負值（越大越好），這裡不必再反向。
+  { key: "deaths", hint: "場均死亡（越少越好）" },
+];
+
+async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
+  await connection();
+  const sp = await searchParams;
+  const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const c = comparePlayers({ a: str(sp.a), b: str(sp.b), year: Number(sp.y) || null });
+  const params: Record<string, string> = {};
+  if (c.a) params.a = c.a.profile.player.id;
+  if (c.b) params.b = c.b.profile.player.id;
+  if (c.year !== null) params.y = String(c.year);
+  const href = (p: Record<string, string | null>) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries({ ...params, ...p })) if (v) q.set(k, v);
+    return `/compare/players?${q.toString()}`;
+  };
+  const both = c.a && c.b ? { a: c.a, b: c.b } : null;
+  const version = getCatalogService().resolveVersion().version;
+  const roleOf = (s: PlayerCompareSide) =>
+    s.profile.role && s.profile.role !== "sub" && s.profile.role !== "coach"
+      ? s.profile.role
+      : null;
+  const metric = (s: PlayerCompareSide, key: string) =>
+    s.ranking?.metrics.find((m) => m.key === key) ?? null;
+
+  return (
+    <PageShell>
+      <h1 className="sr-only">Compare Players</h1>
+      <div className="mx-auto max-w-4xl space-y-6">
+        <header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
+          <PlayerHead side={c.a} align="left" />
+          <div className="flex flex-col items-center gap-1">
+            {c.years.length > 0 && (
+              <FilterMenu
+                label="Year"
+                icon={<CalendarDays size={13} aria-hidden="true" />}
+                plain
+                items={c.years.map((y) => ({
+                  key: String(y),
+                  label: String(y),
+                  href: href({ y: String(y) }),
+                  active: y === c.year,
+                }))}
+              />
+            )}
+            {both && (
+              <Link
+                href={href({ a: both.b.profile.player.id, b: both.a.profile.player.id })}
+                aria-label="Swap"
+                className="hover-glow rounded-full p-1.5 text-muted"
+              >
+                <ArrowLeftRight size={15} aria-hidden="true" />
+              </Link>
+            )}
+          </div>
+          <PlayerHead side={c.b} align="right" />
+          <div className="flex justify-start">
+            <ComparePicker
+              options={c.options}
+              side="a"
+              current={c.a?.profile.player.handle ?? null}
+              base="/compare/players"
+              params={params}
+              placeholder="Choose a player"
+            />
+          </div>
+          <span />
+          <div className="flex justify-end">
+            <ComparePicker
+              options={c.options}
+              side="b"
+              current={c.b?.profile.player.handle ?? null}
+              base="/compare/players"
+              params={params}
+              placeholder="Choose a player"
+            />
+          </div>
+        </header>
+
+        {!both ? (
+          <p className="flex justify-center py-10">
+            <NoteTip label="選兩名選手開始比對（可以從排行頁勾選，或在選手頁按 Compare）。" />
+          </p>
+        ) : (
+          <>
+            <CompareSection
+              id="overview-heading"
+              title="Overview"
+              sub={`${c.year ?? ""} 職業賽數據`}
+              aside={
+                roleOf(both.a) !== roleOf(both.b) ? (
+                  <NoteTip label="兩人位置不同：分均數據受位置影響很大，比較時只看參考。" />
+                ) : undefined
+              }
+            >
+              <ul>
+                <CompareRow
+                  label="Games"
+                  hint="所選年份的職業賽局數"
+                  neutral
+                  a={val(both.a.profile.record.games, String(both.a.profile.record.games))}
+                  b={val(both.b.profile.record.games, String(both.b.profile.record.games))}
+                />
+                <CompareRow
+                  label="WR"
+                  hint="單局勝率與勝場"
+                  a={val(
+                    both.a.profile.record.rate,
+                    `${pct(both.a.profile.record.rate)} · ${both.a.profile.record.wins}W`,
+                  )}
+                  b={val(
+                    both.b.profile.record.rate,
+                    `${pct(both.b.profile.record.rate)} · ${both.b.profile.record.wins}W`,
+                  )}
+                />
+                {METRICS.map((m) => {
+                  const ma = metric(both.a, m.key);
+                  const mb = metric(both.b, m.key);
+                  if (!ma && !mb) {
+                    // 沒有排名資料（例如該年沒出賽）時，KDA 退回選手頁的整體數字。
+                    if (m.key !== "kda") return null;
+                    return (
+                      <CompareRow
+                        key={m.key}
+                        label="KDA"
+                        hint={m.hint}
+                        a={val(
+                          kdaValue(both.a.profile.kda.ratio),
+                          kdaText(both.a.profile.kda.ratio),
+                        )}
+                        b={val(
+                          kdaValue(both.b.profile.kda.ratio),
+                          kdaText(both.b.profile.kda.ratio),
+                        )}
+                      />
+                    );
+                  }
+                  return (
+                    <CompareRow
+                      key={m.key}
+                      label={ma?.label ?? mb!.label}
+                      hint={m.hint}
+                      lowerIsBetter={m.lowerIsBetter}
+                      a={val(ma?.value ?? null, ma?.display ?? "–")}
+                      b={val(mb?.value ?? null, mb?.display ?? "–")}
+                    />
+                  );
+                })}
+                {(both.a.soloq || both.b.soloq) && (
+                  <CompareRow
+                    label="SoloQ"
+                    hint="個人單排（Pro SoloQ，本地伺服器牌位最高的帳號）"
+                    a={soloqValue(both.a)}
+                    b={soloqValue(both.b)}
+                  />
+                )}
+              </ul>
+            </CompareSection>
+
+            {both.a.ranking && both.b.ranking && (
+              <CompareSection
+                id="radar-heading"
+                title="Profile"
+                sub="表現輪廓"
+                aside={
+                  <InfoTip label="百分位：各自與所選年份同位置、出場夠多的選手比較；兩人位置不同時比較基準不同。懸停看兩人的數值與名次。" />
+                }
+              >
+                <div className="mx-auto max-w-md">
+                  <RadarChart
+                    axes={both.a.ranking.axes}
+                    size={220}
+                    pad={52}
+                    padX={64}
+                    labelRatio={1.18}
+                    labelSize={12}
+                    medianLabel={false}
+                    values={false}
+                    className="h-auto w-full"
+                    color="var(--blue-side)"
+                    subject={both.a.profile.player.handle}
+                    compare={{
+                      axes: both.b.ranking.axes,
+                      color: "var(--red-side)",
+                      subject: both.b.profile.player.handle,
+                    }}
+                  />
+                </div>
+              </CompareSection>
+            )}
+
+            <CompareSection id="pool-heading" title="Champion Pool" sub="英雄池（所選年份）">
+              {(() => {
+                const ids = (x: PlayerCompareSide) =>
+                  x.profile.champions.slice(0, POOL).map((ch) => ch.championId);
+                const shared = new Set(ids(both.a).filter((id) => ids(both.b).includes(id)));
+                return (
+                  <div className="grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-start gap-3">
+                    <ChampionPool side={both.a} shared={shared} version={version} />
+                    <span className="flex justify-center pt-2">
+                      {shared.size > 0 && (
+                        <InfoTip label={`黃框是兩人都常用的英雄（${shared.size} 隻）`} />
+                      )}
+                    </span>
+                    <ChampionPool side={both.b} mirror shared={shared} version={version} />
+                  </div>
+                );
+              })()}
+            </CompareSection>
+
+            <CompareSection id="h2h-heading" title="Head-to-Head" sub="歷年交手">
+              {c.versus && c.versus.meetings.games > 0 ? (
+                <>
+                  <ul>
+                    <CompareRow
+                      label="Games Won"
+                      hint={`兩人在對面同場 ${c.versus.meetings.games} 局，其中同位置對線 ${c.versus.meetings.laneGames} 局`}
+                      a={val(c.versus.meetings.aWins, String(c.versus.meetings.aWins))}
+                      b={val(c.versus.meetings.bWins, String(c.versus.meetings.bWins))}
+                    />
+                    {c.versus.lane && (
+                      <>
+                        <CompareRow
+                          label="Lane KDA"
+                          hint="對線交手那幾局的 KDA"
+                          a={val(kdaValue(c.versus.lane.mine.kda), kdaText(c.versus.lane.mine.kda))}
+                          b={val(
+                            kdaValue(c.versus.lane.theirs.kda),
+                            kdaText(c.versus.lane.theirs.kda),
+                          )}
+                        />
+                        <CompareRow
+                          label="Lane DMG/m"
+                          hint="對線交手那幾局的每分鐘傷害"
+                          a={val(c.versus.lane.mine.dpm, c.versus.lane.mine.dpm?.toFixed(0) ?? "–")}
+                          b={val(
+                            c.versus.lane.theirs.dpm,
+                            c.versus.lane.theirs.dpm?.toFixed(0) ?? "–",
+                          )}
+                        />
+                      </>
+                    )}
+                  </ul>
+                  <ul className="mx-auto mt-3 max-w-xs divide-y divide-border/60 text-sm">
+                    {c.versus.meetings.series.slice(0, 10).map((m) => (
+                      <li key={m.seriesId}>
+                        <Link
+                          href={`/series/${m.seriesId}`}
+                          className="hover-glow flex items-center justify-between gap-3 py-1.5"
+                        >
+                          <span className="text-xs text-muted tabular-nums">
+                            {m.scheduledAt.slice(0, 10)}
+                          </span>
+                          <span className="tabular-nums">
+                            <span className={m.aWins > m.bWins ? "font-semibold" : "text-muted"}>
+                              {m.aWins}
+                            </span>
+                            <span className="text-muted"> – </span>
+                            <span className={m.bWins > m.aWins ? "font-semibold" : "text-muted"}>
+                              {m.bWins}
+                            </span>
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="flex justify-center">
+                  <NoteTip label="兩人沒有在對面交手過" />
+                </p>
+              )}
+            </CompareSection>
+          </>
+        )}
+      </div>
+    </PageShell>
+  );
+}
+
+const POOL = 8;
+
+/** 英雄池：最常用的在最外側；mirror（右側）整列反向，兩邊由外往內的順序相同（UI_DESIGN 第 17 條）。 */
+function ChampionPool({
+  side,
+  mirror = false,
+  shared,
+  version,
+}: {
+  side: PlayerCompareSide;
+  mirror?: boolean;
+  shared: Set<string>;
+  version: string | null;
+}) {
+  return (
+    <ul className={`flex flex-wrap gap-2 ${mirror ? "flex-row-reverse" : ""}`}>
+      {side.profile.champions.slice(0, POOL).map((ch) => (
+        <li
+          key={ch.championId}
+          className={`flex w-10 flex-col items-center rounded-md ${shared.has(ch.championId) ? "ring-1 ring-warn/50" : ""}`}
+        >
+          {ch.image && ch.slug && version ? (
+            <ChampionIcon
+              slug={ch.slug}
+              version={version}
+              src={ch.image}
+              name={ch.name ?? ch.slug}
+              size={32}
+              note={`${side.profile.player.handle} · ${ch.games} G · ${ch.wins}–${ch.games - ch.wins}`}
+            />
+          ) : (
+            <span className="size-8 rounded bg-surface-raised" />
+          )}
+          <span className="text-[0.625rem] leading-tight text-muted tabular-nums">{ch.games}G</span>
+          <span className="text-[0.625rem] leading-tight text-muted tabular-nums">
+            {ch.rate === null ? "" : `${Math.round(ch.rate * 100)}%`}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function soloqValue(s: PlayerCompareSide): CompareValue {
+  if (!s.soloq?.tier) return val(null, "–");
+  return val(
+    rankScore(s.soloq),
+    `${tierLabel(s.soloq.tier, s.soloq.division)} ${s.soloq.lp ?? 0} LP`,
+  );
+}
+
+function PlayerHead({ side, align }: { side: PlayerCompareSide | null; align: "left" | "right" }) {
+  if (!side)
+    return <div className={`text-sm text-muted ${align === "right" ? "text-right" : ""}`}>—</div>;
+  const p = side.profile;
+  const role = p.role && p.role !== "sub" && p.role !== "coach" ? p.role : null;
+  return (
+    <Link
+      href={`/players/${p.player.id}`}
+      className={`flex items-center gap-3 hover:text-accent ${align === "right" ? "flex-row-reverse text-right" : ""}`}
+    >
+      <TeamMark team={p.team} size={44} />
+      <span className="min-w-0">
+        <span
+          className={`flex items-center gap-1.5 text-lg font-semibold ${align === "right" ? "flex-row-reverse" : ""} ${align === "left" ? "text-blue-side" : "text-red-side"}`}
+        >
+          <span className="truncate">{p.player.handle}</span>
+          {role && <RoleIcon role={role} size={16} />}
+        </span>
+        <span className="block truncate text-xs text-muted">
+          {[p.team?.name, role ? roleName(role, "en") : null].filter(Boolean).join(" · ")}
+        </span>
+      </span>
+    </Link>
+  );
+}

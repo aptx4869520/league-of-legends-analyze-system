@@ -8,6 +8,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import path from "node:path";
 import type { SeriesView, Team } from "@/lib/domain/esports";
 import { displayState } from "@/lib/live/live-game";
+import { localImage } from "@/lib/media/lolesports-image";
+import { lolesportsImage } from "@/server/services/media/lolesports-image-cache";
 import {
   discoverQueryHash,
   fetchEvents,
@@ -198,6 +200,7 @@ export class LiveScoreService {
       }
       const fetchedAt = now.toISOString();
       this.cache.set(slot, { at: t, events, fetchedAt });
+      prewarmTeamImages(events);
       this.saveSnapshot(slot, fetchedAt, events);
     } catch (err) {
       (this.options.log ?? console.warn)(`LoL Esports 延遲比分取得失敗：${(err as Error).message}`);
@@ -277,4 +280,20 @@ export function getLiveScoreService(): LiveScoreService {
     cacheDir: path.join(process.cwd(), "data", "cache", "lolesports"),
   });
   return shared;
+}
+
+/**
+ * 預先下載賽程裡各隊的 Logo 到本機快取（AGENTS 第 11 條：BP／LIVE 頁能預先下載的都做）：
+ * 第一次打開 LIVE 頁時 Logo 已在本機，不必等 lolesports 官方網站（實測每張 0.7–1.8 秒）。
+ * 背景執行、失敗不影響比分；已存在的檔案只做存在檢查。
+ */
+function prewarmTeamImages(events: LolesportsEvent[]) {
+  const paths = new Set<string>();
+  for (const e of events)
+    for (const t of e.teams) {
+      const url = localImage(t.image);
+      if (url?.startsWith("/lolesports-img/"))
+        paths.add(decodeURIComponent(url.slice("/lolesports-img/".length)));
+    }
+  for (const p of paths) void lolesportsImage(p).catch(() => null);
 }

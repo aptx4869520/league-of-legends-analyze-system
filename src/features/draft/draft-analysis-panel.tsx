@@ -7,7 +7,7 @@ import { ChampionHover } from "@/features/catalog/champion-icon";
 import { championEnglishName } from "@/lib/catalog/labels";
 import { sampleTone } from "@/lib/draft/sample-tier";
 import { NoteTip, Tip, SubTip } from "@/features/common/tip";
-import { probabilityTone, RoleIcon, roleName } from "@/features/common/viz";
+import { probabilityTone, RoleIcon, roleName, BarTicks } from "@/features/common/viz";
 import type { DataMode } from "@/lib/domain/data-mode";
 import {
   MASTERY_NOTES,
@@ -152,7 +152,7 @@ export function DraftAnalysisPanel({
         .catch((e: Error) => {
           if (e.name !== "AbortError") setFailed(true);
         });
-    }, 100);
+    }, 30); // 合併連續變動（讀轉播時一次更新好幾格），30ms 足夠且幾乎不覺得等（使用者 2026-11-09：BP 要更順）。
     return () => {
       window.clearTimeout(timer);
       ctrl.abort();
@@ -596,8 +596,10 @@ function PickTournamentStats({
           {/* 比例條當整塊的底線（使用者 2026-11-07）；填色仍只代表 Fearless PB，從 PB 那側長。 */}
           <span
             aria-hidden="true"
-            className={`block h-0.5 w-full overflow-hidden rounded-full bg-surface-raised ${red ? "text-red-side" : "text-blue-side"}`}
+            className={`relative block h-0.5 w-full rounded-full bg-surface-raised ${red ? "text-red-side" : "text-blue-side"}`}
           >
+            {/* 頭尾刻度（使用者 2026-11-08：BP 頁的比例條也要有），頭端在 PB 長出來的那側。 */}
+            <BarTicks from={red ? "right" : "left"} full={stat.ratio >= 1} />
             <span
               className={`block h-full rounded-full bg-current ${red ? "ml-auto" : ""}`}
               style={{ width: `${Math.round(stat.ratio * 100)}%` }}
@@ -624,7 +626,8 @@ function LatestPickItem({
 }) {
   const red = side === "red";
   const label = (
-    <p className={`bp-heading mb-2 ${red ? "bp-heading-end" : ""}`}>
+    // data-latest-heading：命中徽章要放在這條細線與 Prediction 細線的正中間，用來量位置。
+    <p data-latest-heading={side} className={`bp-heading mb-2 ${red ? "bp-heading-end" : ""}`}>
       <span className="bp-label">Latest</span>
       <span className="section-sub">最近一手</span>
     </p>
@@ -646,7 +649,8 @@ function LatestPickItem({
   return (
     <div className="min-w-0">
       {label}
-      {/* 參考使用者提供的看板：頭像陣營色外框、路線＋選手名，數字直接帶標籤分兩行（2026-11-07）。 */}
+      {/* 參考使用者提供的看板：頭像陣營色外框、路線＋選手名，數字直接帶標籤分兩行（2026-11-07）。
+          紅方整塊鏡像：每一行的數字也反向排（Ban／Games、Score／WR），兩邊都由外往中線讀（使用者 2026-11-09）。 */}
       {/* 放不下時賽事數據自動換到下一行（三欄版的側欄較窄）。 */}
       <div
         className={`flex min-w-0 flex-wrap items-center gap-x-8 gap-y-2 ${red ? "flex-row-reverse" : ""}`}
@@ -680,7 +684,7 @@ function LatestPickItem({
                 <span className={`truncate ${tone}`}>{pick.handle ?? team}</span>
               )}
             </p>
-            <p className={`flex gap-x-2.5 ${red ? "justify-end" : ""}`}>
+            <p className={`flex gap-x-2.5 ${red ? "flex-row-reverse" : ""}`}>
               <Labeled
                 label="Games"
                 value={String(pick.games)}
@@ -692,7 +696,7 @@ function LatestPickItem({
                 note={banNote}
               />
             </p>
-            <p className={`flex gap-x-2.5 ${red ? "justify-end" : ""}`}>
+            <p className={`flex gap-x-2.5 ${red ? "flex-row-reverse" : ""}`}>
               <Labeled
                 label="WR"
                 value={wr === null ? "–" : pct(wr)}
@@ -943,6 +947,8 @@ function QuickSlot({
               alt={champion.name}
               width={40}
               height={40}
+              loading="lazy"
+              decoding="async"
               className={`size-10 rounded ${leadRing}`}
             />
           </span>
@@ -1030,7 +1036,15 @@ function LaneVersus({
   return (
     <div className="space-y-1 pl-1 text-xs">
       <span aria-hidden="true" className="flex items-center gap-0.5">
-        <span className="flex h-1 flex-1 justify-end rounded-full bg-surface-raised">
+        {/* 由中線往外長：只畫外側的尾端刻度（差 50 以上＝滿格，Strong），中線靠兩段之間的間隙。 */}
+        <span className="relative flex h-1 flex-1 justify-end rounded-full bg-surface-raised">
+          <BarTicks
+            from="right"
+            head={false}
+            full={blueLead && width >= 100}
+            fullClass="bg-blue-side"
+            height={7}
+          />
           {blueLead && (
             <span
               className="motion-grow-x rounded-full bg-linear-to-l from-blue-side/40 to-blue-side"
@@ -1038,7 +1052,13 @@ function LaneVersus({
             />
           )}
         </span>
-        <span className="flex h-1 flex-1 rounded-full bg-surface-raised">
+        <span className="relative flex h-1 flex-1 rounded-full bg-surface-raised">
+          <BarTicks
+            head={false}
+            full={redLead && width >= 100}
+            fullClass="bg-red-side"
+            height={7}
+          />
           {redLead && (
             <span
               className="motion-grow-x rounded-full bg-linear-to-r from-red-side/40 to-red-side"
@@ -1263,6 +1283,8 @@ function Slot({
                 alt={champion.name}
                 width={28}
                 height={28}
+                loading="lazy"
+                decoding="async"
                 className="size-7 rounded"
               />
             </ChampionHover>

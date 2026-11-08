@@ -211,5 +211,7 @@ Sheep 官方產品頁公開描述：
 - 來源：`op.gg/lol/spectate/list/pro-gamer?region={kr|na|euw|vn|tw|jp|br}`，公開網頁內嵌的 Next.js RSC 資料（`"teamId":N,"team":{…"members":[{nickname, position, authority, summoners:[{game_name, tagline}]}]}`）；**不是官方或授權 API**。每頁約 1–2 MB，2026-11-08 KR 906 個帳號（673 位）、EUW 656、NA 361。
 - 解決上一節的缺口：各伺服器分開列，國際賽期間在當地用的帳號也有（例如 Chovy 的 NA 帳號，OP.GG 前一天剛更新），KR 清單也含 LPL 選手的韓服帳號。
 - 用法：只取隊伍、暱稱、位置與 Riot ID；puuid、牌位、對局一律用本機 Riot 金鑰重新取得。名單用本機今年的出賽紀錄核對，OP.GG 上但今年沒替該隊出賽的人略過（OP.GG 會留舊成員，例如 100 Thieves 的 Ssumday）。帳號名以 `del` 結尾的多為已刪除帳號，account-v1 查不到就略過。
-- 頻率與降級：`npm run sync:pro-soloq` 手動同步，頁面間隔 2 秒，Riot 請求間隔 1.25 秒；OP.GG 回 403、限流或沒有選手資料（人機驗證頁）時用 `data/cache/opgg/pro-{區}.json` 上一份快取，不繞過。
+- 頻率與降級：`npm run sync:pro-soloq`，排程 `lol-as-pro-soloq-daily` 每天 12:00（ADR-182）；海外帳號只在國際賽期間（本機賽程前 10 天到結束後 2 天）打 Riot API，其他時間只更新清單時間、沿用舊資料（ADR-184）。頁面間隔 2 秒，Riot 請求間隔 1.25 秒；OP.GG 回 403、限流或沒有選手資料（人機驗證頁）時用 `data/cache/opgg/pro-{區}.json` 上一份快取，不繞過。名次升降用的前一天牌位分數存 `data/cache/opgg/pro-soloq-previous.json`（每天第一次同步前寫入，ADR-202）。每日戰況（ADR-218）：範圍擴大到各一級聯賽全部隊伍，每帳號每次最多 60 場，每局另抓 Riot 時間軸算 GD@15（每局多一次請求；回補用 `--no-timeline` 跳過）；每日 LP 快照存 `data/cache/opgg/pro-soloq-lp-history.json`（保留 15 天）。
 - 限制：只涵蓋 OP.GG 有登記的帳號；頁面格式改變時解析會失效（保留快取）；國服仍查不到。
+- 段位徽章：CommunityDragon 轉存的客戶端 `ranked-emblem/emblem-{tier}.png`，`npm run sync:rank-emblems` 存成 `public/ranked-emblems/*.webp`（ADR-182）。
+- 國際賽對應（ADR-184）：期間取自本機賽程；主辦伺服器不另外取資料，由參賽選手的海外對局推定。

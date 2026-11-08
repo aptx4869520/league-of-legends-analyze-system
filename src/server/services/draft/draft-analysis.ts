@@ -50,6 +50,18 @@ export const HIT_TOP = 5;
 export interface SideHits {
   pick: { hit: number; total: number };
   ban: { hit: number; total: number };
+  /** 每一手的細節（ADR-238）：實際英雄的名次、機率與「只看版本熱門」基準的機率；舊紀錄沒有。 */
+  steps?: StepEval[];
+}
+
+export interface StepEval {
+  type: "ban" | "pick";
+  championId: string;
+  /** 在全部可選英雄中的名次（1 起算）；不在可選名單時為 null。 */
+  rank: number | null;
+  probability: number | null;
+  /** 同一模型不給隊伍與選手資訊（Meta only）時的機率，Skill vs Meta 的基準。 */
+  meta: number | null;
 }
 
 export interface AnalysisSlot {
@@ -195,7 +207,13 @@ export function replayHits(
     red: { bans: [] as string[], picks: [] as string[] },
     first: options.first,
   };
-  const blank = (): SideHits => ({ pick: { hit: 0, total: 0 }, ban: { hit: 0, total: 0 } });
+  const blank = (): SideHits => ({
+    pick: { hit: 0, total: 0 },
+    ban: { hit: 0, total: 0 },
+    steps: [],
+  });
+  const noTeams = { blue: null, red: null };
+  const noPlayers = { blue: [], red: [] };
   const hits = { blue: blank(), red: blank() };
   for (const step of proSteps(options.first)) {
     const key = step.type === "ban" ? "bans" : "picks";
@@ -207,11 +225,26 @@ export function replayHits(
     }
     // 沒有禁用（空字串）不算一手。
     if (next) {
-      const r = predictor.predict({ ...options, state, limit: HIT_TOP });
+      const r = predictor.predict({ ...options, state, limit: HIT_TOP, actual: next });
       if (r) {
         const count = hits[step.side][step.type];
         count.total++;
         if (r.candidates.some((c) => c.championId === next)) count.hit++;
+        const meta = predictor.predict({
+          ...options,
+          teams: noTeams,
+          players: noPlayers,
+          state,
+          limit: 1,
+          actual: next,
+        });
+        hits[step.side].steps!.push({
+          type: step.type,
+          championId: next,
+          rank: r.actual?.rank ?? null,
+          probability: r.actual?.probability ?? null,
+          meta: meta?.actual?.probability ?? null,
+        });
       }
     }
     state[step.side][key].push(next);

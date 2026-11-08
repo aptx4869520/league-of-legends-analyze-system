@@ -44,6 +44,7 @@ import {
   type YearTrend,
 } from "@/lib/esports/player-insights";
 import { expandTeamNames, readResults, resultsForTeam } from "./tournament-results";
+import { playerMeetings, type PlayerMeetings } from "@/lib/esports/compare";
 
 /** 比率與其樣本數；樣本為 0 時 rate 為 null（不可顯示 0%）。 */
 export interface Rate {
@@ -1112,6 +1113,24 @@ export class TeamService {
   }
 
   /** 兩隊在 `before` 之前已結束的交手紀錄（不含當場，避免洩漏結果）。 */
+  /**
+   * 兩名選手的交手紀錄（比對頁，ADR-188）：歷年所有在對面同場的局；
+   * 兩人同位置交手過時，附上對線的 KDA 與分均傷害（a 的視角）。
+   */
+  playerVersus(aId: string, bId: string): { meetings: PlayerMeetings; lane: LaneMatchup | null } {
+    const a = this.esports.playerGames(aId);
+    const meetings = playerMeetings(a, this.esports.playerGames(bId));
+    const lane =
+      meetings.laneGames > 0
+        ? (laneMatchups(
+            a.filter((g) => g.won !== null),
+            this.esports.laneOpponents(aId),
+            Number.POSITIVE_INFINITY,
+          ).find((x) => x.playerId === bId) ?? null)
+        : null;
+    return { meetings, lane };
+  }
+
   headToHead(team1Id: string, team2Id: string, before?: string): HeadToHead {
     const meetings = this.esports
       .seriesOfTeam(team1Id)

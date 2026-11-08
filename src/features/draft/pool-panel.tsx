@@ -14,6 +14,13 @@ interface PanelChampion {
 type Pools = { blue: PoolPlayer[]; red: PoolPlayer[] };
 
 /**
+ * 英雄池的瀏覽器端快取（LIVE 提速，使用者 2026-11-09）：面板重新掛載（BP 區換位置、退場再進場）時，
+ * 同一組隊伍 60 秒內直接用上一筆，不重抓、也不用等。
+ */
+const POOL_CACHE_MS = 60_000;
+const poolCache = new Map<string, { at: number; data: Pools }>();
+
+/**
  * 雙方選手英雄池（使用者 2026-11-06，參考別人的 BP 模擬）：每位先發一列，英雄依近半年比賽場數排序，
  * 左下角是場數；金框＝雙方十位選手中只有他用過（禁了只影響他）；招牌＝陣營色慢速呼吸光、常用＝陣營色細框；
  * 常用又只有他用過＝左上金、右下陣營色（使用者 2026-11-07）。
@@ -42,19 +49,24 @@ export function PoolPanel({
 
   useEffect(() => {
     if (!teams.blue && !teams.red) return;
+    const hit = poolCache.get(key);
+    if (hit && Date.now() - hit.at < POOL_CACHE_MS) return;
     const ctrl = new AbortController();
     const q = new URLSearchParams();
     if (teams.blue) q.set("blue", teams.blue);
     if (teams.red) q.set("red", teams.red);
     fetch(`/api/v1/draft/pools?${q}`, { signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((j: { data: Pools }) => setPools({ key, data: j.data }))
+      .then((j: { data: Pools }) => {
+        poolCache.set(key, { at: Date.now(), data: j.data });
+        setPools({ key, data: j.data });
+      })
       .catch(() => {});
     return () => ctrl.abort();
   }, [key, teams.blue, teams.red]);
 
   if (!teams.blue && !teams.red) return null;
-  const data = pools?.key === key ? pools.data : null;
+  const data = pools?.key === key ? pools.data : (poolCache.get(key)?.data ?? null);
   if (!data || (data.blue.length === 0 && data.red.length === 0)) return null;
 
   // 不換行（使用者 2026-11-06：超出一行很亂）：名稱欄、圖示、間距一起依英雄數量自適應，由英雄最多的選手決定。
@@ -176,8 +188,17 @@ function PoolChampion({
           className={`relative block overflow-hidden rounded ${used ? "opacity-25 grayscale" : "hover-glow"} ${frame} ${side === "blue" ? "pool-blue" : "pool-red"}`}
         >
           {champion ? (
+            // 英雄池在第一屏以下、一次近兩百張：捲到附近才載（LIVE 提速，使用者 2026-11-09）。
             // eslint-disable-next-line @next/next/no-img-element -- Data Dragon 小圖示
-            <img src={champion.image} alt="" width={36} height={36} className="size-full" />
+            <img
+              src={champion.image}
+              alt=""
+              width={36}
+              height={36}
+              loading="lazy"
+              decoding="async"
+              className="size-full"
+            />
           ) : (
             <span className="block size-full bg-surface-raised" />
           )}

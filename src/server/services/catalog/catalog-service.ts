@@ -69,6 +69,13 @@ export class CatalogService {
     return this.catalog.champions(version, this.locale);
   }
 
+  /** 英雄 ID → 英文名稱等（統計頁一律用英文名稱，同選手頁、賽事頁；使用者 2026-11-08）。 */
+  championNamesEnglish(
+    version: string,
+  ): Map<string, { name: string; slug: string; image: string }> {
+    return this.catalog.championNamesEnglish(version, this.locale);
+  }
+
   champion(slug: string, version: string): Champion | null {
     return this.catalog.championBySlug(slug, version, this.locale);
   }

@@ -15,8 +15,13 @@ export interface PlayerUsage {
 }
 
 export interface MetaStat {
-  /** 近期職業賽禁選率（0–1）。 */
+  /** 近期職業賽禁選率（0–1）：被選或被禁的局數 ÷ 局數。 */
   presence: number;
+  /**
+   * Fearless 可選局禁選率（0–1）：被同系列前面的局鎖定的局不能選，從分母扣掉。
+   * 選用階段與陣容預測用這個（使用者 2026-11-08 重訓實測：選用變準，禁用維持 presence 較準）。
+   */
+  fearlessPresence?: number;
   /** 被選用時各位置的比例（0–1）。 */
   roles: Partial<Record<Role, number>>;
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { FilterMenu } from "@/features/common/filter-menu";
-import { Crosshair, Layers, Tag } from "@/features/common/icons";
+import { Layers, Tag } from "@/features/common/icons";
+import { RoleIcon } from "@/features/common/viz";
 import {
   moreFilterCount,
   PRO_ROLE_LABELS,
@@ -89,7 +90,7 @@ export function ProFiltersBar({
         <FilterMenu
           plain
           label="Role"
-          icon={<Crosshair size={14} aria-hidden="true" />}
+          icon={<RoleIcon role="all" size={16} />}
           items={menu(
             "role",
             "All Roles",

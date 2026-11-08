@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Tip, InfoTip } from "@/features/common/tip";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Tip } from "@/features/common/tip";
 import { FEATURE_LABELS } from "@/lib/draft/choice-model";
 import { probabilityLegend, probabilityTier } from "@/lib/draft/probability-tier";
 import type { Candidate, NextPrediction } from "@/server/services/draft/draft-predictor";
@@ -14,12 +14,85 @@ export interface PanelChampion {
   slug?: string;
 }
 
+/** 命中徽章顯示多久（與 CSS 的 pred-hit 動畫長度一致）。 */
+const HIT_MS = 2200;
+type Layout = "row" | "column" | "strip";
+/** p：命中那隻英雄當時的預測機率（名次用同一套機率顏色，使用者 2026-11-09 選 D）。 */
+type Hit = { id: string; rank: number; p: number; side: "blue" | "red"; at: number };
+
+/**
+ * 命中判斷的記憶（記在元件外，依版面分開）：模擬器以輪到哪一方當 key，每一手都會重建預測面板，
+ * 記在元件裡會遺失上一手的名單。命中狀態以訂閱方式提供給元件，到時間自動清掉。
+ */
+const hitStore = (() => {
+  const blank = () => ({
+    result: null as NextPrediction | null,
+    used: null as Set<string> | null,
+    hit: null as Hit | null,
+    /** 這一局出現過的英雄：換位時畫面辨識會短暫讀不到某格又讀回來，讀回來不算新的一手（使用者 2026-11-09：亂跳命中）。 */
+    seen: new Set<string>(),
+  });
+  const mem: Record<Layout, ReturnType<typeof blank>> = {
+    row: blank(),
+    column: blank(),
+    strip: blank(),
+  };
+  const listeners = new Set<() => void>();
+  const emit = () => listeners.forEach((l) => l());
+  return {
+    subscribe(l: () => void) {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    hit: (layout: Layout) => mem[layout].hit,
+    rememberResult(layout: Layout, result: NextPrediction) {
+      mem[layout].result = result;
+    },
+    /** 已用英雄變了：一次只多一隻、且在上一手名單裡才算命中（讀轉播一次補好幾格或重設時不判斷）。 */
+    observeUsed(layout: Layout, usedKey: string) {
+      const m = mem[layout];
+      const now = new Set(usedKey ? usedKey.split(",") : []);
+      const before = m.used;
+      m.used = now;
+      // 清空（新的一局）時重新記。
+      if (now.size === 0) m.seen.clear();
+      const fresh = [...now].filter((id) => !m.seen.has(id));
+      for (const id of now) m.seen.add(id);
+      const prev = m.result;
+      if (!before || !prev) return;
+      // 20 手選完後是換位，不再判斷；只多一隻、而且這一局沒出現過才算新的一手。
+      if (before.size >= 20) return;
+      const added = [...now].filter((id) => !before.has(id));
+      if (added.length !== 1 || !fresh.includes(added[0])) return;
+      const list = prev.candidates.filter((c) => !before.has(c.championId));
+      const rank = list.findIndex((c) => c.championId === added[0]) + 1;
+      if (rank < 1) return;
+      const hit = {
+        id: added[0],
+        rank,
+        p: list[rank - 1].probability,
+        side: prev.next.side,
+        at: Date.now(),
+      };
+      m.hit = hit;
+      emit();
+      window.setTimeout(() => {
+        if (m.hit === hit) {
+          m.hit = null;
+          emit();
+        }
+      }, HIT_MS);
+    },
+  };
+})();
+
 const PHASE_LABELS = { ban1: "第一輪禁用", ban2: "第二輪禁用", pick: "選用" } as const;
 const pct = (v: number) => (v >= 0.995 ? "99%" : v < 0.01 ? "<1%" : `${Math.round(v * 100)}%`);
 
 /**
  * 下一手禁選機率（ADR-065）：BP 變動後向本機 API 取機率最高的 10 隻；其餘合計寫在備註裡，不另佔一欄
- *（使用者 2026-11-06）。輪到哪一步已由工具列的步驟標示顯示，這裡不重複，只標「Prediction」。
+ *（使用者 2026-11-06）。標題旁標出這一手是哪一隊的 Ban／Pick（使用者 2026-11-09，取代原本只標「Prediction」）；
+ * 實際選出的英雄在上一手的預測名單裡時，標題旁跳出命中徽章（頭像＋名次，約 2 秒後淡出）。
  * 機率來自條件邏輯斯迴歸，各因素的加減分懸停顯示。
  */
 export function NextPickPanel({
@@ -30,6 +103,7 @@ export function NextPickPanel({
   unavailable,
   onPick,
   layout = "row",
+  limit = 10,
 }: {
   draft: RecognizedDraft;
   teams: { blue: string | null; red: string | null };
@@ -42,10 +116,71 @@ export function NextPickPanel({
   /** row：手動模式英雄池下方一排（使用者 2026-11-07）；column：轉播模式放在兩隊中間的直欄。 */
   /** strip：轉播模式格子下方的大橫排，附針對誰（使用者 2026-11-06：中間改放比賽資訊）。 */
   layout?: "row" | "column" | "strip";
+  /** 取幾隻候選（API 上限 20）。 */
+  limit?: number;
 }) {
   const [result, setResult] = useState<NextPrediction | null>(null);
   const [failed, setFailed] = useState(false);
-  const key = JSON.stringify({ draft, teams, unavailable });
+  const key = JSON.stringify({ draft, teams, unavailable, limit });
+  // 命中徽章：上一手的名單與命中狀態在 hitStore（元件外），這裡只回報變動、讀取結果。
+  const hit = useSyncExternalStore(
+    hitStore.subscribe,
+    () => hitStore.hit(layout),
+    () => null,
+  );
+  const usedKey = [
+    ...draft.blue.bans,
+    ...draft.blue.picks,
+    ...draft.red.bans,
+    ...draft.red.picks,
+  ].join(",");
+  useEffect(() => hitStore.observeUsed(layout, usedKey), [layout, usedKey]);
+  // 轉播橫排：命中徽章放在「最近一手」細線末端與「Prediction」細線末端的正中間（使用者 2026-11-09）。
+  // 兩個標題在不同元件、寬度隨內容變，所以依實際位置計算；直接設定樣式，不經過狀態。
+  const headerRef = useRef<HTMLParagraphElement>(null);
+  const badgeRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (layout !== "strip" || !hit) return;
+    const place = () => {
+      const header = headerRef.current;
+      const badge = badgeRef.current;
+      if (!header || !badge) return;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      // bp-heading：文字與細線間距 0.5rem、細線長 6rem（globals.css）。
+      // 兩條細線都取「尾端」（漸隱、離文字遠的那端），兩個尾端面對面，徽章放在它們正中間（使用者 2026-11-09）。
+      const reach = 0.5 * rem + 6 * rem;
+      const bounds = (el: Element, skip?: Element) => {
+        const rects = [...el.children]
+          .filter((c) => c !== skip && !(c as HTMLElement).classList.contains("sr-only"))
+          .map((c) => c.getBoundingClientRect())
+          .filter((r) => r.width > 0);
+        return rects.length
+          ? {
+              left: Math.min(...rects.map((r) => r.left)),
+              right: Math.max(...rects.map((r) => r.right)),
+            }
+          : null;
+      };
+      const own = bounds(header, badge);
+      const latest = document.querySelector(`[data-latest-heading="${hit.side}"]`);
+      const other = latest ? bounds(latest) : null;
+      const box = header.getBoundingClientRect();
+      let center: number;
+      if (own && other)
+        center =
+          hit.side === "blue"
+            ? (other.right + reach + (own.left - reach)) / 2
+            : (own.right + reach + (other.left - reach)) / 2;
+      else center = hit.side === "blue" ? box.left : box.right;
+      badge.style.left = `${center - box.left}px`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [layout, hit]);
+  useEffect(() => {
+    if (result) hitStore.rememberResult(layout, result);
+  }, [layout, result]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -54,15 +189,23 @@ export function NextPickPanel({
         draft: d,
         teams: t,
         unavailable: u,
+        limit: n,
       } = JSON.parse(key) as {
         draft: RecognizedDraft;
         teams: typeof teams;
         unavailable: string[];
+        limit: number;
       };
       fetch("/api/v1/draft/predict", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ blueTeamId: t.blue, redTeamId: t.red, ...d, unavailable: u }),
+        body: JSON.stringify({
+          blueTeamId: t.blue,
+          redTeamId: t.red,
+          ...d,
+          unavailable: u,
+          limit: n,
+        }),
         signal: ctrl.signal,
       })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
@@ -75,7 +218,7 @@ export function NextPickPanel({
           if (e.name !== "AbortError") setFailed(true);
         });
       // 畫面辨識一填入就重算（使用者 2026-11-06：偵測到選擇完就要顯示）；只留很短的合併時間。
-    }, 100);
+    }, 30); // 合併連續變動（讀轉播時一次更新好幾格），30ms 足夠且幾乎不覺得等（使用者 2026-11-09：BP 要更順）。
     return () => {
       window.clearTimeout(timer);
       ctrl.abort();
@@ -84,32 +227,35 @@ export function NextPickPanel({
 
   if (!result) return failed ? <p className="text-xs text-muted">預測暫時無法取得</p> : null;
   const { next, others, basis, model, phase } = result;
-  // 剛選走的英雄馬上拿掉：全部選完時來源回 null，橫排留著上一筆，最後一隻不濾掉就會留在名單上。
+  // 剛選走的英雄留在原位變淡，等新預測到了再一次換上（使用者 2026-11-09：快速連續選角時名單先縮一次、
+  // 再換一次，看起來卡一下）。全部選完時來源回 null，橫排留著上一筆，最後一隻也是變淡標示已選。
   const used = new Set([
     ...draft.blue.bans,
     ...draft.blue.picks,
     ...draft.red.bans,
     ...draft.red.picks,
   ]);
-  const candidates = result.candidates.filter((c) => !used.has(c.championId));
+  const candidates = result.candidates.map((c) => ({ ...c, taken: used.has(c.championId) }));
+  // 名單是上一手的（新預測還沒到）：整排稍微變淡，表示更新中。
+  const stepsDone =
+    draft.blue.bans.length +
+    draft.blue.picks.length +
+    draft.red.bans.length +
+    draft.red.picks.length;
+  // 選完 20 手後名單停在最後一手，不是「更新中」（使用者 2026-11-09：換位時預測看起來卡住）。
+  const stale = stepsDone < 20 && next.seq !== stepsDone + 1;
+  const listClass = `transition-opacity duration-150 ${stale ? "opacity-60" : ""}`;
   const sideName = next.side === "blue" ? names.blue : names.red;
-  const top = Math.max(...candidates.map((c) => c.probability), 0.0001);
+  const top = Math.max(...candidates.filter((c) => !c.taken).map((c) => c.probability), 0.0001);
   const linked = teams.blue && teams.red;
 
   const header = (
     <p
-      className={`text-muted ${layout === "column" ? "flex items-center gap-2" : "bp-heading bp-heading-center"}`}
+      ref={headerRef}
+      className={`relative text-muted ${layout === "column" ? "flex items-center gap-2" : "bp-heading bp-heading-center"}`}
     >
-      <span className="bp-label">Prediction</span>
-      {!linked && (
-        <Tip
-          mode="float"
-          label="隊名沒有對到資料庫隊伍，只能看版本熱門，每一手的變化很小。上方隊名輸入隊伍代碼（例如 T1、BLG），就會用名單、英雄池與隊伍習慣。"
-        >
-          <span className="text-xs text-accent">Meta only · 輸入隊伍代碼</span>
-        </Tip>
-      )}
-      <InfoTip
+      {/* 說明放在標題懸停，不另放資訊圖示（使用者 2026-11-09）。 */}
+      <Tip
         label={`${sideName} ${PHASE_LABELS[phase]}機率（第 ${next.seq} 手，模型估計，ADR-065）：前 ${candidates.length} 名以外合計 ${pct(others)}。同時考慮版本熱門、近期勝率、隊伍習慣、雙方選手英雄池、位置需求、對線克制、搭配已選、最強搭配、隊伍固定組合、回應對手，權重由歷史禁選擬合。${
           model.top5 !== null
             ? `2026-09 之後的比賽回測：實際結果落在前 5 名 ${Math.round(model.top5 * 100)}%。`
@@ -119,14 +265,46 @@ export function NextPickPanel({
             ? "雙方隊名已對到資料庫隊伍，使用目前名單與隊伍習慣。"
             : "隊名輸入隊伍代碼（例如 GEN、LYON）才會用到名單與隊伍習慣。"
         }`}
-      />
+        mode="float"
+        focusable
+      >
+        <span className="bp-label">Prediction</span>
+      </Tip>
+      {/* 這一手是誰的 Ban／Pick：隊名用陣營色。 */}
+      <span className="flex items-center gap-1 text-xs tabular-nums">
+        <span className={next.side === "blue" ? "text-blue-side" : "text-red-side"}>
+          {sideName}
+        </span>
+        <span className="text-foreground/80">{phase === "pick" ? "Pick" : "Ban"}</span>
+      </span>
+      {/* 命中徽章浮在標題列上、不擠動文字（使用者 2026-11-09）：轉播橫排放在「最近一手」與「Prediction」兩個副標之間的細線上，
+          哪一隊命中就在那一側；其他版面在標題右端。 */}
+      {hit && (
+        <span
+          ref={badgeRef}
+          data-hit-badge
+          className={`pointer-events-none absolute top-1/2 -translate-y-1/2 ${
+            layout === "strip" ? "-translate-x-1/2" : "right-0"
+          }`}
+        >
+          <HitBadge key={hit.at} hit={hit} champion={byId.get(hit.id)} />
+        </span>
+      )}
+      {!linked && (
+        <Tip
+          mode="float"
+          label="隊名沒有對到資料庫隊伍，只能看版本熱門，每一手的變化很小。上方隊名輸入隊伍代碼（例如 T1、BLG），就會用名單、英雄池與隊伍習慣。"
+        >
+          <span className="text-xs text-accent">Meta only · 輸入隊伍代碼</span>
+        </Tip>
+      )}
     </p>
   );
   if (layout === "column")
     return (
       <section aria-label="下一手機率" className="w-full space-y-2 text-sm">
         {header}
-        <ol className="space-y-1">
+        <ol className={`space-y-1 ${listClass}`}>
           {candidates.map((c, i) => (
             <CandidateRow
               key={c.championId}
@@ -134,6 +312,7 @@ export function NextPickPanel({
               rank={i + 1}
               champion={byId.get(c.championId)}
               ratio={c.probability / top}
+              taken={c.taken}
               onPick={() => onPick?.(c.championId)}
             />
           ))}
@@ -146,7 +325,8 @@ export function NextPickPanel({
       c={c}
       champion={byId.get(c.championId)}
       ratio={c.probability / top}
-      onPick={onPick && (() => onPick(c.championId))}
+      taken={c.taken}
+      onPick={onPick && !c.taken ? () => onPick(c.championId) : undefined}
       big={layout === "strip"}
     />
   ));
@@ -154,8 +334,8 @@ export function NextPickPanel({
     return (
       <section aria-label="下一手機率" className="space-y-3 text-sm">
         {header}
-        {/* 一排 10 隻，窄視窗才兩排各 5 隻。 */}
-        <ol className="grid grid-cols-5 gap-x-1 gap-y-2 sm:grid-cols-10">{items}</ol>
+        {/* 每排 10 隻（候選 20 隻時兩排），窄視窗每排 5 隻；空間夠，間距放寬（使用者 2026-11-08）。 */}
+        <ol className={`grid grid-cols-5 gap-x-2 gap-y-4 sm:grid-cols-10 ${listClass}`}>{items}</ol>
       </section>
     );
   // 標籤放上方、英雄置中：和兩側最近一手同一排時，上下線對齊，也不佔橫向空間（使用者 2026-11-07）。
@@ -163,7 +343,9 @@ export function NextPickPanel({
     <section aria-label="下一手機率" className="space-y-3 text-sm">
       {header}
       {/* 一排平分寬度，放不下才兩排各 5 隻：和最近一手同列時中間只剩約 700px，換行會變成 8＋2。 */}
-      <ol className="grid grid-cols-5 items-start justify-items-center gap-x-2 gap-y-3 @min-[30rem]:grid-cols-10">
+      <ol
+        className={`grid grid-cols-5 items-start justify-items-center gap-x-2 gap-y-3 @min-[30rem]:grid-cols-10 ${listClass}`}
+      >
         {items}
       </ol>
     </section>
@@ -176,16 +358,23 @@ function CandidateRow({
   rank,
   champion,
   ratio,
+  taken = false,
   onPick,
 }: {
   c: Candidate;
   rank: number;
   champion: PanelChampion | undefined;
   ratio: number;
+  /** 已被選走（新預測還沒到）：原位變淡。 */
+  taken?: boolean;
   onPick: () => void;
 }) {
   return (
-    <li key={c.championId} className="bp-reveal" style={{ "--i": rank } as React.CSSProperties}>
+    <li
+      key={c.championId}
+      className={`pred-reveal transition-opacity duration-200 ${taken ? "opacity-20 grayscale" : ""}`}
+      style={{ "--i": rank } as React.CSSProperties}
+    >
       <Tip mode="float" align="right" label={`${candidateTip(c, champion)}。點擊填入`}>
         <button
           type="button"
@@ -232,17 +421,20 @@ function CandidateItem({
   c,
   champion,
   ratio,
+  taken = false,
   onPick,
   big = false,
 }: {
   c: Candidate;
   champion: PanelChampion | undefined;
   ratio: number;
+  /** 已被選走（新預測還沒到）：原位變淡。 */
+  taken?: boolean;
   onPick?: () => void;
   /** 轉播模式的大橫排：圖示放大、附針對誰（每項都保留該行高度，對齊不跑版）。 */
   big?: boolean;
 }) {
-  const size = big ? 44 : 36;
+  const size = big ? 44 : 40;
   const layoutClass = `flex flex-col items-center gap-0.5 ${big ? "w-full max-w-16" : "w-full"}`;
   const body = (
     <>
@@ -253,10 +445,10 @@ function CandidateItem({
           alt=""
           width={size}
           height={size}
-          className={`rounded ${big ? "size-11" : "size-9"}`}
+          className={`rounded ${big ? "size-11" : "size-10"}`}
         />
       ) : (
-        <span className={`rounded bg-surface-raised ${big ? "size-11" : "size-9"}`} />
+        <span className={`rounded bg-surface-raised ${big ? "size-11" : "size-10"}`} />
       )}
       <span className="h-1 w-full rounded-full bg-surface-raised">
         <span
@@ -284,7 +476,10 @@ function CandidateItem({
     </>
   );
   return (
-    <li key={c.championId} className="bp-reveal w-full min-w-0 text-center">
+    <li
+      key={c.championId}
+      className={`pred-reveal w-full min-w-0 text-center transition-opacity duration-200 ${taken ? "opacity-20 grayscale" : ""}`}
+    >
       {onPick ? (
         <Tip
           mode="float"
@@ -318,4 +513,32 @@ function candidateTip(c: Candidate, champion: PanelChampion | undefined): string
     )
     .join("、");
   return `${champion?.name ?? c.championId} ${pct(c.probability)}${c.targets.length > 0 ? `（${c.targets.join("、")}）` : c.player ? `（${c.player}）` : ""}；${factors || "各因素接近平均"}`;
+}
+
+/**
+ * 命中徽章（使用者 2026-11-09：預測命中要有一點小動畫）：彈出、陣營色光暈閃一次，約 2 秒後淡出。
+ * 不擋住預測更新，名單照常換成下一手。
+ */
+function HitBadge({
+  hit,
+  champion,
+}: {
+  hit: { rank: number; p: number; side: "blue" | "red" };
+  champion: PanelChampion | undefined;
+}) {
+  return (
+    <span
+      role="status"
+      className={`pred-hit flex items-center gap-1 rounded-full py-0.5 pr-2 pl-0.5 text-xs tabular-nums ${hit.side === "blue" ? "pred-hit-blue text-blue-side" : "pred-hit-red text-red-side"}`}
+    >
+      {champion && (
+        // eslint-disable-next-line @next/next/no-img-element -- Data Dragon 英雄頭像
+        <img src={champion.image} alt="" width={18} height={18} className="size-4.5 rounded-full" />
+      )}
+      <span className="font-semibold">Hit</span>
+      {/* 名次用這隻英雄當時的預測機率顏色，與預測名單上的百分比一致；Hit 用陣營色標出是哪一隊。 */}
+      <span className={`font-semibold ${probabilityTier(hit.p).text}`}>#{hit.rank}</span>
+      <span className="sr-only">預測命中，名次 {hit.rank}</span>
+    </span>
+  );
 }

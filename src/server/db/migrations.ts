@@ -455,6 +455,18 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX pro_soloq_game_puuid ON pro_soloq_game (puuid, game_start);
     `,
   },
+  {
+    version: 14,
+    name: "pro_soloq_game_detail",
+    // ADR-218：排行頁每日戰況的懸停明細——對位英雄、基石與副系符文、15 分鐘對位金差。
+    // 只新增欄位；舊的局為 NULL，之後同步或回補的局才有。
+    sql: `
+      ALTER TABLE pro_soloq_game ADD COLUMN opponent_champion_id TEXT;
+      ALTER TABLE pro_soloq_game ADD COLUMN keystone INTEGER;
+      ALTER TABLE pro_soloq_game ADD COLUMN sub_style INTEGER;
+      ALTER TABLE pro_soloq_game ADD COLUMN gold_diff_15 INTEGER;
+    `,
+  },
 ];
 
 const BOOKKEEPING_SQL = `

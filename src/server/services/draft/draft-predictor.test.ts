@@ -112,3 +112,33 @@ describe("DraftPredictor.pools 招牌與常用", () => {
     expect(tag("Aatrox")).toBeNull();
   });
 });
+
+describe("DraftPredictor 版本熱門（選用階段用 Fearless 可選局比例）", () => {
+  const inSeries = (rows: ReturnType<typeof game>, seriesId: string, ordinal: number) =>
+    rows.map((r) => ({ ...r, seriesId, ordinal }));
+  const meta = (p: DraftPredictor, id: string) => xOf(p.features(context([])), id, "meta");
+
+  it("被同系列前面的局鎖定的那局，從這隻英雄的分母扣掉", () => {
+    const p = new DraftPredictor(
+      [
+        ...inSeries(game("g1", "aaa", ["Rumble", "Vi", "Ahri", "Jinx", "Rell"], 3), "s1", 1),
+        ...inSeries(game("g2", "aaa", ["Gnar", "Sejuani", "Azir", "Kaisa", "Braum"], 3), "s1", 2),
+      ],
+      [],
+    );
+    // Rumble 第 1 局被選、第 2 局被鎖定：可選 1 局、出場 1 局＝100%。Gnar 2 局可選、出場 1 局＝50%。
+    expect(meta(p, "Rumble")).toBeCloseTo(Math.log(1 + 0.01));
+    expect(meta(p, "Gnar")).toBeCloseTo(Math.log(0.5 + 0.01));
+  });
+
+  it("系列有重複選用就不是 Fearless，不算鎖定", () => {
+    const p = new DraftPredictor(
+      [
+        ...inSeries(game("g1", "aaa", ["Rumble", "Vi", "Ahri", "Jinx", "Rell"], 3), "s1", 1),
+        ...inSeries(game("g2", "aaa", ["Gnar", "Vi", "Azir", "Kaisa", "Braum"], 3), "s1", 2),
+      ],
+      [],
+    );
+    expect(meta(p, "Rumble")).toBeCloseTo(Math.log(0.5 + 0.01));
+  });
+});

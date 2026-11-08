@@ -335,18 +335,37 @@ function SpellDetail({ s }: { s: SpellRef }) {
                     <HighlightNumbers text={u.text} />
                   </p>
                   {u.variants && (
-                    <ul className="flex flex-wrap gap-3 pt-1">
+                    // 三種寵物各一列：大圖示＋寵物色名稱＋被動（使用者 2026-11-08：三個重擊的功能都列出來）。
+                    // 三列等高（取最高的那列），說明行數不同時圖示仍等距（使用者 2026-11-08：間隔固定）。
+                    <ul className="grid auto-rows-fr gap-3 pt-2">
                       {u.variants.map((v) => (
-                        <li key={v.name} className="flex items-center gap-1.5 text-xs">
+                        <li key={v.name} className="flex gap-3">
                           {/* eslint-disable-next-line @next/next/no-img-element -- CommunityDragon 遊戲內技能圖示 */}
                           <img
                             src={v.icon}
                             alt=""
-                            width={24}
-                            height={24}
-                            className="size-6 rounded"
+                            width={40}
+                            height={40}
+                            className="size-10 shrink-0 rounded-md"
                           />
-                          <span style={{ color: v.color }}>{v.name}</span>
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="font-semibold" style={{ color: v.color }}>
+                              {v.name}
+                            </p>
+                            {v.text && (
+                              // 精簡版維持一行（使用者 2026-11-08），寬度不夠時尾端省略；完整句子懸停浮出。
+                              <Tip
+                                label={v.detail ?? v.text}
+                                mode="float"
+                                className="block min-w-0"
+                              >
+                                <p className="truncate text-foreground/85">
+                                  <span className="text-muted">被動：</span>
+                                  <HighlightNumbers text={v.text} />
+                                </p>
+                              </Tip>
+                            )}
+                          </div>
                         </li>
                       ))}
                     </ul>

@@ -9,11 +9,15 @@ const NEUTRAL = "rgb(150 152 162)";
 export function RankRow({
   logo,
   search,
+  glowAt,
   children,
 }: {
   /** 只傳本站的 Logo：外部圖片會汙染 canvas，取不到顏色。 */
   logo: string | null;
-  search: string;
+  /** 排行頁搜尋用的文字（data-team-search）；數據表等不需要搜尋的地方省略。 */
+  search?: string;
+  /** 光暈中心離列左緣的距離（Logo 的位置），預設 6.5rem（排行頁）。 */
+  glowAt?: string;
   children: React.ReactNode;
 }) {
   const found = useLogoColor(logo);
@@ -21,9 +25,12 @@ export function RankRow({
   return (
     <tr
       data-team-search={search}
-      className="rank-row border-t border-border/60"
+      className="rank-row group/rank border-t border-border/60"
       style={
-        color === undefined ? undefined : ({ "--team": color ?? NEUTRAL } as React.CSSProperties)
+        {
+          ...(color === undefined ? {} : { "--team": color ?? NEUTRAL }),
+          ...(glowAt ? { "--glow-shape": `ellipse 44rem 1.8rem at ${glowAt} 50%` } : {}),
+        } as React.CSSProperties
       }
     >
       {children}

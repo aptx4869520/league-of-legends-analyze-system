@@ -3,12 +3,12 @@
 import { hitRateTone } from "@/lib/stats/metric-tone";
 import type { SideHits } from "@/server/services/draft/draft-analysis";
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { ChampionHover } from "@/features/catalog/champion-icon";
 import { AdaptiveLogo } from "@/features/common/adaptive-logo";
 import { Pencil } from "@/features/common/icons";
 import { Tip } from "@/features/common/tip";
-import { RoleIcon } from "@/features/common/viz";
+import { RoleIcon, BarTicks } from "@/features/common/viz";
 import { matchPatchLabel } from "@/lib/catalog/labels";
 import { seriesLights } from "@/lib/draft/series-lights";
 import type { TimerBarStore } from "@/lib/draft/timer-bar";
@@ -90,6 +90,12 @@ export function BroadcastBoard({
     return id ? byId.get(id) : undefined;
   };
   const all = Array.from({ length: SLOT_COUNT }, (_, i) => i);
+  const anyPick = (["blue", "red"] as const).some((side) =>
+    all.some((i) => slots[slotKey(side, "pick", i)]),
+  );
+  useEffect(() => {
+    if (!anyPick) shownPicks.clear();
+  }, [anyPick]);
   // 上層：隊名＋禁用列。
   const header = (side: Side) => {
     const red = side === "red";
@@ -208,7 +214,15 @@ export function BroadcastBoard({
 }
 
 /** 立體光感的疊層（比照英雄個人頁頭像 LitImage，使用者 2026-11-06）：放在 .icon-lit 裡、底圖之後；.bp-lit 讓它懸停才出現。 */
-function LitLayers({ src, position }: { src: string; position?: string }) {
+function LitLayers({
+  src,
+  position,
+  zoom,
+}: {
+  src: string;
+  position?: string;
+  zoom?: { transform: string; transformOrigin: string };
+}) {
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element -- 同一張圖的亮部疊層，純裝飾 */}
@@ -217,7 +231,7 @@ function LitLayers({ src, position }: { src: string; position?: string }) {
         alt=""
         aria-hidden="true"
         className="icon-lit-bloom"
-        style={position ? { objectPosition: position } : undefined}
+        style={{ ...(position ? { objectPosition: position } : {}), ...zoom }}
         onError={(e) => (e.currentTarget.style.display = "none")}
       />
       <span aria-hidden="true" className="icon-lit-shade" />
@@ -306,6 +320,41 @@ function BanCell({
   );
 }
 
+/**
+ * 這一局已經顯示過的選用英雄（記在元件外，讀轉播時看板會整個重建）。換位時卡片以英雄為 key 重建，
+ * 原本每次都從透明淡入，兩張卡會一起閃掉（使用者 2026-11-09：換位時其他角色消失一下）；
+ * 只有第一次出現的英雄才淡入，換過去的直接顯示。看板沒有任何選用（新的一局）時清空。
+ */
+const shownPicks = new Set<string>();
+
+function PickArt({ champion }: { champion: SimChampion }) {
+  // 只在掛載時判斷一次：之後重繪也不會中途拿掉動畫。
+  const [fresh] = useState(() => !shownPicks.has(champion.id));
+  useEffect(() => {
+    shownPicks.add(champion.id);
+  }, [champion.id]);
+  return (
+    // .icon-lit 預設 relative，這裡要鋪滿卡片，所以用 inline style 蓋過。
+    <span
+      className={`icon-lit bp-lit ${fresh ? "bp-reveal" : ""}`}
+      style={{ position: "absolute", inset: 0, borderRadius: "inherit" }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- Data Dragon 直式原畫（本機快取） */}
+      <img
+        src={champion.loading}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover"
+        style={{ objectPosition: champion.loadingPosition, ...champion.loadingZoom }}
+      />
+      <LitLayers
+        src={champion.loading}
+        position={champion.loadingPosition}
+        zoom={champion.loadingZoom}
+      />
+    </span>
+  );
+}
+
 function PickCard({
   champion,
   active,
@@ -334,21 +383,7 @@ function PickCard({
       <span aria-hidden="true" className="block aspect-[308/560]" />
       {champion ? (
         <>
-          {/* .icon-lit 預設 relative，這裡要鋪滿卡片，所以用 inline style 蓋過。 */}
-          <span
-            key={champion.id}
-            className="icon-lit bp-lit bp-reveal"
-            style={{ position: "absolute", inset: 0, borderRadius: "inherit" }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element -- Data Dragon 直式原畫（本機快取） */}
-            <img
-              src={champion.loading}
-              alt=""
-              className="absolute inset-0 h-full w-full object-cover"
-              style={{ objectPosition: champion.loadingPosition }}
-            />
-            <LitLayers src={champion.loading} position={champion.loadingPosition} />
-          </span>
+          <PickArt key={champion.id} champion={champion} />
           <ChampionNameTip champion={champion} side={side} action="Pick" />
           {/* 不放英雄名，名稱在懸停；位置圖示白色、不加底，下緣的收暗由陣營色暈染負責（使用者 2026-11-06）。 */}
           <span className="absolute bottom-1.5 left-1/2 z-[2] flex -translate-x-1/2 items-center justify-center">
@@ -596,17 +631,31 @@ export function TeamNameInput({
   );
 }
 
+/** 驚喜手的門檻（ADR-238）：實際英雄不在預測前 10 名，或系統給的機率低於 3%。 */
+const SURPRISE_RANK = 10;
+const SURPRISE_P = 0.03;
+
 /**
- * 系統自評（ADR-138）：實際禁選落在當下預測前 5 名的比例，用來看預測模型有沒有進步，不是勝率。
- * 勝率與陣容評分在下方的 Draft Score、Draft Win。
+ * 這場 BP 的可預測度（ADR-238，取代 ADR-138 的系統自評）：每隊實際禁選落在當下預測前 5 名的比例，
+ * 回答「哪隊比較好猜」；下面列出驚喜手（系統沒料到的禁選），通常就是這場 BP 的看點。
+ * 單局手數少，看不出系統有沒有進步，那件事在 Analysis 頁的 Skill vs Meta。勝率與陣容評分在下方的 Draft Score、Draft Win。
  */
 export function PredictionHits({
   hits,
   names,
+  byId,
 }: {
   hits: Record<Side, SideHits>;
   names: { blue: string; red: string };
+  byId?: ReadonlyMap<string, SimChampion>;
 }) {
+  const surprises = (side: Side) =>
+    (hits[side].steps ?? [])
+      .filter((s) => s.rank === null || s.rank > SURPRISE_RANK || (s.probability ?? 0) < SURPRISE_P)
+      .sort((a, b) => (a.probability ?? 0) - (b.probability ?? 0))
+      .slice(0, 4);
+  const surprise = { blue: surprises("blue"), red: surprises("red") };
+  const hasSteps = !!(hits.blue.steps || hits.red.steps);
   const rate = (c: { hit: number; total: number }) => (c.total > 0 ? c.hit / c.total : null);
   const overall = (side: Side) => {
     const { pick, ban } = hits[side];
@@ -622,8 +671,16 @@ export function PredictionHits({
   const [blue, red] = [overall("blue"), overall("red")];
   const bar = (side: Side, v: number | null) => (
     <span
-      className={`flex h-0.5 flex-1 rounded-full bg-surface-raised ${side === "blue" ? "justify-end" : ""}`}
+      className={`relative flex h-0.5 flex-1 rounded-full bg-surface-raised ${side === "blue" ? "justify-end" : ""}`}
     >
+      {/* 命中率 0–100%，由中線往外長；頭尾刻度標出範圍（使用者 2026-11-08）。 */}
+      {/* 只畫外側尾端：兩段在中線相接，頭端刻度會疊成兩條（同對位條）。 */}
+      <BarTicks
+        from={side === "blue" ? "right" : "left"}
+        head={false}
+        full={(v ?? 0) >= 1}
+        fullClass={side === "blue" ? "bg-blue-side" : "bg-red-side"}
+      />
       <span
         className={`rounded-full ${side === "blue" ? "bg-blue-side" : "bg-red-side"}`}
         style={{ width: `${(v ?? 0) * 100}%` }}
@@ -643,7 +700,7 @@ export function PredictionHits({
   );
   return (
     <Tip
-      label={`系統自評：實際禁選落在當下預測前 5 名的比例，用來看預測有沒有進步，不是勝率。${detail("blue")}。${detail("red")}。雙方合計禁用 ${text(rate(all("ban")))}、選用 ${text(rate(all("pick")))}。單局手數少，波動很大，要看多局。`}
+      label={`可預測度：實際禁選落在系統當下預測前 5 名的比例，越高代表這隊越照版本與習慣出手。${detail("blue")}。${detail("red")}。雙方合計禁用 ${text(rate(all("ban")))}、選用 ${text(rate(all("pick")))}。下面是驚喜手：不在預測前 ${SURPRISE_RANK} 名、或系統給的機率低於 ${Math.round(SURPRISE_P * 100)}%，數字是當時的機率。可預測度低可能是隊伍出奇招，也可能是系統沒學好；看系統有沒有進步請看 Analysis 頁的 Skill vs Meta。`}
       mode="float"
       className="w-full justify-center"
     >
@@ -657,7 +714,7 @@ export function PredictionHits({
           {text(blue)}
         </span>
         <span className="flex w-full min-w-0 flex-col items-center gap-1">
-          <span className="bp-label whitespace-nowrap opacity-70">Top-5 Hit</span>
+          <span className="bp-label whitespace-nowrap opacity-70">Predictability</span>
           <span aria-hidden="true" className="flex w-full gap-0.5">
             {bar("blue", blue)}
             {bar("red", red)}
@@ -670,8 +727,66 @@ export function PredictionHits({
         </span>
         {row("Ban", "ban")}
         {row("Pick", "pick")}
+        {hasSteps && (
+          // 驚喜手獨立一列、橫跨三欄：兩側欄只有 3rem，放不下 4 個頭像。
+          <span className="col-span-3 mt-1 grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-2">
+            <span className="flex justify-end">
+              <SurpriseList side="blue" steps={surprise.blue} byId={byId} />
+            </span>
+            <span className="bp-label pt-0.5 whitespace-nowrap opacity-70">Surprise</span>
+            <span className="flex justify-start">
+              <SurpriseList side="red" steps={surprise.red} byId={byId} />
+            </span>
+          </span>
+        )}
       </span>
     </Tip>
+  );
+}
+
+/**
+ * 驚喜手（ADR-238）：系統沒料到的禁選，頭像下方是當時的機率；藍方由右往左、紅方由左往右排（往中線靠，左右鏡像）。
+ * 沒有時顯示淡色「—」。
+ */
+function SurpriseList({
+  side,
+  steps,
+  byId,
+}: {
+  side: Side;
+  steps: NonNullable<SideHits["steps"]>;
+  byId?: ReadonlyMap<string, SimChampion>;
+}) {
+  if (steps.length === 0) return <span className="text-xs text-muted/50">—</span>;
+  return (
+    <span className={`flex gap-1 ${side === "blue" ? "flex-row-reverse" : ""}`}>
+      {steps.map((s) => {
+        const c = byId?.get(s.championId);
+        const p =
+          s.probability === null
+            ? "–"
+            : s.probability < 0.01
+              ? "<1%"
+              : `${Math.round(s.probability * 100)}%`;
+        return (
+          <span key={`${s.type}-${s.championId}`} className="flex flex-col items-center gap-0.5">
+            {c ? (
+              // eslint-disable-next-line @next/next/no-img-element -- Data Dragon 英雄頭像
+              <img
+                src={c.image}
+                alt={`${c.name}（${s.type === "ban" ? "禁用" : "選用"}）`}
+                width={18}
+                height={18}
+                className={`size-4.5 rounded ${s.type === "ban" ? "opacity-60 grayscale" : ""}`}
+              />
+            ) : (
+              <span className="size-4.5 rounded bg-surface-raised" />
+            )}
+            <span className="text-[0.5625rem] leading-none text-muted tabular-nums">{p}</span>
+          </span>
+        );
+      })}
+    </span>
   );
 }
 

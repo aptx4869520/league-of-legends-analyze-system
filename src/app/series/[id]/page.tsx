@@ -220,7 +220,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
             <>
               <Link
                 href="/"
-                className="flex h-5 w-fit items-center text-sm text-muted hover:text-foreground"
+                className="flex h-9 w-fit items-center text-sm text-muted hover:text-foreground"
               >
                 ← Schedule
               </Link>

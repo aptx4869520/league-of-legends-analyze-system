@@ -148,6 +148,8 @@ export function LiveGamePanel({
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [countdownGone, setCountdownGone] = useState(false);
+  const waitCountdown = item.state === "unstarted" && !countdownGone;
   const live = view ? view.state === "in_game" || view.state === "paused" : false;
 
   // 系列賽頁：把目前看的局數告訴右欄的盤口與虎撲卡（使用者 2026-11-06）；LIVE 頁沒有 Provider，不做事。
@@ -349,7 +351,7 @@ export function LiveGamePanel({
 
         {item.state === "unstarted" ? (
           // 尚未開賽：大字倒數（使用者 2026-11-05），開賽後自動切換成局內數據。
-          <StartCountdown at={item.startTime} />
+          <StartCountdown at={item.startTime} onGone={() => setCountdownGone(true)} />
         ) : holdBody && (exiting || dataReady) ? null : view && warmingUp(view) ? (
           // 剛開局來源只有開頭影格（金錢都是 0）：不顯示整排 0，等數據進來（使用者 2026-11-08）。
           <p className="flex items-center gap-2 rounded-xl bg-surface p-6 text-sm text-muted">
@@ -392,7 +394,9 @@ export function LiveGamePanel({
             champions={bp.champions}
             teams={bp.teams}
             version={bp.version}
-            hidden={!stageActive || !known}
+            // 倒數期間不顯示 BP 區，倒數結束動畫播完才緩慢進場（使用者 2026-11-09：倒數還在跑時 BP 面板已經出現）。
+            hidden={waitCountdown || !stageActive || !known}
+            slowEnter={item.state === "unstarted" && countdownGone}
             exiting={exiting}
             imminent={bp.imminent}
           />

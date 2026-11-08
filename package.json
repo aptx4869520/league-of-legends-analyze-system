@@ -28,6 +28,7 @@
     "sync:team-photos": "tsx scripts/sync-team-photos.mts",
     "sync:gpr": "tsx scripts/sync-gpr.mts",
     "sync:pro-soloq": "tsx scripts/sync-pro-soloq.mts",
+    "sync:rank-emblems": "tsx scripts/sync-rank-emblems.mts",
     "sync:markets": "tsx scripts/sync-markets.mts",
     "crawl:soloq": "tsx scripts/crawl-soloq.mts",
     "import:esports": "tsx scripts/import-esports.mts",

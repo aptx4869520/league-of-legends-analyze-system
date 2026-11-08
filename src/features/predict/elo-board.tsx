@@ -159,31 +159,32 @@ export function EloBoard({ teams, year }: { teams: EloBoardTeam[]; year: string 
   );
 
   return (
-    <div className="grid gap-x-8 gap-y-6 xl:grid-cols-[23rem_minmax(0,1fr)]">
-      <table className="w-full self-start text-sm tabular-nums">
+    <div className="grid gap-x-8 gap-y-6 xl:grid-cols-[25rem_minmax(0,1fr)]">
+      {/* 共用小表樣式（.data-table）：首尾欄有內距，最後一欄不再貼邊或被切（使用者 2026-11-08）。 */}
+      <table className="data-table w-full self-start text-sm tabular-nums">
         <caption className="sr-only">各隊 Elo 排行</caption>
         <thead>
-          <tr className="text-xs text-muted">
-            <th scope="col" className="w-7 py-1.5 text-left font-normal">
+          <tr className="text-muted">
+            <th scope="col" className="w-9 text-left">
               <span className="sr-only">開關線條</span>
             </th>
-            <th scope="col" className="py-1.5 text-left font-normal">
+            <th scope="col" className="text-left">
               Team
             </th>
-            <th scope="col" className="py-1.5 text-right font-normal">
+            <th scope="col" className="text-center">
               Elo
             </th>
-            <th scope="col" className="py-1.5 text-right font-normal">
+            <th scope="col" className="text-center">
               <Tip label="這段期間第一局到最後一局的評分變化" mode="float" side="bottom" focusable>
                 Δ
               </Tip>
             </th>
-            <th scope="col" className="py-1.5 text-right font-normal">
+            <th scope="col" className="text-center">
               <Tip label="最近 10 局的勝–負" mode="float" side="bottom" focusable>
                 L10
               </Tip>
             </th>
-            <th scope="col" className="py-1.5 text-right font-normal">
+            <th scope="col" className="text-center">
               <Tip label="這段期間的局數" mode="float" side="bottom" align="right" focusable>
                 G
               </Tip>
@@ -198,9 +199,9 @@ export function EloBoard({ teams, year }: { teams: EloBoardTeam[]; year: string 
                 key={t.id}
                 onPointerEnter={() => setFocus(t.id)}
                 onPointerLeave={() => setFocus(null)}
-                className={`border-t border-border transition-opacity ${focus && focus !== t.id ? "opacity-60" : ""}`}
+                className={`hover-glow transition-opacity ${focus && focus !== t.id ? "opacity-60" : ""}`}
               >
-                <td className="py-2">
+                <td>
                   <button
                     type="button"
                     onClick={() => toggle(t.id)}
@@ -215,7 +216,7 @@ export function EloBoard({ teams, year }: { teams: EloBoardTeam[]; year: string 
                     />
                   </button>
                 </td>
-                <th scope="row" className="py-2 text-left font-normal">
+                <th scope="row" className="text-left font-normal">
                   <Link
                     href={`/teams/${t.id}`}
                     aria-label={`${t.name}：隊伍頁`}
@@ -227,17 +228,17 @@ export function EloBoard({ teams, year }: { teams: EloBoardTeam[]; year: string 
                     </span>
                   </Link>
                 </th>
-                <td className="py-2 text-right font-semibold">{Math.round(t.rating)}</td>
+                <td className="text-center font-semibold">{Math.round(t.rating)}</td>
                 <td
-                  className={`py-2 text-right ${t.delta > 0 ? "text-win" : t.delta < 0 ? "text-loss" : "text-muted"}`}
+                  className={`text-center ${t.delta > 0 ? "text-win" : t.delta < 0 ? "text-loss" : "text-muted"}`}
                 >
                   {signed(t.delta)}
                 </td>
-                <td className="py-2 text-right">
+                <td className="text-center">
                   {t.recentWins}
                   <span className="text-muted">–{t.recentGames - t.recentWins}</span>
                 </td>
-                <td className="py-2 text-right text-muted">{t.games.toLocaleString("en-US")}</td>
+                <td className="text-center text-muted">{t.games.toLocaleString("en-US")}</td>
               </tr>
             );
           })}

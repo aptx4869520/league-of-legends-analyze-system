@@ -1,3 +1,5 @@
+import { CompareTray } from "@/features/compare/compare-select";
+import { TeamSearch } from "@/features/schedule/team-search";
 import Link from "next/link";
 import { ChartColumn, LayoutGrid } from "@/features/common/icons";
 import { Tip } from "@/features/common/tip";
@@ -6,7 +8,7 @@ import { parseProFilters, proFilterParams } from "@/lib/stats/pro-filters";
 import { resolveYear } from "@/lib/stats/years";
 import { getStatsService } from "@/server/services/stats/stats-service";
 import { CompetitionTabs } from "./competition-tabs";
-import { PlayerStatsTable, TeamStatsTable } from "./entity-stats-tables";
+import { PlayerStatsTable, TeamStatsTable, type EntitySort } from "./entity-stats-tables";
 import { ProFiltersBar } from "./pro-filters-bar";
 import { YearTabs } from "./year-tabs";
 
@@ -65,8 +67,34 @@ export function EntityStatsView({
     playerId: kind === "players" ? pro.player : null,
   };
   const options = service.filterOptions({ competitionIds: filter.ids, year });
+  // 點表頭排序（使用者 2026-11-08）：?sort=欄位&dir=asc|desc，沒指定時維持預設順序；換篩選時保留。
+  // 預設順序就是 Score 高到低（buildTeamTable／buildPlayerTable），沒指定時標在 Score 上。
+  const sortKey = typeof sp.sort === "string" && /^[a-z0-9-]+$/.test(sp.sort) ? sp.sort : "score";
+  const sort: EntitySort = {
+    key: sortKey,
+    desc: sp.dir === "asc" ? false : sp.dir === "desc" ? true : sortKey !== "name",
+  };
+  // 名次升降：同樣的篩選、只算到範圍內最新一場的 7 天前（StatsService.previousWeekFilter）。
+  const previousWeek = service.previousWeekFilter(statsFilter);
+  const previousFilter = previousWeek?.filter ?? null;
+  const previousLabel = previousWeek?.label ?? "Last week";
+  const sortHref = (key: string, desc: boolean) => {
+    const p = new URLSearchParams({
+      view: "stats",
+      ...(filter.key ? { comp: filter.key } : {}),
+      ...yearParam,
+      ...proFilterParams(pro),
+    });
+    if (key !== "score" || !desc) {
+      p.set("sort", key);
+      p.set("dir", desc ? "desc" : "asc");
+    }
+    return `${basePath}?${p}`;
+  };
   return (
-    <div className="space-y-3">
+    <div id="entity-stats" className="space-y-3">
+      {/* 勾選兩列後從底部進比對頁（ADR-188）。 */}
+      <CompareTray />
       <div className="flex flex-wrap items-center gap-3">
         <div>
           <CompetitionTabs
@@ -98,7 +126,15 @@ export function EntityStatsView({
           players={kind === "players" ? options.players : []}
           hideRole={kind === "teams"}
         />
-        <span className="-mr-2 ml-auto">
+        <span className="-mr-2 ml-auto flex items-center gap-1">
+          {/* 搜尋在檢視切換前面，與英雄頁、隊伍／選手目錄相同（使用者 2026-11-08：統一位置）；換篩選時重設。 */}
+          <TeamSearch
+            key={JSON.stringify(sp)}
+            rootId="entity-stats"
+            label={kind === "teams" ? "Search teams" : "Search players"}
+            placeholder={kind === "teams" ? "Search teams" : "Search players"}
+            emptyText={kind === "teams" ? "No teams found" : "No players found"}
+          />
           <EntityViewSwitch
             basePath={basePath}
             stats
@@ -107,9 +143,23 @@ export function EntityStatsView({
         </span>
       </div>
       {kind === "teams" ? (
-        <TeamStatsTable {...service.teamTable(statsFilter)} minGames={pro.min} />
+        <TeamStatsTable
+          {...service.teamTable(statsFilter)}
+          minGames={pro.min}
+          sort={sort}
+          sortHref={sortHref}
+          previous={previousFilter ? service.teamTable(previousFilter).rows : null}
+          previousLabel={previousLabel}
+        />
       ) : (
-        <PlayerStatsTable {...service.playerTable(statsFilter)} minGames={pro.min} />
+        <PlayerStatsTable
+          {...service.playerTable(statsFilter)}
+          minGames={pro.min}
+          sort={sort}
+          sortHref={sortHref}
+          previous={previousFilter ? service.playerTable(previousFilter).rows : null}
+          previousLabel={previousLabel}
+        />
       )}
     </div>
   );

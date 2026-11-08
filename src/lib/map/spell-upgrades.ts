@@ -16,8 +16,16 @@ export interface SpellUpgrade {
   when: string;
   /** 說明（數字已代入，交給 HighlightNumbers 加亮）。 */
   text: string;
-  /** 同一階段依選擇而不同的版本（原始本能重擊依寵物）。 */
-  variants?: Array<{ name: string; icon: string; color: string }>;
+  /** 同一階段依選擇而不同的版本（原始本能重擊依寵物）；text 是該寵物的被動（數字已代入，缺值時沒有）。 */
+  variants?: Array<{
+    name: string;
+    icon: string;
+    color: string;
+    /** 被動的精簡一行（列表顯示，使用者 2026-11-08：維持一行）。 */
+    text?: string;
+    /** 被動的完整句子（懸停顯示）。 */
+    detail?: string;
+  }>;
 }
 
 /** 依等級變化的數值（技能頁的逐級長條）：1–18 級。 */
@@ -50,31 +58,61 @@ export function spellScaling(values: SpellBinValues | undefined): SpellScaling[]
 const pct = (n: number | undefined) => (n === undefined ? null : Math.round(n * 100));
 
 /** 以 Data Dragon 技能 id（SummonerSmite 等）取升級；沒有升級或缺少必要數值時回傳空陣列。 */
-export function spellUpgrades(id: string, values: SpellBinValues | undefined): SpellUpgrade[] {
+export function spellUpgrades(
+  id: string,
+  values: SpellBinValues | undefined,
+  /** 打野寵物道具（1101 熾爪、1102 馭風、1103 重踏）的遊戲數值；原始本能重擊的寵物被動用。 */
+  pets?: Record<string, SpellBinValues> | null,
+): SpellUpgrade[] {
   const dv = values?.dataValues ?? {};
   if (id === "SummonerSmite") {
-    const pvp = dv.FirstPVPDamage;
     const slow = pct(dv.SmiteSlowAmount);
     const dur = dv.SmiteSlowDuration;
-    if ([dv.SmiteUpgradedDamage, dv.Smite2ndUpgradedDamage, pvp, slow, dur].some((v) => v == null))
+    if (
+      [
+        dv.SmiteUpgradedDamage,
+        dv.Smite2ndUpgradedDamage,
+        dv.FirstPVPDamage,
+        dv.SecondPVPDamage,
+        slow,
+        dur,
+      ].some((v) => v == null)
+    )
       return [];
-    const vsChampion = `可對英雄或寵物使用：造成 ${pvp} 真實傷害並緩速 ${slow}%，持續 ${dur} 秒`;
+    // 兩階對英雄的傷害是不同的數值（FirstPVPDamage／SecondPVPDamage，用戶端字串表 16.21）。
+    const vsChampion = (pvp: number | undefined) =>
+      `可對英雄或寵物使用：造成 ${pvp} 真實傷害並緩速 ${slow}%，持續 ${dur} 秒`;
     return [
       {
         name: "能量釋放重擊",
         icon: `${ICONS2D}/avatarsmite_firstupgrade.png`,
         when: "打野寵物吃下 15 份點心",
-        text: `對野怪與敵方士兵造成 ${dv.SmiteUpgradedDamage} 真實傷害；${vsChampion}。`,
+        text: `對野怪與敵方士兵造成 ${dv.SmiteUpgradedDamage} 真實傷害；${vsChampion(dv.FirstPVPDamage)}。`,
       },
       {
         name: "原始本能重擊",
         icon: `${ICONS2D}/1101_smite.png`,
         when: "打野寵物吃下 35 份點心",
-        text: `對目標與周圍野怪造成 ${dv.Smite2ndUpgradedDamage} 真實傷害；${vsChampion}。依寵物種類另外獲得被動效果。`,
+        text: `對目標與周圍野怪造成 ${dv.Smite2ndUpgradedDamage} 真實傷害；${vsChampion(dv.SecondPVPDamage)}。依寵物種類另外獲得被動效果。`,
         variants: [
-          { name: "熾爪獵犬", icon: `${ICONS2D}/1101_smite.png`, color: "#DD2E2E" },
-          { name: "馭風靈狐", icon: `${ICONS2D}/1102_smite.png`, color: "#38A8E8" },
-          { name: "重踏蠑螈", icon: `${ICONS2D}/1103_smite.png`, color: "#1CA935" },
+          {
+            name: "熾爪獵犬",
+            icon: `${ICONS2D}/1101_smite.png`,
+            color: "#DD2E2E",
+            ...petPassive("1101", pets),
+          },
+          {
+            name: "馭風靈狐",
+            icon: `${ICONS2D}/1102_smite.png`,
+            color: "#38A8E8",
+            ...petPassive("1102", pets),
+          },
+          {
+            name: "重踏蠑螈",
+            icon: `${ICONS2D}/1103_smite.png`,
+            color: "#1CA935",
+            ...petPassive("1103", pets),
+          },
         ],
       },
     ];
@@ -105,4 +143,50 @@ export function spellUpgrades(id: string, values: SpellBinValues | undefined): S
       },
     ];
   return [];
+}
+
+/**
+ * 原始本能重擊的寵物被動（使用者 2026-11-08：三種都列出來）。句子取自用戶端台服字串表
+ * `spell_summonersmiteavatar{offensive,utility,defensive}`（16.21），數字從寵物道具的遊戲數值代入；缺值時回傳 undefined。
+ */
+export function petPassive(
+  item: "1101" | "1102" | "1103",
+  pets: Record<string, SpellBinValues> | null | undefined,
+): { text: string; detail: string } | undefined {
+  const v = pets?.[item];
+  if (!v) return undefined;
+  const d = v.dataValues;
+  const has = (...keys: string[]) => keys.every((k) => typeof d[k] === "number");
+  if (item === "1101") {
+    if (
+      !has(
+        "AvatarMaxStacks",
+        "AvatarSlowAmount",
+        "AvatarSlowDuration",
+        "AvatarBurnDuration",
+        "AvatarMaxHPBurnTotal",
+      )
+    )
+      return undefined;
+    return {
+      text: `滿 ${d.AvatarMaxStacks} 層餘燼後，傷害英雄會緩速 ${pct(d.AvatarSlowAmount)}%（${d.AvatarSlowDuration} 秒內衰減）並燃燒 ${pct(d.AvatarMaxHPBurnTotal)}% 最大生命（${d.AvatarBurnDuration} 秒）`,
+      detail: `每隔一段時間或擊殺大型、史詩級野怪累加餘燼（最多 ${d.AvatarMaxStacks} 層）。滿 ${d.AvatarMaxStacks} 層後，對英雄造成傷害會緩速 ${pct(d.AvatarSlowAmount)}%（${d.AvatarSlowDuration} 秒內衰減），並在 ${d.AvatarBurnDuration} 秒內燃燒目標 ${pct(d.AvatarMaxHPBurnTotal)}% 最大生命。`,
+    };
+  }
+  if (item === "1102") {
+    if (!has("AvatarCampMoveSpeed", "CampMSDuration", "AvatarEnhancedCampMS")) return undefined;
+    return {
+      text: `跑速 +${pct(d.AvatarCampMoveSpeed)}%，進草叢後 ${d.CampMSDuration} 秒內衰減；擊殺大型野怪時提升至 ${pct(d.AvatarEnhancedCampMS)}%`,
+      detail: `增加 ${pct(d.AvatarCampMoveSpeed)}% 跑速，進入草叢後 ${d.CampMSDuration} 秒內逐漸衰減；擊殺大型野怪時提升至 ${pct(d.AvatarEnhancedCampMS)}%。`,
+    };
+  }
+  const shield = v.calculations.MaxShield;
+  if (!shield || !has("AvatarDamageCD")) return undefined;
+  const levels = levelValues(shield);
+  const fixed = levels[0] === levels[levels.length - 1];
+  const amount = fixed ? `${levels[0]}` : `${levels[0]}–${levels[levels.length - 1]}`;
+  return {
+    text: `擊殺大型或史詩級野怪獲得 ${amount} 永久護盾${fixed ? "" : "（依等級）"}；脫戰 ${d.AvatarDamageCD} 秒後再生`,
+    detail: `擊殺大型或史詩級野怪獲得 ${amount} 生命${fixed ? "" : "（依等級）"}的永久護盾；脫離戰鬥 ${d.AvatarDamageCD} 秒後護盾再生。`,
+  };
 }

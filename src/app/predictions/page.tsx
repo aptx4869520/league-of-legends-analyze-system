@@ -462,32 +462,34 @@ function Calibration({ bins }: { bins: Card["backtest"]["calibration"] }) {
         <InfoTip label="校準（單局）：點落在虛線上代表預測機率與實際勝率一致；點越大局數越多。" />
       </h3>
       <CalibrationChart bins={bins} />
-      <table className="mt-1 w-full text-xs tabular-nums">
+      <table className="data-table mt-2 w-full text-xs tabular-nums">
         <thead>
           <tr className="text-muted">
-            <th scope="col" className="py-1 text-left font-normal">
+            <th scope="col" className="text-left">
               Bin
             </th>
-            <th scope="col" className="py-1 text-right font-normal">
+            <th scope="col" className="text-center">
               Predicted
             </th>
-            <th scope="col" className="py-1 text-right font-normal">
+            <th scope="col" className="text-center">
               Actual
             </th>
-            <th scope="col" className="py-1 text-right font-normal">
-              G
+            <th scope="col" className="text-center">
+              <Tip label="局數" mode="float" align="right">
+                <span>G</span>
+              </Tip>
             </th>
           </tr>
         </thead>
         <tbody>
           {bins.map((c) => (
-            <tr key={c.bin} className="border-t border-border">
-              <th scope="row" className="py-1 text-left font-normal">
+            <tr key={c.bin} className="hover-glow">
+              <th scope="row" className="text-left font-normal text-muted">
                 {c.bin}
               </th>
-              <td className="py-1 text-right">{(c.predicted * 100).toFixed(0)}%</td>
-              <td className="py-1 text-right">{(c.actual * 100).toFixed(0)}%</td>
-              <td className="py-1 text-right text-muted">{c.n.toLocaleString("en-US")}</td>
+              <td className="text-center">{(c.predicted * 100).toFixed(0)}%</td>
+              <td className="text-center">{(c.actual * 100).toFixed(0)}%</td>
+              <td className="text-center text-muted">{c.n.toLocaleString("en-US")}</td>
             </tr>
           ))}
         </tbody>
@@ -515,44 +517,53 @@ function SegmentTable({
     return x > ref === higherBetter ? "text-win" : "text-loss";
   };
   return (
-    <table className="w-full self-start text-sm tabular-nums">
-      <caption className="mb-1 text-left text-xs text-muted">{caption}</caption>
+    <table className="data-table w-full self-start text-sm tabular-nums">
+      <caption className="mb-2 text-left text-xs text-muted">{caption}</caption>
       <thead>
-        <tr className="text-xs text-muted">
-          <th scope="col" className="py-1 text-left font-normal">
+        <tr className="text-muted">
+          <th scope="col" className="text-left">
             <span className="sr-only">組別</span>
           </th>
-          <th scope="col" className="py-1 text-right font-normal">
+          <th scope="col" className="text-center">
             {unit}
           </th>
-          <th scope="col" className="py-1 text-right font-normal">
+          <th scope="col" className="text-center">
             Accuracy
           </th>
-          <th scope="col" className="py-1 text-right font-normal">
-            Brier
+          <th scope="col" className="text-center">
+            <Tip label="Brier：機率誤差平方的平均，越低越好" mode="float" align="right">
+              <span>Brier</span>
+            </Tip>
           </th>
         </tr>
       </thead>
       <tbody>
-        <tr className="border-t border-border text-muted">
-          <th scope="row" className="py-1.5 text-left font-normal">
+        {/* 整體列：淡底與各組區隔，是上色的比較基準。 */}
+        <tr className="bg-foreground/[0.03] text-muted">
+          <th scope="row" className="text-left font-normal">
             Overall
           </th>
-          <td className="py-1.5 text-right">{overall.n.toLocaleString("en-US")}</td>
-          <td className="py-1.5 text-right">{pctText(overall.accuracy)}</td>
-          <td className="py-1.5 text-right">{fmt(overall.brier)}</td>
+          <td className="text-center">{overall.n.toLocaleString("en-US")}</td>
+          <td className="text-center">
+            <span className="inline-grid grid-cols-[2.5rem_3.25rem] items-center gap-2">
+              <span aria-hidden="true" />
+              <span className="text-right">{pctText(overall.accuracy)}</span>
+            </span>
+          </td>
+          <td className="text-center">{fmt(overall.brier)}</td>
         </tr>
         {rows.map((r) => (
-          <tr key={r.key} className="border-t border-border">
-            <th scope="row" className="py-1.5 text-left font-normal">
+          <tr key={r.key} className="hover-glow">
+            <th scope="row" className="text-left font-normal">
               <span className="inline-flex items-center gap-2">
                 {logos && <CompetitionMark competition={{ id: r.key }} size={16} />}
                 {r.label}
               </span>
             </th>
-            <td className="py-1.5 text-right text-muted">{r.n.toLocaleString("en-US")}</td>
-            <td className={`py-1.5 text-right ${tone(r.accuracy, overall.accuracy, true)}`}>
-              <span className="inline-flex items-center gap-2">
+            <td className="text-center text-muted">{r.n.toLocaleString("en-US")}</td>
+            <td className={`text-center ${tone(r.accuracy, overall.accuracy, true)}`}>
+              {/* 比例條與百分比固定寬度並排，整欄對齊。 */}
+              <span className="inline-grid grid-cols-[2.5rem_3.25rem] items-center gap-2">
                 <MiniBar
                   ratio={r.accuracy}
                   width="w-10"
@@ -564,12 +575,10 @@ function SegmentTable({
                       : "fade-win"
                   }
                 />
-                {pctText(r.accuracy)}
+                <span className="text-right">{pctText(r.accuracy)}</span>
               </span>
             </td>
-            <td className={`py-1.5 text-right ${tone(r.brier, overall.brier, false)}`}>
-              {fmt(r.brier)}
-            </td>
+            <td className={`text-center ${tone(r.brier, overall.brier, false)}`}>{fmt(r.brier)}</td>
           </tr>
         ))}
       </tbody>

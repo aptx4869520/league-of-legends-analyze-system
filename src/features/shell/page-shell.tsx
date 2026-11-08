@@ -39,6 +39,7 @@ export function PageShell({
       {left && (
         <aside
           data-shell-left
+          data-shell-side
           aria-label="情境資訊"
           className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1"
         >
@@ -47,6 +48,7 @@ export function PageShell({
       )}
       {right && (
         <aside
+          data-shell-side
           aria-label="參照資訊"
           className={`min-w-0 space-y-6 ${left ? "lg:col-start-2 xl:col-start-3 xl:row-start-1" : ""}`}
         >

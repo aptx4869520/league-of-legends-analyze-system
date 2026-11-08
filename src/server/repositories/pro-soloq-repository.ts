@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import type { InternationalSeries } from "@/lib/domain/pro-soloq";
 
 /** 職業選手個人單排帳號與對局的讀寫（ADR-181）。 */
 export interface ProSoloqAccountRow {
@@ -25,9 +26,22 @@ export interface ProSoloqAccountRow {
 export interface ProSoloqGameRow {
   matchId: string;
   puuid: string;
+  platform: string;
   gameStart: string;
   championId: string;
   win: boolean;
+}
+
+/** 每日戰況用的對局明細（ADR-218）；新欄位在舊資料為 null。 */
+export interface ProSoloqGameDetail extends ProSoloqGameRow {
+  position: string | null;
+  kills: number | null;
+  deaths: number | null;
+  assists: number | null;
+  opponentChampionId: string | null;
+  keystone: number | null;
+  subStyle: number | null;
+  goldDiff15: number | null;
 }
 
 export interface RosterPlayer {
@@ -138,12 +152,17 @@ export class ProSoloqRepository {
     deaths: number | null;
     assists: number | null;
     fetchedAt: string;
+    opponentChampionId?: string | null;
+    keystone?: number | null;
+    subStyle?: number | null;
+    goldDiff15?: number | null;
   }) {
     this.db
       .prepare(
         `INSERT OR REPLACE INTO pro_soloq_game (match_id, puuid, platform, game_start, duration_s,
-           champion_id, position, win, kills, deaths, assists, fetched_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           champion_id, position, win, kills, deaths, assists, fetched_at,
+           opponent_champion_id, keystone, sub_style, gold_diff_15)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         g.matchId,
@@ -158,6 +177,10 @@ export class ProSoloqRepository {
         g.deaths,
         g.assists,
         g.fetchedAt,
+        g.opponentChampionId ?? null,
+        g.keystone ?? null,
+        g.subStyle ?? null,
+        g.goldDiff15 ?? null,
       );
   }
 
@@ -181,11 +204,41 @@ export class ProSoloqRepository {
     return row.t;
   }
 
+  /** 國際賽的系列賽（判斷賽事期間與參賽隊伍，ADR-184）。 */
+  internationalSeries(since: string): InternationalSeries[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT c.id AS competitionId, c.name, c.code, s.scheduled_at AS scheduledAt,
+             s.team1_id AS team1, s.team2_id AS team2
+           FROM series s JOIN competition c ON c.id = s.competition_id
+           WHERE c.kind = 'international' AND s.status != 'cancelled' AND s.scheduled_at >= ?`,
+        )
+        .all(since) as Array<
+        Omit<InternationalSeries, "teamIds"> & { team1: string | null; team2: string | null }
+      >
+    ).map(({ team1, team2, ...r }) => ({ ...r, teamIds: [team1, team2] }));
+  }
+
+  /** 每日戰況：期間內的對局明細（含 KDA、對位、符文、GD@15）。 */
+  gameDetails(since: string): ProSoloqGameDetail[] {
+    return (
+      this.db
+        .prepare(
+          `SELECT match_id AS matchId, puuid, platform, game_start AS gameStart, champion_id AS championId,
+             win, position, kills, deaths, assists, opponent_champion_id AS opponentChampionId,
+             keystone, sub_style AS subStyle, gold_diff_15 AS goldDiff15
+           FROM pro_soloq_game WHERE game_start >= ? ORDER BY game_start DESC`,
+        )
+        .all(since) as Array<Omit<ProSoloqGameDetail, "win"> & { win: number }>
+    ).map((g) => ({ ...g, win: g.win === 1 }));
+  }
+
   games(since: string): ProSoloqGameRow[] {
     return (
       this.db
         .prepare(
-          `SELECT match_id AS matchId, puuid, game_start AS gameStart, champion_id AS championId, win
+          `SELECT match_id AS matchId, puuid, platform, game_start AS gameStart, champion_id AS championId, win
            FROM pro_soloq_game WHERE game_start >= ? ORDER BY game_start DESC`,
         )
         .all(since) as Array<Omit<ProSoloqGameRow, "win"> & { win: number }>

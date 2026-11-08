@@ -1,3 +1,4 @@
+import { CompareLink } from "@/features/compare/compare-select";
 import Link from "next/link";
 import { gamesLabel } from "@/features/common/viz";
 import { PageSkeleton } from "@/features/common/page-skeleton";
@@ -169,7 +170,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href={`/champions${versionQuery}`}
-          className="flex h-5 w-fit items-center text-sm text-muted hover:text-foreground"
+          className="flex h-9 w-fit items-center text-sm text-muted hover:text-foreground"
         >
           ← Champions
         </Link>
@@ -224,6 +225,9 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
               />
             </>
           )}
+          {/* 列尾的比對入口（ADR-200）：本英雄放左邊，右邊在比對頁挑。 */}
+          <span aria-hidden="true" className="h-4 w-px bg-border" />
+          <CompareLink href={`/compare/champions?a=${encodeURIComponent(champion.slug)}`} />
         </div>
       </div>
       <header className="relative isolate mt-4 flex flex-wrap items-center gap-x-8 gap-y-5 rounded-2xl p-6">

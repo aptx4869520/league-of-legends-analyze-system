@@ -1,7 +1,7 @@
 /**
  * 下一手禁選機率（ADR-065，取代 ADR-064 的加權分數）：把職業賽出場與禁用紀錄載入記憶體一次（10 分鐘快取），
  * 依「預測時間點當天之前」的資料算出每隻候選英雄的因素分數，交給條件邏輯斯迴歸（`choice-model.ts`）算機率。
- * 因素：版本熱門（近 21 天禁選率）、近期勝率（近 60 天，向 50% 收縮）、隊伍習慣（同一輪禁用／選用頻率）、
+ * 因素：版本熱門（近 21 天 Fearless 禁選率：被選、被禁或被同系列前面的局鎖定）、近期勝率（近 60 天，向 50% 收縮）、隊伍習慣（同一輪禁用／選用頻率）、
  * 自家與對手選手英雄池（還沒選英雄的位置）、位置需求（選用）、對線克制（同位置對戰勝率，向 50% 收縮）、
  * 搭配與回應已選英雄（共同出現的 lift）、最強一組搭配、隊伍固定組合（ADR-136）。
  * 只用預測當天之前的資料，回測與擬合不會用到未來（AI_ANALYSIS §2.2）。
@@ -59,6 +59,16 @@ interface PickRow {
   role: Role;
   championId: string;
   won: boolean | null;
+  at: number;
+  /** 系列賽與局序：算 Fearless 鎖定用（沒有時不算鎖定）。 */
+  seriesId?: string;
+  ordinal?: number;
+}
+
+/** 某一局被同系列前面的局選走而鎖定的英雄（Fearless）。 */
+interface LockRow {
+  gameId: string;
+  champions: string[];
   at: number;
 }
 
@@ -118,6 +128,8 @@ export interface NextPrediction {
   others: number;
   basis: { games: number; from: string; to: string };
   model: { version: string; top5: number | null; logLoss: number | null };
+  /** 傳入 `actual` 時：實際英雄在全部可選英雄中的名次（1 起算）與機率；不在可選名單時為 null（ADR-238）。 */
+  actual?: { rank: number; probability: number } | null;
 }
 
 export { nextAction, type DraftState, type NextAction };
@@ -152,6 +164,7 @@ export class DraftPredictor {
   private readonly picks: PickRow[];
   private readonly bans: BanRow[];
   private readonly pairs: PairRow[];
+  private readonly locks: LockRow[] = [];
   private readonly picksByPlayer = new Map<string, PickRow[]>();
   private readonly picksByTeam = new Map<string, PickRow[]>();
   private readonly bansByTeam = new Map<string, BanRow[]>();
@@ -191,6 +204,31 @@ export class DraftPredictor {
       this.pairs.push({ role: y.role, a: y.championId, b: x.championId, won: !!y.won, at: y.at });
     }
     this.pairs.sort((a, b) => a.at - b.at);
+    // Fearless 鎖定（使用者 2026-11-08：比賽 BP 統計一律用無懼選角條件）：同系列前面的局選過的英雄，
+    // 在後面的局也算「出場」。整個系列有同一隻英雄被選兩次就不是 Fearless，不算鎖定。
+    const bySeries = new Map<
+      string,
+      Map<number, { gameId: string; at: number; picks: string[] }>
+    >();
+    for (const p of this.picks) {
+      if (p.seriesId === undefined || p.ordinal === undefined) continue;
+      const games = bySeries.get(p.seriesId) ?? new Map();
+      const g = games.get(p.ordinal) ?? { gameId: p.gameId, at: p.at, picks: [] };
+      g.picks.push(p.championId);
+      games.set(p.ordinal, g);
+      bySeries.set(p.seriesId, games);
+    }
+    for (const games of bySeries.values()) {
+      const ordered = [...games.entries()].sort((a, b) => a[0] - b[0]).map(([, g]) => g);
+      const all = ordered.flatMap((g) => g.picks);
+      if (ordered.length < 2 || new Set(all).size !== all.length) continue;
+      const used: string[] = [];
+      for (const g of ordered) {
+        if (used.length > 0) this.locks.push({ gameId: g.gameId, champions: [...used], at: g.at });
+        used.push(...g.picks);
+      }
+    }
+    this.locks.sort((a, b) => a.at - b.at);
   }
 
   static load(db: Database.Database): DraftPredictor {
@@ -198,7 +236,7 @@ export class DraftPredictor {
       db
         .prepare(
           `SELECT gp.game_id, gp.player_id, p.handle, gp.team_id, gp.role, gp.champion_id,
-             s.scheduled_at, g.winner_team_id, g.status
+             s.scheduled_at, g.winner_team_id, g.status, g.series_id, g.ordinal
            FROM game_participant gp JOIN game g ON g.id = gp.game_id JOIN series s ON s.id = g.series_id
            JOIN player p ON p.id = gp.player_id
            WHERE gp.champion_id IS NOT NULL AND gp.role IN ('top','jungle','mid','bot','support')`,
@@ -213,6 +251,8 @@ export class DraftPredictor {
       championId: r.champion_id!,
       won: r.status === "completed" && r.winner_team_id ? r.winner_team_id === r.team_id : null,
       at: Date.parse(r.scheduled_at!),
+      seriesId: r.series_id!,
+      ordinal: Number(r.ordinal),
     }));
     const bans = (
       db
@@ -276,12 +316,29 @@ export class DraftPredictor {
       games.add(b.gameId);
       for (const id of b.bans) present.set(id, (present.get(id) ?? new Set()).add(b.gameId));
     }
+    const locked = new Map<string, number>();
+    for (
+      let i = lowerBound(this.locks, before - META_DAYS * DAY);
+      i < lowerBound(this.locks, before);
+      i++
+    ) {
+      // 被鎖定的局這隻英雄根本不能選：fearlessPresence 從它的分母扣掉＝「可選的局裡被選或被禁的比例」。
+      // 不把鎖定算成出場：預測時鎖定的英雄已排除在候選外，算進去會高估（2026-11-08 重訓實測三階段都變差或持平）。
+      const l = this.locks[i];
+      for (const id of l.champions) locked.set(id, (locked.get(id) ?? 0) + 1);
+    }
     for (const id of new Set([...roleCounts.keys(), ...present.keys()])) {
       const rc = roleCounts.get(id);
       const total = rc ? [...rc.values()].reduce((a, b) => a + b, 0) : 0;
       const roles: MetaStat["roles"] = {};
       for (const r of ROLES) if (rc?.get(r)) roles[r] = rc.get(r)! / total;
-      meta.set(id, { presence: games.size ? (present.get(id)?.size ?? 0) / games.size : 0, roles });
+      const n = present.get(id)?.size ?? 0;
+      const available = games.size - (locked.get(id) ?? 0);
+      meta.set(id, {
+        presence: games.size ? n / games.size : 0,
+        fearlessPresence: available > 0 ? Math.min(1, n / available) : 0,
+        roles,
+      });
     }
     const matchups = new Map<string, { g: number; w: number }>();
     for (
@@ -555,7 +612,10 @@ export class DraftPredictor {
           : advantage(fitRole, id, champAt(actingRoles, fitRole))
         : 0;
       const x: Record<FeatureName, number> = {
-        meta: Math.log((m?.presence ?? 0) + 0.01),
+        // 選用用 Fearless 可選局比例，禁用用一般禁選率（2026-11-08 重訓各自較準）。
+        meta: Math.log(
+          ((ctx.phase === "pick" ? m?.fearlessPresence : undefined) ?? m?.presence ?? 0) + 0.01,
+        ),
         winRate: w ? shrunk(w.w, w.g, 5) : 0,
         teamHabit: Math.log1p(((habit.get(id) ?? 0) / habitMax) * 10),
         ownPool: logPool(ctx.acting, actingOpen, id),
@@ -631,7 +691,12 @@ export class DraftPredictor {
   }
 
   predict(
-    options: Parameters<DraftPredictor["context"]>[0] & { limit?: number; model?: ChoiceModel },
+    options: Parameters<DraftPredictor["context"]>[0] & {
+      limit?: number;
+      model?: ChoiceModel;
+      /** 實際選出的英雄：回傳它的名次與機率（重播自評用）。 */
+      actual?: string;
+    },
   ): NextPrediction | null {
     const c = this.context(options);
     if (!c) return null;
@@ -674,6 +739,12 @@ export class DraftPredictor {
         top5: evaluation?.top5 ?? null,
         logLoss: evaluation?.logLoss ?? null,
       },
+      ...(options.actual !== undefined && {
+        actual: (() => {
+          const i = ranked.findIndex((r) => r.championId === options.actual);
+          return i < 0 ? null : { rank: i + 1, probability: ranked[i].p };
+        })(),
+      }),
     };
   }
 

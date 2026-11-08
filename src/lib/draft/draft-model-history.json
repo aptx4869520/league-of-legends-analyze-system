@@ -81,5 +81,46 @@
         "kept": false
       }
     }
+  },
+  {
+    "version": "draft-logit-v1-2026-11-08",
+    "fittedAt": "2026-11-08T12:54:08.489Z",
+    "testFrom": "2026-09-02",
+    "testGames": 290,
+    "phases": {
+      "ban1": {
+        "before": {
+          "logLoss": 2.88164,
+          "top5": 0.58506
+        },
+        "after": {
+          "logLoss": 2.88164,
+          "top5": 0.58506
+        },
+        "kept": true
+      },
+      "ban2": {
+        "before": {
+          "logLoss": 3.1172,
+          "top5": 0.4801
+        },
+        "after": {
+          "logLoss": 3.1172,
+          "top5": 0.4801
+        },
+        "kept": true
+      },
+      "pick": {
+        "before": {
+          "logLoss": 2.89985,
+          "top5": 0.56752
+        },
+        "after": {
+          "logLoss": 2.89744,
+          "top5": 0.56821
+        },
+        "kept": false
+      }
+    }
   }
 ]

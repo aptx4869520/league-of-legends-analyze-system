@@ -102,9 +102,15 @@ describe("replayHits", () => {
     const seen: number[] = [];
     const hits = replayHits(
       {
-        predict: ({ state }) => {
-          seen.push(state.blue.picks.length + state.red.picks.length);
-          return { candidates: [{ championId: "p1" }, { championId: "q1" }] } as never;
+        predict: ({ state, teams, actual }) => {
+          // 每一手呼叫兩次：模型（有隊伍）與基準（不給隊伍，ADR-238）；只記模型那次。
+          if (teams.blue) seen.push(state.blue.picks.length + state.red.picks.length);
+          return {
+            candidates: [{ championId: "p1" }, { championId: "q1" }],
+            actual: { rank: 3, probability: teams.blue ? 0.2 : 0.1 },
+            next: { side: "blue" },
+            _actual: actual,
+          } as never;
         },
       },
       order,
@@ -112,10 +118,19 @@ describe("replayHits", () => {
     );
     // 前 6 手禁用都沒中；第 7 手 B（p1 中）、第 8 手 R（q1 中）；第 9 手輪到紅方但沒有資料，停止。
     expect(seen).toEqual([0, 0, 0, 0, 0, 0, 0, 1]);
-    expect(hits).toEqual({
+    expect(hits).toMatchObject({
       blue: { pick: { hit: 1, total: 1 }, ban: { hit: 0, total: 3 } },
       red: { pick: { hit: 1, total: 1 }, ban: { hit: 0, total: 3 } },
     });
+    // 每一手記下實際英雄的名次、模型與基準的機率。
+    expect(hits?.blue.steps?.at(-1)).toEqual({
+      type: "pick",
+      championId: "p1",
+      rank: 3,
+      probability: 0.2,
+      meta: 0.1,
+    });
+    expect(hits?.blue.steps).toHaveLength(4);
   });
 
   it("漏讀一格禁用時跳過，後面的選用照算", () => {

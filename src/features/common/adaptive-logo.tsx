@@ -1,4 +1,5 @@
 "use client";
+import { localImage } from "@/lib/media/lolesports-image";
 
 import { useEffect, useState } from "react";
 
@@ -41,7 +42,7 @@ function isDarkMono(img: HTMLImageElement): boolean {
  * 判斷為深色單色時轉成淺灰剪影（brightness(0) invert(0.82)），其他 Logo 原樣顯示。
  */
 export function AdaptiveLogo({
-  src,
+  src: rawSrc,
   size,
   lit = false,
 }: {
@@ -50,6 +51,8 @@ export function AdaptiveLogo({
   /** 立體光影（比照英雄頁的疊圖）：亮部輝光＋上亮下暗，都以 Logo 本身遮罩，不外溢、不出方框。 */
   lit?: boolean;
 }) {
+  // lolesports 官方圖改走本機快取（同源，載入快，也能讀像素判斷深色）。
+  const src = localImage(rawSrc) ?? rawSrc;
   // 判斷結果跟著 src 走，不存在元件狀態裡：同一個位置換隊（BP 頁 Swap）時，才不會沿用上一張 Logo 的結果。
   const [, setChecked] = useState(0);
   const dark = cache.get(src) ?? false;

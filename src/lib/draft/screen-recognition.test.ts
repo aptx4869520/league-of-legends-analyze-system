@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   blockedPicks,
+  swapAssign,
   isDarkCard,
   overlayLost,
   compactSlots,
@@ -14,6 +15,7 @@ import {
   stabilize,
   stabilizeTentative,
   canReuseMatch,
+  cropForMatch,
   packedConfidence,
   detectBroadcastTurn,
   readTimerBar,
@@ -640,5 +642,66 @@ describe("readTimerBar（計時條由兩端往中線縮）", () => {
 
   it("中線沒有陣營色時讀不到", () => {
     expect(readTimerBar(frame(0, 400, BLUE), bluePick, redPick)).toBeNull();
+  });
+});
+
+describe("cropForMatch", () => {
+  it("裁下的範圍比對結果與整張畫面完全相同（禁用格位移、縮放都涵蓋）", () => {
+    const px = frameWith("Zed", { x: 100, y: 50, s: 80 });
+    for (const rect of [
+      { x: 112.4, y: 40.7, w: 80, h: 80 },
+      { x: 100, y: 50, w: 80, h: 80 },
+      // 貼近畫面邊緣：裁切到邊界為止，越界的取樣點兩邊都略過。
+      { x: 330, y: 130, w: 70, h: 70 },
+      { x: 0, y: 0, w: 60, h: 60 },
+    ]) {
+      const full = matchSlot(px, rect, "ban", refs);
+      const crop = cropForMatch(px, rect);
+      expect(matchSlot(crop.px, crop.rect, "ban", refs)).toEqual(full);
+    }
+  });
+  it("裁下的像素比整張小很多", () => {
+    const px = frameWith("Zed", { x: 100, y: 50, s: 80 });
+    const crop = cropForMatch(px, { x: 100, y: 50, w: 80, h: 80 });
+    expect(crop.px.width).toBe(128);
+    expect(crop.px.data.length).toBeLessThan(px.data.length / 2);
+  });
+});
+
+describe("swapAssign（使用者 2026-11-09：最後一手選完馬上換位）", () => {
+  const none = new Set<string>();
+  it("最後一手還沒採用就換位：整方一次更新，新英雄與換過去的都到位", () => {
+    expect(swapAssign(["A", "B", "Y", "D", null], [null, null, "X", null, "Y"], none, 1)).toEqual([
+      "A",
+      "B",
+      "X",
+      "D",
+      "Y",
+    ]);
+  });
+  it("選完後兩格對調", () => {
+    expect(swapAssign(["A", "B", "C", "D", "E"], ["B", "A", null, null, null], none, 0)).toEqual([
+      "B",
+      "A",
+      "C",
+      "D",
+      "E",
+    ]);
+  });
+  it("只認到一半的換位（會重複或少一隻）不採用", () => {
+    expect(
+      swapAssign(["A", "B", "C", "D", "E"], ["B", null, null, null, null], none, 0),
+    ).toBeNull();
+  });
+  it("沒有英雄換位置、或撞到其他格、或多出不該有的新英雄，都不採用", () => {
+    expect(
+      swapAssign(["A", "B", "C", "D", "E"], ["A", null, null, null, null], none, 0),
+    ).toBeNull();
+    expect(
+      swapAssign(["A", "B", "Y", "D", null], [null, null, "X", null, "Y"], new Set(["X"]), 1),
+    ).toBeNull();
+    expect(
+      swapAssign(["A", "B", "Y", "D", null], [null, null, "X", null, "Y"], none, 0),
+    ).toBeNull();
   });
 });

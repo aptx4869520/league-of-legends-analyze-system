@@ -3,6 +3,7 @@
  * 分析只做數據對照（經濟、物件、對位），不是勝率模型。
  */
 import { DRAGON_LABELS, type DragonType, type GoldPoint } from "@/lib/match/events";
+import { localImage } from "@/lib/media/lolesports-image";
 
 export type LiveSide = "blue" | "red";
 
@@ -438,7 +439,8 @@ const ROLE_NAME_ZH: Record<string, string> = {
 };
 
 /** lolesports 的圖片網址有些是 http，改成 https 避免混合內容。 */
-export const httpsImage = (src: string | null) => src?.replace(/^http:\/\//, "https://") ?? null;
+/** 圖片網址：http 改 https，lolesports 官方圖改走本機快取（`localImage`）。 */
+export const httpsImage = (src: string | null) => localImage(src);
 
 /** 對英雄傷害表的一格。 */
 export interface DamageCell {

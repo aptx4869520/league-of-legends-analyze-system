@@ -328,3 +328,84 @@ describe("StatsService.latestPlayedPatch", () => {
     expect(s.latestPlayedPatch()).toBeNull();
   });
 });
+
+describe("StatsService.championPhaseOne", () => {
+  it("只算前 12 手、禁與選分開；分母是有禁選順序的局數", () => {
+    const s = new StatsService(db);
+    const games = db
+      .prepare("SELECT g.id FROM game g WHERE g.winner_team_id IS NOT NULL ORDER BY g.id LIMIT 2")
+      .all() as Array<{ id: string }>;
+    db.prepare("DELETE FROM draft_action").run();
+    expect(s.championPhaseOne().games).toBe(0);
+    const add = db.prepare(
+      "INSERT INTO draft_action (game_id, seq, side, type, champion_id, ruleset_id) VALUES (?, ?, 'blue', ?, ?, 'test')",
+    );
+    add.run(games[0].id, 1, "ban", "64");
+    add.run(games[0].id, 13, "ban", "103");
+    add.run(games[1].id, 7, "pick", "64");
+    add.run(games[1].id, 20, "pick", "103");
+    const r = s.championPhaseOne();
+    expect(r.games).toBe(2);
+    expect(r.bans.get("64")).toBe(0.5);
+    expect(r.picks.get("64")).toBe(0.5);
+    expect(r.bans.has("103")).toBe(false);
+    expect(r.picks.has("103")).toBe(false);
+  });
+});
+
+describe("StatsService.championStats Fearless BP%", () => {
+  it("同系列前面的局選過的英雄，後面的局算鎖定出場；系列有重複選用就不是 Fearless", () => {
+    const s = new StatsService(db);
+    const [first, second] = db
+      .prepare(
+        `SELECT g.id, g.series_id AS sid FROM game g
+         WHERE g.series_id = (SELECT g1.series_id FROM game g1 JOIN game_participant gp ON gp.game_id = g1.id
+                              GROUP BY g1.series_id ORDER BY COUNT(*) DESC LIMIT 1)
+         ORDER BY g.ordinal LIMIT 2`,
+      )
+      .all() as Array<{ id: string; sid: string }>;
+    const firstPicks = db
+      .prepare(
+        "SELECT player_id, team_id, role, champion_id FROM game_participant WHERE game_id = ? AND champion_id IS NOT NULL",
+      )
+      .all(first.id) as Array<{
+      player_id: string;
+      team_id: string;
+      role: string;
+      champion_id: string;
+    }>;
+    const champ = firstPicks[0].champion_id;
+    const countOf = () => {
+      const r = s.championStats();
+      return Math.round((r.champions.find((c) => c.championId === champ)?.presence ?? 0) * r.games);
+    };
+    const before = countOf();
+    // 第 2 局：同一批選手換成第 1 局沒出現過的英雄，並設定勝方。
+    // champion_id 沒有外鍵：用不存在的編號當第 1 局沒出現過的英雄。
+    const fresh = firstPicks.map((_, k) => String(9000 + k));
+    db.prepare("UPDATE game SET status = 'completed', winner_team_id = ? WHERE id = ?").run(
+      firstPicks[0].team_id,
+      second.id,
+    );
+    const add = db.prepare(
+      "INSERT INTO game_participant (game_id, player_id, team_id, role, champion_id) VALUES (?, ?, ?, ?, ?)",
+    );
+    firstPicks.forEach((p, i) => add.run(second.id, p.player_id, p.team_id, p.role, fresh[i]));
+    expect(countOf()).toBe(before + 1);
+    // 第 2 局重複選了第 1 局的英雄：這個系列不是 Fearless，不算鎖定。
+    db.prepare(
+      "UPDATE game_participant SET champion_id = ? WHERE game_id = ? AND player_id = ?",
+    ).run(firstPicks[1].champion_id, second.id, firstPicks[1].player_id);
+    expect(countOf()).toBe(before);
+  });
+});
+
+describe("StatsService.latestGameDate", () => {
+  it("回傳範圍內最新一場的日期；範圍外沒有比賽時為 null", () => {
+    const s = new StatsService(db);
+    const d = s.latestGameDate();
+    expect(d).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(s.latestGameDate({ to: d! })).toBe(d);
+    expect(s.latestGameDate({ year: 1990 })).toBeNull();
+  });
+});

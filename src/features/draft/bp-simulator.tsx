@@ -10,7 +10,6 @@ import {
   ScreenShare,
   Undo2,
   X,
-  Asterisk,
 } from "@/features/common/icons";
 import { ScrollArea } from "@/features/common/scroll-area";
 import { DraftProgress, StepBadge } from "./step-badge";
@@ -34,6 +33,7 @@ import {
   isPickReorder,
   nextLastPicks,
   lineupFromLive,
+  seriesBanByRole,
   type SimMode,
   type SlotKey,
   type Slots,
@@ -73,11 +73,16 @@ export interface SimChampion {
   loading: string;
   /** 直式原畫的裁切位置，讓臉留在卡片裡。 */
   loadingPosition?: string;
+  /** 卡片放大裁切（transform 與 transform-origin），見 championCardZoom。 */
+  loadingZoom?: { transform: string; transformOrigin: string };
   /** Wiki 位置：TOP／JUNGLE／MIDDLE／BOTTOM／SUPPORT。 */
   positions: string[];
   /** 今年職業賽數據；今年沒出場也沒被禁時為 null。 */
   stats: {
     presence: number;
+    /** 第一輪（前 12 手）被禁、被選的比例；沒有禁選順序資料時為 null。 */
+    firstBan: number | null;
+    firstPick: number | null;
     picks: number;
     bans: number;
     wins: number;
@@ -122,11 +127,23 @@ interface Saved {
   first: "blue" | "red";
   /** Fearless：系列賽前幾局選過的英雄（本局不可再選）與目前第幾局。 */
   fearless: string[];
+  /**
+   * Fearless 依隊、依局的紀錄（使用者 2026-11-08：系列賽禁用放到兩側、依路線分）：
+   * picks 照格子順序（上、野、中、下、輔）；team 是當局隊名，沒有時（舊存檔、API 推回）為 null。
+   */
+  fearlessLog: FearlessEntry[];
   game: number;
   /** 雙方選用的位置已由換位確認（格子順序＝上、野、中、下、輔）；未確認時依英雄推測。 */
   confirmed: { blue: boolean; red: boolean };
   /** LIVE：使用者改過隊名或按過 Swap；之後不再跟著直播資料更新。 */
   namesEdited: boolean;
+}
+
+interface FearlessEntry {
+  team: string | null;
+  picks: Array<string | null>;
+  /** 位置已確認（手動模式格子順序就是路線）；否則依英雄推算。 */
+  rolesKnown: boolean;
 }
 
 /** 讀回上次的排列；讀不到（私密瀏覽、資料損毀）就從空白開始。 */
@@ -147,6 +164,7 @@ function readSaved(known: (id: string) => boolean, key = STORAGE_KEY): Saved {
     redName: "Red",
     first: "blue",
     fearless: [],
+    fearlessLog: [],
     game: 1,
     confirmed: { blue: false, red: false },
     namesEdited: false,
@@ -168,6 +186,17 @@ function readSaved(known: (id: string) => boolean, key = STORAGE_KEY): Saved {
       first: v.first === "red" ? "red" : "blue",
       fearless: Array.isArray(v.fearless)
         ? v.fearless.filter((id) => typeof id === "string" && known(id))
+        : [],
+      fearlessLog: Array.isArray(v.fearlessLog)
+        ? v.fearlessLog
+            .filter((e) => e && Array.isArray(e.picks))
+            .map((e) => ({
+              team: typeof e.team === "string" ? e.team.slice(0, 20) : null,
+              picks: e.picks
+                .slice(0, SLOT_COUNT)
+                .map((id) => (typeof id === "string" && known(id) ? id : null)),
+              rolesKnown: e.rolesKnown === true,
+            }))
         : [],
       game: typeof v.game === "number" && v.game >= 1 && v.game <= 5 ? Math.floor(v.game) : 1,
       confirmed: { blue: v.confirmed?.blue === true, red: v.confirmed?.red === true },
@@ -326,16 +355,27 @@ function Simulator({
     if (!live) return s;
     // LIVE：Series Ban＝前幾局存下的雙方選用。
     const previous: string[] = [];
+    const log: FearlessEntry[] = [];
     for (let g = 1; g < live.gameNumber; g++) {
       const prev = readSaved(known, liveKey(live.eventId, g));
       for (const [k, v] of Object.entries(prev.slots))
         if (k.includes("-pick-") && v) previous.push(v);
+      for (const side of ["blue", "red"] as const)
+        log.push({
+          team: side === "blue" ? prev.blueName : prev.redName,
+          picks: Array.from(
+            { length: SLOT_COUNT },
+            (_, i) => prev.slots[slotKey(side, "pick", i)] ?? null,
+          ),
+          rolesKnown: prev.confirmed[side],
+        });
     }
     return {
       ...s,
       mode: "pro" as SimMode,
       game: live.gameNumber,
       fearless: [...new Set(previous)],
+      fearlessLog: log,
     };
   });
   const [mode, setMode] = useState<SimMode>(saved.mode);
@@ -357,6 +397,7 @@ function Simulator({
   /** 已用開賽資料校正的那一局（ADR-126）：之後畫面辨識不再改選用，換位結果也以它為準。 */
   const [lineupGame, setLineupGame] = useState<string | null>(null);
   const [fearless, setFearless] = useState<string[]>(saved.fearless);
+  const [fearlessLog, setFearlessLog] = useState<FearlessEntry[]>(saved.fearlessLog);
   const [game, setGame] = useState(saved.game);
   const [slots, setSlots] = useState<Slots>(saved.slots);
   const [history, setHistory] = useState<Slots[]>([]);
@@ -443,6 +484,7 @@ function Simulator({
         redName: names.red,
         first,
         fearless,
+        fearlessLog,
         game,
         confirmed,
         namesEdited,
@@ -459,6 +501,7 @@ function Simulator({
     names.red,
     first,
     fearless,
+    fearlessLog,
     game,
     confirmed,
     namesEdited,
@@ -753,6 +796,14 @@ function Simulator({
           // 認不出來就維持原樣：可能是資料庫還沒有這場，或還分不出來。
           if (!j.data) return;
           setFearless(j.data.fearless);
+          // 來源沒有隊名：每 5 隻一隊一局，依藍、紅交替推算放哪一側。
+          setFearlessLog(
+            Array.from({ length: Math.ceil(j.data.fearless.length / SLOT_COUNT) }, (_, i) => ({
+              team: null,
+              picks: j.data!.fearless.slice(i * SLOT_COUNT, (i + 1) * SLOT_COUNT),
+              rolesKnown: false,
+            })),
+          );
           setGame(j.data.game);
         })
         .catch(() => {});
@@ -767,6 +818,28 @@ function Simulator({
   const fearlessTeams = Array.from({ length: Math.ceil(fearless.length / SLOT_COUNT) }, (_, i) => ({
     picks: fearless.slice(i * SLOT_COUNT, (i + 1) * SLOT_COUNT),
   }));
+  /**
+   * 兩側的 Series Ban：隊名對得到目前兩側之一的紀錄跟著隊伍走（換邊也正確）；
+   * 沒有隊名或對不到的，依紀錄順序藍、紅交替推算。
+   */
+  const seriesBanOfSide = (s: "blue" | "red") => {
+    const norm = (n: string) => n.trim().toLowerCase();
+    const current = [norm(names.blue), norm(names.red)];
+    // 舊存檔只有扁平清單：每 5 隻一組，位置推算。
+    const log: FearlessEntry[] = fearlessLog.length
+      ? fearlessLog
+      : Array.from({ length: Math.ceil(fearless.length / SLOT_COUNT) }, (_, i) => ({
+          team: null,
+          picks: fearless.slice(i * SLOT_COUNT, (i + 1) * SLOT_COUNT),
+          rolesKnown: false,
+        }));
+    const entries = log.filter((e, i) =>
+      e.team !== null && current.includes(norm(e.team))
+        ? norm(e.team) === norm(names[s])
+        : i % 2 === (s === "blue" ? 0 : 1),
+    );
+    return seriesBanByRole(entries, (id) => byId.get(id)?.positions ?? []);
+  };
   /** 目前要填的是選用格時，Fearless 已用的英雄不能選（禁用不受限）。 */
   const targetIsPick = target !== null && parseSlot(target).type === "pick";
 
@@ -858,6 +931,7 @@ function Simulator({
           />
         ))}
       </div>
+      <SideSeriesBan side={s} groups={seriesBanOfSide(s)} byId={byId} game={game} />
     </section>
   );
 
@@ -1053,10 +1127,24 @@ function Simulator({
                   type="button"
                   disabled={!Object.keys(slots).some((k) => k.includes("-pick-")) || game >= 5}
                   onClick={() => {
-                    const picks = Object.entries(slots)
-                      .filter(([k, v]) => k.includes("-pick-") && v)
-                      .map(([, v]) => v!);
+                    // 照路線順序記下雙方各 5 隻與隊名（兩側的 Series Ban 依此分配）。
+                    const sidePicks = (s: "blue" | "red") =>
+                      Array.from(
+                        { length: SLOT_COUNT },
+                        (_, i) => slots[slotKey(s, "pick", i)] ?? null,
+                      );
+                    const picks = [...sidePicks("blue"), ...sidePicks("red")].filter(
+                      (v): v is string => !!v,
+                    );
                     setFearless((f) => [...new Set([...f, ...picks])]);
+                    setFearlessLog((l) => [
+                      ...l,
+                      ...(["blue", "red"] as const).map((s) => ({
+                        team: names[s],
+                        picks: sidePicks(s),
+                        rolesKnown: true,
+                      })),
+                    ]);
                     setGame((g) => g + 1);
                     commit({});
                     setConfirmed({ blue: false, red: false });
@@ -1070,53 +1158,28 @@ function Simulator({
                   <ArrowRight size={12} aria-hidden="true" />G{Math.min(game + 1, 5)}
                 </button>
               </Tip>
+              {/* 重設系列賽：原本在上方 Fearless 列，那一列移到兩側後放這裡（使用者 2026-11-08）。 */}
+              {fearless.length > 0 && (
+                <Tip mode="float" align="right" label="重設系列賽（清空已用英雄，回到第 1 局）">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFearless([]);
+                      setFearlessLog([]);
+                      setGame(1);
+                    }}
+                    className="rounded-full p-1 hover:text-foreground"
+                    aria-label="重設系列賽"
+                  >
+                    <X size={14} />
+                  </button>
+                </Tip>
+              )}
             </>
           )}
         </div>
       </div>
 
-      {/* 轉播模式已在中間資訊板顯示 Series Ban，這一列只在手動模式（重設系列賽也在這裡）。 */}
-      {fearless.length > 0 && !reading && (
-        <section
-          aria-label="Fearless 已用英雄"
-          className="flex flex-wrap items-center gap-2 text-xs text-muted"
-        >
-          <span>Game {game}</span>
-          <InfoTip label="Fearless：系列賽前幾局選過的英雄，本局不能再選，預測也會排除。" />
-          <ul className="flex flex-wrap gap-0.5">
-            {fearless.map((id) => {
-              const c = byId.get(id);
-              return (
-                <li key={id}>
-                  <Tip mode="float" label={c?.name ?? id}>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- Data Dragon 小圖示 */}
-                    <img
-                      src={c?.image}
-                      alt={c?.name ?? id}
-                      width={22}
-                      height={22}
-                      className="size-[22px] rounded-sm opacity-60 grayscale"
-                    />
-                  </Tip>
-                </li>
-              );
-            })}
-          </ul>
-          <Tip mode="float" label="重設系列賽（清空已用英雄，回到第 1 局）">
-            <button
-              type="button"
-              onClick={() => {
-                setFearless([]);
-                setGame(1);
-              }}
-              className="p-1 hover:text-foreground"
-              aria-label="重設系列賽"
-            >
-              <X size={14} />
-            </button>
-          </Tip>
-        </section>
-      )}
       {reading && (
         <div data-exit="down">
           <ScreenDraftReader
@@ -1242,7 +1305,8 @@ function Simulator({
               // 預測和最近一手同一排，接在格子正下方（使用者 2026-11-07）：BP 中視線最先要看的。
               finished={rowLeft}
               score={
-                finalHits && predictionLeft && <PredictionHits hits={finalHits} names={names} />
+                finalHits &&
+                predictionLeft && <PredictionHits hits={finalHits} names={names} byId={byId} />
               }
               prediction={
                 <NextPickPanel
@@ -1279,7 +1343,7 @@ function Simulator({
                         {p.role ? (
                           <RoleIcon role={p.role} size={16} />
                         ) : (
-                          <Asterisk size={16} aria-hidden="true" />
+                          <RoleIcon role="all" size={16} />
                         )}
                         <span aria-hidden="true" className="tip-label">
                           <span>{p.label}</span>
@@ -1342,10 +1406,11 @@ function Simulator({
               </ScrollArea>
             </section>
             {/* 預測放在英雄池下方一排（使用者 2026-11-07）：點候選和點英雄池是同一個動作，放一起。
-              換邊時重新掛載，不會把上一方的預測短暫顯示在另一方。 */}
+              不再換邊時重新掛載（使用者 2026-11-09：快速連續選角會先清空再出現，看起來卡一下）；
+              新預測到之前上一方的名單會變淡、已選的那格原位淡出，不會被誤認成這一方的預測。 */}
             {mode === "pro" && next && (
               <NextPickPanel
-                key={parseSlot(next.key).side}
+                limit={20}
                 draft={draftOf(slots, first)}
                 teams={{ blue: teamIdOf(teams, names.blue), red: teamIdOf(teams, names.red) }}
                 names={names}
@@ -1498,7 +1563,7 @@ function SlotView({
                 className="size-10 rounded bg-surface-raised"
               />
             </ChampionHover>
-            <SlotStats stats={champion.stats} />
+            <SlotStats stats={champion.stats} mirror={mirror} />
           </>
         )}
       </button>
@@ -1508,22 +1573,14 @@ function SlotView({
 }
 
 /**
- * 選角列的今年職業賽數據：BP 附比例條、WR 上紅綠；樣本不足時 WR 改顯示勝敗場（AI_ANALYSIS §2.4）。
- * 紅方列鏡像時三欄順序不變，數字才能和藍方同樣由左讀到右。
+ * 選角列的今年職業賽數據：BP%、FB%、FP%（第一輪被禁、被選）、WR 上紅綠、場數；樣本不足時 WR 改顯示勝敗場
+ *（AI_ANALYSIS §2.4）。BP% 下方不畫比例條。紅方列與藍方左右鏡像，欄位順序反過來（使用者 2026-11-08）。
  */
-function SlotStats({ stats }: { stats: SimChampion["stats"] }) {
-  const cell = (label: string, value: React.ReactNode, bar?: number) => (
-    <span className="flex min-w-0 flex-col items-center gap-0.5">
+function SlotStats({ stats, mirror = false }: { stats: SimChampion["stats"]; mirror?: boolean }) {
+  const cell = (label: string, value: React.ReactNode) => (
+    <span key={label} className="flex min-w-0 flex-col items-center gap-1">
       <span className="text-[10px] leading-none text-muted">{label}</span>
       <span className="text-xs leading-none tabular-nums">{value}</span>
-      <span aria-hidden="true" className="h-0.5 w-7 overflow-hidden rounded-full">
-        {bar !== undefined && (
-          <span
-            className="bar-grad block h-full rounded-full bg-foreground/70"
-            style={{ width: `${Math.round(bar * 100)}%` }}
-          />
-        )}
-      </span>
     </span>
   );
   if (!stats) {
@@ -1535,26 +1592,30 @@ function SlotStats({ stats }: { stats: SimChampion["stats"] }) {
     );
   }
   const losses = stats.picks - stats.wins;
+  const rate = (v: number | null) =>
+    v === null ? <span className="text-muted">–</span> : `${Math.round(v * 100)}%`;
+  const cells = [
+    cell("BP%", `${Math.round(stats.presence * 100)}%`),
+    cell("FB%", rate(stats.firstBan)),
+    cell("FP%", rate(stats.firstPick)),
+    cell(
+      "WR",
+      stats.winRate !== null ? (
+        <span className={probabilityTone(stats.winRate)}>{Math.round(stats.winRate * 100)}%</span>
+      ) : (
+        <span className="text-muted">{`${stats.wins}-${losses}`}</span>
+      ),
+    ),
+    cell("G", <span className="text-muted">{stats.picks}</span>),
+  ];
   return (
-    <span className="min-w-0 flex-1">
+    // 固定置中：紅方按鈕是 text-right，不指定的話數據會貼近頭像，和藍方間距不同（使用者 2026-11-08）。
+    <span className="min-w-0 flex-1 text-center">
       <Tip
         mode="float"
-        label={`今年職業賽：選用 ${stats.picks}、禁用 ${stats.bans}；${stats.wins} 勝 ${losses} 敗`}
+        label={`今年職業賽：選用 ${stats.picks}、禁用 ${stats.bans}；${stats.wins} 勝 ${losses} 敗。BP%＝Fearless 出場（被選、被禁或被同系列前面的局鎖定）；FB%／FP%＝第一輪（前 6 禁＋前 6 選）被禁／被選的比例`}
       >
-        <span className="grid w-full grid-cols-3 gap-1">
-          {cell("BP%", `${Math.round(stats.presence * 100)}%`, stats.presence)}
-          {cell(
-            "WR",
-            stats.winRate !== null ? (
-              <span className={probabilityTone(stats.winRate)}>
-                {Math.round(stats.winRate * 100)}%
-              </span>
-            ) : (
-              <span className="text-muted">{`${stats.wins}-${losses}`}</span>
-            ),
-          )}
-          {cell("G", <span className="text-muted">{stats.picks}</span>)}
-        </span>
+        <span className="grid w-full grid-cols-5 gap-1">{mirror ? cells.reverse() : cells}</span>
       </Tip>
     </span>
   );
@@ -1614,5 +1675,68 @@ function LiveMatches({
         </Tip>
       ))}
     </div>
+  );
+}
+
+/**
+ * 手動模式兩側選用格下方的 Series Ban（使用者 2026-11-08）：這一隊前幾局用過的英雄，依路線一排一排列，
+ * 路線圖示放外側（和選用格同側）。Fearless 本局雙方都不能再選；沒有內容就不顯示。
+ */
+function SideSeriesBan({
+  side,
+  groups,
+  byId,
+  game,
+}: {
+  side: "blue" | "red";
+  groups: ReturnType<typeof seriesBanByRole>;
+  byId: ReadonlyMap<string, SimChampion>;
+  game: number;
+}) {
+  if (groups.every((g) => g.ids.length === 0)) return null;
+  const mirror = side === "red";
+  return (
+    <section aria-label="Series Ban" className="space-y-3 pt-4">
+      <p className={`flex items-center gap-1.5 text-muted ${mirror ? "justify-end" : ""}`}>
+        <span className="bp-label">Series Ban</span>
+        <InfoTip
+          label={`Fearless（第 ${game} 局）：系列賽前幾局選過的英雄，本局雙方都不能再選，預測也會排除。依隊名分到兩側，路線依當局位置。`}
+        />
+      </p>
+      <ul className="space-y-2">
+        {groups.map((g) => (
+          <li
+            key={g.role}
+            className={`flex items-center gap-3 ${mirror ? "flex-row-reverse" : ""}`}
+          >
+            <span
+              aria-hidden="true"
+              // 路線圖示降低飽和度（使用者 2026-11-08）：這區是參考資訊，不和選用格的圖示搶顏色。
+              className={`flex w-6 shrink-0 justify-center saturate-[.35] ${g.ids.length ? "opacity-80" : "opacity-20"}`}
+            >
+              <RoleIcon role={g.role} size={18} />
+            </span>
+            <span className={`flex flex-wrap gap-2 ${mirror ? "flex-row-reverse" : ""}`}>
+              {g.ids.map((id) => {
+                const c = byId.get(id);
+                if (!c) return null;
+                return (
+                  <ChampionHover key={id} src={c.image}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- Data Dragon 小圖示 */}
+                    <img
+                      src={c.image}
+                      alt={c.name}
+                      width={36}
+                      height={36}
+                      className="size-9 rounded-sm opacity-70 grayscale transition-[filter,opacity] duration-200 hover:opacity-100 hover:grayscale-0"
+                    />
+                  </ChampionHover>
+                );
+              })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

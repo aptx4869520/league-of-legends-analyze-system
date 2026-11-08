@@ -225,7 +225,7 @@ async function Schedule({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
             </h2>
             <div className="rounded-xl bg-surface p-4">
               {standings.phases.length > 0 && (
-                <nav aria-label="階段" className="mb-3 flex flex-wrap gap-1">
+                <nav aria-label="階段" className="mb-3 flex flex-wrap justify-center gap-1">
                   {standings.phases.map((ph) => (
                     <Link
                       key={ph.key}
