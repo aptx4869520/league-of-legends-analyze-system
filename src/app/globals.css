@@ -475,17 +475,56 @@ svg.lucide {
 
 /* 進行中標示（使用者 2026-11-07，LIVE 徽章與局數分頁共用）：小圓點帶高光與一圈正圓柔光，兩圈細線環依序往外擴散；局數分頁的文字再加一點紅光。 */
 /* 進行中的三種特效（使用者 2026-11-07：紅點太多，只留賽程與比賽卡）：局數文字呼吸、狀態掃光、擊殺方塊呼吸。 */
+/*
+ * 進行中的局數分頁：金屬白（使用者 2026-11-09，取代紅光呼吸）。文字是亮白到銀灰的金屬漸層，慢慢浮現又淡去地呼吸；
+ * 每 6 秒有一道光從左掃到右。兩層背景：上層是掃過的亮光，下層是金屬漸層，只移動上層。
+ */
 .game-live {
-  animation: game-live-breathe 3.2s ease-in-out infinite;
+  background-image:
+    linear-gradient(100deg, transparent 36%, white 50%, transparent 64%),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--foreground) 82%, #8b95a6) 0%,
+      color-mix(in srgb, var(--foreground) 45%, #8b95a6) 55%,
+      color-mix(in srgb, var(--foreground) 70%, #8b95a6) 100%
+    );
+  background-size:
+    300% 100%,
+    100% 100%;
+  background-position:
+    150% 0,
+    0 0;
+  background-repeat: no-repeat;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  /* 選中分頁的黃色文字微光（glow-on）會從透明的字裡透出來、變成暖色，這裡改用白色柔光。 */
+  text-shadow: none;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, white 22%, transparent));
+  animation:
+    game-live-breathe 3.2s ease-in-out infinite,
+    game-live-glint 6s ease-in-out infinite;
 }
 @keyframes game-live-breathe {
   0%,
   100% {
-    text-shadow: 0 0 3px color-mix(in srgb, var(--loss) 20%, transparent);
+    opacity: 0.55;
   }
-  /* 單層細光暈（使用者 2026-11-08：原本 10px＋18px 兩層太粗）。 */
   50% {
-    text-shadow: 0 0 4px color-mix(in srgb, var(--loss) 60%, transparent);
+    opacity: 1;
+  }
+}
+@keyframes game-live-glint {
+  0%,
+  70% {
+    background-position:
+      150% 0,
+      0 0;
+  }
+  85%,
+  100% {
+    background-position:
+      -50% 0,
+      0 0;
   }
 }
 .live-sweep {

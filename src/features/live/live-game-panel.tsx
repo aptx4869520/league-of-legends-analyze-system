@@ -328,11 +328,12 @@ export function LiveGamePanel({
                       />
                     </span>
                   )}
-                  <span
-                    className={`flex items-center ${g.state === "inProgress" ? "game-live" : ""}`}
-                  >
+                  <span className="flex items-center">
                     {/* 只有正在打的那局寫全名（使用者 2026-11-07），其他局縮成 G1。 */}
-                    {g.state === "inProgress" ? `Game ${g.number}` : `G${g.number}`}
+                    {/* 金屬白只套在文字本身：用背景填字時，裡面的隱藏文字（進行中）字形也會被畫出來。 */}
+                    <span className={g.state === "inProgress" ? "game-live" : undefined}>
+                      {g.state === "inProgress" ? `Game ${g.number}` : `G${g.number}`}
+                    </span>
                     {g.state === "inProgress" && <span className="sr-only">進行中</span>}
                   </span>
                   {winner && (
@@ -1201,7 +1202,8 @@ function NoteChip({
       <span className={`inline-flex items-center gap-1.5 ${team ? "" : "text-muted"}`}>
         {icon}
         <span className="sr-only">{NOTE_LABEL[n.kind]}</span>
-        {team && <LiveTeamLogo src={team.image} size={16} />}
+        {/* 13px：橫寬的隊伍 Logo 會撐滿寬度，16px 看起來比旁邊有留白的圖示大（使用者 2026-11-09）。 */}
+        {team && <LiveTeamLogo src={team.image} size={13} />}
         {n.player && <span className="text-foreground/85">{n.player}</span>}
         {/* 數值白色加粗（UI_DESIGN 原則 16：領先數字白色加粗，顏色只留給 Logo 與圖示）。 */}
         {/* 龍魂：數值位置直接放該元素的龍魂圖示（使用者 2026-11-04）；聽牌改用撲克牌圖示（使用者 2026-11-05），
