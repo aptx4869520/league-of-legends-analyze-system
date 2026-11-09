@@ -142,3 +142,44 @@ describe("DraftPredictor 版本熱門（選用階段用 Fearless 可選局比例
     expect(meta(p, "Rumble")).toBeCloseTo(Math.log(0.5 + 0.01));
   });
 });
+
+describe("DraftPredictor 單排練習（ADR-285）", () => {
+  const sq = (champion: string, role: "mid" | "jungle", daysAgo: number) => ({
+    playerId: "faker",
+    championId: champion,
+    role,
+    at: NOW - daysAgo * DAY,
+  });
+  const predictor = new DraftPredictor(
+    [],
+    [],
+    [
+      sq("Ryze", "mid", 2),
+      sq("Ryze", "mid", 3),
+      sq("Azir", "mid", 5),
+      // 補位打野：不算中路的練習，也不進分母。
+      sq("Rengar", "jungle", 1),
+      sq("Rengar", "jungle", 2),
+      sq("Rengar", "jungle", 3),
+      // 超過 14 天：不算。
+      sq("Zed", "mid", 20),
+    ],
+  );
+
+  it("只算本位置、近 14 天，分母也只用本位置場次", () => {
+    const m = predictor.soloqPractice("faker", "mid", NOW);
+    expect(m.get("Ryze")).toBeCloseTo(2 / 3);
+    expect(m.get("Azir")).toBeCloseTo(1 / 3);
+    expect(m.has("Rengar")).toBe(false);
+    expect(m.has("Zed")).toBe(false);
+  });
+
+  it("單排本位置練過的英雄會進候選並加分，補位的英雄不會", () => {
+    const rows = predictor.features({
+      ...context([]),
+      acting: [{ playerId: "faker", handle: "Faker", role: "mid", champions: new Map() }],
+    });
+    expect(xOf(rows, "Ryze", "soloq")).toBeGreaterThan(0);
+    expect(rows.some((r) => r.championId === "Rengar")).toBe(false);
+  });
+});

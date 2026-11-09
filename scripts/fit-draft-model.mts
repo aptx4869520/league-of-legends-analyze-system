@@ -10,6 +10,8 @@
  *   npm run fit:draft -- --dry-run               # 只印結果，不寫入
  *   npm run fit:draft -- --if-older-than 7       # 模型檔不到 7 天就不做（每日排程用）
  *   npm run fit:draft -- [訓練起日] [測試起日] [訓練最多局數=900]   # 指定固定視窗
+ *   npm run fit:draft -- --only soloq 2026-09-15 2026-10-20         # 其他權重沿用現有模型，只加估一個因素
+ *                                                                   （資料只有近期的新因素用，ADR-285）
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -35,6 +37,7 @@ const { values: args, positionals } = parseArgs({
   options: {
     "if-older-than": { type: "string" },
     "dry-run": { type: "boolean", default: false },
+    only: { type: "string" },
   },
 });
 const previousFile = path.join(process.cwd(), "src/lib/draft/draft-model.json");
@@ -215,6 +218,9 @@ const masks: Record<Phase, boolean[]> = {
   pick: FEATURES.map(() => true),
 };
 const metaOnly = FEATURES.map((f) => f === "meta");
+const only = args.only as (typeof FEATURES)[number] | undefined;
+if (only && !FEATURES.includes(only)) throw new Error(`沒有這個因素：${only}`);
+if (only && !previous) throw new Error("--only 需要現有模型檔當基礎");
 
 // 舊模型檔的因素可能比較少：補上權重 0 的因素，才能在同一批局面比較。
 if (previous)
@@ -231,7 +237,12 @@ const before = {} as Record<Phase, { logLoss: number; top5: number } | null>;
 const kept = {} as Record<Phase, boolean>;
 for (const phase of ["ban1", "ban2", "pick"] as const) {
   const t0 = Date.now();
-  phases[phase] = fitChoiceModel(train[phase], { mask: masks[phase] });
+  phases[phase] = only
+    ? fitChoiceModel(train[phase], {
+        mask: FEATURES.map((f) => f === only),
+        base: previous!.phases[phase],
+      })
+    : fitChoiceModel(train[phase], { mask: masks[phase] });
   const baseline = fitChoiceModel(train[phase], { mask: metaOnly });
   evaluation[phase] = evaluateChoiceModel(test[phase], phases[phase], baseline);
   before[phase] = null;
@@ -247,6 +258,20 @@ for (const phase of ["ban1", "ban2", "pick"] as const) {
       phases[phase] = previous.phases[phase];
       kept[phase] = true;
       evaluation[phase] = old;
+    }
+  }
+  // 職業英雄池外的選角（奇招）另外看：整體指標會被常規選角淹沒（ADR-285）。
+  if (phase === "pick") {
+    const k = FEATURES.indexOf("ownPool");
+    const offPool = test.pick.filter((o) => o.x[o.chosen][k] <= Math.log(0.01) + 1e-9);
+    if (offPool.length > 0) {
+      const sub = (pp: (typeof phases)[Phase]) =>
+        evaluateChoiceModel(offPool, pp, fitChoiceModel(train.pick, { mask: metaOnly }));
+      const now = sub(phases.pick);
+      const old = previous ? sub(previous.phases.pick) : null;
+      console.log(
+        `  職業英雄池外的選角 ${offPool.length} 手：${old ? `舊 log loss ${old.logLoss.toFixed(3)}、top-5 ${(old.top5 * 100).toFixed(1)}% → ` : ""}新 log loss ${now.logLoss.toFixed(3)}、top-5 ${(now.top5 * 100).toFixed(1)}%`,
+      );
     }
   }
   const e = evaluation[phase];

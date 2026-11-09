@@ -8,6 +8,8 @@ import { getRuleset, type DraftSide, type DraftType } from "./rules";
 export const ROLES: readonly Role[] = ["top", "jungle", "mid", "bot", "support"];
 
 export interface PlayerUsage {
+  /** 本機選手 ID（查單排練習用，ADR-285）。 */
+  playerId?: string;
   handle: string;
   role: Role;
   /** 英雄 → 近期加權場數（越近權重越高）。 */

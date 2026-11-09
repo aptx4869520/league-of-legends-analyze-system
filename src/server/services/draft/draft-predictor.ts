@@ -42,6 +42,8 @@ const MATCHUP_DAYS = 365;
 const PAIR_DAYS = 120;
 const POOL_HALF_LIFE = 90;
 const HABIT_HALF_LIFE = 60;
+/** 單排練習只看開賽前這幾天（ADR-285）。 */
+const SOLOQ_DAYS = 14;
 /** 固定組合的先驗局數：樣本少時把比例往 0 拉。 */
 const COMBO_PRIOR = 3;
 /** 「針對誰」：英雄在該選手池中的份量至少是他最常用英雄的這個比例才列入。 */
@@ -71,6 +73,22 @@ interface LockRow {
   champions: string[];
   at: number;
 }
+
+interface SoloqRow {
+  playerId: string;
+  championId: string;
+  role: Role;
+  at: number;
+}
+
+/** Riot 單排位置 → 本專案位置。 */
+const SOLOQ_ROLE: Record<string, Role> = {
+  TOP: "top",
+  JUNGLE: "jungle",
+  MIDDLE: "mid",
+  BOTTOM: "bot",
+  UTILITY: "support",
+};
 
 interface BanRow {
   gameId: string;
@@ -171,8 +189,15 @@ export class DraftPredictor {
   private readonly bansByGame = new Map<string, BanRow[]>();
   private readonly dayCache = new Map<number, ReturnType<DraftPredictor["buildDay"]>>();
   private readonly memo = new Map<string, unknown>();
+  /** 選手 → 單排場次（時間排序）；只有核對過本機選手的帳號（ADR-285）。 */
+  private readonly soloq = new Map<string, SoloqRow[]>();
 
-  constructor(picks: PickRow[], bans: BanRow[]) {
+  constructor(picks: PickRow[], bans: BanRow[], soloq: SoloqRow[] = []) {
+    for (const r of soloq.sort((a, b) => a.at - b.at)) {
+      const list = this.soloq.get(r.playerId) ?? [];
+      list.push(r);
+      this.soloq.set(r.playerId, list);
+    }
     this.picks = picks.sort((a, b) => a.at - b.at);
     this.bans = bans.sort((a, b) => a.at - b.at);
     const byGameRole = new Map<string, PickRow[]>();
@@ -268,7 +293,45 @@ export class DraftPredictor {
       bans: JSON.parse(r.bans_json) as string[],
       at: Date.parse(r.scheduled_at),
     }));
-    return new DraftPredictor(picks, bans);
+    // 單排練習（ADR-285）：設 DRAFT_SOLOQ=off 可整個關掉（前後比較用）。補位的場次不算，所以要有位置。
+    const soloq =
+      process.env.DRAFT_SOLOQ === "off"
+        ? []
+        : (
+            db
+              .prepare(
+                `SELECT a.player_id, s.champion_id, s.position, s.game_start
+                 FROM pro_soloq_game s JOIN pro_soloq_account a ON a.puuid = s.puuid
+                 WHERE a.player_id IS NOT NULL AND s.position IN ('TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY')`,
+              )
+              .all() as Array<Record<string, string>>
+          ).map((r) => ({
+            playerId: r.player_id,
+            championId: r.champion_id,
+            role: SOLOQ_ROLE[r.position],
+            at: Date.parse(r.game_start),
+          }));
+    return new DraftPredictor(picks, bans, soloq);
+  }
+
+  /**
+   * 選手開賽前 SOLOQ_DAYS 天、在自己職業位置上的單排英雄佔比（ADR-285）。
+   * 補位場次不算（使用者 2026-11-09：中路選手補打野玩的雷葛爾不是中路的練習），分母也只用本位置的場次。
+   */
+  soloqPractice(playerId: string, role: Role, before: number): Map<string, number> {
+    const d = DraftPredictor.dayOf(before);
+    return this.cached(`sq|${playerId}|${role}|${d}`, () => {
+      const rows = this.soloq.get(playerId) ?? [];
+      const out = new Map<string, number>();
+      let n = 0;
+      for (let i = lowerBound(rows, d - SOLOQ_DAYS * DAY); i < lowerBound(rows, d); i++) {
+        if (rows[i].role !== role) continue;
+        n++;
+        out.set(rows[i].championId, (out.get(rows[i].championId) ?? 0) + 1);
+      }
+      for (const [k, v] of out) out.set(k, v / n);
+      return out;
+    });
   }
 
   /** 預測時間點的「當天開始」：同一天的資料都不用，也讓快取以天為單位。 */
@@ -415,7 +478,7 @@ export class DraftPredictor {
         roles.set(rows[i].role, (roles.get(rows[i].role) ?? 0) + w);
       }
       const mainRole = [...roles.entries()].sort((a, b) => b[1] - a[1])[0][0];
-      return { handle: rows[to - 1].handle, role: mainRole, champions };
+      return { playerId, handle: rows[to - 1].handle, role: mainRole, champions };
     });
     return base ? { ...base, role: role ?? base.role } : null;
   }
@@ -591,7 +654,18 @@ export class DraftPredictor {
     for (const p of [...ctx.acting, ...ctx.opposing])
       for (const id of p.champions.keys()) ids.add(id);
     for (const id of habit.keys()) ids.add(id);
+    // 單排本位置練過的英雄也是候選（ADR-285）：奇招常常職業賽沒用過、版本也不熱門，不加就永遠是 0。
+    const practice = (players: readonly PlayerUsage[], open: readonly Role[]) =>
+      players
+        .filter((p) => p.playerId && open.includes(p.role))
+        .map((p) => this.soloqPractice(p.playerId!, p.role, ctx.before));
+    const actingPractice = practice(ctx.acting, actingOpen);
+    const opposingPractice = practice(ctx.opposing, opposingOpen);
+    for (const m of [...actingPractice, ...opposingPractice])
+      for (const id of m.keys()) ids.add(id);
     for (const id of ctx.unavailable) ids.delete(id);
+    const bestPractice = (list: ReadonlyArray<Map<string, number>>, id: string) =>
+      Math.max(0, ...list.map((m) => m.get(id) ?? 0));
 
     return [...ids].map((id) => {
       const m = meta.get(id);
@@ -638,6 +712,10 @@ export class DraftPredictor {
             : combo(id, ctx.opposingTeam, ctx.opposingPicks),
         comboBest:
           ctx.phase === "pick" ? bestLift(id, ctx.actingPicks) : bestLift(id, ctx.opposingPicks),
+        // 選用看自家還沒選的位置、禁用看對手的；沒單排資料或沒練過都是 0，不會倒扣。
+        soloq: Math.log1p(
+          bestPractice(ctx.phase === "pick" ? actingPractice : opposingPractice, id) * 20,
+        ),
       };
       return {
         championId: id,

@@ -18,6 +18,8 @@ export const FEATURES = [
   "response",
   "teamCombo",
   "comboBest",
+  // 選手開賽前 14 天單排練過的英雄（ADR-285）：抓奇招與新絕活。放最後，舊模型檔缺這項時權重視為 0。
+  "soloq",
 ] as const;
 export type FeatureName = (typeof FEATURES)[number];
 
@@ -33,6 +35,7 @@ export const FEATURE_LABELS: Record<FeatureName, string> = {
   response: "回應對手已選",
   teamCombo: "隊伍固定組合",
   comboBest: "最強搭配",
+  soloq: "選手單排練習",
 };
 
 /** 第一輪禁用、第二輪禁用、選用各一組權重。 */
@@ -71,15 +74,16 @@ export interface Observation {
   chosen: number;
 }
 
+// 舊模型檔的因素可能比較少：缺的平均視為 0、標準差 1（權重另外視為 0）。
 const standardize = (row: readonly number[], p: Pick<PhaseParams, "mean" | "sd">) =>
-  row.map((v, k) => (v - p.mean[k]) / (p.sd[k] || 1));
+  row.map((v, k) => (v - (p.mean[k] ?? 0)) / (p.sd[k] || 1));
 
 /** 每隻候選英雄的機率與各因素貢獻（w_k·z_k）。 */
 export function choiceProbabilities(
   x: readonly (readonly number[])[],
   p: PhaseParams,
 ): Array<{ p: number; contributions: number[] }> {
-  const contrib = x.map((row) => standardize(row, p).map((z, k) => z * p.weights[k]));
+  const contrib = x.map((row) => standardize(row, p).map((z, k) => z * (p.weights[k] ?? 0)));
   const u = contrib.map((c) => c.reduce((a, b) => a + b, 0));
   const max = Math.max(...u);
   const e = u.map((v) => Math.exp(v - max));
@@ -131,18 +135,35 @@ function solve(a: number[][], b: number[]): number[] {
  */
 export function fitChoiceModel(
   obs: readonly Observation[],
-  options: { mask?: readonly boolean[]; l2?: number; iterations?: number } = {},
+  options: {
+    mask?: readonly boolean[];
+    l2?: number;
+    iterations?: number;
+    /**
+     * 只估計 mask 為 true 的因素、其餘沿用這組（ADR-285）：新因素的資料只有近期時，
+     * 固定已擬合好的權重與標準化參數，只加估新的一項。
+     */
+    base?: PhaseParams;
+  } = {},
 ): PhaseParams {
   const dims = obs[0]?.x[0]?.length ?? FEATURES.length;
   const { mean, sd } = featureScale(obs, dims);
   const mask = options.mask ?? new Array<boolean>(dims).fill(true);
   const active = [...Array(dims).keys()].filter((k) => mask[k]);
+  const base = options.base;
+  if (base)
+    for (let k = 0; k < dims; k++)
+      if (!mask[k]) {
+        mean[k] = base.mean[k] ?? 0;
+        sd[k] = base.sd[k] ?? 1;
+      }
   const l2 = options.l2 ?? 0.01;
   const z = obs.map((o) => ({
     x: o.x.map((row) => standardize(row, { mean, sd })),
     chosen: o.chosen,
   }));
   const w = new Array<number>(dims).fill(0);
+  if (base) for (let k = 0; k < dims; k++) if (!mask[k]) w[k] = base.weights[k] ?? 0;
   for (let it = 0; it < (options.iterations ?? 40); it++) {
     const grad = new Array<number>(active.length).fill(0);
     const cov = active.map(() => new Array<number>(active.length).fill(0));
