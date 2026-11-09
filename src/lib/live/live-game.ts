@@ -385,15 +385,24 @@ export function damagePerGold(damage: number | null, gold: number | null): numbe
   return damage === null || gold === null || gold <= 0 ? null : damage / gold;
 }
 
-/** 對位雷達的六個軸（順時針，從上方開始）。即時來源沒有承傷，以經濟代替。 */
+/**
+ * 對位雷達的六個軸（順時針，從上方開始）。即時來源沒有承傷，以經濟代替。
+ * 每一軸都是越大越好（使用者 2026-11-09：死亡是負面的，雷達圖要呈現正面的比較）：原本的死亡改成 KDA
+ *（(擊殺＋助攻)÷死亡），死得多 KDA 就低，死亡的影響仍在裡面。試過視野（插眼＋排眼），輔助是其他位置的 3–5 倍，
+ * 其他四路的軸都很短，不採用。
+ */
 export const RADAR_AXES = [
   { key: "conversion", label: "DMG/Gold" },
   { key: "killParticipation", label: "KP" },
   { key: "gold", label: "Gold" },
-  { key: "deaths", label: "Deaths" },
+  { key: "kda", label: "KDA" },
   { key: "cs", label: "CS" },
   { key: "damageShare", label: "DMG" },
 ] as const;
+
+/** KDA：(擊殺＋助攻) ÷ 死亡（零死亡時除以 1）。 */
+export const kdaOf = (p: Pick<LivePlayerState, "kills" | "deaths" | "assists">) =>
+  (p.kills + p.assists) / Math.max(1, p.deaths);
 
 export type RadarAxis = (typeof RADAR_AXES)[number]["key"];
 
@@ -408,7 +417,9 @@ export interface LaneRadar {
 /** 五路對位雷達：每軸以全場十人的最大值正規化，各路之間的形狀可以互相比較。 */
 export function laneRadars(players: readonly LivePlayerState[]): LaneRadar[] {
   const raw = (p: LivePlayerState): Array<number | null> =>
-    RADAR_AXES.map(({ key }) => (key === "conversion" ? teamConversion(p, players) : p[key]));
+    RADAR_AXES.map(({ key }) =>
+      key === "conversion" ? teamConversion(p, players) : key === "kda" ? kdaOf(p) : p[key],
+    );
   const max = RADAR_AXES.map((_, i) => Math.max(0, ...players.map((p) => raw(p)[i] ?? 0)));
   const valuesOf = (p: LivePlayerState | null) => {
     if (!p) return null;

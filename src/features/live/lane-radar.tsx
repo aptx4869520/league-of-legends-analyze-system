@@ -13,8 +13,8 @@ import {
 } from "@/lib/live/live-game";
 
 /**
- * 五路對位雷達：每一路一張，藍紅兩名選手疊在同一張六角圖上（傷轉、參團、經濟、死亡、補刀、傷害）。
- * 各軸以全場十人的最大值為外圈，五張之間可以互相比較；死亡越外圈代表死越多。
+ * 五路對位雷達：每一路一張，藍紅兩名選手疊在同一張六角圖上（傷轉、參團、經濟、KDA、補刀、傷害）。
+ * 各軸以全場十人的最大值為外圈，五張之間可以互相比較；每一軸都是越外圈越好。
  * 即時來源沒有承傷，以經濟代替。
  * 互動與隊伍頁雷達圖相同（UI_DESIGN 原則 28）：游標吸附最近的軸、雙方該軸頂點閃動，資訊卡緩慢跟在游標旁。
  */
@@ -55,20 +55,21 @@ const formatRaw = (key: (typeof RADAR_AXES)[number]["key"], v: number | null) =>
       ? `${Math.round(v * 100)}%`
       : key === "conversion"
         ? v.toFixed(2)
-        : key === "gold"
-          ? `${(v / 1000).toFixed(1)}k`
-          : String(v);
+        : key === "kda"
+          ? v.toFixed(1)
+          : key === "gold"
+            ? `${(v / 1000).toFixed(1)}k`
+            : String(v);
 
 /**
- * 每個軸表現較好的一方（死亡越少越好，其餘越高越好），用暗黃色頂點標示；
+ * 每個軸表現較好的一方（每一軸都是越高越好），用暗黃色頂點標示；
  * 相同或有一方沒有資料時不標。
  */
 function bestSide(radar: LaneRadar, axis: number): "blue" | "red" | null {
   const b = radar.values.blue?.raw[axis];
   const r = radar.values.red?.raw[axis];
   if (b == null || r == null || b === r) return null;
-  const lowerIsBetter = RADAR_AXES[axis].key === "deaths";
-  return (lowerIsBetter ? b < r : b > r) ? "blue" : "red";
+  return b > r ? "blue" : "red";
 }
 
 function RadarCard({ radar }: { radar: LaneRadar }) {

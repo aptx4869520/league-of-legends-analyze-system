@@ -188,7 +188,16 @@ async function loadSkinReferences(aspect: number): Promise<PackedReferences | nu
     if (!perTile || !dims || data.length !== index.skins.length * perTile * dims) return null;
     // BP 選用格只顯示預設原畫（ADR-115）：只留預設造型的列，其他 2,000 多款不比對，也少了碰巧相近的干擾。
     // 造型 ID＝英雄 key × 1000＋造型編號，編號 0 是預設造型。
-    const kept = index.skins.map((s, t) => ({ s, t })).filter(({ s }) => s.skinId % 1000 === 0);
+    // 離線重播比較用（ADR-258）：localStorage 設 lolas.bp-all-skins=1 時比對全部造型。
+    let allSkins = false;
+    try {
+      allSkins = localStorage.getItem("lolas.bp-all-skins") === "1";
+    } catch {
+      allSkins = false;
+    }
+    const kept = index.skins
+      .map((s, t) => ({ s, t }))
+      .filter(({ s }) => allSkins || s.skinId % 1000 === 0);
     const defaults = new Int8Array(kept.length * perTile * dims);
     const championIds: string[] = [];
     kept.forEach(({ s, t }, row) => {
@@ -1009,6 +1018,12 @@ export function ScreenDraftReader({
       red: { bans: c.red.ban as string[], picks: c.red.pick as string[] },
       pickSlots: { blue: positional("blue"), red: positional("red") },
     };
+    // 離線重播讀辨識結果用（ADR-258，只在開發模式）：看板可能被官方陣容蓋過，所以直接讀辨識本身的結果。
+    if (process.env.NODE_ENV !== "production")
+      (window as unknown as { __bpRecognized?: unknown }).__bpRecognized = {
+        draft,
+        slugs: Object.fromEntries(champions.map((ch) => [ch.id, ch.slug])),
+      };
     const key = JSON.stringify(draft);
     if (changed || key !== lastSent.current) {
       if (key !== lastSent.current) onDraftRef.current(draft);

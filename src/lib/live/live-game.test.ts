@@ -178,7 +178,9 @@ describe("laneRadars", () => {
       name: `${side}-${role}`,
       gold: 5_000,
       cs: 100,
+      kills: 1,
       deaths: 1,
+      assists: 1,
       killParticipation: 0.5,
       damageShare: 0.2,
       ...o,
@@ -186,8 +188,8 @@ describe("laneRadars", () => {
 
   it("pairs each lane and normalises every axis by the best of all ten players", () => {
     const players = [
-      p("blue", "mid", { cs: 200, deaths: 0, damageShare: 0.4 }),
-      p("red", "mid", { cs: 100, deaths: 4, damageShare: 0.2 }),
+      p("blue", "mid", { cs: 200, kills: 4, deaths: 0, assists: 4, damageShare: 0.4 }),
+      p("red", "mid", { cs: 100, kills: 1, deaths: 4, assists: 3, damageShare: 0.2 }),
       p("blue", "top", { cs: 150 }),
     ];
     const radars = laneRadars(players);
@@ -196,8 +198,12 @@ describe("laneRadars", () => {
     const at = (key: string) => RADAR_AXES.findIndex((a) => a.key === key);
     expect(mid.values.blue!.norm[at("cs")]).toBe(1);
     expect(mid.values.red!.norm[at("cs")]).toBe(0.5);
-    expect(mid.values.red!.norm[at("deaths")]).toBe(1);
-    expect(mid.values.blue!.raw[at("deaths")]).toBe(0);
+    // KDA＝(擊殺＋助攻)÷死亡，零死亡除以 1，越高越好；死亡不再是雷達軸。
+    expect(at("deaths")).toBe(-1);
+    expect(mid.values.blue!.raw[at("kda")]).toBe(8);
+    expect(mid.values.blue!.norm[at("kda")]).toBe(1);
+    expect(mid.values.red!.raw[at("kda")]).toBe(1);
+    expect(mid.values.red!.norm[at("kda")]).toBe(0.125);
     // 沒有對手的路線只有一邊。
     expect(radars[0].values.red).toBeNull();
     expect(radars[1].values.blue).toBeNull();
