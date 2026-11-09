@@ -421,54 +421,53 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
               完整名單
             </SubTip>
           </h2>
-          <ul className="divide-y divide-border/60 rounded-xl [&>li:first-child>*]:rounded-t-xl [&>li:last-child>*]:rounded-b-xl bg-surface">
+          {/* 整張表共用欄線（subgrid，使用者 2026-11-09）：名字欄＝這張表最長的名字，年齡對齊成一欄、前面留間距。 */}
+          <ul className="grid grid-cols-[auto_minmax(0,max-content)_auto_minmax(0,1fr)] divide-y divide-border/60 rounded-xl [&>li:first-child>*]:rounded-t-xl [&>li:last-child>*]:rounded-b-xl bg-surface">
             {p.players.map((l) => (
-              <li key={l.player.id}>
+              <li key={l.player.id} className="col-span-full grid grid-cols-subgrid">
                 <Link
                   href={`/players/${l.player.id}`}
-                  className="flex items-center gap-3 px-4 py-2 text-sm hover-glow"
+                  className="col-span-full grid grid-cols-subgrid items-center gap-x-3 px-4 py-2 text-sm hover-glow"
                 >
-                  {/* 路線只用圖示（名稱懸停出現，使用者 2026-11-05：文字與圖示重複）；年齡接在名字後。 */}
+                  {/* 路線只用圖示（名稱懸停出現，使用者 2026-11-05：文字與圖示重複）。 */}
                   <Tip label={roleName(l.role, "en")} mode="float">
                     <RoleIcon role={l.role} size={16} />
                   </Tip>
-                  <span className="flex w-36 min-w-0 items-baseline gap-2">
-                    <span className="truncate font-medium" title={l.player.handle}>
-                      {l.player.handle}
-                    </span>
-                    {ageOf(l.player.id) !== null && (
-                      <span className="shrink-0 text-xs text-muted tabular-nums">
-                        {ageOf(l.player.id)}y
-                      </span>
-                    )}
+                  <span className="max-w-48 truncate font-medium" title={l.player.handle}>
+                    {l.player.handle}
                   </span>
-                  <Tip label="出場局數" mode="float" className="ml-auto">
-                    <span className="w-20 text-center text-xs text-muted tabular-nums whitespace-nowrap">
-                      {gamesLabel(l.games)}
-                    </span>
-                  </Tip>
-                  <ShareCell label="參團率（KP）" value={l.killParticipation} />
-                  <ShareCell label="傷害佔比（DMG%）" value={l.damageShare} />
-                  {/* K/D/A 緊接在 KDA 前面、勝率放最後（使用者 2026-11-09）。 */}
-                  <Tip label="平均擊殺／死亡／助攻（K/D/A）" mode="float" align="right">
-                    <span className="w-24 text-center text-xs text-muted tabular-nums">
-                      {l.avg
-                        ? `${l.avg.kills.toFixed(1)}/${l.avg.deaths.toFixed(1)}/${l.avg.assists.toFixed(1)}`
-                        : "—"}
-                    </span>
-                  </Tip>
-                  <Tip label="KDA：（擊殺＋助攻）÷ 死亡" mode="float" align="right">
-                    <span className="w-12 text-center font-semibold tabular-nums">
-                      {l.kda.ratio === null ? "—" : formatKda(l.kda.ratio, 2)}
-                    </span>
-                  </Tip>
-                  <Tip label="勝率（WR）" mode="float" align="right">
-                    <RateValue
-                      rate={l.winRate}
-                      games={l.games}
-                      className="block w-12 text-center text-xs"
-                    />
-                  </Tip>
+                  <span className="pl-1 text-xs text-muted tabular-nums">
+                    {ageOf(l.player.id) !== null ? `${ageOf(l.player.id)}y` : ""}
+                  </span>
+                  <span className="flex min-w-0 items-center justify-end gap-3">
+                    <Tip label="出場局數" mode="float">
+                      <span className="w-20 text-center text-xs text-muted tabular-nums whitespace-nowrap">
+                        {gamesLabel(l.games)}
+                      </span>
+                    </Tip>
+                    <ShareCell label="參團率（KP）" value={l.killParticipation} />
+                    <ShareCell label="傷害佔比（DMG%）" value={l.damageShare} />
+                    {/* K/D/A 緊接在 KDA 前面、勝率放最後（使用者 2026-11-09）。 */}
+                    <Tip label="平均擊殺／死亡／助攻（K/D/A）" mode="float" align="right">
+                      <span className="w-24 text-center text-xs text-muted tabular-nums">
+                        {l.avg
+                          ? `${l.avg.kills.toFixed(1)}/${l.avg.deaths.toFixed(1)}/${l.avg.assists.toFixed(1)}`
+                          : "—"}
+                      </span>
+                    </Tip>
+                    <Tip label="KDA：（擊殺＋助攻）÷ 死亡" mode="float" align="right">
+                      <span className="w-12 text-center font-semibold tabular-nums">
+                        {l.kda.ratio === null ? "—" : formatKda(l.kda.ratio, 2)}
+                      </span>
+                    </Tip>
+                    <Tip label="勝率（WR）" mode="float" align="right">
+                      <RateValue
+                        rate={l.winRate}
+                        games={l.games}
+                        className="block w-12 text-center text-xs"
+                      />
+                    </Tip>
+                  </span>
                 </Link>
               </li>
             ))}
