@@ -19,6 +19,7 @@ import {
   seriesBanByRole,
   inferFirstSide,
   lineupFromLive,
+  unreliablePickSides,
 } from "./simulator";
 import { proSteps } from "./next-pick";
 
@@ -333,5 +334,29 @@ describe("lineupFromLive", () => {
   it("有英雄對不到或人數不足就不校正", () => {
     expect(lineupFromLive(players, (s) => (s === "Ornn" ? undefined : ids[s]))).toBeNull();
     expect(lineupFromLive(players.slice(1), (s) => ids[s])).toBeNull();
+  });
+});
+
+describe("unreliablePickSides（ADR-297）", () => {
+  // GEN 對 LYON G2 存下的辨識結果（藍方選用格）：尾選維克特（112）進來後馬上換位，賽恩（14）被認到好幾格。
+  const red = ["69", "62", "126", "800", "555"];
+  it("換位動畫中同一隊有重複英雄：那一隊不可信", () => {
+    expect([...unreliablePickSides({ blue: ["59", "22", "14", "14", "112"], red })]).toEqual([
+      "blue",
+    ]);
+    expect([...unreliablePickSides({ blue: ["14", "22", "14", "14", "112"], red })]).toEqual([
+      "blue",
+    ]);
+  });
+
+  it("換位前後正常的畫面（含空格）都可信", () => {
+    expect(unreliablePickSides({ blue: ["59", "22", "147", "14", null], red }).size).toBe(0);
+    expect(unreliablePickSides({ blue: ["14", "59", "112", "22", "147"], red }).size).toBe(0);
+  });
+
+  it("同一隻同時出現在兩隊：兩隊都不可信", () => {
+    expect(
+      [...unreliablePickSides({ blue: ["59", "22", "147", "14", "800"], red })].sort(),
+    ).toEqual(["blue", "red"]);
   });
 });

@@ -31,6 +31,7 @@ import {
   BP_STORAGE_KEY,
   inferPickRoles,
   isPickReorder,
+  unreliablePickSides,
   nextLastPicks,
   lineupFromLive,
   seriesBanByRole,
@@ -589,11 +590,16 @@ function Simulator({
     }
     let out: Slots = staleBoard ? {} : slots;
     const knownBans = staleBoard ? null : prev;
+    // 換位動畫中同一隻英雄被認到好幾格：那一隊這一張的選用格不採用（ADR-297，尾選維克特被洗掉）。
+    const unreliable = new Set([
+      ...unreliablePickSides({ blue: d.blue.picks, red: d.red.picks }),
+      ...(d.pickSlots ? unreliablePickSides(d.pickSlots) : []),
+    ]);
     // BP 結束後的換位（使用者 2026-11-06）：同一組英雄只換順序＝換到選手的格子，新順序就是真正的位置。
     const reordered = { blue: false, red: false };
     for (const s of ["blue", "red"] as const) {
       const current = Array.from({ length: SLOT_COUNT }, (_, i) => slots[slotKey(s, "pick", i)]);
-      if (lineupConfirmed || !isPickReorder(current, d[s].picks)) continue;
+      if (lineupConfirmed || unreliable.has(s) || !isPickReorder(current, d[s].picks)) continue;
       d[s].picks.forEach((id, i) => (out = { ...out, [slotKey(s, "pick", i)]: id }));
       reordered[s] = true;
     }
@@ -607,7 +613,7 @@ function Simulator({
           if (id && byId.has(id) && id !== knownBans?.[s].bans[i])
             out = place(out, slotKey(s, "ban", i), id);
         });
-        if (reordered[s] || lineupConfirmed) continue;
+        if (reordered[s] || lineupConfirmed || unreliable.has(s)) continue;
         // 選用依實際格子填，認不出來的格子留空，不把後面的往前擠（ADR-115）。
         const at = d.pickSlots?.[s];
         if (!at) continue;

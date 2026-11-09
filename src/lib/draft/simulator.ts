@@ -226,6 +226,29 @@ export function isPickReorder(
   return a.every((v, i) => v === b[i]) && current.some((v, i) => v !== recognized[i]);
 }
 
+/**
+ * 這張畫面的選用格可不可信（使用者 2026-11-10，ADR-297）：換位動畫中卡片在移動，同一隻英雄會被認到好幾格
+ *（實測 GEN 對 LYON G2：尾選維克特進來時藍方讀成「嘉文、艾希、賽恩、賽恩、維克特」）。看板每放一格都會把英雄
+ * 從原本的格子搬過去，重複的英雄就把其他英雄擠掉。真實 BP 同一隊、兩隊之間都不會重複，所以有重複的那一隊
+ * 這一張不採用選用格，等畫面穩定再說。回傳不可信的那幾方。
+ */
+export function unreliablePickSides(
+  picks: Record<"blue" | "red", ReadonlyArray<string | null | undefined>>,
+): Set<"blue" | "red"> {
+  const out = new Set<"blue" | "red">();
+  const ids = (s: "blue" | "red") => picks[s].filter((v): v is string => !!v);
+  for (const s of ["blue", "red"] as const) {
+    const list = ids(s);
+    if (new Set(list).size !== list.length) out.add(s);
+  }
+  const red = new Set(ids("red"));
+  if (ids("blue").some((id) => red.has(id))) {
+    out.add("blue");
+    out.add("red");
+  }
+  return out;
+}
+
 /** 每方最後新出現的英雄（不看格子位置）。 */
 export interface LastPicks {
   seen: Record<"blue" | "red", readonly string[]>;
