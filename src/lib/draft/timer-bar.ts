@@ -21,6 +21,8 @@ export interface TimerBarState {
   misses: number;
   /** 結束：往中線收到 0 並淡出（使用者 2026-11-09：結束時會剩一小段停在中間）。 */
   ending: boolean;
+  /** 每張畫面縮短多少（平滑後）：換位條讀不到時照這個速度繼續倒數。 */
+  rate: number;
 }
 
 /** 連續這麼多張讀不到才收起來（約 3 秒）：轉場、字卡蓋過時不閃。 */
@@ -39,6 +41,31 @@ export function nextTimerBar(
   if (!reading) {
     if (!prev) return null;
     const misses = prev.misses + 1;
+    // 換位階段的條：轉播常在快跑完時切走畫面（使用者 2026-11-09），讀不到時照原本的速度繼續倒數，
+    // 跑到 0 才收掉；不知道速度（只讀到一張）時照一般規則。
+    if (prev.side === "swap" && prev.rate > 0 && !prev.ending) {
+      const ratio = prev.ratio - prev.rate;
+      if (ratio > 0)
+        return {
+          ...prev,
+          misses,
+          ratio,
+          instant: false,
+          refilling: false,
+          urgent: false,
+          visible: true,
+        };
+      return {
+        ...prev,
+        misses,
+        ratio: 0,
+        instant: false,
+        refilling: false,
+        urgent: false,
+        ending: true,
+        visible: false,
+      };
+    }
     // 快見底時讀不到＝這一輪結束了：直接往中線收掉。其他時候可能是轉場、字卡蓋住，先保留長度（不閃），
     // 連續讀不到夠久才收掉；收掉一律縮到 0 並淡出，不留一小段停在原地。
     const ending = prev.ending || prev.ratio <= TIMER_URGENT_RATIO || misses >= TIMER_HOLD_TICKS;
@@ -53,12 +80,23 @@ export function nextTimerBar(
       visible: !ending,
     };
   }
+  // 速度：同一輪連續兩張的差（平滑），換邊或回填時重算。
+  const step = prev && prev.side === reading.side ? prev.lastReading - reading.ratio : 0;
+  const rate =
+    prev && prev.side === reading.side && step > 0 && step < 0.2
+      ? prev.rate > 0
+        ? prev.rate * 0.7 + step * 0.3
+        : step
+      : prev && prev.side === reading.side
+        ? prev.rate
+        : 0;
   const base = {
     side: reading.side,
     visible: true,
     misses: 0,
     lastReading: reading.ratio,
     ending: false,
+    rate,
   };
   const show = (ratio: number, instant = false) => ({
     ...base,

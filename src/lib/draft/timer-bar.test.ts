@@ -114,3 +114,23 @@ describe("createTimerBarStore", () => {
     expect(calls).toBe(2);
   });
 });
+
+describe("換位條讀不到時照速度倒數（使用者 2026-11-09：轉播快跑完時切走畫面）", () => {
+  it("照最近的速度繼續縮短，到 0 才收掉", () => {
+    let s = nextTimerBar(null, { side: "swap", ratio: 0.5 });
+    s = nextTimerBar(s, { side: "swap", ratio: 0.45 });
+    s = nextTimerBar(s, { side: "swap", ratio: 0.4 });
+    const a = nextTimerBar(s, null)!;
+    expect(a.visible).toBe(true);
+    expect(a.ratio).toBeCloseTo(0.35, 2);
+    let t = a;
+    for (let i = 0; i < 20 && t.visible; i++) t = nextTimerBar(t, null)!;
+    expect(t).toMatchObject({ ratio: 0, visible: false, ending: true });
+  });
+
+  it("選角的條讀不到時照舊保留長度（只有換位條會繼續倒數）", () => {
+    let s = nextTimerBar(null, { side: "blue", ratio: 0.5 });
+    s = nextTimerBar(s, { side: "blue", ratio: 0.45 });
+    expect(nextTimerBar(s, null)).toMatchObject({ ratio: 0.45, visible: true });
+  });
+});

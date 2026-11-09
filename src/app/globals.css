@@ -32,8 +32,8 @@
   --warn: #f0a742;
   --off: #6e6e76;
   --blue-side: #4a8cff;
-  /* 換位階段（選完後換位置、換符文）的計時條，比照轉播的青色。 */
-  --swap-bar: #2fd6f2;
+  /* 換位階段（選完後換位置、換符文）的計時條：藍紅之間的平衡色，不偏任何一方（使用者 2026-11-09）。 */
+  --swap-bar: color-mix(in oklab, var(--blue-side) 50%, var(--red-side));
   --red-side: #f0565c;
   /* 圖表分類色（dataviz 參考色盤，深色步階；已用驗證器對 #141416 通過）。依實體固定順序指派。 */
   --series-1: #3987e5;
@@ -81,8 +81,8 @@ html[data-theme="light"] {
   --warn: #a15c00;
   --off: #8b8b93;
   --blue-side: #2563eb;
-  /* 換位階段（選完後換位置、換符文）的計時條，比照轉播的青色。 */
-  --swap-bar: #0e9fbf;
+  /* 換位階段（選完後換位置、換符文）的計時條：藍紅之間的平衡色，不偏任何一方（使用者 2026-11-09）。 */
+  --swap-bar: color-mix(in oklab, var(--blue-side) 50%, var(--red-side));
   --red-side: #c93138;
   /* 淺色步階：三色對白底 <3:1，圖表須附直接標籤或表格。 */
   --series-1: #2a78d6;
@@ -128,8 +128,8 @@ html[data-theme="light"] {
     --warn: #a15c00;
     --off: #8b8b93;
     --blue-side: #2563eb;
-    /* 換位階段（選完後換位置、換符文）的計時條，比照轉播的青色。 */
-    --swap-bar: #0e9fbf;
+    /* 換位階段（選完後換位置、換符文）的計時條：藍紅之間的平衡色，不偏任何一方（使用者 2026-11-09）。 */
+    --swap-bar: color-mix(in oklab, var(--blue-side) 50%, var(--red-side));
     --red-side: #c93138;
     --series-1: #2a78d6;
     --series-2: #eb6834;
