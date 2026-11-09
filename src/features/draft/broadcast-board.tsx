@@ -390,6 +390,13 @@ function PickCard({
       {champion ? (
         <>
           <PickArt key={champion.id} champion={champion} />
+          {/* 外側邊緣短而淡的收暗（使用者 2026-11-09）：藍方在卡片左緣、紅方在右緣，和中間的資訊板鏡像。 */}
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-y-0 z-[1] w-1/6 from-black/40 to-transparent ${
+              side === "red" ? "right-0 bg-linear-to-l" : "left-0 bg-linear-to-r"
+            }`}
+          />
           <ChampionNameTip champion={champion} side={side} action="Pick" />
           {/* 不放英雄名，名稱在懸停；位置圖示白色、不加底，下緣的收暗由陣營色暈染負責（使用者 2026-11-06）。 */}
           <span className="absolute bottom-1.5 left-1/2 z-[2] flex -translate-x-1/2 items-center justify-center">
