@@ -25,6 +25,8 @@ interface Row {
   out?: boolean;
   /** 新補上來的（第一批不算）。 */
   entering?: boolean;
+  /** 第一批：背景浮現後由下往上逐列進場（使用者 2026-11-09，ADR-265）。 */
+  first?: boolean;
 }
 
 interface Result {
@@ -55,7 +57,7 @@ function merge(rows: readonly Row[], comps: TeamCompForecast["comps"]): Row[] {
       const now = byKey.get(r.key);
       return now ? { ...r, probability: now.probability } : { ...r, out: true };
     }),
-    ...comps.filter((c) => !seen.has(c.key)).map((c) => ({ ...c, entering: !first })),
+    ...comps.filter((c) => !seen.has(c.key)).map((c) => ({ ...c, entering: !first, first })),
   ];
 }
 
@@ -202,7 +204,7 @@ function CompForecastPanel({
             Comps<span className="section-sub">陣容預測</span>
             {note}
           </h2>
-          <div className="space-y-5 rounded-xl bg-surface p-4">
+          <div className="comps-bg-in space-y-5 rounded-xl bg-surface p-4">
             {(["blue", "red"] as const).map((side) => (
               <Presence key={side} show={rows[side].length > 0}>
                 <TeamComps
@@ -213,6 +215,8 @@ function CompForecastPanel({
                   locked={result[side].locked}
                   byId={byId}
                   stacked
+                  // 上下排：藍方五組升完再接紅方。
+                  riseOffset={side === "red" ? rows.blue.length : 0}
                 />
               </Presence>
             ))}
@@ -225,7 +229,7 @@ function CompForecastPanel({
           <span className="bp-label">Comps</span>
           {note}
         </p>
-        <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
+        <div className="comps-bg-in grid gap-x-8 gap-y-4 md:grid-cols-2">
           {(["blue", "red"] as const).map((side) => (
             <Presence key={side} show={rows[side].length > 0}>
               <TeamComps
@@ -251,6 +255,7 @@ function TeamComps({
   locked,
   byId,
   stacked = false,
+  riseOffset = 0,
 }: {
   side: Side;
   name: string;
@@ -259,6 +264,8 @@ function TeamComps({
   byId: ReadonlyMap<string, PanelChampion>;
   /** 側欄上下排：不鏡像，標隊名。 */
   stacked?: boolean;
+  /** 第一批逐列進場的起始序號（前面已經有幾列在排隊）。 */
+  riseOffset?: number;
 }) {
   const mirror = side === "red" && !stacked;
   // 側欄：機率放每列最前面，五組本來就依機率排，先看到有多可能再看陣容（使用者 2026-11-08）。
@@ -304,11 +311,16 @@ function TeamComps({
         {!pctFirst && pctColumn(null)}
       </div>
       <ol>
-        {rows.map((row) => (
+        {rows.map((row, k) => (
           <li
             key={row.key}
-            className={`comp-row ${row.out ? "comp-row-out" : row.entering ? "comp-row-in" : ""}`}
-            style={{ "--comp-out": mirror ? "1.5rem" : "-1.5rem" } as React.CSSProperties}
+            className={`comp-row ${row.out ? "comp-row-out" : row.entering ? "comp-row-in" : row.first ? "comp-row-rise" : ""}`}
+            style={
+              {
+                "--comp-out": mirror ? "1.5rem" : "-1.5rem",
+                "--k": riseOffset + k,
+              } as React.CSSProperties
+            }
           >
             <div>
               <div className={`${line} pb-2`}>

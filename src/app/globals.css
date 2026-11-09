@@ -3545,6 +3545,30 @@ body:has(details.team-details[open]) .team-layer-cutouts {
 .comp-row-in {
   animation: comp-row-in 460ms cubic-bezier(0.2, 0.8, 0.2, 1) 380ms backwards;
 }
+/*
+ * 陣容預測第一次出現（使用者 2026-11-09，ADR-265）：背景先浮現，陣容再一組一組由下往上進場。
+ * 高度一開始就撐好，只動透明度與位移，下面的內容不會被推動。
+ */
+.comps-bg-in {
+  animation: comps-bg-in 420ms ease-out backwards;
+}
+@keyframes comps-bg-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.375rem);
+  }
+}
+.comp-row-rise {
+  animation: comp-row-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: calc(320ms + var(--k, 0) * 90ms);
+}
+@keyframes comp-row-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+    filter: blur(3px);
+  }
+}
 .comp-row-out {
   animation: comp-row-out 620ms ease forwards;
   pointer-events: none;
