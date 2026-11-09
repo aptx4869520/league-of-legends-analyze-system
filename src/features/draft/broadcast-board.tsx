@@ -390,10 +390,10 @@ function PickCard({
       {champion ? (
         <>
           <PickArt key={champion.id} champion={champion} />
-          {/* 外側邊緣短而淡的收暗（使用者 2026-11-09）：藍方在卡片左緣、紅方在右緣，和中間的資訊板鏡像。 */}
+          {/* 外側邊緣收暗（使用者 2026-11-09，最外緣明顯收黑）：藍方在卡片左緣、紅方在右緣，和中間的資訊板鏡像。 */}
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-y-0 z-[1] w-1/6 from-black/40 to-transparent ${
+            className={`pointer-events-none absolute inset-y-0 z-[1] w-1/4 from-black/90 via-black/30 via-35% to-transparent ${
               side === "red" ? "right-0 bg-linear-to-l" : "left-0 bg-linear-to-r"
             }`}
           />
