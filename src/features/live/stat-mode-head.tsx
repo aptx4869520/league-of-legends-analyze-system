@@ -108,12 +108,16 @@ export function StatModeHead({
         type="button"
         onClick={onCycle}
         aria-label={label}
-        className="hover-glow inline-flex cursor-pointer flex-col items-center gap-0.5"
+        className="hover-glow relative inline-flex cursor-pointer items-center"
       >
         <Tip label={label} mode="float" align={align}>
           {mode.head}
         </Tip>
-        <span aria-hidden="true" className="flex gap-0.5">
+        {/* 小點直排在標題右側、不佔版面（使用者 2026-11-09：放下面太擠）：表頭高度與一般欄相同，標題仍對齊下方數字。 */}
+        <span
+          aria-hidden="true"
+          className="absolute top-1/2 left-full ml-1 flex -translate-y-1/2 flex-col gap-0.5"
+        >
           {all.map((m) => (
             <span
               key={m.id}

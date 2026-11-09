@@ -1335,12 +1335,13 @@ interface TableFlags {
 
 function tableColumns(flags: TableFlags) {
   const cols: Array<{ key: string; weight: number }> = [
-    { key: "player", weight: 22 },
+    // 可切換欄位的小點在標題右側（ADR-270）：CS、DMG 各從 Player 撥 1，整張表不加寬。
+    { key: "player", weight: 20 },
     { key: "kda", weight: 9 },
-    { key: "cs", weight: 6 },
+    { key: "cs", weight: 7 },
     { key: "gold", weight: 7 },
     { key: "kp", weight: 6 },
-    { key: "dmg", weight: 7 },
+    { key: "dmg", weight: 8 },
     { key: "conv", weight: 8 },
   ];
   if (flags.taken) cols.push({ key: "taken", weight: 6 });
