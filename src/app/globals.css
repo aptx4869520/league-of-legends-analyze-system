@@ -484,9 +484,11 @@ svg.lucide {
     linear-gradient(100deg, transparent 36%, white 50%, transparent 64%),
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--foreground) 82%, #8b95a6) 0%,
-      color-mix(in srgb, var(--foreground) 45%, #8b95a6) 55%,
-      color-mix(in srgb, var(--foreground) 70%, #8b95a6) 100%
+      var(--foreground) 0%,
+      color-mix(in srgb, var(--foreground) 90%, #8b95a6) 35%,
+      color-mix(in srgb, var(--foreground) 62%, #8b95a6) 55%,
+      color-mix(in srgb, var(--foreground) 82%, #8b95a6) 75%,
+      var(--foreground) 100%
     );
   background-size:
     300% 100%,
@@ -497,17 +499,17 @@ svg.lucide {
   background-repeat: no-repeat;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  /* 選中分頁的黃色文字微光（glow-on）會從透明的字裡透出來、變成暖色，這裡改用白色柔光。 */
+  /* 選中分頁的黃色文字微光（glow-on）會從透明的字裡透出來、變成暖色；也不加任何光暈（使用者 2026-11-09：不要背景糊糊的光暈）。 */
   text-shadow: none;
-  filter: drop-shadow(0 0 3px color-mix(in srgb, white 22%, transparent));
+  /* 明暗差加大、呼吸放慢（使用者 2026-11-09）。 */
   animation:
-    game-live-breathe 3.2s ease-in-out infinite,
-    game-live-glint 6s ease-in-out infinite;
+    game-live-breathe 5.5s ease-in-out infinite,
+    game-live-glint 8s ease-in-out infinite;
 }
 @keyframes game-live-breathe {
   0%,
   100% {
-    opacity: 0.55;
+    opacity: 0.2;
   }
   50% {
     opacity: 1;

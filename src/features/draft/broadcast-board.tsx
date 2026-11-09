@@ -735,11 +735,12 @@ export function PredictionHits({
         {row("Pick", "pick")}
         {hasSteps && (
           // 驚喜手獨立一列、橫跨三欄：兩側欄只有 3rem，放不下 4 個頭像。
-          <span className="col-span-3 mt-1 grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-2">
+          // 頭像＋機率整組對齊標籤中線（使用者 2026-11-09：英雄和機率要置中）。
+          <span className="col-span-3 mt-1 grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-2">
             <span className="flex justify-end">
               <SurpriseList side="blue" steps={surprise.blue} byId={byId} />
             </span>
-            <span className="bp-label pt-0.5 whitespace-nowrap opacity-70">Surprise</span>
+            <span className="bp-label whitespace-nowrap opacity-70">Surprise</span>
             <span className="flex justify-start">
               <SurpriseList side="red" steps={surprise.red} byId={byId} />
             </span>

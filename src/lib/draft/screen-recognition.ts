@@ -997,15 +997,26 @@ export const SECOND_PICK_TEMPLATE = [
   "###########.####.....##...##.#####.#####",
 ];
 
-/** 網格和樣板相同的比例（0–1）。 */
-export function labelScore(grid: Uint8Array | null, template = FIRST_PICK_TEMPLATE): number {
+/** 網格和樣板相同的比例（0–1）；`cols` 只比前幾欄（第一個字）。 */
+export function labelScore(
+  grid: Uint8Array | null,
+  template = FIRST_PICK_TEMPLATE,
+  cols = LABEL_COLS,
+): number {
   if (!grid) return 0;
   let same = 0;
   for (let r = 0; r < LABEL_ROWS; r++)
-    for (let c = 0; c < LABEL_COLS; c++)
+    for (let c = 0; c < cols; c++)
       if ((template[r][c] === "#" ? 1 : 0) === grid[r * LABEL_COLS + c]) same++;
-  return same / grid.length;
+  return same / (LABEL_ROWS * cols);
 }
+
+/**
+ * 第一個字（1 或 2）佔的欄數。1ST 與 2ND 後半段「PICK」一樣、只差開頭，整段比對分數幾乎相同
+ *（2026-11-09 BLG vs T1 G3：2ND PICK 比 1ST 樣板 0.825、比 2ND 樣板 0.819，先手整個判反）；
+ * 「1」是細的一豎、「2」是上下都有橫的一塊，只看第一個字差別最明顯。
+ */
+const LABEL_DIGIT_COLS = 6;
 
 export const FIRST_PICK_MIN_SCORE = 0.8;
 export const FIRST_PICK_MARGIN = 0.08;
@@ -1028,11 +1039,21 @@ export function detectFirstPickLabel(
   const left2 = labelScore(leftGrid, SECOND_PICK_TEMPLATE);
   const right2 = labelScore(rightGrid, SECOND_PICK_TEMPLATE);
   const clear = (a: number, b: number) => a >= FIRST_PICK_MIN_SCORE && a - b >= FIRST_PICK_MARGIN;
+  // 先用整段分數找哪一邊有標籤，再只看第一個字分辨是 1ST 還是 2ND：寫 2ND 的那邊是後手。
+  const labelled = clear(Math.max(left, left2), Math.max(right, right2))
+    ? "left"
+    : clear(Math.max(right, right2), Math.max(left, left2))
+      ? "right"
+      : null;
   let side: "blue" | "red" | null = null;
-  if (clear(left, right) && left > left2) side = "blue";
-  else if (clear(right, left) && right > right2) side = "red";
-  else if (clear(left2, right2) && left2 > left) side = "red";
-  else if (clear(right2, left2) && right2 > right) side = "blue";
+  if (labelled) {
+    const grid = labelled === "left" ? leftGrid : rightGrid;
+    const isFirst =
+      labelScore(grid, FIRST_PICK_TEMPLATE, LABEL_DIGIT_COLS) >=
+      labelScore(grid, SECOND_PICK_TEMPLATE, LABEL_DIGIT_COLS);
+    const labelSide = labelled === "left" ? "blue" : "red";
+    side = isFirst ? labelSide : labelSide === "blue" ? "red" : "blue";
+  }
   return { side, left, right };
 }
 
