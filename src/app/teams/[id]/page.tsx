@@ -417,32 +417,11 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
             className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
           >
             Player Stats
-            <SubTip label="這個範圍內替本隊出場過的所有選手（含已離隊）；右側依序為場次、平均擊殺／死亡／助攻、參團率（KP）、傷害佔比（DMG%）、勝率、KDA。參團率與傷害佔比以同局本隊總擊殺、總傷害為分母。">
+            <SubTip label="這個範圍內替本隊出場過的所有選手（含已離隊）；右側依序為場次、參團率（KP）、傷害佔比（DMG%）、平均擊殺／死亡／助攻、KDA、勝率，數字懸停有說明。參團率與傷害佔比以同局本隊總擊殺、總傷害為分母。">
               完整名單
             </SubTip>
           </h2>
           <ul className="divide-y divide-border/60 rounded-xl [&>li:first-child>*]:rounded-t-xl [&>li:last-child>*]:rounded-b-xl bg-surface">
-            {/* 細表頭（使用者 2026-11-09，ADR-273）：用圈內縮寫，白話在懸停；寬度與下方各欄一致。場次本身寫著 Games，不另立標題。 */}
-            <li aria-hidden="true">
-              <div className="flex items-center gap-3 px-4 pt-2 pb-1 text-[11px] text-muted/80">
-                <span className="w-4" />
-                <span className="w-36" />
-                <span className="ml-auto w-20" />
-                <HeadCell className="w-24" label="K/D/A" tip="平均擊殺／死亡／助攻" />
-                <HeadCell
-                  className="hidden w-14 sm:flex"
-                  label="KP%"
-                  tip="參團率：參與本隊擊殺的比例"
-                />
-                <HeadCell
-                  className="hidden w-14 sm:flex"
-                  label="DMG%"
-                  tip="傷害佔比：對英雄傷害佔本隊的比例"
-                />
-                <HeadCell className="w-12" label="WR" tip="勝率" />
-                <HeadCell className="w-12" label="KDA" tip="KDA 比值：（擊殺＋助攻）÷ 死亡" />
-              </div>
-            </li>
             {p.players.map((l) => (
               <li key={l.player.id}>
                 <Link
@@ -463,26 +442,33 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
                       </span>
                     )}
                   </span>
-                  <span className="ml-auto w-20 text-right text-xs text-muted tabular-nums whitespace-nowrap">
-                    {gamesLabel(l.games)}
-                  </span>
-                  <span className="w-24 text-right text-xs text-muted tabular-nums">
-                    {l.avg
-                      ? `${l.avg.kills.toFixed(1)}/${l.avg.deaths.toFixed(1)}/${l.avg.assists.toFixed(1)}`
-                      : "—"}
-                  </span>
+                  <Tip label="出場局數" mode="float" className="ml-auto">
+                    <span className="w-20 text-right text-xs text-muted tabular-nums whitespace-nowrap">
+                      {gamesLabel(l.games)}
+                    </span>
+                  </Tip>
                   <ShareCell label="參團率（KP）" value={l.killParticipation} />
                   <ShareCell label="傷害佔比（DMG%）" value={l.damageShare} />
-                  <Tip label="勝率" mode="float">
+                  {/* K/D/A 緊接在 KDA 前面、勝率放最後（使用者 2026-11-09）。 */}
+                  <Tip label="平均擊殺／死亡／助攻（K/D/A）" mode="float" align="right">
+                    <span className="w-24 text-right text-xs text-muted tabular-nums">
+                      {l.avg
+                        ? `${l.avg.kills.toFixed(1)}/${l.avg.deaths.toFixed(1)}/${l.avg.assists.toFixed(1)}`
+                        : "—"}
+                    </span>
+                  </Tip>
+                  <Tip label="KDA：（擊殺＋助攻）÷ 死亡" mode="float" align="right">
+                    <span className="w-12 text-right font-semibold tabular-nums">
+                      {l.kda.ratio === null ? "—" : formatKda(l.kda.ratio, 2)}
+                    </span>
+                  </Tip>
+                  <Tip label="勝率（WR）" mode="float" align="right">
                     <RateValue
                       rate={l.winRate}
                       games={l.games}
                       className="block w-12 text-right text-xs"
                     />
                   </Tip>
-                  <span className="w-12 text-right font-semibold tabular-nums">
-                    {l.kda.ratio === null ? "—" : formatKda(l.kda.ratio, 2)}
-                  </span>
                 </Link>
               </li>
             ))}
@@ -505,14 +491,6 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
           </div>
         ) : (
           <ul className="divide-y divide-border/60 rounded-xl [&>li:first-child>*]:rounded-t-xl [&>li:last-child>*]:rounded-b-xl bg-surface">
-            <li aria-hidden="true">
-              <div className="flex items-center gap-3 px-4 pt-2 pb-1 text-[11px] text-muted/80">
-                <span className="min-w-0 flex-1" />
-                <HeadCell className="w-12" label="W–L" tip="勝–敗（以單局計）" />
-                <span className="w-20" />
-                <HeadCell className="w-20" label="WR" tip="單局勝率" />
-              </div>
-            </li>
             {history.rows.map((t) => (
               <li key={t.key}>
                 <Link
@@ -531,18 +509,24 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
                       <PlacementMark placement={t.placement} />
                     </span>
                   </span>
-                  <span className="w-12 text-right text-xs text-muted tabular-nums">
-                    {t.wins}–{t.games - t.wins}
-                  </span>
-                  <span className="w-20 text-right text-xs text-muted tabular-nums whitespace-nowrap">
-                    {gamesLabel(t.games)}
-                  </span>
-                  <span className="flex w-20 items-center justify-end gap-1.5">
-                    <WinRing rate={t.rate} color={rateColor(t.rate)} size="size-4" />
-                    <span className="w-12 text-right">
-                      <HistoryRate rate={t.rate} games={t.games} />
+                  <Tip label="勝–敗（以單局計，W–L）" mode="float" align="right">
+                    <span className="w-12 text-right text-xs text-muted tabular-nums">
+                      {t.wins}–{t.games - t.wins}
                     </span>
-                  </span>
+                  </Tip>
+                  <Tip label="總局數" mode="float" align="right">
+                    <span className="w-20 text-right text-xs text-muted tabular-nums whitespace-nowrap">
+                      {gamesLabel(t.games)}
+                    </span>
+                  </Tip>
+                  <Tip label="單局勝率（WR）" mode="float" align="right">
+                    <span className="flex w-20 items-center justify-end gap-1.5">
+                      <WinRing rate={t.rate} color={rateColor(t.rate)} size="size-4" />
+                      <span className="w-12 text-right">
+                        <HistoryRate rate={t.rate} games={t.games} />
+                      </span>
+                    </span>
+                  </Tip>
                 </Link>
               </li>
             ))}
@@ -1244,16 +1228,5 @@ function ShareCell({ label, value }: { label: string; value: number | null }) {
         <MiniBar ratio={value} width="w-10" className="bg-foreground/40" />
       </span>
     </Tip>
-  );
-}
-
-/** 列表的細表頭一格：靠右對齊下方數字，懸停看白話說明（ADR-273）。 */
-function HeadCell({ label, tip, className }: { label: string; tip: string; className: string }) {
-  return (
-    <span className={`flex justify-end ${className}`}>
-      <Tip label={tip} mode="float" align="right" nowrap>
-        {label}
-      </Tip>
-    </span>
   );
 }
