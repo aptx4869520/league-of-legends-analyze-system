@@ -2,7 +2,7 @@
 
 import { scoreLegend, scoreText, scoreTone, scoreValue } from "@/lib/stats/metric-tone";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { ChampionHover } from "@/features/catalog/champion-icon";
 import { championEnglishName } from "@/lib/catalog/labels";
 import { sampleTone } from "@/lib/draft/sample-tier";
@@ -181,42 +181,39 @@ export function DraftAnalysisPanel({
       </div>
     ) : null;
 
+  // 三種狀態（還沒有分析、還沒選角、有分析）都用同一個 section，row 與 below 帶固定 key：
+  // 狀態切換時不重新掛載（使用者 2026-11-09：一方選完第一手，Comps 會因版面換結構而消失再重新進場，ADR-266）。
+  const rowSlot = row && <Fragment key="row">{row}</Fragment>;
+  const belowSlot = <Fragment key="below">{below}</Fragment>;
   // 取不到時保留上一筆，只提示目前連不上（AGENTS 第 10 條）；預測有自己的請求，照常顯示。
-  if (!data || !result)
+  if (!data || !result || (data.stage === 0 && !data.linked))
     return (
       <section aria-label="BP 分析" className="space-y-4">
-        {row}
-        {below}
-        {failed && (
-          <p className="flex items-center gap-2 text-xs text-muted">
+        {rowSlot}
+        {belowSlot}
+        {(!data || !result) && failed && (
+          <p key="failed" className="flex items-center gap-2 text-xs text-muted">
             Draft analysis
             <NoteTip label="BP 分析暫時無法取得" />
           </p>
         )}
       </section>
     );
-  if (data.stage === 0 && !data.linked)
-    return row ? (
-      <section aria-label="BP 分析" className="space-y-4">
-        {row}
-        {below}
-      </section>
-    ) : (
-      below
-    );
 
   // 區塊之間靠留白分開（使用者 2026-11-07：不要有明顯邊界），標題到內容的距離要明顯比區塊之間小。
   return (
     <section aria-label="BP 分析" className="space-y-8">
-      {row}
-      <div className="grid gap-x-10 gap-y-8 md:grid-cols-2">
+      {rowSlot}
+      <div key="main" className="grid gap-x-10 gap-y-8 md:grid-cols-2">
         <ScoreBlock data={data} names={names} />
         <WinBlock data={data} names={names} mode={result.mode} failed={failed} hideHits={!!score} />
       </div>
       {/* 比賽進行中先看懂（使用者 2026-11-07）；完整對位表留在下方當資料。回看舊局沒有即時需求，只留表格。 */}
-      {data.stage > 0 && !gameId && <QuickMatchups rows={data.rows} byId={byId} names={names} />}
-      {below}
-      {data.stage > 0 && <MatchupTable rows={data.rows} byId={byId} names={names} />}
+      {data.stage > 0 && !gameId && (
+        <QuickMatchups key="quick" rows={data.rows} byId={byId} names={names} />
+      )}
+      {belowSlot}
+      {data.stage > 0 && <MatchupTable key="table" rows={data.rows} byId={byId} names={names} />}
     </section>
   );
 }

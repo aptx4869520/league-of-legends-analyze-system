@@ -25,7 +25,7 @@ interface Row {
   out?: boolean;
   /** 新補上來的（第一批不算）。 */
   entering?: boolean;
-  /** 第一批：背景浮現後由下往上逐列進場（使用者 2026-11-09，ADR-265）。 */
+  /** 第一批：背景浮現後，每列從清單底部一路跑上去停在自己的位置，第 1 名先到（使用者 2026-11-09，ADR-265）。 */
   first?: boolean;
 }
 
@@ -215,8 +215,6 @@ function CompForecastPanel({
                   locked={result[side].locked}
                   byId={byId}
                   stacked
-                  // 上下排：藍方五組升完再接紅方。
-                  riseOffset={side === "red" ? rows.blue.length : 0}
                 />
               </Presence>
             ))}
@@ -255,7 +253,6 @@ function TeamComps({
   locked,
   byId,
   stacked = false,
-  riseOffset = 0,
 }: {
   side: Side;
   name: string;
@@ -264,8 +261,6 @@ function TeamComps({
   byId: ReadonlyMap<string, PanelChampion>;
   /** 側欄上下排：不鏡像，標隊名。 */
   stacked?: boolean;
-  /** 第一批逐列進場的起始序號（前面已經有幾列在排隊）。 */
-  riseOffset?: number;
 }) {
   const mirror = side === "red" && !stacked;
   // 側欄：機率放每列最前面，五組本來就依機率排，先看到有多可能再看陣容（使用者 2026-11-08）。
@@ -318,7 +313,8 @@ function TeamComps({
             style={
               {
                 "--comp-out": mirror ? "1.5rem" : "-1.5rem",
-                "--k": riseOffset + k,
+                "--k": k,
+                "--n": rows.length,
               } as React.CSSProperties
             }
           >
