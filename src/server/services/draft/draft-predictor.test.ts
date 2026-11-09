@@ -208,10 +208,10 @@ describe("DraftPredictor 奇招提示（ADR-286）", () => {
     champions: new Map([["Azir", 3]]),
   };
 
-  it("只列職業英雄池沒有、本位置練過的；標出同期職業賽有人用過", () => {
+  it("只列近 3 年職業賽幾乎沒用過、本位置練過的；沒有賽事資料時不標跟著學", () => {
     const hints = predictor.practiceHints({ ...context([]), acting: [faker] });
     expect(hints.map((h) => h.championId)).toEqual(["Galio"]);
-    expect(hints[0]).toMatchObject({ games: 2, handle: "Faker", proPicks: 1 });
+    expect(hints[0]).toMatchObject({ games: 2, handle: "Faker", follow: null });
   });
 
   it("中路已經選了就不提示中路選手", () => {
@@ -308,5 +308,60 @@ describe("DraftPredictor 本賽事沒人用過（ADR-291）", () => {
   it("隊伍對不到賽事時不標，避免每隻都是金框", () => {
     const hints = predictor.practiceHints({ ...context([], "nobody"), acting: [faker] });
     expect(hints.every((h) => h.unseen === false)).toBe(true);
+  });
+});
+
+describe("DraftPredictor 跟著學與不在版本的絕活（ADR-294）", () => {
+  const pick = (
+    gameId: string,
+    teamId: string,
+    playerId: string,
+    championId: string,
+    daysAgo: number,
+    won = true,
+    role: "mid" | "top" = "mid",
+  ) => ({
+    gameId,
+    playerId,
+    handle: playerId,
+    teamId,
+    role,
+    championId,
+    won,
+    at: NOW - daysAgo * DAY,
+    competitionId: daysAgo <= 30 ? "worlds|2026" : "lck|2026",
+  });
+  // Faker 生涯 Azir 10 場 9 勝（都在本屆之前）；本屆中路主流是 Ahri。Knight 3 天前在本屆中路拿冷門的 Galio 打贏。
+  const career = Array.from({ length: 10 }, (_, i) =>
+    pick(`az${i}`, "t1", "faker", "Azir", 60 + i * 5, i !== 0),
+  );
+  const predictor = new DraftPredictor(
+    [
+      ...career,
+      pick("w1", "t1", "faker", "Ahri", 10),
+      pick("w2", "blg", "knight", "Ahri", 9),
+      pick("w3", "geng", "chovy", "Ahri", 8),
+      pick("w4", "blg", "knight", "Galio", 3, true),
+    ],
+    [],
+    [
+      { playerId: "faker", championId: "Galio", role: "mid", at: NOW - 1 * DAY },
+      { playerId: "faker", championId: "Galio", role: "mid", at: NOW - 2 * DAY },
+    ],
+  );
+  const faker = { playerId: "faker", handle: "Faker", role: "mid" as const, champions: new Map() };
+
+  it("本屆別人才剛拿冷門英雄打贏、他在單排練：標跟著學", () => {
+    const hints = predictor.practiceHints({ ...context([], "t1"), acting: [faker] });
+    expect(hints[0]).toMatchObject({
+      championId: "Galio",
+      follow: { handle: "knight", won: true },
+    });
+  });
+
+  it("生涯拿手、本屆沒人選、近期用過且勝率好：列為絕活；本屆主流的不列", () => {
+    const sig = predictor.signatureHints({ ...context([], "t1"), acting: [faker] });
+    expect(sig.map((h) => h.championId)).toEqual(["Azir"]);
+    expect(sig[0]).toMatchObject({ games: 10, wins: 9, othersInEvent: 0 });
   });
 });

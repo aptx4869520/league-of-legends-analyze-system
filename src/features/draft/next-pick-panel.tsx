@@ -8,6 +8,7 @@ import type {
   Candidate,
   NextPrediction,
   PracticeHint,
+  SignatureHint,
 } from "@/server/services/draft/draft-predictor";
 import type { RecognizedDraft } from "./screen-draft-reader";
 
@@ -269,8 +270,8 @@ export function NextPickPanel({
   // 奇招提示看哪一隊：選用＝這一手的隊伍，禁用＝對手。
   const practiceSide: "blue" | "red" =
     phase === "pick" ? next.side : next.side === "blue" ? "red" : "blue";
+  const signature = (result.signature ?? []).filter((h) => !used.has(h.championId));
   const hintProps = {
-    hints,
     byId,
     phase,
     side: practiceSide,
@@ -345,7 +346,8 @@ export function NextPickPanel({
             />
           ))}
         </ol>
-        <PracticeHints {...hintProps} layout={layout} />
+        <SignatureHints {...hintProps} hints={signature} layout={layout} />
+        <PracticeHints {...hintProps} hints={hints} layout={layout} />
       </section>
     );
   const items = candidates.map((c) => (
@@ -366,7 +368,8 @@ export function NextPickPanel({
         {header}
         {/* 每排 10 隻（候選 20 隻時兩排），窄視窗每排 5 隻；空間夠，間距放寬（使用者 2026-11-08）。 */}
         <ol className={`grid grid-cols-5 gap-x-2 gap-y-4 sm:grid-cols-10 ${listClass}`}>{items}</ol>
-        <PracticeHints {...hintProps} layout={layout} />
+        <SignatureHints {...hintProps} hints={signature} layout={layout} />
+        <PracticeHints {...hintProps} hints={hints} layout={layout} />
       </section>
     );
   // 標籤放上方、英雄置中：和兩側最近一手同一排時，上下線對齊，也不佔橫向空間（使用者 2026-11-07）。
@@ -379,7 +382,8 @@ export function NextPickPanel({
       >
         {items}
       </ol>
-      <PracticeHints {...hintProps} layout={layout} />
+      <SignatureHints {...hintProps} hints={signature} layout={layout} />
+      <PracticeHints {...hintProps} hints={hints} layout={layout} />
     </section>
   );
 }
@@ -600,79 +604,78 @@ const monthDay = (iso: string) => {
   return `${d.getMonth() + 1}/${d.getDate()}`;
 };
 
+/** 提示列的一格。 */
+interface HintItem {
+  key: string;
+  championId: string;
+  /** 圖示外框（Tailwind 類別）；沒有為空字串。 */
+  frame: string;
+  /** 圖示下方的數字（場數或場數·勝率）。 */
+  value: string;
+  handle: string;
+  tip: string;
+}
+
 /**
- * 奇招提示（使用者 2026-11-09，ADR-286）：選手開賽前 14 天在本位置單排練、職業英雄池沒有的英雄。
- * 不混進機率（回測顯示機率模型學不到奇招），另外一列標出來；同期職業賽有人用過的加小點（可能是看到別隊用得好跟著學）。
+ * 提示列（ADR-286、290、294）：標題比照 Prediction（細線、英文主標，接陣營色隊名與副詞），
+ * 下面一排 24px 英雄圖示，每格依序是數字與選手名。不計入上方機率；沒有內容時整列不顯示。
  */
-function PracticeHints({
-  hints,
+function HintRow({
+  label,
+  suffix,
+  tip,
+  items,
   byId,
-  phase,
   side,
   teamName,
   layout,
 }: {
-  hints: readonly PracticeHint[];
+  label: string;
+  suffix: string;
+  tip: string;
+  items: readonly HintItem[];
   byId: ReadonlyMap<string, PanelChampion>;
-  phase: NextPrediction["phase"];
-  /** 提示的是哪一隊的選手。 */
   side: "blue" | "red";
   teamName: string;
   layout: Layout;
 }) {
-  if (hints.length === 0) return null;
-  const who = phase === "pick" ? "這一隊還沒選的位置" : "對手還沒選的位置";
+  if (items.length === 0) return null;
   return (
-    <div className="space-y-2">
-      {/* 副標比照 Prediction（使用者 2026-11-09）：細線、英文主標，接陣營色隊名。 */}
+    // 副標和圖示之間多留一點（使用者 2026-11-09）。
+    <div className="space-y-3">
       <p
         className={`text-muted ${layout === "column" ? "flex items-center gap-2" : "bp-heading bp-heading-center"}`}
       >
-        <Tip
-          mode="float"
-          focusable
-          label={`奇招提示：${who}選手開賽前 14 天在本位置單排練過、近一年職業賽沒用過的英雄（補位場次不算、至少 2 場），依場數排序、每人最多 3 隻。賽前準備或看到別隊用得好跟著學，通常會先在單排出現。金框＝本屆賽事所有隊伍都沒用過（全新奇招）；細綠框＝同期職業賽至少 3 隊在同一路用過（可能是跟著學）。不計入上方機率。`}
-        >
-          <span className="bp-label">Soloq</span>
+        <Tip mode="float" focusable label={tip}>
+          <span className="bp-label">{label}</span>
         </Tip>
         <span className="flex items-center gap-1 text-xs">
           <span className={side === "blue" ? "text-blue-side" : "text-red-side"}>{teamName}</span>
-          <span className="text-foreground/80">Practice</span>
+          <span className="text-foreground/80">{suffix}</span>
         </span>
       </p>
       <div
         // 間距拉寬、每格固定寬，下面放選手名（使用者 2026-11-09：比照上方預測）。
         className={`flex flex-wrap items-start gap-x-4 gap-y-2 text-[10px] text-muted ${layout === "column" ? "" : "justify-center"}`}
       >
-        {hints.map((h) => {
+        {items.map((h) => {
           const c = byId.get(h.championId);
-          const name = c?.name ?? h.championId;
-          const tip = `${name}：${h.handle}（${ROLE_ZH[h.role] ?? h.role}）近 14 天本位置單排 ${h.games} 場，最後 ${monthDay(h.lastAt)}；近一年職業賽沒用過${
-            h.proPicks > 0
-              ? `；同期職業賽 ${h.proTeams} 隊在${ROLE_ZH[h.role] ?? h.role}選過 ${h.proPicks} 次${h.trend ? "，很多隊在用，可能是跟著學" : ""}`
-              : ""
-          }${h.unseen ? "；本屆賽事所有隊伍都沒用過，全新奇招" : ""}`;
-          // 金框＝本屆賽事沒人用過的全新奇招（優先，ADR-291）；細綠框＝同期很多隊在用、可能是跟著學（ADR-287）。
-          // 圖示只有 24px，1px 實色框顯得粗：寬度不能再細（低解析度螢幕會糊掉），改 60% 透明（使用者 2026-11-09 選 A）。
-          const frame = h.unseen ? "ring-1 ring-accent/60" : h.trend ? "ring-1 ring-win/60" : "";
           return (
-            <Tip key={`${h.playerId}-${h.championId}`} mode="float" label={tip}>
+            <Tip key={h.key} mode="float" label={`${c?.name ?? h.championId}：${h.tip}`}>
               <span className="flex w-12 flex-col items-center gap-0.5">
-                <span className="relative">
-                  {c ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- Data Dragon 小圖示
-                    <img
-                      src={c.image}
-                      alt=""
-                      width={24}
-                      height={24}
-                      className={`size-6 rounded ${frame}`}
-                    />
-                  ) : (
-                    <span className={`block size-6 rounded bg-surface-raised ${frame}`} />
-                  )}
-                </span>
-                <span className="tabular-nums">{h.games}</span>
+                {c ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- Data Dragon 小圖示
+                  <img
+                    src={c.image}
+                    alt=""
+                    width={24}
+                    height={24}
+                    className={`size-6 rounded ${h.frame}`}
+                  />
+                ) : (
+                  <span className={`block size-6 rounded bg-surface-raised ${h.frame}`} />
+                )}
+                <span className="tabular-nums">{h.value}</span>
                 <span className="w-full truncate text-center tracking-wide text-muted/80">
                   {h.handle}
                 </span>
@@ -682,5 +685,77 @@ function PracticeHints({
         })}
       </div>
     </div>
+  );
+}
+
+type HintRowProps = {
+  byId: ReadonlyMap<string, PanelChampion>;
+  phase: NextPrediction["phase"];
+  side: "blue" | "red";
+  teamName: string;
+  layout: Layout;
+};
+
+const whoOf = (phase: NextPrediction["phase"]) =>
+  phase === "pick" ? "這一隊還沒選的位置" : "對手還沒選的位置";
+
+/**
+ * 奇招提示（ADR-286、294）：選手開賽前 14 天在本位置單排練、近 3 年職業賽幾乎沒用過（不到 3 場）的英雄。
+ * 金框＝本屆賽事沒人用過；細綠框＝本屆同一路別人才剛拿出這隻冷門英雄打贏（可能是跟著學）。
+ */
+function PracticeHints({ hints, ...rest }: HintRowProps & { hints: readonly PracticeHint[] }) {
+  const items = hints.map((h): HintItem => {
+    const role = ROLE_ZH[h.role] ?? h.role;
+    const follow = h.follow
+      ? `；本屆 ${h.follow.handle} ${monthDay(h.follow.at)} 剛在${role}拿這隻冷門英雄打贏，可能是跟著學`
+      : "";
+    return {
+      key: `${h.playerId}-${h.championId}`,
+      championId: h.championId,
+      // 金框優先；24px 圖示上 1px 實色框顯得粗，改 60% 透明（ADR-293）。
+      frame: h.unseen ? "ring-1 ring-accent/60" : h.follow ? "ring-1 ring-win/60" : "",
+      value: String(h.games),
+      handle: h.handle,
+      tip: `${h.handle}（${role}）近 14 天本位置單排 ${h.games} 場，最後 ${monthDay(h.lastAt)}；近 3 年職業賽幾乎沒用過${follow}${h.unseen ? "；本屆賽事所有隊伍都沒用過，全新奇招" : ""}`,
+    };
+  });
+  return (
+    <HintRow
+      {...rest}
+      label="Soloq"
+      suffix="Practice"
+      items={items}
+      tip={`新招提示：${whoOf(rest.phase)}選手開賽前 14 天在本位置單排練過、近 3 年職業賽幾乎沒用過的英雄（補位場次不算、至少 2 場），依場數排序、每人最多 3 隻。金框＝本屆賽事所有隊伍都沒用過（全新奇招）；細綠框＝本屆同一路別人才剛拿出這隻冷門英雄打贏（可能是跟著學）。不計入上方機率。`}
+    />
+  );
+}
+
+/**
+ * 不在版本的絕活（使用者 2026-11-09，ADR-294）：生涯拿手、本屆幾乎沒人選、近期還拿出來過且勝率好。
+ * 數字是近 3 年同位置場數·勝率；單排近期也在練的排前面並在說明註明。
+ */
+function SignatureHints({ hints, ...rest }: HintRowProps & { hints: readonly SignatureHint[] }) {
+  const items = hints.map((h): HintItem => {
+    const role = ROLE_ZH[h.role] ?? h.role;
+    const wr = Math.round((h.wins / h.games) * 100);
+    const event = h.last.competition ? `${h.last.competition.replace("|", " ")} ` : "";
+    const result = h.last.won === null ? "" : h.last.won ? "贏" : "輸";
+    return {
+      key: `${h.playerId}-${h.championId}`,
+      championId: h.championId,
+      frame: "",
+      value: `${h.games}·${wr}%`,
+      handle: h.handle,
+      tip: `${h.handle}（${role}）近 3 年職業賽 ${h.games} 場、勝率 ${wr}%，佔他這個位置 ${Math.round(h.share * 100)}%；最近一次 ${event}${monthDay(h.last.at)}${result ? ` ${result}` : ""}；本屆${role}${h.othersInEvent === 0 ? "還沒人選過" : `只有別人選過 ${h.othersInEvent} 次`}${h.soloq > 0 ? `；近 14 天單排也練了 ${h.soloq} 場` : ""}`,
+    };
+  });
+  return (
+    <HintRow
+      {...rest}
+      label="Signature"
+      suffix="Pocket"
+      items={items}
+      tip={`絕活提示：${whoOf(rest.phase)}選手不在版本裡的拿手英雄——近 3 年同位置至少 8 場、勝率至少 55%、270 天內用過，但本屆同一路幾乎沒人選（別人選過不超過 1 次、他自己本屆還沒拿出來）。看到他就可能想到他會拿。單排近期也在練的排前面。不計入上方機率。`}
+    />
   );
 }

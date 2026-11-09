@@ -70,6 +70,8 @@ interface PickRow {
    * competition_id 本身是歷屆共用（worlds 是所有世界賽），只用它會變成「歷屆只有他用過」。
    */
   competitionId?: string;
+  /** K/D/A（判斷「亂殺」用，ADR-294）；舊資料沒有時省略。 */
+  kda?: [number, number, number];
 }
 
 /** 某一局被同系列前面的局選走而鎖定的英雄（Fearless）。 */
@@ -153,8 +155,10 @@ export interface NextPrediction {
   others: number;
   basis: { games: number; from: string; to: string };
   model: { version: string; top5: number | null; logLoss: number | null };
-  /** 奇招提示：單排本位置在練、職業英雄池沒有的英雄（ADR-286）。 */
+  /** 奇招提示：單排本位置在練、近 3 年職業賽幾乎沒用過的英雄（ADR-286、294）。 */
   practice: PracticeHint[];
+  /** 不在版本的絕活（ADR-294）。 */
+  signature: SignatureHint[];
   /** 傳入 `actual` 時：實際英雄在全部可選英雄中的名次（1 起算）與機率；不在可選名單時為 null（ADR-238）。 */
   actual?: { rank: number; probability: number } | null;
 }
@@ -185,12 +189,11 @@ export interface PracticeHint {
   games: number;
   /** 最後一次在本位置單排玩的時間。 */
   lastAt: string;
-  /** 同期（14 天內）職業賽在同一路被選的次數（所有隊伍）。 */
-  proPicks: number;
-  /** 同期在同一路用過的不同隊伍數；達 TREND_TEAMS 才算「很多人用」、可能是跟著學（綠框，ADR-287）。 */
-  proTeams: number;
-  /** 很多隊伍在用（proTeams ≥ TREND_TEAMS）：綠框。 */
-  trend: boolean;
+  /**
+   * 跟著學（綠框，使用者 2026-11-09，ADR-294）：本屆同一路別人才剛拿出這隻冷門英雄打贏（本屆同一路被選 ≤ 2 次，
+   * 贏的那場在 14 天內），他馬上在單排練。重點是猜到版本外驚奇角色的樂趣；只看勝負，不看 K/D/A。
+   */
+  follow: { handle: string; at: string; won: boolean | null } | null;
   /**
    * 本屆賽事所有隊伍都沒用過＝全新奇招（金框，使用者 2026-11-09，ADR-291）。
    * 和預測候選的金框（本賽事只有他用過）意思不同：提示列都是他職業英雄池外的英雄，不會是「只有他用過」。
@@ -199,8 +202,40 @@ export interface PracticeHint {
   unseen: boolean;
 }
 
-/** 同期至少幾支隊伍用過，才算「很多人在用」（使用者 2026-11-09：只在很多人用時標示）。 */
-export const TREND_TEAMS = 3;
+/** 不在版本的絕活（ADR-294）：選手生涯拿手、這個賽事幾乎沒人選、近期還拿出來過且表現好。 */
+export interface SignatureHint {
+  championId: string;
+  playerId: string;
+  handle: string;
+  role: Role;
+  /** 近 3 年同位置職業賽場數與勝場。 */
+  games: number;
+  wins: number;
+  /** 佔他近 3 年同位置場數的比例（排序用：越高越像他的招牌）。 */
+  share: number;
+  /** 他最近一次用這隻的時間、賽事、勝負與 K/D/A。 */
+  last: {
+    at: string;
+    competition: string | null;
+    won: boolean | null;
+    kda: [number, number, number] | null;
+  };
+  /** 本屆同一路被別人選的次數（0 或 1）。 */
+  othersInEvent: number;
+  /** 近 14 天本位置單排也在練的場數（0＝沒練）。 */
+  soloq: number;
+}
+
+/** 絕活與新招的門檻（ADR-294）。 */
+const CAREER_DAYS = 3 * 365;
+const SIGNATURE_MIN_GAMES = 8;
+const SIGNATURE_MIN_WR = 0.55;
+const SIGNATURE_RECENT_DAYS = 270;
+const SIGNATURE_MAX_OTHERS = 1;
+/** 新招：近 3 年同位置職業賽少於這個場數。 */
+const POCKET_MAX_CAREER = 3;
+/** 跟著學：本屆同一路被別人選不超過幾次才算冷門（多了就是版本內，不算驚奇）。 */
+const FOLLOW_MAX_EVENT = 2;
 
 export interface FeatureContext {
   phase: Phase;
@@ -297,7 +332,8 @@ export class DraftPredictor {
       db
         .prepare(
           `SELECT gp.game_id, gp.player_id, p.handle, gp.team_id, gp.role, gp.champion_id,
-             s.scheduled_at, g.winner_team_id, g.status, g.series_id, g.ordinal, s.competition_id
+             s.scheduled_at, g.winner_team_id, g.status, g.series_id, g.ordinal, s.competition_id,
+             gp.kills, gp.deaths, gp.assists
            FROM game_participant gp JOIN game g ON g.id = gp.game_id JOIN series s ON s.id = g.series_id
            JOIN player p ON p.id = gp.player_id
            WHERE gp.champion_id IS NOT NULL AND gp.role IN ('top','jungle','mid','bot','support')`,
@@ -317,6 +353,10 @@ export class DraftPredictor {
       competitionId: r.competition_id
         ? `${r.competition_id}|${r.scheduled_at!.slice(0, 4)}`
         : undefined,
+      kda:
+        r.kills !== null && r.deaths !== null && r.assists !== null
+          ? ([Number(r.kills), Number(r.deaths), Number(r.assists)] as [number, number, number])
+          : undefined,
     }));
     const bans = (
       db
@@ -389,6 +429,19 @@ export class DraftPredictor {
    * 目前賽事＝雙方隊伍在這個時間點之前最近一局的賽事（聯賽＋年份）。
    */
   private competitionUsers(ctx: FeatureContext): Map<string, Set<string>> | null {
+    const rows = this.competitionPicks(ctx);
+    if (!rows) return null;
+    const d = DraftPredictor.dayOf(ctx.before);
+    return this.cached(`users|${this.currentCompetition(ctx)}|${d}`, () => {
+      const users = new Map<string, Set<string>>();
+      for (const r of rows)
+        users.set(r.championId, (users.get(r.championId) ?? new Set()).add(r.playerId));
+      return users;
+    });
+  }
+
+  /** 目前賽事（聯賽＋年份）：雙方隊伍在這天之前最近一局的賽事；都沒有時為 null。 */
+  private currentCompetition(ctx: FeatureContext): string | null {
     const d = DraftPredictor.dayOf(ctx.before);
     let latest: PickRow | null = null;
     for (const team of [ctx.actingTeam, ctx.opposingTeam]) {
@@ -397,16 +450,19 @@ export class DraftPredictor {
       const last = rows[lowerBound(rows, d) - 1];
       if (last && (!latest || last.at > latest.at)) latest = last;
     }
-    const comp = latest?.competitionId;
+    return latest?.competitionId ?? null;
+  }
+
+  /** 目前賽事在這天之前的所有選用（時間排序）；找不到賽事時為 null。 */
+  private competitionPicks(ctx: FeatureContext): PickRow[] | null {
+    const comp = this.currentCompetition(ctx);
     if (!comp) return null;
-    return this.cached(`users|${comp}|${d}`, () => {
-      const users = new Map<string, Set<string>>();
-      for (let i = 0; i < lowerBound(this.picks, d); i++) {
-        const r = this.picks[i];
-        if (r.competitionId !== comp) continue;
-        users.set(r.championId, (users.get(r.championId) ?? new Set()).add(r.playerId));
-      }
-      return users;
+    const d = DraftPredictor.dayOf(ctx.before);
+    return this.cached(`comp|${comp}|${d}`, () => {
+      const out: PickRow[] = [];
+      for (let i = 0; i < lowerBound(this.picks, d); i++)
+        if (this.picks[i].competitionId === comp) out.push(this.picks[i]);
+      return out;
     });
   }
 
@@ -425,30 +481,36 @@ export class DraftPredictor {
    */
   practiceHints(ctx: FeatureContext, perPlayer = 3): PracticeHint[] {
     const players = ctx.phase === "pick" ? ctx.acting : ctx.opposing;
-    // 還沒選的位置：和機率因素同一套推算（已選英雄依版本位置分配）。
-    const { meta } = this.day(ctx.before);
-    const filled = assignRoles(ctx.phase === "pick" ? ctx.actingPicks : ctx.opposingPicks, meta);
-    const open = new Set(ROLES.filter((r) => ![...filled.values()].includes(r)));
+    const open = this.openRoles(ctx);
     const d = DraftPredictor.dayOf(ctx.before);
-    // 同期職業賽只算和這位選手同一路被選的（使用者 2026-11-09：上路選手的奧莉安娜只看上路的奧莉安娜）。
-    const proRecent = new Map<string, number>();
-    const proTeams = new Map<string, Set<string>>();
-    for (let i = lowerBound(this.picks, d - SOLOQ_DAYS * DAY); i < lowerBound(this.picks, d); i++) {
-      const r = this.picks[i];
-      const k = `${r.role}|${r.championId}`;
-      proRecent.set(k, (proRecent.get(k) ?? 0) + 1);
-      proTeams.set(k, (proTeams.get(k) ?? new Set()).add(r.teamId));
-    }
     const users = this.competitionUsers(ctx);
+    // 跟著學：本屆同一路別人用過這隻的場次；冷門（≤ FOLLOW_MAX_EVENT 次）而且最近 14 天內才有人拿出來。
+    const event = this.competitionPicks(ctx) ?? [];
     const out: PracticeHint[] = [];
     for (const p of players) {
       if (!p.playerId || !open.has(p.role)) continue;
+      const career = this.careerByChampion(p.playerId, p.role, ctx.before);
       const list = [...this.soloqGames(p.playerId, p.role, ctx.before)]
-        // 只玩過 1 場多半是隨手玩，雜訊太多（T1 對 BLG 實測 11 隻提示裡 6 隻只有 1 場）。
-        .filter(([id, g]) => g.games >= 2 && !p.champions.has(id) && !ctx.unavailable.has(id))
+        // 只玩過 1 場多半是隨手玩；近 3 年職業賽用過 3 場以上的是拿手英雄，交給絕活列與主預測（ADR-294）。
+        .filter(
+          ([id, g]) =>
+            g.games >= 2 &&
+            (career.get(id)?.games ?? 0) < POCKET_MAX_CAREER &&
+            !ctx.unavailable.has(id),
+        )
         .sort((a, b) => b[1].games - a[1].games || b[1].last - a[1].last)
         .slice(0, perPlayer);
-      for (const [championId, g] of list)
+      for (const [championId, g] of list) {
+        const byOthers = event.filter(
+          (r) => r.championId === championId && r.role === p.role && r.playerId !== p.playerId,
+        );
+        // 冷門（本屆同一路別人選 ≤ 2 次）、14 天內才拿出來、而且那一場打贏：
+        // 大賽會繼續拿出來的冷門英雄，通常是上次打出好結果（使用者 2026-11-09）；只看勝負，不看 K/D/A。
+        const latestWin = byOthers.filter((r) => r.won === true).at(-1);
+        const fresh =
+          latestWin && byOthers.length <= FOLLOW_MAX_EVENT && latestWin.at >= d - SOLOQ_DAYS * DAY
+            ? latestWin
+            : null;
         out.push({
           championId,
           playerId: p.playerId,
@@ -456,13 +518,99 @@ export class DraftPredictor {
           role: p.role,
           games: g.games,
           lastAt: new Date(g.last).toISOString(),
-          proPicks: proRecent.get(`${p.role}|${championId}`) ?? 0,
-          proTeams: proTeams.get(`${p.role}|${championId}`)?.size ?? 0,
-          trend: (proTeams.get(`${p.role}|${championId}`)?.size ?? 0) >= TREND_TEAMS,
+          follow: fresh
+            ? { handle: fresh.handle, at: new Date(fresh.at).toISOString(), won: fresh.won }
+            : null,
           unseen: users !== null && !users.has(championId),
+        });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * 不在版本的絕活（使用者 2026-11-09，ADR-294）：版本主流在幾隻之間輪替時，某位選手有大家都知道的絕活，
+   * 不在版本所以沒人選，但他近期才拿出來而且表現好，看到他就會想到他可能選。
+   * 條件：近 3 年同位置 ≥ 8 場、勝率 ≥ 55%、270 天內用過、本屆同一路被別人選 ≤ 1 次、他本屆自己還沒拿出來。
+   * 單排近期也在練的排前面，其餘依佔他場數的比例；每人最多 perPlayer 隻。
+   */
+  signatureHints(ctx: FeatureContext, perPlayer = 2): SignatureHint[] {
+    const players = ctx.phase === "pick" ? ctx.acting : ctx.opposing;
+    const open = this.openRoles(ctx);
+    const d = DraftPredictor.dayOf(ctx.before);
+    const event = this.competitionPicks(ctx);
+    const out: SignatureHint[] = [];
+    for (const p of players) {
+      if (!p.playerId || !open.has(p.role)) continue;
+      const career = this.careerByChampion(p.playerId, p.role, ctx.before);
+      let total = 0;
+      for (const c of career.values()) total += c.games;
+      const practice = this.soloqGames(p.playerId, p.role, ctx.before);
+      const list = [...career]
+        .filter(([id, c]) => {
+          if (ctx.unavailable.has(id)) return false;
+          if (c.games < SIGNATURE_MIN_GAMES || c.wins / c.games < SIGNATURE_MIN_WR) return false;
+          if (c.last.at < d - SIGNATURE_RECENT_DAYS * DAY) return false;
+          // 找不到目前賽事時無法判斷「不在版本」，不列。
+          if (!event) return false;
+          // 他本屆自己已經拿出來過：大家都看到了，不算驚奇，交給主預測的英雄池。
+          if (event.some((r) => r.championId === id && r.playerId === p.playerId)) return false;
+          const others = event.filter(
+            (r) => r.championId === id && r.role === p.role && r.playerId !== p.playerId,
+          ).length;
+          return others <= SIGNATURE_MAX_OTHERS;
+        })
+        .map(([id, c]) => ({ id, c, soloq: practice.get(id)?.games ?? 0 }))
+        .sort((a, b) => (b.soloq > 0 ? 1 : 0) - (a.soloq > 0 ? 1 : 0) || b.c.games - a.c.games)
+        .slice(0, perPlayer);
+      for (const { id, c, soloq } of list)
+        out.push({
+          championId: id,
+          playerId: p.playerId,
+          handle: p.handle,
+          role: p.role,
+          games: c.games,
+          wins: c.wins,
+          share: total > 0 ? c.games / total : 0,
+          last: {
+            at: new Date(c.last.at).toISOString(),
+            competition: c.last.competitionId ?? null,
+            won: c.last.won,
+            kda: c.last.kda ?? null,
+          },
+          othersInEvent: event!.filter(
+            (r) => r.championId === id && r.role === p.role && r.playerId !== p.playerId,
+          ).length,
+          soloq,
         });
     }
     return out;
+  }
+
+  /** 選手近 3 年同位置職業賽：英雄 → 場數、勝場、最近一場。 */
+  private careerByChampion(playerId: string, role: Role, before: number) {
+    const d = DraftPredictor.dayOf(before);
+    return this.cached(`career|${playerId}|${role}|${d}`, () => {
+      const rows = this.picksByPlayer.get(playerId) ?? [];
+      const out = new Map<string, { games: number; wins: number; last: PickRow }>();
+      for (let i = lowerBound(rows, d - CAREER_DAYS * DAY); i < lowerBound(rows, d); i++) {
+        const r = rows[i];
+        if (r.role !== role) continue;
+        const c = out.get(r.championId) ?? { games: 0, wins: 0, last: r };
+        c.games++;
+        if (r.won) c.wins++;
+        c.last = r;
+        out.set(r.championId, c);
+      }
+      return out;
+    });
+  }
+
+  /** 還沒選的位置（選用看本隊、禁用看對手）：和機率因素同一套推算（已選英雄依版本位置分配）。 */
+  private openRoles(ctx: FeatureContext): Set<Role> {
+    const { meta } = this.day(ctx.before);
+    const filled = assignRoles(ctx.phase === "pick" ? ctx.actingPicks : ctx.opposingPicks, meta);
+    return new Set(ROLES.filter((r) => ![...filled.values()].includes(r)));
   }
 
   /** 預測時間點的「當天開始」：同一天的資料都不用，也讓快取以天為單位。 */
@@ -933,6 +1081,7 @@ export class DraftPredictor {
     return {
       next: c.next,
       practice: this.practiceHints(c.ctx),
+      signature: this.signatureHints(c.ctx),
       phase: c.ctx.phase,
       candidates: top.map((r) => ({
         championId: r.championId,
