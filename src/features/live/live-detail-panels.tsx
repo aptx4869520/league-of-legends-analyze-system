@@ -833,7 +833,8 @@ function LoadoutIcons({
           label={`技能主升順序 ${skills.order.join("、")}；加點順序 ${p.skills.join(" ")}`}
           mode="float"
           align={mirror ? "right" : "left"}
-          className="shrink-0"
+          // 整組往中線靠一點、和符文拉開（使用者 2026-11-09）；右隊鏡像，邊距在另一側。
+          className={`shrink-0 ${mirror ? "mr-2" : "ml-2"}`}
           card={<SkillGrid skills={p.skills} />}
         >
           {/* 字鍵方塊依主升順序排，第一個是主升（使用者 2026-11-06：比箭頭整齊；完整 18 級在懸停）。 */}
@@ -842,10 +843,7 @@ function LoadoutIcons({
             {skills.order.map((key, i) => (
               <Fragment key={key}>
                 {i > 0 && (
-                  <span
-                    aria-hidden="true"
-                    className="px-1 text-[10px] leading-none text-muted/60"
-                  >
+                  <span aria-hidden="true" className="px-1 text-[10px] leading-none text-muted/60">
                     {mirror ? "<" : ">"}
                   </span>
                 )}
