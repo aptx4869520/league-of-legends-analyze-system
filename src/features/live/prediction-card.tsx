@@ -83,6 +83,7 @@ export function PredictionCard({
   bilibili,
   title = false,
   point,
+  snapshotNote,
 }: {
   item: LiveScheduleItem;
   market: LiveMarketOdds | null;
@@ -93,6 +94,11 @@ export function PredictionCard({
   title?: boolean;
   /** 顯示的是哪個時間點（賽後回看時，例如 Before G2），放在兩隊 Logo 中間；即時盤口不傳。 */
   point?: { label: string; tip: string };
+  /**
+   * 選了某一局時，Kalshi、Pinnacle、B 站只有單筆快照、對不上那個時間點：照樣列出但轉淡，
+   * 懸停說明加上這段（使用者 2026-11-09，ADR-279）。
+   */
+  snapshotNote?: string;
 }) {
   const rows: SourceRow[] = [];
   if (market)
@@ -157,6 +163,12 @@ export function PredictionCard({
       payouts: bilibili.odds,
       dim: bilibili.closed || bilibili.stale,
     });
+  if (snapshotNote)
+    for (const r of rows)
+      if (r.key !== "polymarket") {
+        r.label += `；${snapshotNote}`;
+        r.dim = true;
+      }
   if (rows.length === 0) return null;
 
   const history = market?.history && market.history.length >= 2 ? market.history : null;

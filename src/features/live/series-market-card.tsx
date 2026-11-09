@@ -12,10 +12,27 @@ import { useSeriesGame } from "./series-game-context";
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
+/** 三個只有單筆快照的來源各自的取得時間，寫進懸停說明。 */
+function snapshotTimes(
+  kalshi: LiveKalshiOdds | null,
+  bookmaker: LiveBookmakerOdds | null,
+  bilibili: LiveBilibiliGuess | null,
+) {
+  return (
+    [
+      kalshi && `Kalshi ${formatDateTime(kalshi.fetchedAt)}`,
+      bookmaker && `Pinnacle ${formatDateTime(bookmaker.fetchedAt)}`,
+      bilibili && `嗶哩嗶哩 ${formatDateTime(bilibili.fetchedAt)}`,
+    ]
+      .filter(Boolean)
+      .join("、") || "時間不明"
+  );
+}
+
 /**
  * 系列賽頁右欄的盤口（使用者 2026-11-06）：顯示賽前的預測，不是賽後結算價。
  * 跟著 BP、Analysis 的局數顯示「該局開始前」，其他分類顯示開賽前；走勢圖從開賽前 2 小時畫到那個時間點。
- * 這時只顯示有歷史的 Polymarket：其他來源只有一筆快照，時間點對不上，放在 Odds 分頁並標明時間。
+ * Polymarket 有走勢，顯示那個時間點的價格；Kalshi、Pinnacle、B 站只有一筆快照，照樣列出但轉淡，懸停標明是快照與取得時間（ADR-279）。
  * 沒有歷史可回推（舊存檔）時才顯示全部來源的快照，並標明是快照。
  */
 export function SeriesMarketCard({
@@ -50,9 +67,10 @@ export function SeriesMarketCard({
               ([t]) => t >= Date.parse(item.startTime) - MARKET_CHART_LEAD_MS && t <= point.at,
             ) ?? null,
         }}
-        kalshi={null}
-        bookmaker={null}
-        bilibili={null}
+        kalshi={kalshi}
+        bookmaker={bookmaker}
+        bilibili={bilibili}
+        snapshotNote={`這是單筆快照（${snapshotTimes(kalshi, bookmaker, bilibili)}），不是 ${point.label} 的價格；只有 Polymarket 有走勢能回推每局賽前`}
         point={{
           label: point.label,
           tip: `Polymarket 在 ${formatDateTime(iso(point.at))} 的價格（每 10 分鐘一點；每局開始時間由局內資料推算）。各時間點的變化看 Odds 分頁`,
