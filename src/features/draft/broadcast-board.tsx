@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ChampionHover } from "@/features/catalog/champion-icon";
 import { AdaptiveLogo } from "@/features/common/adaptive-logo";
-import { Pencil } from "@/features/common/icons";
+import { CircleCheck, Pencil } from "@/features/common/icons";
 import { Tip } from "@/features/common/tip";
 import { RoleIcon, BarTicks } from "@/features/common/viz";
 import { matchPatchLabel } from "@/lib/catalog/labels";
@@ -583,11 +583,22 @@ export function MatchInfo({
           {bestOf ? ` · Bo${bestOf}` : ""}
         </p>
         {/* 直播版本號很長（16.20.826.3891），只顯示前兩段。 */}
-        {patch && <p className="bp-label opacity-60">Patch {matchPatchLabel(patch)}</p>}
-        {lineupConfirmed && (
-          <Tip label="英雄與路線已用官方開賽資料校正；禁用仍來自畫面辨識" mode="float">
-            <p className="bp-label text-win/80">Lineup confirmed</p>
-          </Tip>
+        {/* 陣容確認改成版本後面的勾勾（使用者 2026-11-09：多一行「Lineup confirmed」會把面板撐高，
+            選完後兩側卡片跟著跳一下變大）。圖示不佔新的一行，說明在懸停。 */}
+        {(patch || lineupConfirmed) && (
+          <p className="flex items-center justify-center gap-1.5">
+            {patch && <span className="bp-label opacity-60">Patch {matchPatchLabel(patch)}</span>}
+            {lineupConfirmed && (
+              <Tip
+                label="Lineup confirmed：英雄與路線已用官方開賽資料校正；禁用仍來自畫面辨識"
+                mode="float"
+                focusable
+              >
+                <CircleCheck size={11} aria-hidden="true" className="text-win/80" />
+                <span className="sr-only">陣容已確認</span>
+              </Tip>
+            )}
+          </p>
         )}
       </div>
     </section>
