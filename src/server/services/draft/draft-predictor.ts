@@ -185,9 +185,9 @@ export interface PracticeHint {
   games: number;
   /** 最後一次在本位置單排玩的時間。 */
   lastAt: string;
-  /** 同期（14 天內）職業賽被選的次數（所有隊伍）。 */
+  /** 同期（14 天內）職業賽在同一路被選的次數（所有隊伍）。 */
   proPicks: number;
-  /** 同期用過的不同隊伍數；達 TREND_TEAMS 才算「很多人用」、可能是跟著學（綠框，ADR-287）。 */
+  /** 同期在同一路用過的不同隊伍數；達 TREND_TEAMS 才算「很多人用」、可能是跟著學（綠框，ADR-287）。 */
   proTeams: number;
   /** 很多隊伍在用（proTeams ≥ TREND_TEAMS）：綠框。 */
   trend: boolean;
@@ -430,12 +430,14 @@ export class DraftPredictor {
     const filled = assignRoles(ctx.phase === "pick" ? ctx.actingPicks : ctx.opposingPicks, meta);
     const open = new Set(ROLES.filter((r) => ![...filled.values()].includes(r)));
     const d = DraftPredictor.dayOf(ctx.before);
+    // 同期職業賽只算和這位選手同一路被選的（使用者 2026-11-09：上路選手的奧莉安娜只看上路的奧莉安娜）。
     const proRecent = new Map<string, number>();
     const proTeams = new Map<string, Set<string>>();
     for (let i = lowerBound(this.picks, d - SOLOQ_DAYS * DAY); i < lowerBound(this.picks, d); i++) {
       const r = this.picks[i];
-      proRecent.set(r.championId, (proRecent.get(r.championId) ?? 0) + 1);
-      proTeams.set(r.championId, (proTeams.get(r.championId) ?? new Set()).add(r.teamId));
+      const k = `${r.role}|${r.championId}`;
+      proRecent.set(k, (proRecent.get(k) ?? 0) + 1);
+      proTeams.set(k, (proTeams.get(k) ?? new Set()).add(r.teamId));
     }
     const users = this.competitionUsers(ctx);
     const out: PracticeHint[] = [];
@@ -454,9 +456,9 @@ export class DraftPredictor {
           role: p.role,
           games: g.games,
           lastAt: new Date(g.last).toISOString(),
-          proPicks: proRecent.get(championId) ?? 0,
-          proTeams: proTeams.get(championId)?.size ?? 0,
-          trend: (proTeams.get(championId)?.size ?? 0) >= TREND_TEAMS,
+          proPicks: proRecent.get(`${p.role}|${championId}`) ?? 0,
+          proTeams: proTeams.get(`${p.role}|${championId}`)?.size ?? 0,
+          trend: (proTeams.get(`${p.role}|${championId}`)?.size ?? 0) >= TREND_TEAMS,
           unseen: users !== null && !users.has(championId),
         });
     }
