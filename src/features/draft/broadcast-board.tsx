@@ -37,7 +37,7 @@ export function BroadcastTimerBar({ store }: { store: TimerBarStore }) {
           className={`bp-timer-bar ${bar.instant ? "bp-timer-bar-instant" : ""} ${bar.urgent ? "bp-timer-bar-urgent" : ""} ${bar.refilling ? "bp-timer-bar-refill" : ""} ${bar.ending ? "bp-timer-bar-ending" : ""}`}
           style={
             {
-              // 換位階段（選完後換位置、換符文）的條：比照轉播的亮藍，和藍方色分得開（ADR-268）。
+              // 換位階段（選完後換位置、換符文）的條：亮青，和藍方色分得開（ADR-289）。
               "--tone-color":
                 bar.side === "swap"
                   ? "var(--swap-bar)"
