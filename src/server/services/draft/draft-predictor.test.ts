@@ -267,3 +267,46 @@ describe("DraftPredictor 賽事獨有（ADR-287）", () => {
     expect(of("Orianna")?.exclusive ?? null).toBeNull();
   });
 });
+
+describe("DraftPredictor 本賽事沒人用過（ADR-291）", () => {
+  const pick = (gameId: string, teamId: string, playerId: string, championId: string) => ({
+    gameId,
+    playerId,
+    handle: playerId,
+    teamId,
+    role: "mid" as const,
+    championId,
+    won: true,
+    at: NOW - 2 * DAY,
+    competitionId: "worlds|2026",
+  });
+  const soloq = (championId: string, daysAgo: number) => ({
+    playerId: "faker",
+    championId,
+    role: "mid" as const,
+    at: NOW - daysAgo * DAY,
+  });
+  const predictor = new DraftPredictor(
+    [pick("g1", "t1", "faker", "Ahri"), pick("g2", "blg", "knight", "Orianna")],
+    [],
+    [soloq("Galio", 1), soloq("Galio", 2), soloq("Orianna", 1), soloq("Orianna", 3)],
+  );
+  const faker = {
+    playerId: "faker",
+    handle: "Faker",
+    role: "mid" as const,
+    champions: new Map([["Ahri", 1]]),
+  };
+
+  it("本賽事沒人用過的才標金框；別人用過的不標", () => {
+    const hints = predictor.practiceHints({ ...context([], "t1"), acting: [faker] });
+    const of = (id: string) => hints.find((h) => h.championId === id);
+    expect(of("Galio")?.unseen).toBe(true);
+    expect(of("Orianna")?.unseen).toBe(false);
+  });
+
+  it("隊伍對不到賽事時不標，避免每隻都是金框", () => {
+    const hints = predictor.practiceHints({ ...context([], "nobody"), acting: [faker] });
+    expect(hints.every((h) => h.unseen === false)).toBe(true);
+  });
+});

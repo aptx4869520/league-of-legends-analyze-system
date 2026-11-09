@@ -631,7 +631,7 @@ function PracticeHints({
         <Tip
           mode="float"
           focusable
-          label={`奇招提示：${who}選手開賽前 14 天在本位置單排練過、近一年職業賽沒用過的英雄（補位場次不算、至少 2 場），依場數排序、每人最多 3 隻。賽前準備或看到別隊用得好跟著學，通常會先在單排出現。細綠框＝同期職業賽至少 3 隊在用（可能是跟著學）。不計入上方機率。`}
+          label={`奇招提示：${who}選手開賽前 14 天在本位置單排練過、近一年職業賽沒用過的英雄（補位場次不算、至少 2 場），依場數排序、每人最多 3 隻。賽前準備或看到別隊用得好跟著學，通常會先在單排出現。金框＝本屆賽事所有隊伍都沒用過（全新奇招）；細綠框＝同期職業賽至少 3 隊在用（可能是跟著學）。不計入上方機率。`}
         >
           <span className="bp-label">Soloq</span>
         </Tip>
@@ -650,9 +650,9 @@ function PracticeHints({
             h.proPicks > 0
               ? `；同期職業賽 ${h.proTeams} 隊選過 ${h.proPicks} 次${h.trend ? "，很多隊在用，可能是跟著學" : ""}`
               : ""
-          }${h.exclusive ? "；本賽事只有他用過" : ""}`;
-          // 金框（本賽事只有他用過）優先；很多隊在用的是細綠框（使用者 2026-11-09：取代小點）。
-          const frame = h.exclusive ? "pool-unique" : h.trend ? "ring-1 ring-win" : "";
+          }${h.unseen ? "；本屆賽事所有隊伍都沒用過，全新奇招" : ""}`;
+          // 金框＝本屆賽事沒人用過的全新奇招（優先，ADR-291）；細綠框＝同期很多隊在用、可能是跟著學（ADR-287）。
+          const frame = h.unseen ? "pool-unique" : h.trend ? "ring-1 ring-win" : "";
           return (
             <Tip key={`${h.playerId}-${h.championId}`} mode="float" label={tip}>
               <span className="flex flex-col items-center gap-0.5">

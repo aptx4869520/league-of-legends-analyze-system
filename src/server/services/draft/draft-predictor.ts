@@ -191,8 +191,12 @@ export interface PracticeHint {
   proTeams: number;
   /** 很多隊伍在用（proTeams ≥ TREND_TEAMS）：綠框。 */
   trend: boolean;
-  /** 目前賽事只有他用過（金框）。奇招提示是職業英雄池外的英雄，所以實際上不會成立，保留欄位一致。 */
-  exclusive: boolean;
+  /**
+   * 本屆賽事所有隊伍都沒用過＝全新奇招（金框，使用者 2026-11-09，ADR-291）。
+   * 和預測候選的金框（本賽事只有他用過）意思不同：提示列都是他職業英雄池外的英雄，不會是「只有他用過」。
+   * 找不到目前賽事時為 false，不把每隻都標成金框。
+   */
+  unseen: boolean;
 }
 
 /** 同期至少幾支隊伍用過，才算「很多人在用」（使用者 2026-11-09：只在很多人用時標示）。 */
@@ -381,10 +385,10 @@ export class DraftPredictor {
   }
 
   /**
-   * 目前賽事每隻英雄「只有一位選手用過」時是誰（ADR-287）：英雄 → 選手 ID；兩人以上用過的不列。
-   * 目前賽事＝雙方隊伍在這個時間點之前最近一局的賽事。
+   * 目前賽事每隻英雄被哪些選手用過（ADR-287、291）；找不到目前賽事時為 null。
+   * 目前賽事＝雙方隊伍在這個時間點之前最近一局的賽事（聯賽＋年份）。
    */
-  private competitionOwners(ctx: FeatureContext): Map<string, string> {
+  private competitionUsers(ctx: FeatureContext): Map<string, Set<string>> | null {
     const d = DraftPredictor.dayOf(ctx.before);
     let latest: PickRow | null = null;
     for (const team of [ctx.actingTeam, ctx.opposingTeam]) {
@@ -394,18 +398,24 @@ export class DraftPredictor {
       if (last && (!latest || last.at > latest.at)) latest = last;
     }
     const comp = latest?.competitionId;
-    if (!comp) return new Map();
-    return this.cached(`own|${comp}|${d}`, () => {
+    if (!comp) return null;
+    return this.cached(`users|${comp}|${d}`, () => {
       const users = new Map<string, Set<string>>();
       for (let i = 0; i < lowerBound(this.picks, d); i++) {
         const r = this.picks[i];
         if (r.competitionId !== comp) continue;
         users.set(r.championId, (users.get(r.championId) ?? new Set()).add(r.playerId));
       }
-      const out = new Map<string, string>();
-      for (const [id, set] of users) if (set.size === 1) out.set(id, [...set][0]);
-      return out;
+      return users;
     });
+  }
+
+  /** 目前賽事「只有一位選手用過」的英雄 → 選手 ID（預測候選的金框）。 */
+  private competitionOwners(ctx: FeatureContext): Map<string, string> {
+    const out = new Map<string, string>();
+    for (const [id, set] of this.competitionUsers(ctx) ?? [])
+      if (set.size === 1) out.set(id, [...set][0]);
+    return out;
   }
 
   /**
@@ -427,7 +437,7 @@ export class DraftPredictor {
       proRecent.set(r.championId, (proRecent.get(r.championId) ?? 0) + 1);
       proTeams.set(r.championId, (proTeams.get(r.championId) ?? new Set()).add(r.teamId));
     }
-    const owners = this.competitionOwners(ctx);
+    const users = this.competitionUsers(ctx);
     const out: PracticeHint[] = [];
     for (const p of players) {
       if (!p.playerId || !open.has(p.role)) continue;
@@ -447,7 +457,7 @@ export class DraftPredictor {
           proPicks: proRecent.get(championId) ?? 0,
           proTeams: proTeams.get(championId)?.size ?? 0,
           trend: (proTeams.get(championId)?.size ?? 0) >= TREND_TEAMS,
-          exclusive: owners.get(championId) === p.playerId,
+          unseen: users !== null && !users.has(championId),
         });
     }
     return out;
