@@ -239,7 +239,18 @@ export function NextPickPanel({
     ...draft.red.bans,
     ...draft.red.picks,
   ]);
-  const candidates = result.candidates.map((c) => ({ ...c, taken: used.has(c.championId) }));
+  // 尾選之後不會再有下一手的預測：被選走的不變暗（會像卡住，使用者 2026-11-09），改成白框標示「被選了」。
+  const allDone =
+    draft.blue.bans.length +
+      draft.blue.picks.length +
+      draft.red.bans.length +
+      draft.red.picks.length >=
+    20;
+  const candidates = result.candidates.map((c) => ({
+    ...c,
+    taken: used.has(c.championId) && !allDone,
+    chosen: used.has(c.championId) && allDone,
+  }));
   // 名單是上一手的（新預測還沒到）：整排稍微變淡，表示更新中。
   const stepsDone =
     draft.blue.bans.length +
@@ -319,6 +330,7 @@ export function NextPickPanel({
               champion={byId.get(c.championId)}
               ratio={c.probability / top}
               taken={c.taken}
+              chosen={c.chosen}
               onPick={() => onPick?.(c.championId)}
             />
           ))}
@@ -333,6 +345,7 @@ export function NextPickPanel({
       champion={byId.get(c.championId)}
       ratio={c.probability / top}
       taken={c.taken}
+      chosen={c.chosen}
       onPick={onPick && !c.taken ? () => onPick(c.championId) : undefined}
       big={layout === "strip"}
     />
@@ -368,6 +381,7 @@ function CandidateRow({
   champion,
   ratio,
   taken = false,
+  chosen = false,
   onPick,
 }: {
   c: Candidate;
@@ -376,6 +390,8 @@ function CandidateRow({
   ratio: number;
   /** 已被選走（新預測還沒到）：原位變淡。 */
   taken?: boolean;
+  /** 尾選之後被選走的：不變淡，加白框。 */
+  chosen?: boolean;
   onPick: () => void;
 }) {
   return (
@@ -401,7 +417,7 @@ function CandidateRow({
               alt=""
               width={28}
               height={28}
-              className={`size-7 rounded ${c.exclusive ? "pool-unique" : ""}`}
+              className={`size-7 rounded ${c.exclusive ? "pool-unique" : ""} ${chosen ? "ring-2 ring-white/80" : ""}`}
             />
           ) : (
             <span className="size-7 rounded bg-surface-raised" />
@@ -437,6 +453,7 @@ function CandidateItem({
   champion,
   ratio,
   taken = false,
+  chosen = false,
   onPick,
   big = false,
 }: {
@@ -445,6 +462,8 @@ function CandidateItem({
   ratio: number;
   /** 已被選走（新預測還沒到）：原位變淡。 */
   taken?: boolean;
+  /** 尾選之後被選走的：不變淡，加白框。 */
+  chosen?: boolean;
   onPick?: () => void;
   /** 轉播模式的大橫排：圖示放大、附針對誰（每項都保留該行高度，對齊不跑版）。 */
   big?: boolean;
@@ -461,7 +480,7 @@ function CandidateItem({
           width={size}
           height={size}
           // 本賽事只有針對的這位選手用過：金框（使用者 2026-11-09，比照英雄池）。
-          className={`rounded ${big ? "size-11" : "size-10"} ${c.exclusive ? "pool-unique" : ""}`}
+          className={`rounded ${big ? "size-11" : "size-10"} ${c.exclusive ? "pool-unique" : ""} ${chosen ? "ring-2 ring-white/80" : ""}`}
         />
       ) : (
         <span className={`rounded bg-surface-raised ${big ? "size-11" : "size-10"}`} />
