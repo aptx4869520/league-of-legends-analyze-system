@@ -443,7 +443,7 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
                     )}
                   </span>
                   <Tip label="出場局數" mode="float" className="ml-auto">
-                    <span className="w-20 text-right text-xs text-muted tabular-nums whitespace-nowrap">
+                    <span className="w-20 text-center text-xs text-muted tabular-nums whitespace-nowrap">
                       {gamesLabel(l.games)}
                     </span>
                   </Tip>
@@ -451,14 +451,14 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
                   <ShareCell label="傷害佔比（DMG%）" value={l.damageShare} />
                   {/* K/D/A 緊接在 KDA 前面、勝率放最後（使用者 2026-11-09）。 */}
                   <Tip label="平均擊殺／死亡／助攻（K/D/A）" mode="float" align="right">
-                    <span className="w-24 text-right text-xs text-muted tabular-nums">
+                    <span className="w-24 text-center text-xs text-muted tabular-nums">
                       {l.avg
                         ? `${l.avg.kills.toFixed(1)}/${l.avg.deaths.toFixed(1)}/${l.avg.assists.toFixed(1)}`
                         : "—"}
                     </span>
                   </Tip>
                   <Tip label="KDA：（擊殺＋助攻）÷ 死亡" mode="float" align="right">
-                    <span className="w-12 text-right font-semibold tabular-nums">
+                    <span className="w-12 text-center font-semibold tabular-nums">
                       {l.kda.ratio === null ? "—" : formatKda(l.kda.ratio, 2)}
                     </span>
                   </Tip>
@@ -466,7 +466,7 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
                     <RateValue
                       rate={l.winRate}
                       games={l.games}
-                      className="block w-12 text-right text-xs"
+                      className="block w-12 text-center text-xs"
                     />
                   </Tip>
                 </Link>
@@ -1223,7 +1223,7 @@ function StandingsPanel({
 function ShareCell({ label, value }: { label: string; value: number | null }) {
   return (
     <Tip label={label} mode="float">
-      <span className="hidden w-14 flex-col items-end gap-0.5 text-xs text-muted tabular-nums sm:flex">
+      <span className="hidden w-14 flex-col items-center gap-0.5 text-xs text-muted tabular-nums sm:flex">
         {value === null ? "—" : formatPct(value)}
         <MiniBar ratio={value} width="w-10" className="bg-foreground/40" />
       </span>

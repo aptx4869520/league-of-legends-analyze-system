@@ -837,14 +837,14 @@ function LoadoutIcons({
           card={<SkillGrid skills={p.skills} />}
         >
           {/* 字鍵方塊依主升順序排，第一個是主升（使用者 2026-11-06：比箭頭整齊；完整 18 級在懸停）。 */}
-          {/* 面板夠寬才在字鍵之間放 >。右隊鏡像（使用者 2026-11-09）：主升靠英雄那側，箭頭改 < 仍指向後升的技能。 */}
+          {/* 字鍵之間一律放 >，前後留間隔（使用者 2026-11-09：不要因為面板窄就藏起來）。右隊鏡像：主升靠英雄那側，箭頭改 < 仍指向後升的技能。 */}
           <span className={`flex items-center gap-0.5 ${mirror ? "flex-row-reverse" : ""}`}>
             {skills.order.map((key, i) => (
               <Fragment key={key}>
                 {i > 0 && (
                   <span
                     aria-hidden="true"
-                    className="hidden px-px text-[10px] leading-none text-muted/60 @min-[784px]:inline"
+                    className="px-1 text-[10px] leading-none text-muted/60"
                   >
                     {mirror ? "<" : ">"}
                   </span>
