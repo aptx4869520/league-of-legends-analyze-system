@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DISPLAY_SETTINGS_BOOT_SCRIPT } from "@/lib/config/display-settings";
 import { DetailsMotion } from "@/features/shell/details-motion";
+import { LitToneFilter } from "@/features/shell/lit-tone-filter";
 import { ScrollMotion } from "@/features/shell/scroll-motion";
 import { TopBar } from "@/features/shell/top-bar";
 import "./globals.css";
@@ -29,6 +30,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           跳到主要內容
         </a>
+        {/* 立體光感的色階曲線（.bp-lit 懸停時引用）。 */}
+        <LitToneFilter />
         <TopBar />
         <div className="flex-1">{children}</div>
         {/* 全站收合元件的彈出動畫（UI_DESIGN 原則 24）。 */}

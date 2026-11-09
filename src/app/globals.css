@@ -2375,9 +2375,14 @@ button:disabled {
 }
 /* 角色卡懸停不要壓暗（使用者 2026-11-08：對比過強、暗部太深）：亮部層改 soft-light，下緣背光減半，高光靠提亮不靠拉對比。 */
 /* 只留亮部疊回（使用者 2026-11-08：眼睛這種地方要有發光感）：提高門檻後暗部、中間調都是黑色，screen 不影響；已經全白的背景也推不動。不模糊，不柔焦。 */
+/*
+ * 改成色階曲線（使用者 2026-11-10：只提高些微飽和度、主要提高明度有發光感，原本就高明度的不提升避免過曝，
+ * 只增加中間調的對比）：同一張圖套 #lit-tone 曲線（LitToneFilter）後整張蓋在底圖上，懸停淡入。
+ * 取代 2026-11-08 的 screen 亮部疊回：那會把本來就亮的地方再推亮。
+ */
 .bp-lit .icon-lit-bloom {
-  mix-blend-mode: screen;
-  filter: saturate(2) contrast(2.4) brightness(0.62);
+  mix-blend-mode: normal;
+  filter: url(#lit-tone) saturate(1.06);
 }
 .bp-lit .icon-lit-shade {
   background:
@@ -2390,17 +2395,13 @@ button:disabled {
 }
 li:hover > .bp-lit .icon-lit-bloom,
 .lit-host:hover .bp-lit .icon-lit-bloom {
-  opacity: 0.42;
+  opacity: 1;
 }
 li:hover > .bp-lit .icon-lit-shade,
 .lit-host:hover .bp-lit .icon-lit-shade,
 li:hover > .bp-lit::after,
 .lit-host:hover .bp-lit::after {
   opacity: 1;
-}
-li:hover > .bp-lit > :first-child,
-.lit-host:hover .bp-lit > :first-child {
-  filter: contrast(0.98) saturate(1.15);
 }
 /*
  * 持續懸停才開始緩慢呼吸（使用者 2026-11-06）：立體光感先淡入，停留 0.6 秒後亮部與底圖一起起伏，
@@ -2410,29 +2411,17 @@ li:hover > .bp-lit .icon-lit-bloom,
 .lit-host:hover .bp-lit .icon-lit-bloom {
   animation: bp-lit-bloom-breathe 2.8s ease-in-out 0.6s infinite;
 }
-li:hover > .bp-lit > :first-child,
-.lit-host:hover .bp-lit > :first-child {
-  animation: bp-lit-art-breathe 2.8s ease-in-out 0.6s infinite;
-}
 li:hover > .bp-card-tone {
   animation: bp-tone-hover-breathe 2.8s ease-in-out 0.6s infinite;
 }
+/* 呼吸：曲線層在 75%～100% 之間起伏（底圖不動），亮部仍不會超過原圖。 */
 @keyframes bp-lit-bloom-breathe {
   0%,
   100% {
-    opacity: 0.42;
+    opacity: 1;
   }
   50% {
-    opacity: 0.6;
-  }
-}
-@keyframes bp-lit-art-breathe {
-  0%,
-  100% {
-    filter: contrast(0.98) saturate(1.15);
-  }
-  50% {
-    filter: contrast(0.98) saturate(1.22);
+    opacity: 0.75;
   }
 }
 @keyframes bp-tone-hover-breathe {
