@@ -30,6 +30,7 @@ import {
 import {
   centerLogoRegions,
   compactSlots,
+  concatPacked,
   guardSlot,
   detectLeftTeam,
   logoShape,
@@ -207,11 +208,32 @@ async function loadSkinReferences(aspect: number): Promise<PackedReferences | nu
       );
       for (let k = 0; k < perTile; k++) championIds.push(s.championId);
     });
+    // 置中版原畫照轉播卡片裁切的參考（ADR-260）：臉部特寫的卡片（維克特）造型頭像對不上，用它補上；取不到就略過。
+    const centered = await loadCenteredReferences(aspect, dims);
+    const base: PackedReferences = { championIds, dims, data: defaults };
     // 官方頭像對不上的英雄（例如 Naafiri）靠轉播畫面學到的參考補上（ADR-119）。
     return withBroadcastReferences(
-      { championIds, dims, data: defaults },
+      centered ? concatPacked([base, centered]) : base,
       broadcastReferences as BroadcastReferenceFile,
     );
+  } catch {
+    return null;
+  }
+}
+
+/** 置中版原畫的選用格參考（ADR-260）；本機沒有、格式不符或取不到時回傳 null。 */
+async function loadCenteredReferences(
+  aspect: number,
+  dims: number,
+): Promise<PackedReferences | null> {
+  try {
+    const res = await fetch(`/api/v1/draft/centered-refs?aspect=${aspect.toFixed(4)}`);
+    if (!res.ok || Number(res.headers.get("X-Dims")) !== dims) return null;
+    const runs = JSON.parse(res.headers.get("X-Runs") ?? "[]") as Array<[string, number]>;
+    const data = new Int8Array(await res.arrayBuffer());
+    const championIds = runs.flatMap(([id, count]) => Array<string>(count).fill(id));
+    if (championIds.length * dims !== data.length) return null;
+    return { championIds, dims, data };
   } catch {
     return null;
   }
@@ -770,6 +792,8 @@ export function ScreenDraftReader({
       });
     }
     const fresh = jobs.length > 0 ? await matchInWorker(jobs) : new Map<string, Match>();
+    // 離線重播看每格比對細節用（ADR-258，只在開發模式輸出）。
+    const debugCells: Array<Record<string, unknown>> = [];
     for (const { id, side, kind, i, slot, rect, sample, contrast, reuse } of cells) {
       const r2 = fresh.get(id);
       const m =
@@ -798,6 +822,16 @@ export function ScreenDraftReader({
       const seen = [...(blankHistory.current.get(id) ?? []), blank].slice(-STABLE_FRAMES.sure);
       blankHistory.current.set(id, seen);
       lastSample.current.set(id, { ...m, values: sample, contrast });
+      if (process.env.NODE_ENV !== "production")
+        debugCells.push({
+          id,
+          matched: m.id,
+          dist: m.dist,
+          tentative: m.tentative,
+          empty: m.empty,
+          dark,
+          blank,
+        });
       raw.push({
         id,
         side,
@@ -1022,6 +1056,7 @@ export function ScreenDraftReader({
     if (process.env.NODE_ENV !== "production")
       (window as unknown as { __bpRecognized?: unknown }).__bpRecognized = {
         draft,
+        cells: debugCells,
         slugs: Object.fromEntries(champions.map((ch) => [ch.id, ch.slug])),
       };
     const key = JSON.stringify(draft);

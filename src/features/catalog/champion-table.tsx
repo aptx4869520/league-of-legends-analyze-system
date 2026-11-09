@@ -154,7 +154,8 @@ export function ChampionTable({
 
   return (
     <div data-region>
-      <table className="w-full min-w-[60rem] table-fixed text-sm">
+      {/* 最後一欄右邊多留空間給排序箭頭（箭頭浮在文字右側、不佔寬度；使用者 2026-11-09：最後一欄太擠）。 */}
+      <table className="w-full min-w-[60rem] table-fixed text-sm [&_tr>*:last-child]:pr-5">
         {/* 文字欄固定寬度，剩下的空間平均分給評分欄；不讓職業欄撐出一大片空白（使用者 2026-11-08）。 */}
         <colgroup>
           {/* Tier：左距 8＋字母 12＋間距 12＋箭頭 18＝50px；依實際字寬配置，字母→箭頭、箭頭→頭像兩段等距。 */}
@@ -172,7 +173,7 @@ export function ChampionTable({
           <col className="w-16" />
         </colgroup>
         <thead className="sticky top-14 z-20">
-          <tr className="text-muted [&>th:first-child]:rounded-l-md [&>th:first-child]:pl-2 [&>th:last-child]:rounded-r-md [&>th:last-child]:pr-2">
+          <tr className="text-muted [&>th:first-child]:rounded-l-md [&>th:first-child]:pl-2 [&>th:last-child]:rounded-r-md">
             {sortable(
               "tier",
               "Tier",

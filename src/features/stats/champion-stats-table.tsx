@@ -309,7 +309,8 @@ export function ChampionStatsTable({
     );
   return (
     <div data-region className="overflow-x-auto rounded-xl bg-surface">
-      <table className="w-full min-w-[76rem] text-sm">
+      {/* 最後一欄右邊多留空間給排序箭頭（箭頭浮在文字右側、不佔寬度；使用者 2026-11-09：最後一欄太擠）。 */}
+      <table className="w-full min-w-[76rem] text-sm [&_tr>*:last-child]:pr-5">
         <caption className="sr-only">英雄職業賽數據</caption>
         <thead>
           <tr className="text-xs text-muted">

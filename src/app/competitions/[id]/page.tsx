@@ -882,7 +882,8 @@ function StatTable<T>({
   // 樣式比照隊伍／選手數據表（使用者 2026-11-08）：圓角外框、表頭獨立一條且置中、列滑過有隊伍色光暈。
   return (
     <div data-region className="@container overflow-x-auto rounded-xl bg-surface">
-      <table className="w-full min-w-[40rem] text-sm">
+      {/* 最後一欄右邊多留空間給排序箭頭（箭頭浮在文字右側、不佔寬度；使用者 2026-11-09：最後一欄太擠）。 */}
+      <table className="w-full min-w-[40rem] text-sm [&_tr>*:last-child]:pr-5">
         <thead>
           <tr className="h-9 text-xs text-muted [&>th]:bg-[var(--rank-head)] [&>th:first-child]:rounded-tl-xl [&>th:last-child]:rounded-tr-xl">
             <th scope="col" className="w-10 px-1.5 text-center font-normal">

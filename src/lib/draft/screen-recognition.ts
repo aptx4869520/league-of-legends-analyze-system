@@ -493,19 +493,57 @@ const SKIN_STEP = 0.08;
 const QUANT = 32;
 
 /** 一張造型頭像的所有視窗特徵（`slotAspect`＝轉播選用格的寬 ÷ 高）。 */
-export function skinTileWindows(px: Pixels, slotAspect: number): Float32Array[] {
+export function skinTileWindows(
+  px: Pixels,
+  slotAspect: number,
+  scales: readonly number[] = SKIN_SCALES,
+): Float32Array[] {
   const spec = SAMPLE_SPECS.pick;
   const [ax0, ay0, ax1, ay1] = spec.area;
   const aspect = (slotAspect * (ax1 - ax0)) / (ay1 - ay0);
   const whole: SampleSpec = { ...spec, area: [0, 0, 1, 1] };
   const out: Float32Array[] = [];
-  for (const scale of SKIN_SCALES) {
+  for (const scale of scales) {
     const h = px.height * scale;
     const w = Math.min(px.width, h * aspect);
     for (let x = 0; x + w <= px.width + 0.01; x += px.width * SKIN_STEP)
       for (let y = 0; y + h <= px.height + 0.01; y += px.height * SKIN_STEP)
         out.push(signature(px, { x, y, w, h }, whole).values);
   }
+  return out;
+}
+
+/**
+ * 置中版原畫（Data Dragon centered）的選用格參考（ADR-260）：2026 Worlds 轉播的選用卡片就是置中版原畫取完整高度、
+ * 水平置中裁成直式，比對只取卡片上半部，所以瑟菈紛、維克特這類臉部特寫的卡片，造型頭像（48×48、構圖不同）對不上。
+ * 照卡片的裁法切：卡片高＝原畫高×scale、寬＝卡片高×選用格寬高比，水平以 cx 為中心、上緣在 top；
+ * 取樣區比照 pickSampleRect＋SAMPLE_SPECS.pick：藍方卡片寬 25–95%、紅方往左移 20%（5–75%），高 8–55%。
+ * 用四局存下的畫面驗證：認對多 27 格、認錯沒有增加（3 局各少 1、1 局不變）。
+ */
+const CENTERED_SCALES = [1, 0.92, 0.85, 0.75, 0.65];
+const CENTERED_CENTERS = [0.5, 0.45, 0.55, 0.4, 0.6];
+const CENTERED_TOPS = [0, 0.04, 0.1];
+const CENTERED_SHIFTS = [0, -0.2];
+export function centeredSplashWindows(px: Pixels, slotAspect: number): Float32Array[] {
+  const [ax0, ay0, ax1, ay1] = SAMPLE_SPECS.pick.area;
+  const whole: SampleSpec = { ...SAMPLE_SPECS.pick, area: [0, 0, 1, 1] };
+  const out: Float32Array[] = [];
+  for (const scale of CENTERED_SCALES)
+    for (const cx of CENTERED_CENTERS)
+      for (const top of CENTERED_TOPS)
+        for (const shift of CENTERED_SHIFTS) {
+          const ch = px.height * scale;
+          const cw = ch * slotAspect;
+          const x = px.width * cx - cw / 2 + cw * shift;
+          const rect = {
+            x: x + cw * ax0,
+            y: px.height * top + ch * ay0,
+            w: cw * (ax1 - ax0),
+            h: ch * (ay1 - ay0),
+          };
+          if (rect.x < 0 || rect.x + rect.w > px.width || rect.y + rect.h > px.height) continue;
+          out.push(signature(px, rect, whole).values);
+        }
   return out;
 }
 

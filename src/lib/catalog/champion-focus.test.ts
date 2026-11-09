@@ -50,13 +50,17 @@ describe("cardFaceShift（使用者 2026-11-09：臉往 1/3、不要太近、不
   });
 });
 
-describe("championCardArt（使用者 2026-11-09：改用置中版原畫，臉在 1/3、上方留空間）", () => {
-  it("有置中版的英雄用置中版，臉偏上的放大最多 1.15 倍", () => {
-    const darius = championCardArt("Darius.png");
-    expect(darius.src).toBe("/ddragon/cdn/img/champion/centered/Darius_0.jpg");
-    const scale = Number(/scale\(([\d.]+)\)/.exec(darius.zoom!.transform)![1]);
-    expect(scale).toBeGreaterThan(1);
-    expect(scale).toBeLessThanOrEqual(1.15);
+describe("championCardArt（使用者 2026-11-09：盡可能貼近轉播卡片的呈現位置）", () => {
+  it("有置中版的英雄用置中版，照轉播的固定裁法：水平置中、取約 97.5% 高度、上緣往下 1%", () => {
+    for (const k of ["Darius", "Seraphine", "Ashe"]) {
+      const art = championCardArt(`${k}.png`);
+      expect(art.src).toBe(`/ddragon/cdn/img/champion/centered/${k}_0.jpg`);
+      expect(art.position).toBe("50% 50%");
+      expect(art.zoom).toEqual({
+        transformOrigin: "50% 0%",
+        transform: "translate(0, -1%) scale(1.026)",
+      });
+    }
   });
 
   it("沒有置中版的英雄退回直式原畫", () => {

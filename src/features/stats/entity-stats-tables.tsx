@@ -190,7 +190,8 @@ function Table<T>({
   const td = "px-1.5 py-1 text-center tabular-nums whitespace-nowrap";
   return (
     <div data-region className="overflow-x-auto rounded-xl bg-surface">
-      <table className="w-full min-w-[80rem] text-sm">
+      {/* 最後一欄右邊多留空間給排序箭頭（箭頭浮在文字右側、不佔寬度；使用者 2026-11-09：最後一欄太擠）。 */}
+      <table className="w-full min-w-[80rem] text-sm [&_tr>*:last-child]:pr-5">
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="text-xs text-muted">
