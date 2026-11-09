@@ -14,11 +14,11 @@ import {
 import { InfoTip, Tip } from "@/features/common/tip";
 import { KeyForm, RemoveKey, SubmitIcon } from "@/features/settings/key-form";
 import { PageShell } from "@/features/shell/page-shell";
+import { resolveIdentity } from "@/server/access/access";
 import { RIOT_PLATFORMS } from "@/lib/config/riot";
 import { formatDateTime } from "@/lib/format";
 import {
   getApiKeyService,
-  isLocalHost,
   SECRET_INFO,
   type SecretName,
   type SecretStatus,
@@ -73,8 +73,8 @@ export default function ApiKeysPage(props: PageProps<"/settings/api-keys">) {
 
 async function ApiKeys({ searchParams }: PageProps<"/settings/api-keys">) {
   await connection();
-  const host = (await headers()).get("host");
-  if (!isLocalHost(host)) {
+  const who = resolveIdentity(await headers());
+  if (who.role !== "owner" || who.via !== "local") {
     return (
       <p className="mx-auto mt-6 flex max-w-3xl items-center gap-2 text-sm text-muted">
         <TriangleAlert size={16} aria-hidden="true" className="shrink-0 text-warn" />

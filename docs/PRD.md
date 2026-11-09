@@ -76,7 +76,7 @@
 | P2 | 職業選手單排趨勢 | 條件式 | 需 Riot key 與帳號對應；ADR-009 下關閉 |
 | P1 | BP 沙盤＋AI 分析師 | 有條件 | 數字皆來自工具結果（ADR-006） |
 | P2 | 真實職業賽 live feed | blocked | 有正式存取權、契約、樣本與延遲驗證才解鎖 |
-| P2 | 公開部署 | 後續 | Riot production key／政策及隱私要求通過 |
+| P2 | 公開部署 | 後續 | Riot production key／政策及隱私要求通過（只給少數朋友唯讀經 Tailscale 使用見 ADR-267，不算公開部署） |
 
 ## 6. 體驗原則
 

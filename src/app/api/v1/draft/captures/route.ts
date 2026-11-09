@@ -1,13 +1,13 @@
 import { CaptureStore, MAX_FRAME_BYTES } from "@/server/services/draft/capture-store";
-import { isLocalHost } from "@/server/services/settings/api-key-service";
+import { resolveIdentity } from "@/server/access/access";
 
 /**
- * 讀轉播時自動存畫面（ADR-138）。只接受本機：畫面寫到這台電腦的 data/captures/，部署後不該被外部呼叫。
+ * 讀轉播時自動存畫面（ADR-138）。只接受擁有者（ADR-267）：畫面寫到這台電腦的 data/captures/，朋友不能寫入。
  * 有 image 欄位＝存一張畫面；只有 summary＝存這一局的結果與自評。
  */
 export async function POST(request: Request) {
-  if (!isLocalHost(request.headers.get("host")))
-    return Response.json({ error: "只能在本機存畫面" }, { status: 403 });
+  if (resolveIdentity(request.headers).role !== "owner")
+    return Response.json({ error: "只有擁有者可以存畫面" }, { status: 403 });
   if (Number(request.headers.get("content-length") ?? 0) > MAX_FRAME_BYTES + 512 * 1024)
     return Response.json({ error: "資料太大" }, { status: 413 });
   let form: FormData;
