@@ -974,7 +974,8 @@ function StatColumns({
   return (
     <span
       // 面板寬時欄位之間拉開（使用者 2026-11-08：空間很大卻擠在一起）；表頭與數字用同一組間距，上下才對齊。
-      className={`flex text-xs tabular-nums @min-[1000px]:gap-x-3 @min-[1300px]:gap-x-5 ${mirror ? "flex-row-reverse" : ""} ${header ? `translate-y-0.5 ${mirror ? "pr-[42px]" : "pl-[42px]"}` : "mt-0.5"}`}
+      // 表頭往內推「頭像 36px＋頭像與數據的間距」，間距跟選手列一樣隨面板寬度變（6／16／24px），圖示才對準數字（使用者 2026-11-09）。
+      className={`flex text-xs tabular-nums @min-[1000px]:gap-x-3 @min-[1300px]:gap-x-5 ${mirror ? "flex-row-reverse" : ""} ${header ? `translate-y-0.5 ${mirror ? "pr-[42px] @min-[1000px]:pr-[52px] @min-[1300px]:pr-[60px]" : "pl-[42px] @min-[1000px]:pl-[52px] @min-[1300px]:pl-[60px]"}` : "mt-0.5"}`}
     >
       {STAT_COLUMNS.map((c) => {
         if (header)
