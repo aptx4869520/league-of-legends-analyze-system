@@ -60,6 +60,9 @@ const flicker = (i: number): CSSProperties => ({
   animationDelay: `-${(((i * 13) % 7) * 0.9).toFixed(1)}s`,
 });
 
+/** 符文圖示先切掉幾乎透明的圓盤底（根版面 LitToneFilter 的 #rune-alpha-cut），外層光暈才不會畫出圓環。 */
+const ALPHA_CUT: CSSProperties = { filter: "url(#rune-alpha-cut)" };
+
 /** 目前展開候選的位置：主系第幾格（0＝基石）、副系選擇、副系格子、碎片。 */
 type Active =
   | { kind: "primary"; index: number }
@@ -480,18 +483,24 @@ function StyleOverview({
                         }}
                         className="block transition hover:scale-110"
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element -- Data Dragon 符文圖示 */}
-                        <img
-                          src={p.icon}
-                          alt=""
-                          width={52}
-                          height={52}
-                          className="rune-icon-flicker rune-key-lit size-13"
+                        {/* 閃爍與光暈放外層、圖片先切掉幾乎透明的圓盤底（ALPHA_CUT），光暈才不會畫出圓環。 */}
+                        <span
+                          className="rune-icon-flicker rune-key-lit block size-13"
                           style={{
                             ...flicker(i * 4 + k),
                             ["--glow" as string]: styleColor(s.id),
                           }}
-                        />
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element -- Data Dragon 符文圖示 */}
+                          <img
+                            src={p.icon}
+                            alt=""
+                            width={52}
+                            height={52}
+                            className="size-13"
+                            style={ALPHA_CUT}
+                          />
+                        </span>
                       </button>
                     </PerkHover>
                   </li>
@@ -856,13 +865,13 @@ function SlotRow({
                 key={perk.id}
                 className={`pointer-events-none flex items-center justify-center ${big ? "rune-keystone-pop absolute size-[172%]" : "rune-fill-in size-[88%]"}`}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element -- Data Dragon 符文圖示 */}
-                <img
-                  src={perk.icon}
-                  alt=""
-                  className={`rune-icon-flicker size-full ${big ? "opacity-90" : ""}`}
+                <span
+                  className={`rune-icon-flicker block size-full ${big ? "opacity-90" : ""}`}
                   style={flicker(perk.id)}
-                />
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- Data Dragon 符文圖示 */}
+                  <img src={perk.icon} alt="" className="size-full" style={ALPHA_CUT} />
+                </span>
               </span>
             )}
           </button>
@@ -1025,15 +1034,20 @@ function Choices({
               {on ? (
                 <span className="block rounded-full" style={{ width: size, height: size }} />
               ) : (
-                // eslint-disable-next-line @next/next/no-img-element -- Data Dragon 符文圖示
-                <img
-                  src={p.icon}
-                  alt=""
-                  width={size}
-                  height={size}
-                  className="rune-icon-flicker rounded-full"
+                <span
+                  className="rune-icon-flicker block rounded-full"
                   style={{ width: size, height: size, ...flicker(id) }}
-                />
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- Data Dragon 符文圖示 */}
+                  <img
+                    src={p.icon}
+                    alt=""
+                    width={size}
+                    height={size}
+                    className="size-full"
+                    style={ALPHA_CUT}
+                  />
+                </span>
               )}
             </button>
           </PerkHover>
