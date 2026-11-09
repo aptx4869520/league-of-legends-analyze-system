@@ -81,52 +81,57 @@ async function Access() {
         Access<span className="section-sub">使用者</span>
         <InfoTip label={HELP} />
       </h2>
-      <table className="w-full text-sm">
-        <thead className="text-xs text-muted">
-          <tr className="border-b border-border/50">
-            <th className="py-2 text-left font-normal">User</th>
-            <th className="py-2 text-left font-normal">Role</th>
-            <th className="py-2 text-left font-normal">Last seen</th>
-            <th className="py-2 text-left font-normal">Page</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ key, label, role, entry }) => {
-            const online = !!entry && now - entry.lastSeen < ONLINE_MS;
-            return (
-              <tr key={key} className="border-b border-border/30">
-                <td className="py-2">
-                  <span className="flex items-center gap-2">
-                    <span
-                      aria-label={online ? "在線" : "離線"}
-                      className={`inline-block size-1.5 shrink-0 rounded-full ${online ? "bg-win" : "bg-muted/40"}`}
-                    />
-                    <span className={role === "removed" ? "text-muted line-through" : ""}>
-                      {label}
+      {/* 包進圓角卡片、每格左右留白（使用者 2026-11-09：表頭底色貼著文字、看起來爆版）。 */}
+      <div className="overflow-x-auto rounded-xl bg-surface">
+        <table className="w-full text-sm">
+          <thead className="text-xs text-muted">
+            <tr className="border-b border-border/50">
+              <th className="px-4 py-2 text-left font-normal">User</th>
+              <th className="px-4 py-2 text-left font-normal">Role</th>
+              <th className="px-4 py-2 text-left font-normal">Last seen</th>
+              <th className="px-4 py-2 text-left font-normal">Page</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ key, label, role, entry }) => {
+              const online = !!entry && now - entry.lastSeen < ONLINE_MS;
+              return (
+                <tr key={key} className="border-b border-border/30 last:border-b-0">
+                  <td className="px-4 py-2">
+                    <span className="flex items-center gap-2">
+                      <span
+                        aria-label={online ? "在線" : "離線"}
+                        className={`inline-block size-1.5 shrink-0 rounded-full ${online ? "bg-win" : "bg-muted/40"}`}
+                      />
+                      <span className={role === "removed" ? "text-muted line-through" : ""}>
+                        {label}
+                      </span>
                     </span>
-                  </span>
-                </td>
-                <td className="py-2 text-muted">
-                  {role === "owner" ? "Owner" : role === "friend" ? "Viewer" : "Removed"}
-                </td>
-                <td
-                  className="py-2 tabular-nums"
-                  title={entry ? formatDateTime(new Date(entry.lastSeen).toISOString()) : undefined}
-                >
-                  {entry ? (
-                    <span className={online ? "text-foreground" : "text-muted"}>
-                      {ago(now - entry.lastSeen)}
-                    </span>
-                  ) : (
-                    <span className="text-muted">—</span>
-                  )}
-                </td>
-                <td className="py-2 text-muted">{entry?.lastPage ?? "—"}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                  </td>
+                  <td className="px-4 py-2 text-muted">
+                    {role === "owner" ? "Owner" : role === "friend" ? "Viewer" : "Removed"}
+                  </td>
+                  <td
+                    className="px-4 py-2 tabular-nums"
+                    title={
+                      entry ? formatDateTime(new Date(entry.lastSeen).toISOString()) : undefined
+                    }
+                  >
+                    {entry ? (
+                      <span className={online ? "text-foreground" : "text-muted"}>
+                        {ago(now - entry.lastSeen)}
+                      </span>
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-2 text-muted">{entry?.lastPage ?? "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
