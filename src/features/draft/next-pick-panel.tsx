@@ -396,7 +396,13 @@ function CandidateRow({
           </span>
           {champion ? (
             // eslint-disable-next-line @next/next/no-img-element -- Data Dragon 小圖示
-            <img src={champion.image} alt="" width={28} height={28} className="size-7 rounded" />
+            <img
+              src={champion.image}
+              alt=""
+              width={28}
+              height={28}
+              className={`size-7 rounded ${c.exclusive ? "pool-unique" : ""}`}
+            />
           ) : (
             <span className="size-7 rounded bg-surface-raised" />
           )}
@@ -454,7 +460,8 @@ function CandidateItem({
           alt=""
           width={size}
           height={size}
-          className={`rounded ${big ? "size-11" : "size-10"}`}
+          // 本賽事只有針對的這位選手用過：金框（使用者 2026-11-09，比照英雄池）。
+          className={`rounded ${big ? "size-11" : "size-10"} ${c.exclusive ? "pool-unique" : ""}`}
         />
       ) : (
         <span className={`rounded bg-surface-raised ${big ? "size-11" : "size-10"}`} />
@@ -521,7 +528,7 @@ function candidateTip(c: Candidate, champion: PanelChampion | undefined): string
       (f) => `${FEATURE_LABELS[f.name]} ${f.value > 0 ? "+" : "−"}${Math.abs(f.value).toFixed(1)}`,
     )
     .join("、");
-  return `${champion?.name ?? c.championId} ${pct(c.probability)}${c.targets.length > 0 ? `（${c.targets.join("、")}）` : c.player ? `（${c.player}）` : ""}；${factors || "各因素接近平均"}`;
+  return `${champion?.name ?? c.championId} ${pct(c.probability)}${c.targets.length > 0 ? `（${c.targets.join("、")}）` : c.player ? `（${c.player}）` : ""}${c.exclusive ? `；本賽事只有 ${c.exclusive} 用過` : ""}；${factors || "各因素接近平均"}`;
 }
 
 /**
@@ -587,7 +594,7 @@ function PracticeHints({
     >
       <Tip
         mode="float"
-        label={`奇招提示：${who}選手開賽前 14 天在本位置單排練過、近一年職業賽沒用過的英雄（補位場次不算、至少 2 場），依場數排序、每人最多 3 隻。賽前準備或看到別隊用得好跟著學，通常會先在單排出現。右上角小點＝同期職業賽有人選過。不計入上方機率。`}
+        label={`奇招提示：${who}選手開賽前 14 天在本位置單排練過、近一年職業賽沒用過的英雄（補位場次不算、至少 2 場），依場數排序、每人最多 3 隻。賽前準備或看到別隊用得好跟著學，通常會先在單排出現。細綠框＝同期職業賽至少 3 隊在用（可能是跟著學）；金框＝本賽事只有他用過。不計入上方機率。`}
       >
         <span className="bp-label">Soloq</span>
       </Tip>
@@ -595,23 +602,27 @@ function PracticeHints({
         const c = byId.get(h.championId);
         const name = c?.name ?? h.championId;
         const tip = `${name}：${h.handle}（${ROLE_ZH[h.role] ?? h.role}）近 14 天本位置單排 ${h.games} 場，最後 ${monthDay(h.lastAt)}；近一年職業賽沒用過${
-          h.proPicks > 0 ? `；同期職業賽有人選過 ${h.proPicks} 次，可能是跟著學` : ""
-        }`;
+          h.proPicks > 0
+            ? `；同期職業賽 ${h.proTeams} 隊選過 ${h.proPicks} 次${h.trend ? "，很多隊在用，可能是跟著學" : ""}`
+            : ""
+        }${h.exclusive ? "；本賽事只有他用過" : ""}`;
+        // 金框（本賽事只有他用過）優先；很多隊在用的是細綠框（使用者 2026-11-09：取代小點）。
+        const frame = h.exclusive ? "pool-unique" : h.trend ? "ring-1 ring-win" : "";
         return (
           <Tip key={`${h.playerId}-${h.championId}`} mode="float" label={tip}>
             <span className="flex flex-col items-center gap-0.5">
               <span className="relative">
                 {c ? (
                   // eslint-disable-next-line @next/next/no-img-element -- Data Dragon 小圖示
-                  <img src={c.image} alt="" width={24} height={24} className="size-6 rounded" />
-                ) : (
-                  <span className="block size-6 rounded bg-surface-raised" />
-                )}
-                {h.proPicks > 0 && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-accent"
+                  <img
+                    src={c.image}
+                    alt=""
+                    width={24}
+                    height={24}
+                    className={`size-6 rounded ${frame}`}
                   />
+                ) : (
+                  <span className={`block size-6 rounded bg-surface-raised ${frame}`} />
                 )}
               </span>
               <span className="tabular-nums">{h.games}</span>

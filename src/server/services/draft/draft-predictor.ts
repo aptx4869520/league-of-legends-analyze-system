@@ -65,6 +65,11 @@ interface PickRow {
   /** 系列賽與局序：算 Fearless 鎖定用（沒有時不算鎖定）。 */
   seriesId?: string;
   ordinal?: number;
+  /**
+   * 賽事（判斷「這個賽事只有他用過」用，ADR-287）：聯賽＋年份，例如「worlds|2026」。
+   * competition_id 本身是歷屆共用（worlds 是所有世界賽），只用它會變成「歷屆只有他用過」。
+   */
+  competitionId?: string;
 }
 
 /** 某一局被同系列前面的局選走而鎖定的英雄（Fearless）。 */
@@ -118,6 +123,8 @@ export interface Candidate {
    *（使用者 2026-11-06：比照別人的模擬標「Doran／Faker」）。
    */
   targets: string[];
+  /** 目前賽事只有這位相關選手用過（金框，ADR-287）：選手名稱。 */
+  exclusive?: string | null;
 }
 
 /** BP 頁英雄池面板的一位選手。 */
@@ -178,9 +185,18 @@ export interface PracticeHint {
   games: number;
   /** 最後一次在本位置單排玩的時間。 */
   lastAt: string;
-  /** 同期（14 天內）職業賽被選的次數（所有隊伍）；有的話可能是看到別隊用得好跟著學。 */
+  /** 同期（14 天內）職業賽被選的次數（所有隊伍）。 */
   proPicks: number;
+  /** 同期用過的不同隊伍數；達 TREND_TEAMS 才算「很多人用」、可能是跟著學（綠框，ADR-287）。 */
+  proTeams: number;
+  /** 很多隊伍在用（proTeams ≥ TREND_TEAMS）：綠框。 */
+  trend: boolean;
+  /** 目前賽事只有他用過（金框）。奇招提示是職業英雄池外的英雄，所以實際上不會成立，保留欄位一致。 */
+  exclusive: boolean;
 }
+
+/** 同期至少幾支隊伍用過，才算「很多人在用」（使用者 2026-11-09：只在很多人用時標示）。 */
+export const TREND_TEAMS = 3;
 
 export interface FeatureContext {
   phase: Phase;
@@ -277,7 +293,7 @@ export class DraftPredictor {
       db
         .prepare(
           `SELECT gp.game_id, gp.player_id, p.handle, gp.team_id, gp.role, gp.champion_id,
-             s.scheduled_at, g.winner_team_id, g.status, g.series_id, g.ordinal
+             s.scheduled_at, g.winner_team_id, g.status, g.series_id, g.ordinal, s.competition_id
            FROM game_participant gp JOIN game g ON g.id = gp.game_id JOIN series s ON s.id = g.series_id
            JOIN player p ON p.id = gp.player_id
            WHERE gp.champion_id IS NOT NULL AND gp.role IN ('top','jungle','mid','bot','support')`,
@@ -294,6 +310,9 @@ export class DraftPredictor {
       at: Date.parse(r.scheduled_at!),
       seriesId: r.series_id!,
       ordinal: Number(r.ordinal),
+      competitionId: r.competition_id
+        ? `${r.competition_id}|${r.scheduled_at!.slice(0, 4)}`
+        : undefined,
     }));
     const bans = (
       db
@@ -362,6 +381,34 @@ export class DraftPredictor {
   }
 
   /**
+   * 目前賽事每隻英雄「只有一位選手用過」時是誰（ADR-287）：英雄 → 選手 ID；兩人以上用過的不列。
+   * 目前賽事＝雙方隊伍在這個時間點之前最近一局的賽事。
+   */
+  private competitionOwners(ctx: FeatureContext): Map<string, string> {
+    const d = DraftPredictor.dayOf(ctx.before);
+    let latest: PickRow | null = null;
+    for (const team of [ctx.actingTeam, ctx.opposingTeam]) {
+      if (!team) continue;
+      const rows = this.picksByTeam.get(team) ?? [];
+      const last = rows[lowerBound(rows, d) - 1];
+      if (last && (!latest || last.at > latest.at)) latest = last;
+    }
+    const comp = latest?.competitionId;
+    if (!comp) return new Map();
+    return this.cached(`own|${comp}|${d}`, () => {
+      const users = new Map<string, Set<string>>();
+      for (let i = 0; i < lowerBound(this.picks, d); i++) {
+        const r = this.picks[i];
+        if (r.competitionId !== comp) continue;
+        users.set(r.championId, (users.get(r.championId) ?? new Set()).add(r.playerId));
+      }
+      const out = new Map<string, string>();
+      for (const [id, set] of users) if (set.size === 1) out.set(id, [...set][0]);
+      return out;
+    });
+  }
+
+  /**
    * 奇招提示（使用者 2026-11-09，ADR-286）：選手開賽前 SOLOQ_DAYS 天在本位置單排練、職業英雄池（近一年）沒有的英雄。
    * 賽前準備或看到別隊用得好跟著學都會先在單排出現，所以另外列出、不混進機率。
    * 選用看己方還沒選的位置、禁用看對手；同期職業賽有人用過的標出來（可能是跟著學）。每人最多 3 隻、依場數排序。
@@ -374,8 +421,13 @@ export class DraftPredictor {
     const open = new Set(ROLES.filter((r) => ![...filled.values()].includes(r)));
     const d = DraftPredictor.dayOf(ctx.before);
     const proRecent = new Map<string, number>();
-    for (let i = lowerBound(this.picks, d - SOLOQ_DAYS * DAY); i < lowerBound(this.picks, d); i++)
-      proRecent.set(this.picks[i].championId, (proRecent.get(this.picks[i].championId) ?? 0) + 1);
+    const proTeams = new Map<string, Set<string>>();
+    for (let i = lowerBound(this.picks, d - SOLOQ_DAYS * DAY); i < lowerBound(this.picks, d); i++) {
+      const r = this.picks[i];
+      proRecent.set(r.championId, (proRecent.get(r.championId) ?? 0) + 1);
+      proTeams.set(r.championId, (proTeams.get(r.championId) ?? new Set()).add(r.teamId));
+    }
+    const owners = this.competitionOwners(ctx);
     const out: PracticeHint[] = [];
     for (const p of players) {
       if (!p.playerId || !open.has(p.role)) continue;
@@ -393,6 +445,9 @@ export class DraftPredictor {
           games: g.games,
           lastAt: new Date(g.last).toISOString(),
           proPicks: proRecent.get(championId) ?? 0,
+          proTeams: proTeams.get(championId)?.size ?? 0,
+          trend: (proTeams.get(championId)?.size ?? 0) >= TREND_TEAMS,
+          exclusive: owners.get(championId) === p.playerId,
         });
     }
     return out;
@@ -856,6 +911,13 @@ export class DraftPredictor {
     const top = ranked.slice(0, limit);
     const evaluation = model.evaluation?.[c.ctx.phase];
     const { games } = this.day(options.before);
+    // 金框：目前賽事只有一位相關選手用過（選用看本隊、禁用看對手，和「針對誰」同一邊）。
+    const owners = this.competitionOwners(c.ctx);
+    const relevant = c.ctx.phase === "pick" ? c.ctx.acting : c.ctx.opposing;
+    const exclusiveOf = (id: string) => {
+      const owner = owners.get(id);
+      return owner ? (relevant.find((p) => p.playerId === owner)?.handle ?? null) : null;
+    };
     return {
       next: c.next,
       practice: this.practiceHints(c.ctx),
@@ -868,6 +930,7 @@ export class DraftPredictor {
         ),
         player: r.player,
         targets: r.targets,
+        exclusive: exclusiveOf(r.championId),
       })),
       others: Math.max(0, 1 - top.reduce((s, r) => s + r.p, 0)),
       basis: {

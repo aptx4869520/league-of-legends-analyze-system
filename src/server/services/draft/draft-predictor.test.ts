@@ -219,3 +219,51 @@ describe("DraftPredictor 奇招提示（ADR-286）", () => {
     expect(hints).toEqual([]);
   });
 });
+
+describe("DraftPredictor 賽事獨有（ADR-287）", () => {
+  const pick = (
+    gameId: string,
+    teamId: string,
+    playerId: string,
+    championId: string,
+    daysAgo: number,
+    competitionId = "c1",
+  ) => ({
+    gameId,
+    playerId,
+    handle: playerId,
+    teamId,
+    role: "mid" as const,
+    championId,
+    won: true,
+    at: NOW - daysAgo * DAY,
+    competitionId,
+  });
+  const predictor = new DraftPredictor(
+    [
+      pick("g1", "t1", "faker", "Ahri", 3),
+      pick("g2", "t1", "faker", "Orianna", 2),
+      pick("g3", "blg", "knight", "Orianna", 2),
+      // 別的賽事用過 Ahri 不影響本賽事。
+      pick("g0", "geng", "chovy", "Ahri", 40, "c0"),
+    ],
+    [],
+  );
+
+  it("目前賽事只有本隊這位選手用過的候選標出選手", () => {
+    const r = predictor.predict({
+      state: {
+        blue: { bans: ["Aatrox", "Rumble", "Vi"], picks: [] },
+        red: { bans: ["Jinx", "Rell", "Ornn"], picks: [] },
+        first: "blue",
+      },
+      players: { blue: [{ playerId: "faker", role: "mid" }], red: [] },
+      teams: { blue: "t1", red: "blg" },
+      before: NOW,
+      limit: 20,
+    })!;
+    const of = (id: string) => r.candidates.find((c) => c.championId === id);
+    expect(of("Ahri")?.exclusive).toBe("faker");
+    expect(of("Orianna")?.exclusive ?? null).toBeNull();
+  });
+});

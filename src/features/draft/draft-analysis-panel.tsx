@@ -920,7 +920,8 @@ function QuickSlot({
         : "";
   if (!slot)
     return (
-      <div className="flex h-11 items-center gap-2 text-xs text-muted/60">
+      // 和有英雄的列同高（頭像 40px、三行字約 52px），沒選的位置才不會讓下面一列往上偏（使用者 2026-11-09）。
+      <div className="flex h-13 items-center gap-2 text-xs text-muted/60">
         <span aria-hidden="true" className="size-10 rounded bg-surface-raised/50" />
         Waiting
       </div>
