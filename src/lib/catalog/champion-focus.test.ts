@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import focus from "./champion-focus.json";
 import cardFocus from "./champion-card-focus.json";
-import { cardFaceShift, championLoadingPosition } from "./images";
+import centeredFocus from "./champion-centered-focus.json";
+import { cardFaceShift, championCardArt, championLoadingPosition } from "./images";
 
 describe("championLoadingPosition", () => {
   it("臉偏右的英雄往右對齊，副檔名不影響", () => {
@@ -46,5 +47,32 @@ describe("cardFaceShift（使用者 2026-11-09：臉往 1/3、不要太近、不
     expect(dx).toBeCloseTo(0, 5);
     expect(dy).toBeGreaterThan(0);
     expect(0.23 + dy).toBeLessThanOrEqual(1 / 3);
+  });
+});
+
+describe("championCardArt（使用者 2026-11-09：改用置中版原畫，臉在 1/3、上方留空間）", () => {
+  it("有置中版的英雄用置中版，臉偏上的放大最多 1.15 倍", () => {
+    const darius = championCardArt("Darius.png");
+    expect(darius.src).toBe("/ddragon/cdn/img/champion/centered/Darius_0.jpg");
+    const scale = Number(/scale\(([\d.]+)\)/.exec(darius.zoom!.transform)![1]);
+    expect(scale).toBeGreaterThan(1);
+    expect(scale).toBeLessThanOrEqual(1.15);
+  });
+
+  it("沒有置中版的英雄退回直式原畫", () => {
+    expect(championCardArt("Fiddlesticks.png").src).toBe(
+      "/ddragon/cdn/img/champion/loading/Fiddlesticks_0.jpg",
+    );
+    expect(championCardArt("NewChampion2099.png").src).toContain("/loading/");
+  });
+
+  it("臉的資料都在合理範圍（水平靠中央、高度 15–50%）", () => {
+    for (const [x, y] of Object.values(
+      centeredFocus as unknown as Record<string, [number, number]>,
+    )) {
+      expect(Math.abs(x - 50)).toBeLessThanOrEqual(15);
+      expect(y).toBeGreaterThanOrEqual(15);
+      expect(y).toBeLessThanOrEqual(50);
+    }
   });
 });

@@ -1,6 +1,6 @@
 /**
  * 預先下載 Data Dragon 圖片到本機（ADR-071）：目前版本的英雄、技能、被動、道具、召喚師技能圖示，
- * 符文圖示與英雄原畫（splash）。存 data/cache/media/ddragon/，網站經 /ddragon/cdn/ 提供。
+ * 符文圖示與英雄原畫（splash、置中版 centered）。存 data/cache/media/ddragon/，網站經 /ddragon/cdn/ 提供。
  *   npm run sync:images
  * 已在本機的略過；沒預先下載的圖片第一次被看到時也會自動存到本機。
  * 同時確認 public/ddragon/cdn 連到 data/cache/media/ddragon（Next.js 以靜態檔案提供，比路由快約 4 倍）。
@@ -19,7 +19,12 @@ if (!version) {
 }
 const paths: string[] = [];
 for (const c of catalog.champions(version)) {
-  paths.push(`${version}/img/champion/${c.image}`, `img/champion/splash/${c.slug}_0.jpg`);
+  // 置中版原畫（centered）：選用卡片用，角色在畫面中央、上方有空間（使用者 2026-11-09，ADR-256）。
+  paths.push(
+    `${version}/img/champion/${c.image}`,
+    `img/champion/splash/${c.slug}_0.jpg`,
+    `img/champion/centered/${c.slug}_0.jpg`,
+  );
   for (const a of c.abilities)
     paths.push(`${version}/img/${a.key === "P" ? "passive" : "spell"}/${a.image}`);
 }

@@ -1,12 +1,7 @@
 /**
  * BP 介面（BP 頁、LIVE 頁的 BP 區）共用的資料準備：英雄清單（含直式原畫、Wiki 位置）與近一年出賽的隊伍（含 Logo）。
  */
-import {
-  championImageUrl,
-  championCardZoom,
-  championLoadingPosition,
-  championLoadingUrl,
-} from "@/lib/catalog/images";
+import { championImageUrl, championCardArt } from "@/lib/catalog/images";
 import { getCatalogService } from "@/server/services/catalog/catalog-service";
 import { loadWikiChampions } from "@/server/services/catalog/wiki-champions";
 import { activeTeams } from "@/server/services/draft/draft-predictor";
@@ -77,9 +72,11 @@ export function bpChampions(version: string) {
       name: c.name,
       slug: c.slug,
       image: championImageUrl(version, c.image),
-      loading: championLoadingUrl(c.image),
-      loadingPosition: championLoadingPosition(c.image),
-      loadingZoom: championCardZoom(c.image),
+      // 選用卡片原畫：置中版優先，沒有時退回直式原畫（ADR-256）。
+      ...(() => {
+        const art = championCardArt(c.image);
+        return { loading: art.src, loadingPosition: art.position, loadingZoom: art.zoom };
+      })(),
       positions: wiki?.byId[c.id]?.positions ?? [],
       stats: stats.get(c.id) ?? null,
     }))

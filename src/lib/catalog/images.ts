@@ -1,4 +1,5 @@
 import cardFocus from "./champion-card-focus.json";
+import centeredFocus from "./champion-centered-focus.json";
 import championFocus from "./champion-focus.json";
 /**
  * Data Dragon 圖片 URL，經本機快取路由 `/ddragon/cdn/`（ADR-071，路徑與 Data Dragon 相同）；
@@ -67,6 +68,54 @@ export const championCardZoom = (file: string) => {
   };
 };
 
+/** 置中版原畫（centered，1280×720）：卡片寬高比以 308×560 計算水平位置。 */
+const CENTERED_ASPECT = 1280 / 720;
+const CARD_ASPECT = 308 / 560;
+/** 置中版臉偏上時最多放大這麼多，把臉推向 1/3（再多就太近）。 */
+const CENTERED_MAX_ZOOM = 1.15;
+
+/**
+ * 選用卡片的原畫（使用者 2026-11-09：比照轉播，臉在畫面 1/3、上方留空間、不要太近；ADR-256）。
+ * 優先用置中版原畫（Data Dragon centered）：角色固定在畫面中央、臉約在高度 1/3（69 張偵測到臉的中位數 0.32），
+ * 卡片顯示完整高度，水平以臉為中心；臉偏上的稍微放大（最多 CENTERED_MAX_ZOOM）往 1/3 推。
+ * 臉的位置在 champion-centered-focus.json（macOS Vision 人臉偵測；偵測不到或偵測到背景人物的用標準構圖 50%／32%）。
+ * 沒有置中版的英雄（Fiddlesticks、新英雄）退回直式原畫與 championCardZoom。
+ */
+export function championCardArt(file: string): {
+  src: string;
+  position?: string;
+  zoom?: { transform: string; transformOrigin: string };
+} {
+  const key = file.replace(/\.png$/, "");
+  const face = (centeredFocus as unknown as Record<string, [number, number]>)[key];
+  if (!face)
+    return {
+      src: championLoadingUrl(file),
+      position: championLoadingPosition(file),
+      zoom: championCardZoom(file),
+    };
+  const fx = face[0] / 100;
+  const fy = face[1] / 100;
+  // 高度撐滿時原畫比卡片寬：object-position 的水平百分比讓臉落在卡片中央。
+  const overflow = CENTERED_ASPECT - CARD_ASPECT;
+  const p = Math.min(1, Math.max(0, (fx * CENTERED_ASPECT - CARD_ASPECT / 2) / overflow));
+  const faceInCard = (fx * CENTERED_ASPECT - p * overflow) / CARD_ASPECT;
+  const zoom = Math.min(CENTERED_MAX_ZOOM, Math.max(1, 1 / (3 * fy)));
+  const dy = fy < 1 / 3 ? Math.min(1 / 3 - fy, fy * (zoom - 1)) : 0;
+  const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
+  return {
+    src: `${CDN}/img/champion/centered/${key}_0.jpg`,
+    position: `${pct(p)} 50%`,
+    zoom:
+      zoom > 1
+        ? {
+            transformOrigin: `${pct(faceInCard)} ${pct(fy)}`,
+            transform: `translate(0, ${pct(dy)}) scale(${Math.round(zoom * 100) / 100})`,
+          }
+        : undefined,
+  };
+}
+
 export const championLoadingUrl = (file: string) => {
   const key = file.replace(/\.png$/, "");
   return key in SPLASH_CARDS
@@ -85,7 +134,7 @@ export const itemImageUrl = (version: string, file: string) => `${CDN}/${version
  */
 const VERSIONED = /^\d+\.\d+\.\d+\/img\/(champion|item|spell|passive)\/[A-Za-z0-9_.-]+\.png$/;
 const UNVERSIONED =
-  /^img\/(champion\/(splash|loading)\/[A-Za-z0-9_]+\.jpg|perk-images\/[A-Za-z0-9_/ -]+\.png)$/;
+  /^img\/(champion\/(splash|loading|centered)\/[A-Za-z0-9_]+\.jpg|perk-images\/[A-Za-z0-9_/ -]+\.png)$/;
 
 export const isDdragonImagePath = (p: string) =>
   !p.includes("..") && (VERSIONED.test(p) || UNVERSIONED.test(p));
