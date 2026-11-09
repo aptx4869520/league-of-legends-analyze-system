@@ -266,6 +266,16 @@ export function NextPickPanel({
   // 已選走的英雄不再提示（新預測還沒到時也一樣）。
   const hints = (result.practice ?? []).filter((h) => !used.has(h.championId));
 
+  // 奇招提示看哪一隊：選用＝這一手的隊伍，禁用＝對手。
+  const practiceSide: "blue" | "red" =
+    phase === "pick" ? next.side : next.side === "blue" ? "red" : "blue";
+  const hintProps = {
+    hints,
+    byId,
+    phase,
+    side: practiceSide,
+    teamName: practiceSide === "blue" ? names.blue : names.red,
+  };
   const header = (
     <p
       ref={headerRef}
@@ -335,7 +345,7 @@ export function NextPickPanel({
             />
           ))}
         </ol>
-        <PracticeHints hints={hints} byId={byId} phase={phase} />
+        <PracticeHints {...hintProps} layout={layout} />
       </section>
     );
   const items = candidates.map((c) => (
@@ -356,7 +366,7 @@ export function NextPickPanel({
         {header}
         {/* 每排 10 隻（候選 20 隻時兩排），窄視窗每排 5 隻；空間夠，間距放寬（使用者 2026-11-08）。 */}
         <ol className={`grid grid-cols-5 gap-x-2 gap-y-4 sm:grid-cols-10 ${listClass}`}>{items}</ol>
-        <PracticeHints hints={hints} byId={byId} phase={phase} />
+        <PracticeHints {...hintProps} layout={layout} />
       </section>
     );
   // 標籤放上方、英雄置中：和兩側最近一手同一排時，上下線對齊，也不佔橫向空間（使用者 2026-11-07）。
@@ -369,7 +379,7 @@ export function NextPickPanel({
       >
         {items}
       </ol>
-      <PracticeHints hints={hints} byId={byId} phase={phase} center />
+      <PracticeHints {...hintProps} layout={layout} />
     </section>
   );
 }
@@ -598,57 +608,74 @@ function PracticeHints({
   hints,
   byId,
   phase,
-  center = false,
+  side,
+  teamName,
+  layout,
 }: {
   hints: readonly PracticeHint[];
   byId: ReadonlyMap<string, PanelChampion>;
   phase: NextPrediction["phase"];
-  center?: boolean;
+  /** 提示的是哪一隊的選手。 */
+  side: "blue" | "red";
+  teamName: string;
+  layout: Layout;
 }) {
   if (hints.length === 0) return null;
   const who = phase === "pick" ? "這一隊還沒選的位置" : "對手還沒選的位置";
   return (
-    <div
-      className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] text-muted ${center ? "justify-center" : ""}`}
-    >
-      <Tip
-        mode="float"
-        label={`奇招提示：${who}選手開賽前 14 天在本位置單排練過、近一年職業賽沒用過的英雄（補位場次不算、至少 2 場），依場數排序、每人最多 3 隻。賽前準備或看到別隊用得好跟著學，通常會先在單排出現。細綠框＝同期職業賽至少 3 隊在用（可能是跟著學）；金框＝本賽事只有他用過。不計入上方機率。`}
+    <div className="space-y-2">
+      {/* 副標比照 Prediction（使用者 2026-11-09）：細線、英文主標，接陣營色隊名。 */}
+      <p
+        className={`text-muted ${layout === "column" ? "flex items-center gap-2" : "bp-heading bp-heading-center"}`}
       >
-        <span className="bp-label">Soloq</span>
-      </Tip>
-      {hints.map((h) => {
-        const c = byId.get(h.championId);
-        const name = c?.name ?? h.championId;
-        const tip = `${name}：${h.handle}（${ROLE_ZH[h.role] ?? h.role}）近 14 天本位置單排 ${h.games} 場，最後 ${monthDay(h.lastAt)}；近一年職業賽沒用過${
-          h.proPicks > 0
-            ? `；同期職業賽 ${h.proTeams} 隊選過 ${h.proPicks} 次${h.trend ? "，很多隊在用，可能是跟著學" : ""}`
-            : ""
-        }${h.exclusive ? "；本賽事只有他用過" : ""}`;
-        // 金框（本賽事只有他用過）優先；很多隊在用的是細綠框（使用者 2026-11-09：取代小點）。
-        const frame = h.exclusive ? "pool-unique" : h.trend ? "ring-1 ring-win" : "";
-        return (
-          <Tip key={`${h.playerId}-${h.championId}`} mode="float" label={tip}>
-            <span className="flex flex-col items-center gap-0.5">
-              <span className="relative">
-                {c ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- Data Dragon 小圖示
-                  <img
-                    src={c.image}
-                    alt=""
-                    width={24}
-                    height={24}
-                    className={`size-6 rounded ${frame}`}
-                  />
-                ) : (
-                  <span className={`block size-6 rounded bg-surface-raised ${frame}`} />
-                )}
+        <Tip
+          mode="float"
+          focusable
+          label={`奇招提示：${who}選手開賽前 14 天在本位置單排練過、近一年職業賽沒用過的英雄（補位場次不算、至少 2 場），依場數排序、每人最多 3 隻。賽前準備或看到別隊用得好跟著學，通常會先在單排出現。細綠框＝同期職業賽至少 3 隊在用（可能是跟著學）。不計入上方機率。`}
+        >
+          <span className="bp-label">Soloq</span>
+        </Tip>
+        <span className="flex items-center gap-1 text-xs">
+          <span className={side === "blue" ? "text-blue-side" : "text-red-side"}>{teamName}</span>
+          <span className="text-foreground/80">Practice</span>
+        </span>
+      </p>
+      <div
+        className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] text-muted ${layout === "column" ? "" : "justify-center"}`}
+      >
+        {hints.map((h) => {
+          const c = byId.get(h.championId);
+          const name = c?.name ?? h.championId;
+          const tip = `${name}：${h.handle}（${ROLE_ZH[h.role] ?? h.role}）近 14 天本位置單排 ${h.games} 場，最後 ${monthDay(h.lastAt)}；近一年職業賽沒用過${
+            h.proPicks > 0
+              ? `；同期職業賽 ${h.proTeams} 隊選過 ${h.proPicks} 次${h.trend ? "，很多隊在用，可能是跟著學" : ""}`
+              : ""
+          }${h.exclusive ? "；本賽事只有他用過" : ""}`;
+          // 金框（本賽事只有他用過）優先；很多隊在用的是細綠框（使用者 2026-11-09：取代小點）。
+          const frame = h.exclusive ? "pool-unique" : h.trend ? "ring-1 ring-win" : "";
+          return (
+            <Tip key={`${h.playerId}-${h.championId}`} mode="float" label={tip}>
+              <span className="flex flex-col items-center gap-0.5">
+                <span className="relative">
+                  {c ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- Data Dragon 小圖示
+                    <img
+                      src={c.image}
+                      alt=""
+                      width={24}
+                      height={24}
+                      className={`size-6 rounded ${frame}`}
+                    />
+                  ) : (
+                    <span className={`block size-6 rounded bg-surface-raised ${frame}`} />
+                  )}
+                </span>
+                <span className="tabular-nums">{h.games}</span>
               </span>
-              <span className="tabular-nums">{h.games}</span>
-            </span>
-          </Tip>
-        );
-      })}
+            </Tip>
+          );
+        })}
+      </div>
     </div>
   );
 }
