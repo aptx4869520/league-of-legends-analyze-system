@@ -56,6 +56,7 @@ import type { LiveGameView } from "@/lib/live/live-game";
 import { pct1 } from "@/lib/draft/tournament-stats";
 import type { TournamentStats } from "@/server/services/draft/tournament-stats";
 import { CompForecastSlot } from "./comp-forecast-panel";
+import { compsSideSlotId } from "./comps-slot";
 import { NextPickPanel } from "./next-pick-panel";
 import { PoolPanel } from "./pool-panel";
 import {
@@ -932,6 +933,8 @@ function Simulator({
         ))}
       </div>
       <SideSeriesBan side={s} groups={seriesBanOfSide(s)} byId={byId} game={game} />
+      {/* 手動模式：這一隊的陣容預測放在隊伍面板下方（使用者 2026-11-10，ADR-296：中欄已經很長）。 */}
+      {mode === "pro" && <div id={compsSideSlotId(s)} className="empty:hidden" />}
     </section>
   );
 

@@ -11,7 +11,7 @@ import type { CompRoles } from "@/lib/draft/comp-forecast";
 import { ROLES } from "@/lib/draft/next-pick";
 import { probabilityTier } from "@/lib/draft/probability-tier";
 import type { TeamCompForecast } from "@/server/services/draft/comp-forecast";
-import { COMPS_SLOT_ID } from "./comps-slot";
+import { COMPS_SLOT_ID, compsSideSlotId } from "./comps-slot";
 import type { PanelChampion } from "./next-pick-panel";
 import type { RecognizedDraft } from "./screen-draft-reader";
 
@@ -71,21 +71,28 @@ interface PanelProps {
   unavailable: readonly string[];
 }
 
+// 插槽可能比面板晚出現（讀轉播的「最近一手」要等分析回來），所以每 0.5 秒再找一次；getElementById 很便宜。
 const subscribeSlot = (notify: () => void) => {
   const id = window.requestAnimationFrame(notify);
-  return () => window.cancelAnimationFrame(id);
+  const timer = window.setInterval(notify, 500);
+  return () => {
+    window.cancelAnimationFrame(id);
+    window.clearInterval(timer);
+  };
 };
+const findSlot = (id: string) => () => document.getElementById(id);
 
 /** 頁面有側欄位置就放進去、每隊五組；沒有（BP 頁、系列賽頁）就留在原地、每隊三組。 */
 export function CompForecastSlot(props: PanelProps) {
-  const slot = useSyncExternalStore(
-    subscribeSlot,
-    () => document.getElementById(COMPS_SLOT_ID),
-    () => null,
-  );
-  // 手動模式（沒有側欄插槽）：中欄夠寬，每隊也列 5 組（使用者 2026-11-08：空間足夠，舒展一點）。
-  if (!slot) return <CompForecastPanel {...props} limit={5} side={false} />;
-  return createPortal(<CompForecastPanel {...props} limit={5} side />, slot);
+  const slot = useSyncExternalStore(subscribeSlot, findSlot(COMPS_SLOT_ID), () => null);
+  const blue = useSyncExternalStore(subscribeSlot, findSlot(compsSideSlotId("blue")), () => null);
+  const red = useSyncExternalStore(subscribeSlot, findSlot(compsSideSlotId("red")), () => null);
+  // LIVE 右欄優先（使用者之前定的位置）；BP 頁雙方各放到自己那一側的下方（ADR-296）。
+  if (slot) return createPortal(<CompForecastPanel {...props} limit={5} side />, slot);
+  if (blue && red)
+    return <CompForecastPanel {...props} limit={5} side={false} split={{ blue, red }} />;
+  // 都沒有：中欄夠寬，每隊也列 5 組（使用者 2026-11-08：空間足夠，舒展一點）。
+  return <CompForecastPanel {...props} limit={5} side={false} />;
 }
 
 /**
@@ -102,7 +109,13 @@ function CompForecastPanel({
   limit,
   side: sidebar,
   ended = false,
-}: PanelProps & { limit: number; side: boolean }) {
+  split,
+}: PanelProps & {
+  limit: number;
+  side: boolean;
+  /** 雙方各自的位置：拆開放到兩側（ADR-296）。 */
+  split?: Record<Side, HTMLElement>;
+}) {
   const [rows, setRows] = useState<Record<Side, Row[]>>({ blue: [], red: [] });
   const [result, setResult] = useState<Result | null>(null);
   const shown = useRef(rows);
@@ -179,6 +192,20 @@ function CompForecastPanel({
   // 一方選了第一隻就先出現那一隊（使用者 2026-11-08），另一隊選了才進場。
   // 選完不馬上退：留下實際陣容那一組，跟著預測名單一起慢慢退場（使用者 2026-11-08）。
   const visible = !!result && (rows.blue.length > 0 || rows.red.length > 0) && !ended;
+  if (split)
+    return (
+      <>
+        {(["blue", "red"] as const).map((side) =>
+          createPortal(
+            <Presence show={visible && rows[side].length > 0} exitMs={900}>
+              {result && visible && sideBody(result, side)}
+            </Presence>,
+            split[side],
+            side,
+          ),
+        )}
+      </>
+    );
   return (
     <Presence show={visible} exitMs={900}>
       {result && visible && body(result)}
@@ -186,11 +213,46 @@ function CompForecastPanel({
   );
 
   function body(result: Result) {
-    const tip = `依選手英雄池、隊伍習慣、版本與搭配排出的 ${limit} 組可能陣容。選的英雄不在某組裡，那組就抽掉，由下一名補上。百分比是在模型候選範圍內的佔比，不是實際猜中率。不算進預測命中率。${
+    return inlineBody(result);
+  }
+
+  function tipOf(result: Result) {
+    return `依選手英雄池、隊伍習慣、版本與搭配排出的 ${limit} 組可能陣容。選的英雄不在某組裡，那組就抽掉，由下一名補上。百分比是在模型候選範圍內的佔比，不是實際猜中率。不算進預測命中率。${
       result.model.nextInShown !== null
         ? `回測：下一手落在 ${limit} 組內 ${Math.round(result.model.nextInShown * 100)}%。`
         : ""
     }`;
+  }
+
+  /** 拆到兩側時的一隊：標題比照「最近一手」（藍左紅右），內容用側欄的緊湊版（機率在前、頭像隨欄寬）。 */
+  function sideBody(result: Result, side: Side) {
+    const tip = tipOf(result);
+    return (
+      <section aria-label={`${names[side]} 陣容預測`} className="comps-bg-in mt-6">
+        <p className={`bp-heading mb-3 ${side === "red" ? "bp-heading-end" : ""}`}>
+          <span className="bp-label">Comps</span>
+          <span className="section-sub">陣容預測</span>
+          {result.model.trained ? (
+            <InfoTip label={tip} />
+          ) : (
+            <NoteTip label={`權重還沒訓練，目前是手填的初始值，排名僅供看畫面。${tip}`} />
+          )}
+        </p>
+        <TeamComps
+          side={side}
+          name={names[side]}
+          rows={rows[side]}
+          locked={result[side].locked}
+          byId={byId}
+          stacked
+          hideName
+        />
+      </section>
+    );
+  }
+
+  function inlineBody(result: Result) {
+    const tip = tipOf(result);
     const note = result.model.trained ? (
       <InfoTip label={tip} />
     ) : (
@@ -253,6 +315,7 @@ function TeamComps({
   locked,
   byId,
   stacked = false,
+  hideName = false,
 }: {
   side: Side;
   name: string;
@@ -261,6 +324,8 @@ function TeamComps({
   byId: ReadonlyMap<string, PanelChampion>;
   /** 側欄上下排：不鏡像，標隊名。 */
   stacked?: boolean;
+  /** 拆到兩側時標題已經在那一隊那邊，不再寫隊名（ADR-296）。 */
+  hideName?: boolean;
 }) {
   const mirror = side === "red" && !stacked;
   // 側欄：機率放每列最前面，五組本來就依機率排，先看到有多可能再看陣容（使用者 2026-11-08）。
@@ -289,7 +354,7 @@ function TeamComps({
   );
   return (
     <div aria-label={`${name} 陣容預測`} className="space-y-1">
-      {stacked && (
+      {stacked && !hideName && (
         <p
           className={`text-xs font-semibold ${side === "blue" ? "text-[var(--blue-side)]" : "text-[var(--red-side)]"}`}
         >

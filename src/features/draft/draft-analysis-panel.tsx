@@ -32,6 +32,7 @@ import type {
   LatestPick,
 } from "@/server/services/draft/draft-analysis";
 import type { PanelChampion } from "./next-pick-panel";
+import { compsSideSlotId } from "./comps-slot";
 
 const round = (v: number) => Math.round(v);
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -517,6 +518,8 @@ function LatestRow({
       >
         <div className="bp-part-left min-w-0" inert={sidesLeft}>
           {item("blue")}
+          {/* 藍方的陣容預測放在最近一手下方（使用者 2026-11-10，ADR-296）；最近一手退場時一起退。 */}
+          <div id={compsSideSlotId("blue")} className="empty:hidden" />
         </div>
         {center && (
           <div
@@ -531,6 +534,7 @@ function LatestRow({
         )}
         <div className="bp-part-right min-w-0" inert={sidesLeft}>
           {item("red")}
+          <div id={compsSideSlotId("red")} className="empty:hidden" />
         </div>
       </div>
     </div>
@@ -771,31 +775,34 @@ function QuickMatchups({
           </SubTip>
         </p>
         {sum.blue + sum.red + sum.even > 0 && (
-          <p className="text-xs text-muted">
-            {sum.blue + sum.red === 0 ? (
-              "All lanes even"
-            ) : (
-              <>
-                <LeadCount side="blue" name={names.blue} count={sum.blue} />
-                <span aria-hidden="true" className="mx-2 text-muted/50">
-                  ·
-                </span>
-                <LeadCount side="red" name={names.red} count={sum.red} />
-                {sum.biggest && (
-                  <>
-                    <span aria-hidden="true" className="mx-2 text-muted/50">
-                      ·
-                    </span>
-                    Biggest gap{" "}
-                    <span className="text-foreground/80">{roleName(sum.biggest.role, "en")}</span>{" "}
-                    <SideName
-                      side={sum.biggest.read.leader === "red" ? "red" : "blue"}
-                      name={nameOf(sum.biggest.read.leader)}
-                    />
-                  </>
-                )}
-              </>
-            )}
+          // 左邊加副標細線（使用者 2026-11-10）：bp-heading-end 會反轉子元素，所以文字包成一段，只有線換到左邊。
+          <p className="bp-heading bp-heading-end text-xs text-muted">
+            <span>
+              {sum.blue + sum.red === 0 ? (
+                "All lanes even"
+              ) : (
+                <>
+                  <LeadCount side="blue" name={names.blue} count={sum.blue} />
+                  <span aria-hidden="true" className="mx-2 text-muted/50">
+                    ·
+                  </span>
+                  <LeadCount side="red" name={names.red} count={sum.red} />
+                  {sum.biggest && (
+                    <>
+                      <span aria-hidden="true" className="mx-2 text-muted/50">
+                        ·
+                      </span>
+                      Biggest gap{" "}
+                      <span className="text-foreground/80">{roleName(sum.biggest.role, "en")}</span>{" "}
+                      <SideName
+                        side={sum.biggest.read.leader === "red" ? "red" : "blue"}
+                        name={nameOf(sum.biggest.read.leader)}
+                      />
+                    </>
+                  )}
+                </>
+              )}
+            </span>
           </p>
         )}
       </div>
