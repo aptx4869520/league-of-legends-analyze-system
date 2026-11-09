@@ -246,6 +246,7 @@ function CompForecastPanel({
           byId={byId}
           stacked
           hideName
+          pctEnd={side === "blue"}
         />
       </section>
     );
@@ -316,6 +317,7 @@ function TeamComps({
   byId,
   stacked = false,
   hideName = false,
+  pctEnd = false,
 }: {
   side: Side;
   name: string;
@@ -326,15 +328,17 @@ function TeamComps({
   stacked?: boolean;
   /** 拆到兩側時標題已經在那一隊那邊，不再寫隊名（ADR-296）。 */
   hideName?: boolean;
+  /** 緊湊版機率放在最後：藍方在左側時機率靠中線（使用者 2026-11-10：機率都靠內）。 */
+  pctEnd?: boolean;
 }) {
   const mirror = side === "red" && !stacked;
   // 側欄：機率放每列最前面，五組本來就依機率排，先看到有多可能再看陣容（使用者 2026-11-08）。
-  const pctFirst = mirror || stacked;
+  const pctFirst = (mirror || stacked) && !pctEnd;
   // 雙方鏡像：紅方路線反向排，機率靠中線。
   const order = mirror ? [...ROLES].reverse() : ROLES;
   // 側欄：五格與機率平分寬度，不用固定尺寸，否則會撐寬右欄、把主欄擠窄（使用者 2026-11-08）。
   const line = stacked
-    ? "grid grid-cols-[2.25rem_repeat(5,minmax(0,1fr))] items-center gap-x-4"
+    ? `grid ${pctEnd ? "grid-cols-[repeat(5,minmax(0,1fr))_2.25rem]" : "grid-cols-[2.25rem_repeat(5,minmax(0,1fr))]"} items-center gap-x-4`
     : // 雙方往中線靠（使用者 2026-11-10：原本貼兩側，中間空了一半寬）：藍方靠右、紅方靠左，機率貼著中線。
       `flex items-center gap-3 ${mirror ? "" : "justify-end"}`;
   // 五隻都選完只剩實際陣容，不用機率。
@@ -345,7 +349,7 @@ function TeamComps({
     <span
       className={`shrink-0 tabular-nums ${
         stacked
-          ? "w-8 text-left text-[11px]"
+          ? `w-8 text-[11px] ${pctEnd ? "text-right" : "text-left"}`
           : `w-12 text-sm ${mirror ? "mr-4 text-right" : "ml-4 text-left"}`
       }`}
     >

@@ -3331,10 +3331,11 @@ body:has(details.team-details[open]) .team-layer-cutouts {
       0 0 10px 2px color-mix(in srgb, var(--pool-side) 75%, transparent);
   }
 }
-/* 分數留著、只有兩側退場（ADR-135）：先往左右退開，播完再收高度，分數才不會被撐開的空白推著跳。 */
+/* 分數留著、只有兩側退場（ADR-135）：先往左右退開，播完再收高度，分數才不會被撐開的空白推著跳。
+   上限要容得下「最近一手」＋陣容預測（ADR-296 移進來後超過 20rem，溢出疊到下方，使用者 2026-11-10）。 */
 .bp-part-left,
 .bp-part-right {
-  max-height: 20rem;
+  max-height: 48rem;
 }
 .bp-sides-left {
   row-gap: 0;
