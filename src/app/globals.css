@@ -388,22 +388,27 @@ textarea:focus-visible {
   }
 }
 /*
- * 賽後統計表切換算法時數字往下轉（使用者 2026-11-09）：新數字從格子上方捲進來、稍微過頭再回正，
- * 外層 overflow-hidden 讓它像滾輪；各列由 animation-delay 錯開。
+ * 賽後統計表切換算法時的動畫 B「捲動一格」（使用者 2026-11-09 選定，ADR-276）：新數字從格子上方滑入，
+ * 舊數字同時往下滑出；外層 overflow-hidden 讓它像滾輪，各列由 animation-delay 錯開。
  */
 .stat-roll {
   display: inline-block;
-  animation: stat-roll 380ms cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards;
+  animation: stat-roll-in 360ms cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
 }
-@keyframes stat-roll {
+/* 動畫 B「捲動一格」（ADR-276）：舊值同時往下滑出，兩者像滾輪捲一格。 */
+.stat-roll-out {
+  animation: stat-roll-out 320ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+@keyframes stat-roll-in {
   from {
     opacity: 0;
-    transform: translateY(-110%);
-    filter: blur(1.5px);
+    transform: translateY(-100%);
   }
-  60% {
-    opacity: 1;
-    filter: blur(0);
+}
+@keyframes stat-roll-out {
+  to {
+    opacity: 0;
+    transform: translateY(100%);
   }
 }
 /* 切換算法的小點：平常隱藏，點標題時亮起、停一下再慢慢淡掉（使用者 2026-11-09，ADR-272）。 */

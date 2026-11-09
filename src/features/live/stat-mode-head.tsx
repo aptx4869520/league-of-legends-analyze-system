@@ -56,6 +56,8 @@ export function useStatModes(ctx: StatContext) {
   const [rolled, setRolled] = useState<StatColumn | null>(null);
   // 每點一次加一：小點用它當 key 重播「亮起再淡出」。
   const [rollCount, setRollCount] = useState(0);
+  // 切換前的算法：動畫 B 要同時畫出舊值往下滑出（ADR-276）。
+  const [rolledFrom, setRolledFrom] = useState<string | null>(null);
   const modes = {} as Partial<Record<StatColumn, ColumnMode>>;
   for (const col of STAT_COLUMNS) {
     const all = availableModes(col, ctx);
@@ -67,6 +69,7 @@ export function useStatModes(ctx: StatContext) {
     if (!c || c.all.length < 2) return;
     const next = c.all[(c.all.indexOf(c.mode) + 1) % c.all.length];
     setRolled(col);
+    setRolledFrom(c.mode.id);
     setRollCount((n) => n + 1);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...parse(read()), [col]: next.id }));
@@ -75,7 +78,7 @@ export function useStatModes(ctx: StatContext) {
     }
     listeners.forEach((l) => l());
   };
-  return { modes, cycle, rolled, rollCount };
+  return { modes, cycle, rolled, rollCount, rolledFrom };
 }
 
 /**

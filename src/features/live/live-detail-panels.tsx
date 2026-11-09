@@ -1173,6 +1173,7 @@ export function PostGamePanel({
               statCtx={statCtx}
               rolled={stat.rolled}
               rollCount={stat.rollCount}
+              rolledFrom={stat.rolledFrom}
             />
           ))}
         </div>
@@ -1276,8 +1277,9 @@ function ObjectiveLine({
 }) {
   const soul = soulElement(dragons);
   return (
+    // 維持一行（使用者 2026-11-09：龍魂被擠到第二行）：不換行，間距隨視窗縮小，最寬 18px。
     <div
-      className={`flex flex-wrap items-center gap-x-4.5 gap-y-1 ${side === "red" ? "flex-row-reverse" : ""}`}
+      className={`flex flex-nowrap items-center gap-x-[min(1.125rem,1.1vw)] ${side === "red" ? "flex-row-reverse" : ""}`}
     >
       {rows.map((row) => {
         const mine = side === "blue" ? row.b : row.r;
@@ -1378,6 +1380,7 @@ function TeamTable({
   statCtx,
   rolled,
   rollCount,
+  rolledFrom,
 }: {
   side: LiveSide;
   team: NonNullable<LiveGameView["blue"]>;
@@ -1400,6 +1403,8 @@ function TeamTable({
   rolled: StatColumn | null;
   /** 點擊次數（小點重播亮起再淡出）。 */
   rollCount: number;
+  /** 切換前的算法 id（畫出舊值往下滑出）。 */
+  rolledFrom: string | null;
 }) {
   const top = (f: (x: LivePlayerState) => number | null) => teamTop(allPlayers, side, f);
   /** 可切換欄位的格子：依目前算法取值與文字，同隊最高暗黃色。 */
@@ -1423,15 +1428,26 @@ function TeamTable({
     const v = statValue(col, p);
     if (!v) return null;
     const roll = rolled === col;
+    const c = stat[col]!;
+    // 動畫 B「捲動一格」（使用者 2026-11-09 選定，ADR-276）：舊值往下滑出、新值同時從上方補進。
+    const from = roll ? c.all.find((m) => m.id === rolledFrom && m !== c.mode) : undefined;
+    const oldValue = from ? from.value(p, statCtx) : null;
+    const delay = roll
+      ? { animationDelay: `${(side === "red" ? 5 : 0) * 35 + i * 35}ms` }
+      : undefined;
     return (
-      <span className="inline-flex overflow-hidden align-bottom">
-        <span
-          key={stat[col]!.mode.id}
-          className={`${v.tone} ${roll ? "stat-roll" : ""}`}
-          style={
-            roll ? { animationDelay: `${(side === "red" ? 5 : 0) * 35 + i * 35}ms` } : undefined
-          }
-        >
+      <span className="relative inline-flex justify-center overflow-hidden align-bottom">
+        {from && (
+          <span
+            key={`out-${c.mode.id}`}
+            aria-hidden="true"
+            className="stat-roll-out absolute inset-x-0 top-0 text-center whitespace-nowrap"
+            style={delay}
+          >
+            {oldValue === null ? "—" : from.text(oldValue, p, statCtx)}
+          </span>
+        )}
+        <span key={c.mode.id} className={`${v.tone} ${roll ? "stat-roll" : ""}`} style={delay}>
           {v.text}
         </span>
       </span>
