@@ -9,6 +9,8 @@ import {
   QUIET_LEAD_MS,
   TV_OFF_MS,
   COLLAPSE_MS,
+  HERO_LIT_LEAD_MS,
+  heroLit,
 } from "./countdown-glitch";
 
 const frame = (t: number): GlitchFrame => {
@@ -94,5 +96,22 @@ describe("countdownPhase", () => {
 
   it("開賽後才打開頁面就直接消失", () => {
     expect(at(60_000).phase).toBe("gone");
+  });
+});
+
+describe("heroLit（使用者 2026-11-09：倒數時標頭光暈自動亮起，結束後恢復）", () => {
+  const T = 1_000_000_000;
+  it("開賽前 1 分鐘前不亮，下一次在 1 分鐘前判斷", () => {
+    expect(heroLit(T - HERO_LIT_LEAD_MS - 1, T)).toEqual({
+      lit: false,
+      next: T - HERO_LIT_LEAD_MS,
+    });
+  });
+  it("1 分鐘前起亮著，直到倒數整塊收起（與 countdownPhase 的 gone 同時）", () => {
+    expect(heroLit(T - HERO_LIT_LEAD_MS, T).lit).toBe(true);
+    const { next } = heroLit(T, T);
+    expect(countdownPhase(next! - 1, T).phase).not.toBe("gone");
+    expect(countdownPhase(next!, T).phase).toBe("gone");
+    expect(heroLit(next!, T)).toEqual({ lit: false, next: null });
   });
 });

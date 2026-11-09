@@ -36,6 +36,7 @@ import {
   logoShape,
   type LogoShape,
   pickSampleRect,
+  pickSampleSpec,
   matchSlot,
   banReference,
   SAMPLE_SPECS,
@@ -477,7 +478,7 @@ export function ScreenDraftReader({
         jobs.map((j) => [
           j.id,
           j.kind === "pick" && packed.current
-            ? matchPacked(j.px, j.rect, packed.current)
+            ? matchPacked(j.px, j.rect, packed.current, undefined, j.side)
             : matchSlot(j.px, j.rect, j.kind, refs.current[j.kind]),
         ]),
       );
@@ -784,11 +785,15 @@ export function ScreenDraftReader({
         const id = `${s.key}-${i}`;
         // 選用格：紅方的選手名在卡片右側，取樣範圍要鏡像。
         const rect = kind === "pick" ? pickSampleRect(slot, side) : slot;
-        const { values: sample, contrast } = signature(px, rect, SAMPLE_SPECS[kind]);
+        const { values: sample, contrast } = signature(
+          px,
+          rect,
+          kind === "pick" ? pickSampleSpec(side) : SAMPLE_SPECS[kind],
+        );
         const prev = lastSample.current.get(id);
         const reuse = !!prev && canReuseMatch(prev, sample, contrast);
         cells.push({ id, side, kind, i, slot, rect, sample, contrast, reuse });
-        if (!reuse) jobs.push({ id, kind, ...cropForMatch(px, rect) });
+        if (!reuse) jobs.push({ id, kind, side, ...cropForMatch(px, rect) });
       });
     }
     const fresh = jobs.length > 0 ? await matchInWorker(jobs) : new Map<string, Match>();

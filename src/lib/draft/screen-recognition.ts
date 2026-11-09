@@ -54,6 +54,19 @@ export function pickSampleRect(slot: Rect, side: "blue" | "red"): Rect {
   return side === "red" ? { ...slot, x: slot.x - slot.w * 0.2 } : slot;
 }
 
+/**
+ * 選用格比對用的取樣方式（ADR-263）：轉播把卡片上選手名那一側壓暗（藍方在左、紅方在右），取樣範圍最靠名字的
+ * 那一欄會吃到這層暗漸層（瑟菈紛那格實測 (140,133,130) 對參考 (232,218,217)），白底的原畫差最多、整格對不上。
+ * 只在取樣這邊遮掉那一欄、其餘照舊標準化，參考圖不必重做；離線實測瑟菈紛 0.757→0.244、其他格也都變近。
+ */
+export function pickSampleSpec(side: "blue" | "red"): SampleSpec {
+  const edge = 1 / SAMPLE_SPECS.pick.cols;
+  return {
+    ...SAMPLE_SPECS.pick,
+    mask: side === "red" ? (cx) => cx > 1 - edge : (cx) => cx < edge,
+  };
+}
+
 /** 禁用參考圖（方形頭像）的取樣範圍：去掉外框。 */
 const BAN_REFERENCE_SPEC: SampleSpec = { ...SAMPLE_SPECS.ban, area: [0.08, 0.08, 0.92, 0.92] };
 
@@ -602,25 +615,33 @@ export function packedConfidence(
   return passes(SKIN_THRESHOLDS.tentative) ? "tentative" : null;
 }
 
-/** 選用格對造型頭像比對：每個英雄取所有造型、視窗中的最小距離。 */
+/**
+ * 選用格對造型頭像比對：每個英雄取所有造型、視窗中的最小距離。
+ * 給了 side 就遮掉選手名那一欄（pickSampleSpec，ADR-263），只比其餘的維度、距離以實際比的維度數平均。
+ */
 export function matchPacked(
   px: Pixels,
   rect: Rect,
   refs: PackedReferences,
   exclude: ReadonlySet<string> = new Set(),
+  side?: "blue" | "red",
 ): Match {
-  const sig = signature(px, rect, SAMPLE_SPECS.pick);
-  const q = new Float32Array(refs.dims);
-  for (let d = 0; d < refs.dims; d++)
-    q[d] = Number.isNaN(sig.values[d]) ? 0 : sig.values[d] * QUANT;
-  const perChampion = new Map<string, number>();
+  const sig = signature(px, rect, side ? pickSampleSpec(side) : SAMPLE_SPECS.pick);
   const { data, dims } = refs;
+  const used: number[] = [];
+  const q = new Float32Array(dims);
+  for (let d = 0; d < dims; d++) {
+    if (Number.isNaN(sig.values[d])) continue;
+    q[d] = sig.values[d] * QUANT;
+    used.push(d);
+  }
+  const perChampion = new Map<string, number>();
   for (let i = 0; i < refs.championIds.length; i++) {
     const id = refs.championIds[i];
     if (exclude.has(id)) continue;
     let s = 0;
     const o = i * dims;
-    for (let d = 0; d < dims; d++) {
+    for (const d of used) {
       const diff = q[d] - data[o + d];
       s += diff * diff;
     }
@@ -631,7 +652,7 @@ export function matchPacked(
   let best = Infinity;
   let second = Infinity;
   for (const [id, s] of perChampion) {
-    const d = s / (dims * QUANT * QUANT);
+    const d = s / (Math.max(used.length, 1) * QUANT * QUANT);
     if (d < best) {
       second = best;
       best = d;

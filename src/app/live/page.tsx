@@ -22,6 +22,7 @@ import { HupuScoreCard } from "@/features/live/hupu-score-card";
 import { PredictionCard } from "@/features/live/prediction-card";
 import { ScheduleToggle } from "@/features/live/schedule-toggle";
 import { COMPS_SLOT_ID } from "@/features/draft/comps-slot";
+import { HeroGlowLayer } from "@/features/live/hero-glow-layer";
 import { SeriesKills } from "@/features/live/series-kills";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { Tip } from "@/features/common/tip";
@@ -505,11 +506,9 @@ function SeriesHeader({
       {/*
         滑過時兩隊 Logo 主色由左右兩側慢慢暈開，出現後呼吸（使用者 2026-11-06，比照下一場卡片與隊伍列）；
         外層管淡入，內層管呼吸。對不到本機 Logo 的隊伍沒有光暈（外部圖片讀不到顏色）。
+        開賽前 1 分鐘起自動亮起，倒數收起後恢復懸停才亮（ADR-264）。
       */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-1000 group-hover/hero:opacity-100"
-      >
+      <HeroGlowLayer at={item.startTime} waiting={item.state === "unstarted"}>
         {(["0% 75%", "100% 75%"] as const).map((at, i) => (
           <LogoGlow
             key={at}
@@ -523,7 +522,7 @@ function SeriesHeader({
             className="row-breathe"
           />
         ))}
-      </span>
+      </HeroGlowLayer>
       <div className="flex items-start justify-between gap-2">
         <span className="flex min-w-0 items-center gap-3">
           {competitionId && <CompetitionMark competition={{ id: competitionId }} size={32} />}

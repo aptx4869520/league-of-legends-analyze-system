@@ -21,6 +21,8 @@ export interface MatchJob {
   /** 這一格周圍裁下來的像素（cropForMatch）。 */
   px: Pixels;
   rect: Rect;
+  /** 選用格是哪一方：遮掉選手名那一欄用（ADR-263）。 */
+  side?: "blue" | "red";
 }
 
 export type MatchWorkerRequest =
@@ -47,7 +49,7 @@ self.onmessage = (e: MessageEvent<MatchWorkerRequest>) => {
     id: j.id,
     match:
       j.kind === "pick" && packed
-        ? matchPacked(j.px, j.rect, packed)
+        ? matchPacked(j.px, j.rect, packed, undefined, j.side)
         : matchSlot(j.px, j.rect, j.kind, refs[j.kind]),
   }));
   (self as unknown as Worker).postMessage({

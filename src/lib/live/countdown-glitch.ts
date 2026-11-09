@@ -279,5 +279,20 @@ export function countdownPhase(
   return { phase: "count", next: target - QUIET_LEAD_MS };
 }
 
+/** 系列賽標頭的光暈在開賽前多久自動亮起（使用者 2026-11-09：平常懸停才亮，倒數時要亮；ADR-264）。 */
+export const HERO_LIT_LEAD_MS = 60_000;
+
+/**
+ * 標頭光暈是否自動亮起：開賽前 HERO_LIT_LEAD_MS 起亮，到倒數整塊收起（countdownPhase 的 gone）時恢復成懸停才亮。
+ * next 是下一次要重新判斷的時間（null 代表之後都不會再變）。
+ */
+export function heroLit(now: number, target: number): { lit: boolean; next: number | null } {
+  const litAt = target - HERO_LIT_LEAD_MS;
+  const goneAt = target - GLITCH_LEAD_MS + GLITCH_DURATION_MS + TV_OFF_MS + COLLAPSE_MS;
+  if (now >= goneAt) return { lit: false, next: null };
+  if (now >= litAt) return { lit: true, next: goneAt };
+  return { lit: false, next: litAt };
+}
+
 /** 開發環境 ?cdtest=1：3 秒後開始最後 11 秒的倒數，倒數特效與 BP 第一格的呼吸一起用這個時間。 */
 export const COUNTDOWN_TEST_DELAY_MS = 14_000;
