@@ -21,6 +21,8 @@ interface Row {
   key: string;
   roles: CompRoles;
   probability: number;
+  /** 選完才出現、之前沒被預測到的實際陣容：沒有賽前機率可留。 */
+  unpredicted?: boolean;
   /** 不可能了，正在抽掉。 */
   out?: boolean;
   /** 新補上來的（第一批不算）。 */
@@ -46,7 +48,11 @@ const compCache = new Map<string, { at: number; data: Result | null }>();
 const pct = (v: number) => (v < 0.01 ? "<1%" : `${Math.round(v * 100)}%`);
 
 /** 新一輪的結果套到畫面：留下的不動，不在裡面的標成抽掉，新的接在後面。 */
-function merge(rows: readonly Row[], comps: TeamCompForecast["comps"]): Row[] {
+function merge(forecast: TeamCompForecast, rows: readonly Row[]): Row[] {
+  const { comps } = forecast;
+  // 五隻選完：伺服器只回實際陣容，機率只剩位置分配、沒有意義。留下選完前這組的機率，
+  // 看得出系統事先給它幾成（使用者 2026-11-10：最後的組合留下機率）。
+  const done = forecast.locked.length >= 5;
   // 上一輪抽到一半的直接拿掉：連續選角時計時器會被取消，不清掉會殘留。
   const current = rows.filter((r) => !r.out);
   const seen = new Set(current.map((r) => r.key));
@@ -55,9 +61,12 @@ function merge(rows: readonly Row[], comps: TeamCompForecast["comps"]): Row[] {
   return [
     ...current.map((r) => {
       const now = byKey.get(r.key);
-      return now ? { ...r, probability: now.probability } : { ...r, out: true };
+      if (!now) return { ...r, out: true };
+      return done ? r : { ...r, probability: now.probability };
     }),
-    ...comps.filter((c) => !seen.has(c.key)).map((c) => ({ ...c, entering: !first, first })),
+    ...comps
+      .filter((c) => !seen.has(c.key))
+      .map((c) => ({ ...c, entering: !first, first, unpredicted: done })),
   ];
 }
 
@@ -167,8 +176,8 @@ function CompForecastPanel({
           }
           const data = j.data;
           setRows((prev) => ({
-            blue: merge(prev.blue, data.blue.comps),
-            red: merge(prev.red, data.red.comps),
+            blue: merge(data.blue, prev.blue),
+            red: merge(data.red, prev.red),
           }));
           removal = window.setTimeout(() => {
             setRows((prev) => ({
@@ -337,12 +346,20 @@ function TeamComps({
   // 雙方鏡像：紅方路線反向排，機率靠中線。
   const order = mirror ? [...ROLES].reverse() : ROLES;
   // 側欄：五格與機率平分寬度，不用固定尺寸，否則會撐寬右欄、把主欄擠窄（使用者 2026-11-08）。
+  // 拆到兩側時每格最寬 36px、整組靠外側（使用者 2026-11-10：選完後最近一手變寬，平分寬度把頭像拉得很開）。
+  // Tailwind 只認完整的類別字串，不能用變數拼。
+  const cols = hideName
+    ? pctEnd
+      ? "grid-cols-[repeat(5,minmax(0,2.25rem))_2.25rem]"
+      : "grid-cols-[2.25rem_repeat(5,minmax(0,2.25rem))]"
+    : pctEnd
+      ? "grid-cols-[repeat(5,minmax(0,1fr))_2.25rem]"
+      : "grid-cols-[2.25rem_repeat(5,minmax(0,1fr))]";
+  const fit = hideName ? (side === "red" ? "justify-end" : "justify-start") : "";
   const line = stacked
-    ? `grid ${pctEnd ? "grid-cols-[repeat(5,minmax(0,1fr))_2.25rem]" : "grid-cols-[2.25rem_repeat(5,minmax(0,1fr))]"} items-center gap-x-4`
+    ? `grid ${cols} items-center gap-x-4 ${fit}`
     : // 雙方往中線靠（使用者 2026-11-10：原本貼兩側，中間空了一半寬）：藍方靠右、紅方靠左，機率貼著中線。
       `flex items-center gap-3 ${mirror ? "" : "justify-end"}`;
-  // 五隻都選完只剩實際陣容，不用機率。
-  const done = locked.length >= 5;
   // 機率一律貼著英雄那一側（藍方靠左、紅方靠右），左右才對稱（使用者 2026-11-08）。
   // 手動模式再往中線推一點、字級跟 40px 頭像成比例（14px）；側欄維持原尺寸。
   const pctColumn = (content: React.ReactNode) => (
@@ -390,7 +407,8 @@ function TeamComps({
           >
             <div>
               <div className={`${line} pb-2`}>
-                {pctFirst && pctColumn(done ? null : <ProbabilityText value={row.probability} />)}
+                {pctFirst &&
+                  pctColumn(row.unpredicted ? null : <ProbabilityText value={row.probability} />)}
                 {order.map((role) => (
                   <CompCell
                     key={role}
@@ -401,7 +419,8 @@ function TeamComps({
                     fluid={stacked}
                   />
                 ))}
-                {!pctFirst && pctColumn(done ? null : <ProbabilityText value={row.probability} />)}
+                {!pctFirst &&
+                  pctColumn(row.unpredicted ? null : <ProbabilityText value={row.probability} />)}
               </div>
             </div>
           </li>
