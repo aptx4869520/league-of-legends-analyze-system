@@ -293,7 +293,8 @@ function ScoreBlock({
             </span>
           </div>
           <SideBar blue={blue.total ?? 0} red={red.total ?? 0} />
-          <ul className="grid grid-cols-2 gap-x-6 gap-y-0.5 text-xs text-muted sm:grid-cols-4">
+          {/* 寬版撐開到兩端：最後一項和比例條右緣切齊（使用者 2026-11-10）。 */}
+          <ul className="grid grid-cols-2 gap-x-6 gap-y-0.5 text-xs text-muted sm:flex sm:justify-between">
             {DIMENSIONS.map((d) => (
               <li key={d}>
                 <Tip
@@ -760,41 +761,44 @@ function QuickMatchups({
   const nameOf = (leader: LaneLeader) => (leader === "red" ? names.red : names.blue);
   return (
     <div className="[container-type:inline-size]">
-      <p className="bp-heading mb-2">
-        <span className="bp-label">Lanes</span>
-        <SubTip label="每路的優勢依選手＋英雄的 Score 差：差 10 以內 Even、10–29 Edge、30 以上 Strong；這是比較陣容，不是勝率。領先方的英雄有藍或紅細框，Edge 較淡，Strong 會微微呼吸。選手的 Games、WR、Lane（15 分鐘金差領先比例）都是用這隻英雄近一年的職業賽。中間是這兩隻英雄同位置交手的紀錄（藍方視角）。Signature＝他用最多局的英雄且 8 局以上、勝率 60% 以上（每人最多一隻），Main＝8 局以上、勝率 50% 以上，Rare＝最多用過 1 局。">
-          對位優勢
-        </SubTip>
-      </p>
-      {/* 總結獨立一行、置中對齊中路（使用者 2026-11-07）：Lanes 才像副標。 */}
-      {sum.blue + sum.red + sum.even > 0 && (
-        <p className="mb-3 text-center text-xs text-muted">
-          {sum.blue + sum.red === 0 ? (
-            "All lanes even"
-          ) : (
-            <>
-              <LeadCount side="blue" name={names.blue} count={sum.blue} />
-              <span aria-hidden="true" className="mx-2 text-muted/50">
-                ·
-              </span>
-              <LeadCount side="red" name={names.red} count={sum.red} />
-              {sum.biggest && (
-                <>
-                  <span aria-hidden="true" className="mx-2 text-muted/50">
-                    ·
-                  </span>
-                  Biggest gap{" "}
-                  <span className="text-foreground/80">{roleName(sum.biggest.role, "en")}</span>{" "}
-                  <SideName
-                    side={sum.biggest.read.leader === "red" ? "red" : "blue"}
-                    name={nameOf(sum.biggest.read.leader)}
-                  />
-                </>
-              )}
-            </>
-          )}
+      {/* 總結移到標題列右側（使用者 2026-11-10，取代 2026-11-07 的獨立一行）：少佔一行，五路往上。
+          標題到內容的距離比照 Draft Score（文字對文字約 16px；Draft 下面是大字分數，字本身上方留白多，所以這裡外距要大一點）。 */}
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="bp-heading">
+          <span className="bp-label">Lanes</span>
+          <SubTip label="每路的優勢依選手＋英雄的 Score 差：差 10 以內 Even、10–29 Edge、30 以上 Strong；這是比較陣容，不是勝率。領先方的英雄有藍或紅細框，Edge 較淡，Strong 會微微呼吸。選手的 Games、WR、Lane（15 分鐘金差領先比例）都是用這隻英雄近一年的職業賽。中間是這兩隻英雄同位置交手的紀錄（藍方視角）。Signature＝他用最多局的英雄且 8 局以上、勝率 60% 以上（每人最多一隻），Main＝8 局以上、勝率 50% 以上，Rare＝最多用過 1 局。">
+            對位優勢
+          </SubTip>
         </p>
-      )}
+        {sum.blue + sum.red + sum.even > 0 && (
+          <p className="text-xs text-muted">
+            {sum.blue + sum.red === 0 ? (
+              "All lanes even"
+            ) : (
+              <>
+                <LeadCount side="blue" name={names.blue} count={sum.blue} />
+                <span aria-hidden="true" className="mx-2 text-muted/50">
+                  ·
+                </span>
+                <LeadCount side="red" name={names.red} count={sum.red} />
+                {sum.biggest && (
+                  <>
+                    <span aria-hidden="true" className="mx-2 text-muted/50">
+                      ·
+                    </span>
+                    Biggest gap{" "}
+                    <span className="text-foreground/80">{roleName(sum.biggest.role, "en")}</span>{" "}
+                    <SideName
+                      side={sum.biggest.read.leader === "red" ? "red" : "blue"}
+                      name={nameOf(sum.biggest.read.leader)}
+                    />
+                  </>
+                )}
+              </>
+            )}
+          </p>
+        )}
+      </div>
       {/* 兩欄版排成 上野／中路置中／下輔助（使用者 2026-11-07）：切四格、每路佔兩格，中路從第二格開始；寬版五路並排。 */}
       <ul className="grid grid-cols-1 gap-x-5 gap-y-4 @[34rem]:grid-cols-4 @[62rem]:grid-cols-5">
         {lanes.map(({ row, read }) => (

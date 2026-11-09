@@ -2836,3 +2836,13 @@
   4. 「本屆賽事」統計抽成 `currentCompetition`／`competitionPicks` 共用；選用資料加載 K/D/A（目前未顯示）。
   5. 提示列抽成共用 `HintRow`，副標與圖示間距 0.5rem → 0.75rem。
 - 實測：T1 選用時絕活有 Faker Azir（63 場 76%）、Oner Lee Sin、Peyz Senna（85%）；GEN 有 Canyon Nidalee（30 場 87%，單排也練 4 場）、Chovy Azir。Keria、Kiin 本屆自己在用的英雄已排除。
+
+## ADR-295：BP 分析版面——Comps 往中線靠、Lanes 總結移到標題列、Draft Score 細分撐開、標題間距一致
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：問「手動模式下這幾項的位置和空間有沒有需要調整」，建議後回覆「都做」；另「LANES 要和 DRAFT 和下方的空間一樣」）
+- 取代：2026-11-07「Lanes 總結獨立一行、置中對齊中路」。
+- 決策：
+  1. Comps 雙方往中線靠：藍方靠右、紅方靠左，機率貼著中線（原本貼兩側，中間空約 1100px）。
+  2. Lanes 的總結（All lanes even／GEN leads 2 · …）移到 LANES 標題列右側，少佔一行。
+  3. Draft Score 的 Comp／Matchup／Mastery／Bans 在寬版改左右撐開，最後一項和比例條右緣切齊（實測都在 780px）。
+  4. 區塊間距：三個區塊之間本來就是 32px；Lanes 標題到內容的文字距離由 9px 調到 17px，和 Draft Score（16px，下面是大字分數）視覺一致。

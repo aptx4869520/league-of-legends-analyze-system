@@ -270,7 +270,8 @@ function TeamComps({
   // 側欄：五格與機率平分寬度，不用固定尺寸，否則會撐寬右欄、把主欄擠窄（使用者 2026-11-08）。
   const line = stacked
     ? "grid grid-cols-[2.25rem_repeat(5,minmax(0,1fr))] items-center gap-x-4"
-    : `flex items-center gap-3 ${mirror ? "justify-end" : ""}`;
+    : // 雙方往中線靠（使用者 2026-11-10：原本貼兩側，中間空了一半寬）：藍方靠右、紅方靠左，機率貼著中線。
+      `flex items-center gap-3 ${mirror ? "" : "justify-end"}`;
   // 五隻都選完只剩實際陣容，不用機率。
   const done = locked.length >= 5;
   // 機率一律貼著英雄那一側（藍方靠左、紅方靠右），左右才對稱（使用者 2026-11-08）。
