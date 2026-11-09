@@ -47,7 +47,12 @@ import {
   getLiveGameService,
   type LiveGameSummary,
 } from "@/server/services/esports/live-game-service";
-import { getMarketService, marketSlugFor } from "@/server/services/predict/market-service";
+import {
+  getMarketService,
+  marketFallback,
+  marketSlugFor,
+} from "@/server/services/predict/market-service";
+import { readArchive } from "@/server/services/esports/match-archive-store";
 import { getBilibiliGuessService } from "@/server/services/predict/bilibili-guess-service";
 import { getKalshiService } from "@/server/services/predict/kalshi-service";
 import { getBookmakerOddsService } from "@/server/services/predict/bookmaker-odds-service";
@@ -208,9 +213,15 @@ async function LiveContent({ searchParams }: PageProps<"/live">) {
   const [
     game,
     { version, champions, runes, spells },
-    [market, kalshi, bookmaker, bilibili, hupu],
+    [liveMarket, kalshi, bookmaker, bilibili, hupu],
     summaries,
   ] = await Promise.all([gamePromise, catalogPromise, marketsPromise, summariesPromise]);
+  // 結算後 Polymarket 從進行中清單消失（已結束的比賽也不再查詢），改用比賽存檔的最後一筆，不讓這一列消失（ADR-277）。
+  const market =
+    liveMarket ??
+    (selected
+      ? marketFallback(readArchive(selected.eventId)?.market, selected.state === "completed")
+      : null);
   const hupuPeople = liveHupuPeople(detail?.games ?? [], game?.players ?? []);
   const winners: Record<number, string> = Object.fromEntries(
     summaries.filter((g) => g.winner).map((g) => [g.number, g.winner!]),

@@ -101,10 +101,16 @@ export function PredictionCard({
       mark: <PolymarketMark size={16} />,
       href: `https://polymarket.com/sports/league-of-legends/${encodeURIComponent(market.slug)}`,
       linkLabel: "在 Polymarket 開啟",
-      label: `Polymarket · Who will win?（系列賽勝負盤價格，每 60 秒更新），交易量 $${Math.round(market.volume).toLocaleString("en-US")}${market.lowVolume ? "，交易量低、參考價值有限" : ""}${market.stale ? `；目前連不上 Polymarket，顯示 ${formatDateTime(market.fetchedAt)} 取得的資料` : ""}`,
+      label: `Polymarket · Who will win?（系列賽勝負盤價格，每 60 秒更新），交易量 $${Math.round(market.volume).toLocaleString("en-US")}${market.lowVolume ? "，交易量低、參考價值有限" : ""}${
+        market.closed
+          ? `；市場已收盤，顯示 ${formatDateTime(market.fetchedAt)} 最後看到的價格`
+          : market.stale
+            ? `；目前連不上 Polymarket，顯示 ${formatDateTime(market.fetchedAt)} 取得的資料`
+            : ""
+      }`,
       probabilities: market.probabilities,
       payouts: market.payouts,
-      dim: market.stale,
+      dim: !!market.closed || market.stale,
     });
   if (kalshi)
     rows.push({

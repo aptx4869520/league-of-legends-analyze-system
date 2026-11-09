@@ -62,6 +62,20 @@ export interface LiveMarketOdds {
   stale: boolean;
   /** 走勢圖：[時間（毫秒）, 第一隊勝率]，依時間排序；取不到時為 null。 */
   history: Array<[number, number]> | null;
+  /** 市場已結算、不在進行中清單：顯示的是最後看到的價格（ADR-277）。 */
+  closed?: boolean;
+}
+
+/**
+ * 即時查不到 Polymarket 時，改用比賽存檔保留的最後一筆（ADR-277，AGENTS 第 10 條）：
+ * 比賽已結束標成已收盤；還在進行（逾時、連不上）標成舊資料。存檔沒有就是 null。
+ */
+export function marketFallback(
+  saved: LiveMarketOdds | null | undefined,
+  completed: boolean,
+): LiveMarketOdds | null {
+  if (!saved) return null;
+  return completed ? { ...saved, stale: false, closed: true } : { ...saved, stale: true };
 }
 
 /** 隊名比對用：只留小寫英數。 */
