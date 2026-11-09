@@ -109,6 +109,7 @@ export function NextPickPanel({
   onPick,
   layout = "row",
   limit = 10,
+  bigHints = false,
 }: {
   draft: RecognizedDraft;
   teams: { blue: string | null; red: string | null };
@@ -123,6 +124,11 @@ export function NextPickPanel({
   layout?: "row" | "column" | "strip";
   /** 取幾隻候選（API 上限 20）。 */
   limit?: number;
+  /**
+   * Signature／Soloq 提示列和預測一樣大（使用者 2026-11-10）：BP 頁 Comps 移到兩側後中間變寬才開；
+   * LIVE 頁 Comps 在側欄、中間仍窄，維持小圖示。
+   */
+  bigHints?: boolean;
 }) {
   const [result, setResult] = useState<NextPrediction | null>(null);
   const [failed, setFailed] = useState(false);
@@ -276,6 +282,7 @@ export function NextPickPanel({
     phase,
     side: practiceSide,
     teamName: practiceSide === "blue" ? names.blue : names.red,
+    big: bigHints && layout === "strip",
   };
   const header = (
     <p
@@ -629,6 +636,7 @@ function HintRow({
   side,
   teamName,
   layout,
+  big = false,
 }: {
   label: string;
   suffix: string;
@@ -638,8 +646,11 @@ function HintRow({
   side: "blue" | "red";
   teamName: string;
   layout: Layout;
+  big?: boolean;
 }) {
   if (items.length === 0) return null;
+  // 大版比照上方預測：44px 圖示、數字 11px、每格最寬 64px。
+  const icon = big ? "size-11" : "size-6";
   return (
     // 副標和圖示之間多留一點（使用者 2026-11-09）。
     <div className="space-y-3">
@@ -656,26 +667,26 @@ function HintRow({
       </p>
       <div
         // 間距拉寬、每格固定寬，下面放選手名（使用者 2026-11-09：比照上方預測）。
-        className={`flex flex-wrap items-start gap-x-4 gap-y-2 text-[10px] text-muted ${layout === "column" ? "" : "justify-center"}`}
+        className={`flex flex-wrap items-start ${big ? "gap-x-6 gap-y-3" : "gap-x-4 gap-y-2"} text-[10px] text-muted ${layout === "column" ? "" : "justify-center"}`}
       >
         {items.map((h) => {
           const c = byId.get(h.championId);
           return (
             <Tip key={h.key} mode="float" label={`${c?.name ?? h.championId}：${h.tip}`}>
-              <span className="flex w-12 flex-col items-center gap-0.5">
+              <span className={`flex flex-col items-center gap-0.5 ${big ? "w-16" : "w-12"}`}>
                 {c ? (
                   // eslint-disable-next-line @next/next/no-img-element -- Data Dragon 小圖示
                   <img
                     src={c.image}
                     alt=""
-                    width={24}
-                    height={24}
-                    className={`size-6 rounded ${h.frame}`}
+                    width={big ? 44 : 24}
+                    height={big ? 44 : 24}
+                    className={`${icon} rounded ${h.frame}`}
                   />
                 ) : (
-                  <span className={`block size-6 rounded bg-surface-raised ${h.frame}`} />
+                  <span className={`block ${icon} rounded bg-surface-raised ${h.frame}`} />
                 )}
-                <span className="tabular-nums">{h.value}</span>
+                <span className={`tabular-nums ${big ? "text-[11px]" : ""}`}>{h.value}</span>
                 <span className="w-full truncate text-center tracking-wide text-muted/80">
                   {h.handle}
                 </span>
@@ -694,6 +705,7 @@ type HintRowProps = {
   side: "blue" | "red";
   teamName: string;
   layout: Layout;
+  big?: boolean;
 };
 
 const whoOf = (phase: NextPrediction["phase"]) =>

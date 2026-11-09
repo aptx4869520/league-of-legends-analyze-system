@@ -1321,6 +1321,7 @@ function Simulator({
               prediction={
                 <NextPickPanel
                   layout="strip"
+                  bigHints={!live}
                   draft={draftOf(slots, first)}
                   teams={{ blue: teamIdOf(teams, names.blue), red: teamIdOf(teams, names.red) }}
                   names={names}
