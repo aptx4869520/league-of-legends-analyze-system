@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import focus from "./champion-focus.json";
-import { championLoadingPosition } from "./images";
+import cardFocus from "./champion-card-focus.json";
+import { cardFaceShift, championLoadingPosition } from "./images";
 
 describe("championLoadingPosition", () => {
   it("臉偏右的英雄往右對齊，副檔名不影響", () => {
@@ -21,5 +22,29 @@ describe("championLoadingPosition", () => {
       expect(v).toBeGreaterThanOrEqual(0);
       expect(v).toBeLessThanOrEqual(100);
     }
+  });
+});
+
+describe("cardFaceShift（使用者 2026-11-09：臉往 1/3、不要太近、不碰原畫暗邊）", () => {
+  const zoom = 1.35;
+  const visible = (f: number, d: number) => [f - (d + f) / zoom, f + (1 - d - f) / zoom];
+
+  it("看得到的範圍不碰到四周暗邊（左右 5%、上下 3%）", () => {
+    for (const [x, y] of Object.values(cardFocus as unknown as Record<string, [number, number]>)) {
+      const { dx, dy } = cardFaceShift(x / 100, y / 100, zoom);
+      const [l, r] = visible(x / 100, dx);
+      const [t, b] = visible(y / 100, dy);
+      expect(l).toBeGreaterThanOrEqual(0.05 - 1e-9);
+      expect(r).toBeLessThanOrEqual(0.95 + 1e-9);
+      expect(t).toBeGreaterThanOrEqual(0.03 - 1e-9);
+      expect(b).toBeLessThanOrEqual(0.97 + 1e-9);
+    }
+  });
+
+  it("臉往 1/3 與水平中央移，但不超過目標", () => {
+    const { dx, dy } = cardFaceShift(0.5, 0.23, zoom);
+    expect(dx).toBeCloseTo(0, 5);
+    expect(dy).toBeGreaterThan(0);
+    expect(0.23 + dy).toBeLessThanOrEqual(1 / 3);
   });
 });

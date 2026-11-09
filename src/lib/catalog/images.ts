@@ -25,17 +25,46 @@ export const championLoadingPosition = (file: string) => {
 };
 
 /**
- * 選用卡片的放大裁切（使用者 2026-11-09：比照轉播，原畫放大到上半身）：以臉為中心放大 CARD_ZOOM 倍。
+ * 選用卡片的放大裁切（使用者 2026-11-09：比照轉播，原畫放大到上半身；同日改成臉在 1/3、不要太近）：以臉為中心放大 CARD_ZOOM 倍。
  * champion-card-focus.json 是直式原畫裡臉的位置（%，macOS Vision 人臉偵測；偵測不到的取水平焦點、
  * 高度 15%，偏上放大才不會切到頭），全部看過對照圖。用 transform 放大，臉的位置不動、四周不會露出空白。
  * 改用橫式原畫的英雄（SPLASH_CARDS）本來就是近景，不放大。
  */
-const CARD_ZOOM = 1.45;
+const CARD_ZOOM = 1.35;
+/** 臉的目標位置：卡片高度 1/3、水平置中（使用者 2026-11-09：比照轉播，臉在畫面 1/3 處、不要太近）。 */
+const CARD_FACE_Y = 1 / 3;
+const CARD_FACE_X = 0.5;
+/** 直式原畫四周本來就有一圈暗邊（實測左右約 5%、上下約 3%）：裁切範圍不能碰到。 */
+const CARD_EDGE_X = 0.05;
+const CARD_EDGE_Y = 0.03;
+/**
+ * 以臉為原點放大 CARD_ZOOM 倍，再把臉往目標位置移；移動量受「看得到的範圍不能超出原畫、也不能碰到暗邊」限制。
+ * 看得到的範圍左緣是 fx − (dx + fx) / z，要 ≥ 邊距；右緣是 fx + (1 − dx − fx) / z，要 ≤ 1 − 邊距，上下同理。
+ * 直式原畫的臉多在 23% 左右，1.35 倍時大約移到 27%：要到 1/3 得放大更多，又太近。
+ */
+export function cardFaceShift(fx: number, fy: number, zoom = CARD_ZOOM) {
+  const range = (f: number, edge: number) => ({
+    lo: -(1 - f) * (zoom - 1) + edge * zoom,
+    hi: f * (zoom - 1) - edge * zoom,
+  });
+  const clamp = (v: number, { lo, hi }: { lo: number; hi: number }) =>
+    lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v));
+  return {
+    dx: clamp(CARD_FACE_X - fx, range(fx, CARD_EDGE_X)),
+    dy: clamp(CARD_FACE_Y - fy, range(fy, CARD_EDGE_Y)),
+  };
+}
 export const championCardZoom = (file: string) => {
   const key = file.replace(/\.png$/, "");
   if (key in SPLASH_CARDS) return undefined;
   const [x, y] = (cardFocus as unknown as Record<string, [number, number]>)[key] ?? [50, 15];
-  return { transformOrigin: `${x}% ${y}%`, transform: `scale(${CARD_ZOOM})` };
+  const { dx, dy } = cardFaceShift(x / 100, y / 100);
+  const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
+  return {
+    transformOrigin: `${x}% ${y}%`,
+    // 先以臉為原點放大，再平移（transform 由右往左套用）。
+    transform: `translate(${pct(dx)}, ${pct(dy)}) scale(${CARD_ZOOM})`,
+  };
 };
 
 export const championLoadingUrl = (file: string) => {
