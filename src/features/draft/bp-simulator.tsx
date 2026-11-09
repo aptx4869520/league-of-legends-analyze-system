@@ -1200,7 +1200,7 @@ function Simulator({
               if (t) setTurnSeen(true);
             }}
             onTimer={(reading) =>
-              // 20 格都選完後只顯示換位階段的青色條（使用者 2026-11-09：選完後那條時間條也要呈現）；
+              // 20 格都選完後只顯示換位階段的條（使用者 2026-11-09：選完後那條時間條也要呈現）；
               // 能分辨換位條之前（ADR-251）它會被當成藍方的條卡住，所以原本選完就清掉。其他讀值當成讀不到，照結束動畫收掉。
               timerBar.push(filledRef.current >= 20 && reading?.side !== "swap" ? null : reading)
             }

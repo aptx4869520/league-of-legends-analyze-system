@@ -869,6 +869,9 @@ export function ScreenDraftReader({
           raw.map((r) => ({ current: stable.current[r.side][r.kind][r.i], seen: r.champ })),
         ));
     if (lost) {
+      // 疊圖不見（切到鏡頭、重播）也要告訴計時條「這張讀不到」：不然它收不到任何讀值，停在原地不動；
+      // 換位條要靠這個照速度繼續跑完（使用者 2026-11-09，ADR-268）。
+      onTimerRef.current?.(null);
       lostFrames.current++;
       // 轉播切畫面很常見，持續 2 秒才提示。
       if (lostFrames.current >= 4) setOverlayMissing(true);
