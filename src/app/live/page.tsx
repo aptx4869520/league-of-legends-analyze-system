@@ -33,6 +33,7 @@ import { AdaptiveLogo } from "@/features/common/adaptive-logo";
 import { LogoGlow } from "@/features/common/logo-glow";
 import { PageShell, Panel } from "@/features/shell/page-shell";
 import { archiveInBackground } from "@/server/services/esports/match-archive";
+import { capturePreGameInBackground, readPreGame } from "@/server/services/esports/pregame-odds";
 import { bpChampions, bpPlayedPatch, bpTeams } from "@/server/services/draft/bp-data";
 import {
   liveCatalog,
@@ -131,6 +132,8 @@ async function LiveContent({ searchParams }: PageProps<"/live">) {
   );
   // 有打完的局就在背景存檔（ADR-072），比賽結束後系列賽頁仍能看到這些資料。
   if (selected) archiveInBackground(selected);
+  // 開賽前與局與局之間記下三個盤口來源的「下一局賽前」快照（ADR-280）。
+  if (selected) capturePreGameInBackground(selected);
   const detail = selected?.localSeriesId
     ? getScheduleService().seriesDetail(selected.localSeriesId)
     : null;
@@ -300,6 +303,7 @@ async function LiveContent({ searchParams }: PageProps<"/live">) {
                     bookmaker={bookmaker}
                     bilibili={bilibili}
                     points={marketPoints}
+                    preGame={readPreGame(selected.eventId)?.games}
                   />
                 ) : (
                   <PredictionCard

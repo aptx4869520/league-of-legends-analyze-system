@@ -27,6 +27,7 @@ import { formatPct, SplitBar, probabilityTone } from "@/features/common/viz";
 import { getTeamService } from "@/server/services/esports/team-service";
 import { Database, Percent } from "@/features/common/icons";
 import { archiveForSeries } from "@/server/services/esports/match-archive-store";
+import { readPreGame } from "@/server/services/esports/pregame-odds";
 import { refreshArchiveHupu } from "@/server/services/esports/match-archive";
 import { ArchiveSection, SeriesTabs, seriesTabOf } from "./archive-sections";
 import { liveCatalog, liveHupuPeople, seriesDraftGames } from "@/app/live/live-data";
@@ -173,6 +174,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                 bookmaker={archive.bookmaker}
                 bilibili={archive.bilibili}
                 points={marketPoints}
+                preGame={readPreGame(archive.eventId)?.games}
               />
             )}
             {archive?.hupu && (

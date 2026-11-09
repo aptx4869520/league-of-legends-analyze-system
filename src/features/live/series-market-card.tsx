@@ -8,6 +8,7 @@ import type { LiveBookmakerOdds } from "@/server/services/predict/bookmaker-odds
 import type { LiveKalshiOdds } from "@/server/services/predict/kalshi-service";
 import type { LiveMarketOdds } from "@/server/services/predict/market-service";
 import { PredictionCard } from "./prediction-card";
+import type { PreGameOdds } from "@/server/services/esports/pregame-odds";
 import { useSeriesGame } from "./series-game-context";
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -42,6 +43,7 @@ export function SeriesMarketCard({
   bookmaker,
   bilibili,
   points,
+  preGame,
 }: {
   item: LiveScheduleItem;
   market: LiveMarketOdds | null;
@@ -49,11 +51,21 @@ export function SeriesMarketCard({
   bookmaker: LiveBookmakerOdds | null;
   bilibili: LiveBilibiliGuess | null;
   points: readonly MarketPoint[];
+  /** 每局賽前記下的 Kalshi、Pinnacle、B 站（ADR-280）；局數 → 快照。 */
+  preGame?: Record<string, PreGameOdds> | null;
 }) {
   const game = useSeriesGame()?.game ?? null;
   const point = marketPointFor(points, game);
   if (market && point) {
     const p = point.probability;
+    // 這個時間點對應的局（開賽前＝第 1 局）有賽前紀錄就用紀錄，沒有才退回單筆快照（轉淡、標明）。
+    const pre = preGame?.[String(point.game ?? 1)] ?? null;
+    const snap = `這是單筆快照（${snapshotTimes(kalshi, bookmaker, bilibili)}），不是 ${point.label} 的價格`;
+    const preNote = pre
+      ? `第 ${point.game ?? 1} 局開打前最後記下的價格（${formatDateTime(pre.at)}）`
+      : "";
+    const rowNote = (has: boolean) =>
+      has ? { note: preNote, dim: false } : { note: snap, dim: true };
     return (
       <PredictionCard
         title
@@ -67,10 +79,14 @@ export function SeriesMarketCard({
               ([t]) => t >= Date.parse(item.startTime) - MARKET_CHART_LEAD_MS && t <= point.at,
             ) ?? null,
         }}
-        kalshi={kalshi}
-        bookmaker={bookmaker}
-        bilibili={bilibili}
-        snapshotNote={`這是單筆快照（${snapshotTimes(kalshi, bookmaker, bilibili)}），不是 ${point.label} 的價格；只有 Polymarket 有走勢能回推每局賽前`}
+        kalshi={pre?.kalshi ?? kalshi}
+        bookmaker={pre?.bookmaker ?? bookmaker}
+        bilibili={pre?.bilibili ?? bilibili}
+        rowNotes={{
+          kalshi: rowNote(!!pre?.kalshi),
+          pinnacle: rowNote(!!pre?.bookmaker),
+          bilibili: rowNote(!!pre?.bilibili),
+        }}
         point={{
           label: point.label,
           tip: `Polymarket 在 ${formatDateTime(iso(point.at))} 的價格（每 10 分鐘一點；每局開始時間由局內資料推算）。各時間點的變化看 Odds 分頁`,
