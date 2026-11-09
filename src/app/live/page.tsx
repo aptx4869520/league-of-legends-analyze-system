@@ -20,6 +20,9 @@ import { LiveBadge } from "@/features/live/live-badge";
 import { LiveGamePanel } from "@/features/live/live-game-panel";
 import { HupuScoreCard } from "@/features/live/hupu-score-card";
 import { PredictionCard } from "@/features/live/prediction-card";
+import { SeriesGameProvider } from "@/features/live/series-game-context";
+import { SeriesMarketCard } from "@/features/live/series-market-card";
+import { gameWindows, marketTimeline } from "@/lib/live/market-timeline";
 import { ScheduleToggle } from "@/features/live/schedule-toggle";
 import { COMPS_SLOT_ID } from "@/features/draft/comps-slot";
 import { HeroGlowLayer } from "@/features/live/hero-glow-layer";
@@ -227,146 +230,170 @@ async function LiveContent({ searchParams }: PageProps<"/live">) {
     summaries.filter((g) => g.winner).map((g) => [g.number, g.winner!]),
   );
 
-  return (
-    <PageShell
-      className="live-shell"
-      left={
-        <Panel label="Schedule" sub="賽程" id="live-schedule-heading" icon={CalendarDays}>
-          {!schedule ? (
-            <NoteTip label="LoL Esports 網站暫時無法取得，稍後重新整理" />
-          ) : items.length === 0 ? (
-            <NoteTip label="前後幾天沒有支援賽事的比賽" />
-          ) : (
-            <div className="space-y-4">
-              {GROUPS.map(({ state, label, icon: Icon }) => {
-                const list = byState(state);
-                // 比賽換組（開賽、結束）時各自滑進滑出，組別空了整組收起（使用者 2026-11-08）。
-                return (
-                  <Presence key={state} show={list.length > 0}>
-                    {state === "inProgress" ? (
-                      <p className="mb-1.5">
-                        <LiveBadge />
-                      </p>
-                    ) : (
-                      <p className="mb-1 flex items-center gap-1.5 text-xs text-muted">
-                        <Icon size={12} />
-                        {label}
-                      </p>
-                    )}
-                    <PresenceList className="space-y-0.5">
-                      {list.map((i) => (
-                        <ScheduleRow
-                          key={i.eventId}
-                          item={i}
-                          active={i.eventId === selected?.eventId}
-                          logos={scheduleLogos}
-                        />
-                      ))}
-                    </PresenceList>
-                  </Presence>
-                );
-              })}
-            </div>
-          )}
-        </Panel>
-      }
-      right={
-        // 三欄第一行切齊同一條線（UI_DESIGN 原則 25），右欄不再往下推去對齊主欄的系列賽標頭。
-        <div className="space-y-6">
-          {/* 賽前預測（Polymarket 盤口與走勢、B 站預測合成一張，ADR-049）→ 各局擊殺 → 虎撲評分。 */}
-          <Presence show={!!selected}>
-            {selected && (
-              <PredictionCard
-                title
-                item={selected}
-                market={market}
-                kalshi={kalshi}
-                bookmaker={bookmaker}
-                bilibili={bilibili}
-              />
-            )}
-          </Presence>
-          <Presence show={!!selected}>
-            {selected && (
-              <SeriesKills
-                item={selected}
-                games={summaries}
-                teamHrefs={teamHrefs}
-                logos={liveLocalLogos(selected, local)}
-              />
-            )}
-          </Presence>
-          {/* BP 時的陣容預測由 BP 看板放進來（使用者 2026-11-08）；沒內容時不佔間距。 */}
-          <div id={COMPS_SLOT_ID} className="empty:hidden" />
-          <Presence show={!!(selected && hupu)}>
-            {selected && hupu && (
-              <HupuScoreCard item={selected} scores={hupu} people={hupuPeople} />
-            )}
-          </Presence>
-        </div>
-      }
-    >
-      {selected && refreshes(selected) && <LiveRefresh />}
-      {/* 頁面標題只給螢幕閱讀器（導覽列已標示所在頁，使用者 2026-11-05）；資料來源與「延遲」標示仍顯示在右上
-          （dataMode 不隱藏），懸停看詳細。 */}
-      <h1 className="sr-only">即時</h1>
-      <div className="flex h-5 items-center justify-end">
-        <ScheduleToggle />
-        <Tip
-          label={`資料來源：LoL Esports 網站 · 模式：延遲 · 延遲：賽程約 2 分鐘、局內約 1 分鐘 · 賽程取得：${formatDateTime(schedule?.fetchedAt ?? null)}`}
-          mode="float"
-          focusable
-          className="text-base font-normal"
-        >
-          <span className="flex items-center gap-1 text-xs text-muted">
-            <Database size={14} />
-            Delayed
-          </span>
-        </Tip>
-      </div>
-      {selected ? (
-        <div className="mt-2 space-y-4">
-          <SeriesHeader
-            item={selected}
-            odds={odds}
-            seeds={seeds}
-            teamHrefs={teamHrefs}
-            localLogos={liveLocalLogos(selected, local)}
-          />
+  // 已結束的系列賽：盤口跟著目前看的局顯示「該局開始前」的價格（與系列賽頁相同，使用者 2026-11-09）。
+  const archived = selected?.state === "completed" ? readArchive(selected.eventId) : null;
+  const marketPoints =
+    archived && market?.history
+      ? marketTimeline(
+          market.history,
+          Date.parse(archived.item.startTime),
+          gameWindows(archived.games),
+        )
+      : [];
 
-          <LiveGamePanel
-            key={selected.eventId}
-            item={selected}
-            initial={game}
-            champions={champions}
-            runes={runes}
-            spells={spells}
-            extras={extras}
-            scoreScale={getStatsService().gameScoreScale()}
-            winners={winners}
-            winnerLogos={scheduleLogos}
-            itemVersion={version}
-            teamHrefs={teamHrefs}
-            // BP 區（使用者 2026-11-06）：開賽前到這一局有局內資料之間顯示，由面板決定退場時機。
-            bp={
-              version
-                ? {
-                    draft: liveDraftFor(selected, game, local),
-                    final: liveDraftFinal(selected, game, local, champions),
-                    champions: bpChampions(version),
-                    teams: activeTeamList,
-                    version: bpPlayedPatch(version),
-                    // 跟頁面定期更新同一個時機：倒數進入一小時內時，下一次更新就會收起左欄。
-                    imminent: refreshes(selected),
-                  }
-                : undefined
-            }
-          />
+  return (
+    // 局數分頁通知右欄的盤口與虎撲卡目前看第幾局（之前 LIVE 頁沒有 Provider，切局右欄不會變）。
+    <SeriesGameProvider>
+      <PageShell
+        className="live-shell"
+        left={
+          <Panel label="Schedule" sub="賽程" id="live-schedule-heading" icon={CalendarDays}>
+            {!schedule ? (
+              <NoteTip label="LoL Esports 網站暫時無法取得，稍後重新整理" />
+            ) : items.length === 0 ? (
+              <NoteTip label="前後幾天沒有支援賽事的比賽" />
+            ) : (
+              <div className="space-y-4">
+                {GROUPS.map(({ state, label, icon: Icon }) => {
+                  const list = byState(state);
+                  // 比賽換組（開賽、結束）時各自滑進滑出，組別空了整組收起（使用者 2026-11-08）。
+                  return (
+                    <Presence key={state} show={list.length > 0}>
+                      {state === "inProgress" ? (
+                        <p className="mb-1.5">
+                          <LiveBadge />
+                        </p>
+                      ) : (
+                        <p className="mb-1 flex items-center gap-1.5 text-xs text-muted">
+                          <Icon size={12} />
+                          {label}
+                        </p>
+                      )}
+                      <PresenceList className="space-y-0.5">
+                        {list.map((i) => (
+                          <ScheduleRow
+                            key={i.eventId}
+                            item={i}
+                            active={i.eventId === selected?.eventId}
+                            logos={scheduleLogos}
+                          />
+                        ))}
+                      </PresenceList>
+                    </Presence>
+                  );
+                })}
+              </div>
+            )}
+          </Panel>
+        }
+        right={
+          // 三欄第一行切齊同一條線（UI_DESIGN 原則 25），右欄不再往下推去對齊主欄的系列賽標頭。
+          <div className="space-y-6">
+            {/* 賽前預測（Polymarket 盤口與走勢、B 站預測合成一張，ADR-049）→ 各局擊殺 → 虎撲評分。 */}
+            <Presence show={!!selected}>
+              {selected &&
+                (archived ? (
+                  <SeriesMarketCard
+                    item={selected}
+                    market={market}
+                    kalshi={kalshi}
+                    bookmaker={bookmaker}
+                    bilibili={bilibili}
+                    points={marketPoints}
+                  />
+                ) : (
+                  <PredictionCard
+                    title
+                    item={selected}
+                    market={market}
+                    kalshi={kalshi}
+                    bookmaker={bookmaker}
+                    bilibili={bilibili}
+                  />
+                ))}
+            </Presence>
+            <Presence show={!!selected}>
+              {selected && (
+                <SeriesKills
+                  item={selected}
+                  games={summaries}
+                  teamHrefs={teamHrefs}
+                  logos={liveLocalLogos(selected, local)}
+                />
+              )}
+            </Presence>
+            {/* BP 時的陣容預測由 BP 看板放進來（使用者 2026-11-08）；沒內容時不佔間距。 */}
+            <div id={COMPS_SLOT_ID} className="empty:hidden" />
+            <Presence show={!!(selected && hupu)}>
+              {selected && hupu && (
+                <HupuScoreCard item={selected} scores={hupu} people={hupuPeople} />
+              )}
+            </Presence>
+          </div>
+        }
+      >
+        {selected && refreshes(selected) && <LiveRefresh />}
+        {/* 頁面標題只給螢幕閱讀器（導覽列已標示所在頁，使用者 2026-11-05）；資料來源與「延遲」標示仍顯示在右上
+          （dataMode 不隱藏），懸停看詳細。 */}
+        <h1 className="sr-only">即時</h1>
+        <div className="flex h-5 items-center justify-end">
+          <ScheduleToggle />
+          <Tip
+            label={`資料來源：LoL Esports 網站 · 模式：延遲 · 延遲：賽程約 2 分鐘、局內約 1 分鐘 · 賽程取得：${formatDateTime(schedule?.fetchedAt ?? null)}`}
+            mode="float"
+            focusable
+            className="text-base font-normal"
+          >
+            <span className="flex items-center gap-1 text-xs text-muted">
+              <Database size={14} />
+              Delayed
+            </span>
+          </Tip>
         </div>
-      ) : (
-        <p className="mt-6 text-sm text-muted">沒有可分析的比賽。</p>
-      )}
-    </PageShell>
+        {selected ? (
+          <div className="mt-2 space-y-4">
+            <SeriesHeader
+              item={selected}
+              odds={odds}
+              seeds={seeds}
+              teamHrefs={teamHrefs}
+              localLogos={liveLocalLogos(selected, local)}
+            />
+
+            <LiveGamePanel
+              key={selected.eventId}
+              item={selected}
+              initial={game}
+              champions={champions}
+              runes={runes}
+              spells={spells}
+              extras={extras}
+              scoreScale={getStatsService().gameScoreScale()}
+              winners={winners}
+              winnerLogos={scheduleLogos}
+              itemVersion={version}
+              teamHrefs={teamHrefs}
+              // BP 區（使用者 2026-11-06）：開賽前到這一局有局內資料之間顯示，由面板決定退場時機。
+              bp={
+                version
+                  ? {
+                      draft: liveDraftFor(selected, game, local),
+                      final: liveDraftFinal(selected, game, local, champions),
+                      champions: bpChampions(version),
+                      teams: activeTeamList,
+                      version: bpPlayedPatch(version),
+                      // 跟頁面定期更新同一個時機：倒數進入一小時內時，下一次更新就會收起左欄。
+                      imminent: refreshes(selected),
+                    }
+                  : undefined
+              }
+            />
+          </div>
+        ) : (
+          <p className="mt-6 text-sm text-muted">沒有可分析的比賽。</p>
+        )}
+      </PageShell>
+    </SeriesGameProvider>
   );
 }
 
