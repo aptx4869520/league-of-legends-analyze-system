@@ -59,6 +59,7 @@ import {
 } from "@/features/common/icons";
 import { findGprTeam, gprYears, readGpr } from "@/server/services/rankings/gpr-service";
 import { NoteTip, Tip, InfoTip, SubTip } from "@/features/common/tip";
+import { FitTeamName } from "@/features/common/fit-team-name";
 import { ScrollArea } from "@/features/common/scroll-area";
 import { FilterMenu } from "@/features/common/filter-menu";
 import { ageOn, playerBirthdates } from "@/server/services/esports/player-birthdates";
@@ -165,7 +166,8 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
                       <ResultMark result={r.result} />
                       <span className="text-xs text-muted">vs</span>
                       <TeamMark team={r.opponent} size={18} />
-                      <span className="min-w-0 flex-1 truncate">{r.opponent?.name ?? "TBD"}</span>
+                      {/* 放不下就改顯示隊伍代碼（使用者 2026-11-09），懸停看全名。 */}
+                      <FitTeamName name={r.opponent?.name ?? "TBD"} code={r.opponent?.code} />
                       <span className="tabular-nums">
                         {r.score ? `${r.score[0]} – ${r.score[1]}` : "–"}
                       </span>
@@ -420,6 +422,27 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
             </SubTip>
           </h2>
           <ul className="divide-y divide-border/60 rounded-xl [&>li:first-child>*]:rounded-t-xl [&>li:last-child>*]:rounded-b-xl bg-surface">
+            {/* 細表頭（使用者 2026-11-09，ADR-273）：用圈內縮寫，白話在懸停；寬度與下方各欄一致。場次本身寫著 Games，不另立標題。 */}
+            <li aria-hidden="true">
+              <div className="flex items-center gap-3 px-4 pt-2 pb-1 text-[11px] text-muted/80">
+                <span className="w-4" />
+                <span className="w-36" />
+                <span className="ml-auto w-20" />
+                <HeadCell className="w-24" label="K/D/A" tip="平均擊殺／死亡／助攻" />
+                <HeadCell
+                  className="hidden w-14 sm:flex"
+                  label="KP%"
+                  tip="參團率：參與本隊擊殺的比例"
+                />
+                <HeadCell
+                  className="hidden w-14 sm:flex"
+                  label="DMG%"
+                  tip="傷害佔比：對英雄傷害佔本隊的比例"
+                />
+                <HeadCell className="w-12" label="WR" tip="勝率" />
+                <HeadCell className="w-12" label="KDA" tip="KDA 比值：（擊殺＋助攻）÷ 死亡" />
+              </div>
+            </li>
             {p.players.map((l) => (
               <li key={l.player.id}>
                 <Link
@@ -436,7 +459,7 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
                     </span>
                     {ageOf(l.player.id) !== null && (
                       <span className="shrink-0 text-xs text-muted tabular-nums">
-                        {ageOf(l.player.id)} y
+                        {ageOf(l.player.id)}y
                       </span>
                     )}
                   </span>
@@ -482,6 +505,14 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
           </div>
         ) : (
           <ul className="divide-y divide-border/60 rounded-xl [&>li:first-child>*]:rounded-t-xl [&>li:last-child>*]:rounded-b-xl bg-surface">
+            <li aria-hidden="true">
+              <div className="flex items-center gap-3 px-4 pt-2 pb-1 text-[11px] text-muted/80">
+                <span className="min-w-0 flex-1" />
+                <HeadCell className="w-12" label="W–L" tip="勝–敗（以單局計）" />
+                <span className="w-20" />
+                <HeadCell className="w-20" label="WR" tip="單局勝率" />
+              </div>
+            </li>
             {history.rows.map((t) => (
               <li key={t.key}>
                 <Link
@@ -1213,5 +1244,16 @@ function ShareCell({ label, value }: { label: string; value: number | null }) {
         <MiniBar ratio={value} width="w-10" className="bg-foreground/40" />
       </span>
     </Tip>
+  );
+}
+
+/** 列表的細表頭一格：靠右對齊下方數字，懸停看白話說明（ADR-273）。 */
+function HeadCell({ label, tip, className }: { label: string; tip: string; className: string }) {
+  return (
+    <span className={`flex justify-end ${className}`}>
+      <Tip label={tip} mode="float" align="right" nowrap>
+        {label}
+      </Tip>
+    </span>
   );
 }

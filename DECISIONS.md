@@ -2664,3 +2664,11 @@
   1. 使用者頁搬到 `/settings/access`，齒輪選單在 API Keys 下方加 Access；`/admin/access` 永久轉址。兩個分類只對擁有者列出（頂部列在伺服器端讀身分，朋友看不到；Proxy 仍擋 `/settings`、`/admin`）。
   2. 小點平常透明，點標題時亮起、停約 1.2 秒、2.6 秒內淡出（`stat-dots-flash`），每點一次重播。看得出可點靠懸停文字微光與說明。
   3. 測試帳號 `friend@test.invalid`、`me@test.invalid` 從 `data/cache/access-seen.json` 刪除（必須在伺服器停止時刪，否則記憶體會寫回）。
+
+## ADR-273：隊名放不下改顯示代碼；隊伍頁兩個列表加細表頭
+- 日期：2026-11-09
+- 狀態：Accepted（使用者 2026-11-09：「當隊伍名稱接近尾端或是會被切掉的自動顯示成隊伍名稱每一段的縮寫 例如 CFO HLE」「y 可以靠近數字一點 以及看是做一個 TITLE 還是全部補上懸停卡片解釋數據」）
+- 決策：
+  1. `FitTeamName`（`features/common/fit-team-name.tsx`）：實際量測全名寬度，放不下或離右側不到 8px 時改顯示官方隊伍代碼（沒有代碼才取字首），懸停看全名；容器寬度改變時重新判斷。先用在隊伍頁近期戰績，其他會截斷的隊名可直接套用。
+  2. 選手年齡由「30 y」改「30y」，與全站一致。
+  3. Player Stats、Tournament Results 加一列細表頭（K/D/A、KP%、DMG%、WR、KDA；W–L、WR），白話在表頭懸停，不在每個數字加懸停卡片：表頭一眼看懂，每格懸停要逐格摸索且說明重複。場次本身寫著 Games，不另立標題。
