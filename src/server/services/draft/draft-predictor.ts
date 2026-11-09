@@ -146,6 +146,8 @@ export interface NextPrediction {
   others: number;
   basis: { games: number; from: string; to: string };
   model: { version: string; top5: number | null; logLoss: number | null };
+  /** 奇招提示：單排本位置在練、職業英雄池沒有的英雄（ADR-286）。 */
+  practice: PracticeHint[];
   /** 傳入 `actual` 時：實際英雄在全部可選英雄中的名次（1 起算）與機率；不在可選名單時為 null（ADR-238）。 */
   actual?: { rank: number; probability: number } | null;
 }
@@ -165,6 +167,20 @@ const lowerBound = <T extends { at: number }>(rows: readonly T[], at: number) =>
 
 /** 向 50% 收縮的勝率差：(勝 + k) ÷ (場 + 2k) − 0.5。 */
 const shrunk = (wins: number, games: number, k: number) => (wins + k) / (games + 2 * k) - 0.5;
+
+/** 奇招提示的一隻英雄（ADR-286）。 */
+export interface PracticeHint {
+  championId: string;
+  playerId: string;
+  handle: string;
+  role: Role;
+  /** 開賽前 14 天本位置單排場數。 */
+  games: number;
+  /** 最後一次在本位置單排玩的時間。 */
+  lastAt: string;
+  /** 同期（14 天內）職業賽被選的次數（所有隊伍）；有的話可能是看到別隊用得好跟著學。 */
+  proPicks: number;
+}
 
 export interface FeatureContext {
   phase: Phase;
@@ -321,17 +337,65 @@ export class DraftPredictor {
   soloqPractice(playerId: string, role: Role, before: number): Map<string, number> {
     const d = DraftPredictor.dayOf(before);
     return this.cached(`sq|${playerId}|${role}|${d}`, () => {
-      const rows = this.soloq.get(playerId) ?? [];
-      const out = new Map<string, number>();
+      const games = this.soloqGames(playerId, role, before);
       let n = 0;
+      for (const g of games.values()) n += g.games;
+      return new Map([...games].map(([id, g]) => [id, g.games / n]));
+    });
+  }
+
+  /** 本位置單排（開賽前 SOLOQ_DAYS 天）每隻英雄的場數與最後一次時間。 */
+  private soloqGames(playerId: string, role: Role, before: number) {
+    const d = DraftPredictor.dayOf(before);
+    return this.cached(`sqg|${playerId}|${role}|${d}`, () => {
+      const rows = this.soloq.get(playerId) ?? [];
+      const out = new Map<string, { games: number; last: number }>();
       for (let i = lowerBound(rows, d - SOLOQ_DAYS * DAY); i < lowerBound(rows, d); i++) {
         if (rows[i].role !== role) continue;
-        n++;
-        out.set(rows[i].championId, (out.get(rows[i].championId) ?? 0) + 1);
+        const g = out.get(rows[i].championId) ?? { games: 0, last: 0 };
+        g.games++;
+        g.last = Math.max(g.last, rows[i].at);
+        out.set(rows[i].championId, g);
       }
-      for (const [k, v] of out) out.set(k, v / n);
       return out;
     });
+  }
+
+  /**
+   * 奇招提示（使用者 2026-11-09，ADR-286）：選手開賽前 SOLOQ_DAYS 天在本位置單排練、職業英雄池（近一年）沒有的英雄。
+   * 賽前準備或看到別隊用得好跟著學都會先在單排出現，所以另外列出、不混進機率。
+   * 選用看己方還沒選的位置、禁用看對手；同期職業賽有人用過的標出來（可能是跟著學）。每人最多 3 隻、依場數排序。
+   */
+  practiceHints(ctx: FeatureContext, perPlayer = 3): PracticeHint[] {
+    const players = ctx.phase === "pick" ? ctx.acting : ctx.opposing;
+    // 還沒選的位置：和機率因素同一套推算（已選英雄依版本位置分配）。
+    const { meta } = this.day(ctx.before);
+    const filled = assignRoles(ctx.phase === "pick" ? ctx.actingPicks : ctx.opposingPicks, meta);
+    const open = new Set(ROLES.filter((r) => ![...filled.values()].includes(r)));
+    const d = DraftPredictor.dayOf(ctx.before);
+    const proRecent = new Map<string, number>();
+    for (let i = lowerBound(this.picks, d - SOLOQ_DAYS * DAY); i < lowerBound(this.picks, d); i++)
+      proRecent.set(this.picks[i].championId, (proRecent.get(this.picks[i].championId) ?? 0) + 1);
+    const out: PracticeHint[] = [];
+    for (const p of players) {
+      if (!p.playerId || !open.has(p.role)) continue;
+      const list = [...this.soloqGames(p.playerId, p.role, ctx.before)]
+        // 只玩過 1 場多半是隨手玩，雜訊太多（T1 對 BLG 實測 11 隻提示裡 6 隻只有 1 場）。
+        .filter(([id, g]) => g.games >= 2 && !p.champions.has(id) && !ctx.unavailable.has(id))
+        .sort((a, b) => b[1].games - a[1].games || b[1].last - a[1].last)
+        .slice(0, perPlayer);
+      for (const [championId, g] of list)
+        out.push({
+          championId,
+          playerId: p.playerId,
+          handle: p.handle,
+          role: p.role,
+          games: g.games,
+          lastAt: new Date(g.last).toISOString(),
+          proPicks: proRecent.get(championId) ?? 0,
+        });
+    }
+    return out;
   }
 
   /** 預測時間點的「當天開始」：同一天的資料都不用，也讓快取以天為單位。 */
@@ -794,6 +858,7 @@ export class DraftPredictor {
     const { games } = this.day(options.before);
     return {
       next: c.next,
+      practice: this.practiceHints(c.ctx),
       phase: c.ctx.phase,
       candidates: top.map((r) => ({
         championId: r.championId,

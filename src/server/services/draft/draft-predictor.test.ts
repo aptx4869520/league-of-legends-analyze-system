@@ -183,3 +183,39 @@ describe("DraftPredictor 單排練習（ADR-285）", () => {
     expect(rows.some((r) => r.championId === "Rengar")).toBe(false);
   });
 });
+
+describe("DraftPredictor 奇招提示（ADR-286）", () => {
+  const sq = (champion: string, role: "mid" | "jungle", daysAgo: number) => ({
+    playerId: "faker",
+    championId: champion,
+    role,
+    at: NOW - daysAgo * DAY,
+  });
+  // 別隊 5 天前在職業賽選過 Galio（Faker 沒用過）。
+  const predictor = new DraftPredictor(
+    [
+      ...game("g1", "zzz", ["Ornn", "Vi", "Galio", "Jinx", "Rell"], 5),
+      // 讓版本資料知道 Syndra 打中路（推算已選位置用）。
+      ...game("g2", "yyy", ["Ksante", "Sejuani", "Syndra", "Ezreal", "Nautilus"], 6),
+    ],
+    [],
+    [sq("Galio", "mid", 1), sq("Galio", "mid", 2), sq("Azir", "mid", 3), sq("Rengar", "jungle", 1)],
+  );
+  const faker = {
+    playerId: "faker",
+    handle: "Faker",
+    role: "mid" as const,
+    champions: new Map([["Azir", 3]]),
+  };
+
+  it("只列職業英雄池沒有、本位置練過的；標出同期職業賽有人用過", () => {
+    const hints = predictor.practiceHints({ ...context([]), acting: [faker] });
+    expect(hints.map((h) => h.championId)).toEqual(["Galio"]);
+    expect(hints[0]).toMatchObject({ games: 2, handle: "Faker", proPicks: 1 });
+  });
+
+  it("中路已經選了就不提示中路選手", () => {
+    const hints = predictor.practiceHints({ ...context(["Syndra"]), acting: [faker] });
+    expect(hints).toEqual([]);
+  });
+});

@@ -4,7 +4,11 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { Tip } from "@/features/common/tip";
 import { FEATURE_LABELS } from "@/lib/draft/choice-model";
 import { probabilityLegend, probabilityTier } from "@/lib/draft/probability-tier";
-import type { Candidate, NextPrediction } from "@/server/services/draft/draft-predictor";
+import type {
+  Candidate,
+  NextPrediction,
+  PracticeHint,
+} from "@/server/services/draft/draft-predictor";
 import type { RecognizedDraft } from "./screen-draft-reader";
 
 export interface PanelChampion {
@@ -248,6 +252,8 @@ export function NextPickPanel({
   const sideName = next.side === "blue" ? names.blue : names.red;
   const top = Math.max(...candidates.filter((c) => !c.taken).map((c) => c.probability), 0.0001);
   const linked = teams.blue && teams.red;
+  // 已選走的英雄不再提示（新預測還沒到時也一樣）。
+  const hints = (result.practice ?? []).filter((h) => !used.has(h.championId));
 
   const header = (
     <p
@@ -317,6 +323,7 @@ export function NextPickPanel({
             />
           ))}
         </ol>
+        <PracticeHints hints={hints} byId={byId} phase={phase} />
       </section>
     );
   const items = candidates.map((c) => (
@@ -336,6 +343,7 @@ export function NextPickPanel({
         {header}
         {/* 每排 10 隻（候選 20 隻時兩排），窄視窗每排 5 隻；空間夠，間距放寬（使用者 2026-11-08）。 */}
         <ol className={`grid grid-cols-5 gap-x-2 gap-y-4 sm:grid-cols-10 ${listClass}`}>{items}</ol>
+        <PracticeHints hints={hints} byId={byId} phase={phase} />
       </section>
     );
   // 標籤放上方、英雄置中：和兩側最近一手同一排時，上下線對齊，也不佔橫向空間（使用者 2026-11-07）。
@@ -348,6 +356,7 @@ export function NextPickPanel({
       >
         {items}
       </ol>
+      <PracticeHints hints={hints} byId={byId} phase={phase} center />
     </section>
   );
 }
@@ -540,5 +549,76 @@ function HitBadge({
       <span className={`font-semibold ${probabilityTier(hit.p).text}`}>#{hit.rank}</span>
       <span className="sr-only">預測命中，名次 {hit.rank}</span>
     </span>
+  );
+}
+
+const ROLE_ZH: Record<string, string> = {
+  top: "上路",
+  jungle: "打野",
+  mid: "中路",
+  bot: "下路",
+  support: "輔助",
+};
+const monthDay = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+};
+
+/**
+ * 奇招提示（使用者 2026-11-09，ADR-286）：選手開賽前 14 天在本位置單排練、職業英雄池沒有的英雄。
+ * 不混進機率（回測顯示機率模型學不到奇招），另外一列標出來；同期職業賽有人用過的加小點（可能是看到別隊用得好跟著學）。
+ */
+function PracticeHints({
+  hints,
+  byId,
+  phase,
+  center = false,
+}: {
+  hints: readonly PracticeHint[];
+  byId: ReadonlyMap<string, PanelChampion>;
+  phase: NextPrediction["phase"];
+  center?: boolean;
+}) {
+  if (hints.length === 0) return null;
+  const who = phase === "pick" ? "這一隊還沒選的位置" : "對手還沒選的位置";
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] text-muted ${center ? "justify-center" : ""}`}
+    >
+      <Tip
+        mode="float"
+        label={`奇招提示：${who}選手開賽前 14 天在本位置單排練過、近一年職業賽沒用過的英雄（補位場次不算、至少 2 場），依場數排序、每人最多 3 隻。賽前準備或看到別隊用得好跟著學，通常會先在單排出現。右上角小點＝同期職業賽有人選過。不計入上方機率。`}
+      >
+        <span className="bp-label">Soloq</span>
+      </Tip>
+      {hints.map((h) => {
+        const c = byId.get(h.championId);
+        const name = c?.name ?? h.championId;
+        const tip = `${name}：${h.handle}（${ROLE_ZH[h.role] ?? h.role}）近 14 天本位置單排 ${h.games} 場，最後 ${monthDay(h.lastAt)}；近一年職業賽沒用過${
+          h.proPicks > 0 ? `；同期職業賽有人選過 ${h.proPicks} 次，可能是跟著學` : ""
+        }`;
+        return (
+          <Tip key={`${h.playerId}-${h.championId}`} mode="float" label={tip}>
+            <span className="flex flex-col items-center gap-0.5">
+              <span className="relative">
+                {c ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- Data Dragon 小圖示
+                  <img src={c.image} alt="" width={24} height={24} className="size-6 rounded" />
+                ) : (
+                  <span className="block size-6 rounded bg-surface-raised" />
+                )}
+                {h.proPicks > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-accent"
+                  />
+                )}
+              </span>
+              <span className="tabular-nums">{h.games}</span>
+            </span>
+          </Tip>
+        );
+      })}
+    </div>
   );
 }
