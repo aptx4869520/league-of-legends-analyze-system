@@ -123,6 +123,8 @@ export interface GameParticipant {
   spells?: string[] | null;
   /** 首殺：拿下、助攻、被首殺或都沒有（Oracle's Elixir 匯入後才有）。 */
   firstBlood?: "kill" | "assist" | "victim" | "none" | null;
+  /** 每分鐘承受傷害（Oracle's Elixir 匯入後才有，通常隔天；Leaguepedia 沒有這項）。 */
+  dtpm?: number | null;
 }
 
 /** 隊伍單局賽後數據（H-10）。 */

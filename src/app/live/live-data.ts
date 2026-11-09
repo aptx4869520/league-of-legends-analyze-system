@@ -94,6 +94,7 @@ export function postGameExtras(games: LocalGame[]): LivePostGameExtra[] {
         const spellsByChampion: Record<string, string[]> = {};
         const visionByChampion: Record<string, number> = {};
         const gd15ByChampion: Record<string, number> = {};
+        const dtpmByChampion: Record<string, number> = {};
         const firstBloodByChampion: Record<
           string,
           NonNullable<LocalGame["participants"][number]["firstBlood"]>
@@ -104,6 +105,7 @@ export function postGameExtras(games: LocalGame[]): LivePostGameExtra[] {
           if (p.spells) spellsByChampion[p.championSlug] = p.spells;
           if (p.stats?.visionScore != null) visionByChampion[p.championSlug] = p.stats.visionScore;
           if (p.stats?.goldDiff15 != null) gd15ByChampion[p.championSlug] = p.stats.goldDiff15;
+          if (p.dtpm != null) dtpmByChampion[p.championSlug] = p.dtpm;
           if (p.firstBlood) firstBloodByChampion[p.championSlug] = p.firstBlood;
         }
         return {
@@ -114,6 +116,7 @@ export function postGameExtras(games: LocalGame[]): LivePostGameExtra[] {
           spellsByChampion,
           visionByChampion,
           gd15ByChampion,
+          dtpmByChampion,
           firstBloodByChampion,
         };
       };

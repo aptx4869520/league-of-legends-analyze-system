@@ -13,6 +13,8 @@ import {
   type LiveTeamCounts,
   type LiveTeamState,
   championDamageRows,
+  damageTakenRows,
+  damageTakenShare,
   ROLE_ORDER,
   type LivePostGameExtra,
 } from "./live-game";
@@ -303,5 +305,45 @@ describe("displayState", () => {
   it("未開始與已結束照原樣", () => {
     expect(displayState(event({ state: "unstarted" }), now)).toBe("unstarted");
     expect(displayState(event({ state: "completed" }), now)).toBe("completed");
+  });
+});
+
+describe("damageTakenRows / damageTakenShare", () => {
+  const player = (side: "blue" | "red", role: (typeof ROLE_ORDER)[number], champion: string) =>
+    ({ side, role, champion }) as unknown as LivePlayerState;
+  const players = [
+    player("blue", "top", "Ornn"),
+    player("blue", "mid", "Mel"),
+    player("red", "top", "Rumble"),
+    player("red", "mid", "Syndra"),
+  ];
+  const side = (dtpmByChampion: Record<string, number>) =>
+    ({ dtpmByChampion }) as unknown as LivePostGameExtra["blue"];
+  const extra = {
+    blue: side({ Ornn: 900, Mel: 300 }),
+    red: side({ Rumble: 600, Syndra: 600 }),
+  } as LivePostGameExtra;
+
+  it("每分鐘承傷 × 局內時間＝總量，比例條相對全場最高", () => {
+    const rows = damageTakenRows(players, extra, 30)!;
+    const top = rows.find((x) => x.role === "top")!;
+    expect(top.blue?.label).toBe("27.0K");
+    expect(top.blue?.top).toBe(true);
+    expect(top.red?.ratio).toBeCloseTo(600 / 900);
+    expect(rows.find((x) => x.role === "support")!.blue).toBeNull();
+  });
+
+  it("有人缺資料或沒有局內時間時整塊不顯示", () => {
+    const partial = { blue: side({ Ornn: 900 }), red: side({}) } as LivePostGameExtra;
+    expect(damageTakenRows(players, partial, 30)).toBeNull();
+    expect(damageTakenRows(players, null, 30)).toBeNull();
+    expect(damageTakenRows(players, extra, 0)).toBeNull();
+  });
+
+  it("承傷率是佔全隊的比例，缺隊友資料時為 null", () => {
+    expect(damageTakenShare(players[0], players, extra)).toBeCloseTo(0.75);
+    expect(damageTakenShare(players[3], players, extra)).toBeCloseTo(0.5);
+    const partial = { blue: side({ Ornn: 900 }), red: side({}) } as LivePostGameExtra;
+    expect(damageTakenShare(players[0], players, partial)).toBeNull();
   });
 });

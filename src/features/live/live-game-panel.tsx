@@ -34,6 +34,7 @@ import { LiveTeamLink, TeamHrefsProvider } from "./team-links";
 import { BP_STORAGE_KEY, picksToSlots } from "@/lib/draft/simulator";
 import {
   ChampionDamage,
+  DamageTaken,
   LiveSection,
   ObjectiveTimeline,
   PlayerDetails,
@@ -720,6 +721,8 @@ function GameBody({
       <ObjectiveTimeline view={view} />
 
       <ChampionDamage view={view} extra={extra} champions={champions} />
+
+      <DamageTaken view={view} extra={extra} champions={champions} />
 
       <TeamCompare view={view} />
 

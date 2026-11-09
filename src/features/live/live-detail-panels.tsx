@@ -20,6 +20,8 @@ import {
   ROLE_ORDER,
   championDamageRows,
   damagePerGold,
+  damageTakenRows,
+  damageTakenShare,
   skillOrder,
   teamConversion,
   type DamageCell,
@@ -172,6 +174,39 @@ export function ChampionDamage({
       </div>
       <ul className="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:gap-x-12">
         {data.rows.map((row) => (
+          <Fragment key={row.role}>
+            <DamageBar cell={row.blue} side="blue" champions={champions} />
+            <DamageBar cell={row.red} side="red" champions={champions} />
+          </Fragment>
+        ))}
+      </ul>
+    </LiveSection>
+  );
+}
+
+/**
+ * 承受傷害（使用者 2026-11-09）：版面同對英雄傷害。只有 Oracle's Elixir 匯入後才有（隔天），
+ * 即時來源與 Leaguepedia 都沒有這項，沒有資料時整塊不顯示。
+ */
+export function DamageTaken({
+  view,
+  extra,
+  champions,
+}: {
+  view: LiveGameView;
+  extra: LivePostGameExtra | null;
+  champions: Record<string, ChampionRef>;
+}) {
+  const rows = damageTakenRows(view.players, extra, view.elapsedMs / 60_000);
+  if (!rows) return null;
+  return (
+    <LiveSection title="Damage Taken" sub="承受傷害" className="p-4">
+      <div className="mb-3 flex items-center justify-end gap-1.5 text-xs text-muted">
+        Total
+        <InfoTip label="承受傷害總量：Oracle's Elixir 的每分鐘承傷 × 局內時間，所以是推算值；比例條相對全場最高，同隊最高暗黃色。" />
+      </div>
+      <ul className="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:gap-x-12">
+        {rows.map((row) => (
           <Fragment key={row.role}>
             <DamageBar cell={row.blue} side="blue" champions={champions} />
             <DamageBar cell={row.red} side="red" champions={champions} />
@@ -801,8 +836,8 @@ function LoadoutIcons({
           card={<SkillGrid skills={p.skills} />}
         >
           {/* 字鍵方塊依主升順序排，第一個是主升（使用者 2026-11-06：比箭頭整齊；完整 18 級在懸停）。 */}
-          {/* 面板夠寬才在字鍵之間放 >；方向固定由左讀到右，右隊不鏡像，免得主升順序看反。 */}
-          <span className="flex items-center gap-0.5">
+          {/* 面板夠寬才在字鍵之間放 >。右隊鏡像（使用者 2026-11-09）：主升靠英雄那側，箭頭改 < 仍指向後升的技能。 */}
+          <span className={`flex items-center gap-0.5 ${mirror ? "flex-row-reverse" : ""}`}>
             {skills.order.map((key, i) => (
               <Fragment key={key}>
                 {i > 0 && (
@@ -810,7 +845,7 @@ function LoadoutIcons({
                     aria-hidden="true"
                     className="hidden px-px text-[10px] leading-none text-muted/60 @min-[784px]:inline"
                   >
-                    &gt;
+                    {mirror ? "<" : ">"}
                   </span>
                 )}
                 <span
@@ -994,6 +1029,7 @@ export function PostGamePanel({
       vision,
       gd15: extra?.[p.side].gd15ByChampion?.[p.champion] ?? null,
       firstBlood: extra?.[p.side].firstBloodByChampion?.[p.champion] ?? null,
+      taken: damageTakenShare(p, view.players, extra),
       score: scoreScale
         ? gameScore(
             {
@@ -1018,6 +1054,7 @@ export function PostGamePanel({
     vision: [...playerExtras.values()].some((x) => x.vision !== null),
     firstBlood: [...playerExtras.values()].some((x) => x.firstBlood !== null),
     gd15: [...playerExtras.values()].some((x) => x.gd15 !== null),
+    taken: [...playerExtras.values()].some((x) => x.taken !== null),
     score: [...playerExtras.values()].some((x) => x.score !== null),
   };
   const mvp = (() => {
@@ -1272,6 +1309,8 @@ interface PlayerExtra {
   vision: number | null;
   gd15: number | null;
   firstBlood: LiveFirstBlood | null;
+  /** 承傷率（承受傷害佔全隊）；Oracle's Elixir 匯入後才有。 */
+  taken: number | null;
   score: ReturnType<typeof gameScore>;
 }
 
@@ -1283,6 +1322,7 @@ interface TableFlags {
   vision: boolean;
   firstBlood: boolean;
   gd15: boolean;
+  taken: boolean;
   score: boolean;
 }
 
@@ -1295,9 +1335,9 @@ function tableColumns(flags: TableFlags) {
     { key: "kp", weight: 6 },
     { key: "dmg", weight: 7 },
     { key: "conv", weight: 8 },
-    { key: "gd", weight: 9 },
-    { key: "death", weight: 6 },
   ];
+  if (flags.taken) cols.push({ key: "taken", weight: 6 });
+  cols.push({ key: "gd", weight: 9 }, { key: "death", weight: 6 });
   if (flags.firstBlood) cols.push({ key: "fb", weight: 6 });
   cols.push(flags.vision ? { key: "vspm", weight: 6 } : { key: "wards", weight: 7 });
   if (flags.score) cols.push({ key: "score", weight: 7 });
@@ -1408,6 +1448,16 @@ function TeamTable({
                 DMG/Gold
               </Tip>
             </th>
+            {has("taken") && (
+              <th className={`font-normal ${late}`}>
+                <Tip
+                  label="承傷率：承受傷害佔全隊的比例，看誰在前排吃傷害（Oracle's Elixir 隔天更新）"
+                  mode="float"
+                >
+                  DT%
+                </Tip>
+              </th>
+            )}
             <th className="font-normal">
               <Tip
                 label={
@@ -1555,6 +1605,19 @@ function TeamTable({
                 <td className={`text-center ${bestTone(conv(p), top(conv))}`}>
                   {conv(p) === null ? "—" : conv(p)!.toFixed(2)}
                 </td>
+                {has("taken") && (
+                  <td
+                    className={`text-center ${late} ${bestTone(
+                      ex?.taken ?? null,
+                      Math.max(
+                        0,
+                        ...players.map((x) => (x ? (extras.get(x.participantId)?.taken ?? 0) : 0)),
+                      ),
+                    )}`}
+                  >
+                    {ex?.taken === null || ex?.taken === undefined ? "—" : pct(ex.taken)}
+                  </td>
+                )}
                 <td className="text-center">
                   <span className="flex flex-col items-center gap-0.5 leading-none">
                     <span

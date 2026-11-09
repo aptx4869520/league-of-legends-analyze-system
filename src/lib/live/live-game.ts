@@ -182,6 +182,8 @@ export interface LiveSideExtra {
   visionByChampion?: Record<string, number>;
   gd15ByChampion?: Record<string, number>;
   firstBloodByChampion?: Record<string, LiveFirstBlood>;
+  /** 每分鐘承受傷害（Oracle's Elixir 隔天更新；Leaguepedia 與即時來源都沒有）。 */
+  dtpmByChampion?: Record<string, number>;
 }
 
 export type LiveFirstBlood = "kill" | "assist" | "victim" | "none";
@@ -503,4 +505,61 @@ export function championDamageRows(
     mode,
     rows: ROLE_ORDER.map((role) => ({ role, blue: cell("blue", role), red: cell("red", role) })),
   };
+}
+
+/** 選手的每分鐘承受傷害（Oracle's Elixir 匯入後才有）。 */
+export const damageTakenPerMinute = (
+  p: Pick<LivePlayerState, "side" | "champion">,
+  extra: LivePostGameExtra | null,
+): number | null => extra?.[p.side].dtpmByChampion?.[p.champion] ?? null;
+
+/** 承傷率：承受傷害佔全隊的比例（同一局各人分鐘數相同，直接用每分鐘承傷相除）。缺任一隊友時為 null。 */
+export function damageTakenShare(
+  p: LivePlayerState,
+  players: readonly LivePlayerState[],
+  extra: LivePostGameExtra | null,
+): number | null {
+  const mine = damageTakenPerMinute(p, extra);
+  if (mine === null) return null;
+  let total = 0;
+  for (const x of players) {
+    if (x.side !== p.side) continue;
+    const v = damageTakenPerMinute(x, extra);
+    if (v === null) return null;
+    total += v;
+  }
+  return total > 0 ? mine / total : null;
+}
+
+/**
+ * 承受傷害表（使用者 2026-11-09，比照對英雄傷害）：每分鐘承傷 × 局內時間＝承傷總量。
+ * 來源只有 Oracle's Elixir（隔天更新），即時來源與 Leaguepedia 都沒有；有人缺資料或沒有局內時間時回傳 null，整塊不顯示。
+ */
+export function damageTakenRows(
+  players: readonly LivePlayerState[],
+  extra: LivePostGameExtra | null,
+  minutes: number,
+): Array<{
+  role: (typeof ROLE_ORDER)[number];
+  blue: DamageCell | null;
+  red: DamageCell | null;
+}> | null {
+  if (players.length === 0 || !(minutes > 0)) return null;
+  if (players.some((p) => damageTakenPerMinute(p, extra) === null)) return null;
+  const total = (p: LivePlayerState) => damageTakenPerMinute(p, extra)! * minutes;
+  const max = Math.max(...players.map(total), 1e-9);
+  const teamTop = (side: LiveSide) =>
+    Math.max(0, ...players.filter((p) => p.side === side).map(total));
+  const cell = (side: LiveSide, role: (typeof ROLE_ORDER)[number]): DamageCell | null => {
+    const p = players.find((x) => x.side === side && x.role === role);
+    if (!p) return null;
+    const v = total(p);
+    return {
+      champion: p.champion,
+      label: `${(v / 1000).toFixed(1)}K`,
+      ratio: v / max,
+      top: v > 0 && v === teamTop(side),
+    };
+  };
+  return ROLE_ORDER.map((role) => ({ role, blue: cell("blue", role), red: cell("red", role) }));
 }

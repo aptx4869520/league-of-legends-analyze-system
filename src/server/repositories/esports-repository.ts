@@ -477,6 +477,7 @@ export class EsportsRepository {
       handle: r.handle,
       stats: toParticipantStats(r),
       spells: typeof r.spells_json === "string" ? (JSON.parse(r.spells_json) as string[]) : null,
+      dtpm: r.dtpm === null || r.dtpm === undefined ? null : Number(r.dtpm),
       firstBlood:
         r.first_blood_kill === null || r.first_blood_kill === undefined
           ? null
