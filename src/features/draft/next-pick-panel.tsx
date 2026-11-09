@@ -653,7 +653,8 @@ function PracticeHints({
               : ""
           }${h.unseen ? "；本屆賽事所有隊伍都沒用過，全新奇招" : ""}`;
           // 金框＝本屆賽事沒人用過的全新奇招（優先，ADR-291）；細綠框＝同期很多隊在用、可能是跟著學（ADR-287）。
-          const frame = h.unseen ? "pool-unique" : h.trend ? "ring-1 ring-win" : "";
+          // 圖示只有 24px，1px 實色框顯得粗：寬度不能再細（低解析度螢幕會糊掉），改 60% 透明（使用者 2026-11-09 選 A）。
+          const frame = h.unseen ? "ring-1 ring-accent/60" : h.trend ? "ring-1 ring-win/60" : "";
           return (
             <Tip key={`${h.playerId}-${h.championId}`} mode="float" label={tip}>
               <span className="flex w-12 flex-col items-center gap-0.5">
