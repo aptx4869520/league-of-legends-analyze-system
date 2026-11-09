@@ -1174,6 +1174,7 @@ export function PostGamePanel({
               onCycle={stat.cycle}
               statCtx={statCtx}
               rolled={stat.rolled}
+              rollCount={stat.rollCount}
             />
           ))}
         </div>
@@ -1378,6 +1379,7 @@ function TeamTable({
   onCycle,
   statCtx,
   rolled,
+  rollCount,
 }: {
   side: LiveSide;
   team: NonNullable<LiveGameView["blue"]>;
@@ -1398,6 +1400,8 @@ function TeamTable({
   statCtx: StatContext;
   /** 剛切換的欄位（播往下轉的動畫）。 */
   rolled: StatColumn | null;
+  /** 點擊次數（小點重播亮起再淡出）。 */
+  rollCount: number;
 }) {
   const top = (f: (x: LivePlayerState) => number | null) => teamTop(allPlayers, side, f);
   /** 可切換欄位的格子：依目前算法取值與文字，同隊最高暗黃色。 */
@@ -1442,6 +1446,7 @@ function TeamTable({
     <StatModeHead
       column={stat[col]}
       onCycle={() => onCycle(col)}
+      flash={rolled === col ? rollCount : 0}
       className={className}
       align={align}
     />

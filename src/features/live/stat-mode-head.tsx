@@ -54,6 +54,8 @@ export function useStatModes(ctx: StatContext) {
   const chosen = parse(raw);
   // 只有使用者剛點過的欄位播動畫，載入頁面與切換局數不播。
   const [rolled, setRolled] = useState<StatColumn | null>(null);
+  // 每點一次加一：小點用它當 key 重播「亮起再淡出」。
+  const [rollCount, setRollCount] = useState(0);
   const modes = {} as Partial<Record<StatColumn, ColumnMode>>;
   for (const col of STAT_COLUMNS) {
     const all = availableModes(col, ctx);
@@ -65,6 +67,7 @@ export function useStatModes(ctx: StatContext) {
     if (!c || c.all.length < 2) return;
     const next = c.all[(c.all.indexOf(c.mode) + 1) % c.all.length];
     setRolled(col);
+    setRollCount((n) => n + 1);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...parse(read()), [col]: next.id }));
     } catch {
@@ -72,21 +75,24 @@ export function useStatModes(ctx: StatContext) {
     }
     listeners.forEach((l) => l());
   };
-  return { modes, cycle, rolled };
+  return { modes, cycle, rolled, rollCount };
 }
 
 /**
- * 可切換的表頭：點一下換下一種算法，下方小點是目前第幾種；只有一種算法時就是一般表頭。
+ * 可切換的表頭：點一下換下一種算法，右側小點（點擊時才短暫出現）是目前第幾種；只有一種算法時就是一般表頭。
  * 按鈕不畫框，懸停用文字微光，說明按下即隱藏（UI_DESIGN 原則 10、34）。
  */
 export function StatModeHead({
   column,
   onCycle,
+  flash = 0,
   align = "left",
   className = "",
 }: {
   column: ColumnMode | undefined;
   onCycle: () => void;
+  /** 這一欄剛被點的次數（0＝沒點過）：變了就重播小點的亮起與淡出。 */
+  flash?: number;
   align?: "left" | "right";
   className?: string;
 }) {
@@ -113,10 +119,12 @@ export function StatModeHead({
         <Tip label={label} mode="float" align={align}>
           {mode.head}
         </Tip>
-        {/* 小點直排在標題右側、不佔版面（使用者 2026-11-09：放下面太擠）：表頭高度與一般欄相同，標題仍對齊下方數字。 */}
+        {/* 小點直排在標題右側、不佔版面（使用者 2026-11-09：放下面太擠）：表頭高度與一般欄相同，標題仍對齊下方數字。
+            平常隱藏，點標題才亮起、幾秒後淡出（ADR-272）。 */}
         <span
+          key={flash}
           aria-hidden="true"
-          className="absolute top-1/2 left-full ml-1 flex -translate-y-1/2 flex-col gap-0.5"
+          className={`absolute top-1/2 left-full ml-1 flex -translate-y-1/2 flex-col gap-0.5 opacity-0 ${flash ? "stat-dots-flash" : ""}`}
         >
           {all.map((m) => (
             <span

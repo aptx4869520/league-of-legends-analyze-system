@@ -58,7 +58,7 @@ npm run dev        # http://localhost:3200
 2. `tailscale serve --bg 3200`：朋友用 `https://<這台電腦>.<tailnet>.ts.net` 開網站，Tailscale 會附上他的身分。不要開 Funnel。
 3. 在 `data/access.json`（不進 git）列出名單：`{ "owners": ["你的 Tailscale 帳號"], "friends": [{ "login": "朋友的帳號", "name": "顯示名稱" }] }`。改檔立即生效，不在名單內的人一律 403。
 4. 朋友可以瀏覽所有分析分頁，不能修改任何資料、不能存畫面、不能進 `/settings` 與 `/admin`。API 金鑰只能在這台電腦上直接開 `localhost` 設定。
-5. 誰在用：`/admin/access`（只有你能進）列出每個人最後使用時間與頁面。停用某人：從名單移除，或在 Tailscale 取消分享。
+5. 誰在用：右上角齒輪 → Access（`/settings/access`，只有你能進）列出每個人最後使用時間與頁面。停用某人：從名單移除，或在 Tailscale 取消分享。
 
 | 指令 | 用途 |
 |---|---|

@@ -406,6 +406,22 @@ textarea:focus-visible {
     filter: blur(0);
   }
 }
+/* 切換算法的小點：平常隱藏，點標題時亮起、停一下再慢慢淡掉（使用者 2026-11-09，ADR-272）。 */
+.stat-dots-flash {
+  animation: stat-dots-flash 2.6s ease forwards;
+}
+@keyframes stat-dots-flash {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 /* 卡片 hover：微浮起＋邊框提亮。 */
 .motion-lift {
   transition:

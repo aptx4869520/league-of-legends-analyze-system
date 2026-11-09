@@ -64,6 +64,7 @@ describe("decideAccess（朋友唯讀）", () => {
   it("朋友不能進設定與管理頁、不能做任何 Server Action、不能存畫面", () => {
     expect(ask("/settings/api-keys")).toBe(false);
     expect(ask("/admin/access")).toBe(false);
+    expect(ask("/settings/access")).toBe(false);
     expect(ask("/tier", "POST", { "next-action": "abc123" })).toBe(false);
     expect(ask("/api/v1/draft/captures", "POST")).toBe(false);
   });
@@ -71,7 +72,7 @@ describe("decideAccess（朋友唯讀）", () => {
   it("擁有者都可以", () => {
     const owner = (path: string, method = "GET", extra: Record<string, string> = {}) =>
       decideAccess({ path, method, headers: h({ ...local, ...extra }) }, config).allowed;
-    expect(owner("/admin/access")).toBe(true);
+    expect(owner("/settings/access")).toBe(true);
     expect(owner("/tier", "POST", { "next-action": "abc123" })).toBe(true);
     expect(owner("/api/v1/draft/captures", "POST")).toBe(true);
   });

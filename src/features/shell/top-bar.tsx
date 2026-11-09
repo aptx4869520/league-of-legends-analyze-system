@@ -11,6 +11,7 @@ import { SettingsMenu } from "./settings-menu";
 import { Logo } from "./logo";
 import { TopNav } from "./top-nav";
 import { Clock } from "@/features/common/icons";
+import { currentIdentity } from "@/server/access/access";
 
 export function TopBar() {
   const items = visibleNavItems(NAV_ITEMS, isFeatureEnabled);
@@ -34,7 +35,9 @@ export function TopBar() {
             <DataTime />
           </Suspense>
         </p>
-        <SettingsMenu />
+        <Suspense fallback={<SettingsMenu />}>
+          <OwnerSettingsMenu />
+        </Suspense>
       </div>
     </header>
   );
@@ -65,4 +68,10 @@ async function PatchBadge() {
       <span>v{short}</span>
     </Tip>
   );
+}
+
+/** 依身分決定設定選單要不要列擁有者專用的分類（API Keys、Access）。 */
+async function OwnerSettingsMenu() {
+  await connection();
+  return <SettingsMenu owner={(await currentIdentity()).role === "owner"} />;
 }

@@ -15,7 +15,13 @@ import {
 import { popIn } from "@/features/common/pop-motion";
 import { Settings } from "lucide-react";
 
-export function SettingsMenu() {
+/** 擁有者才看得到的設定分類（朋友會被 Proxy 擋下，就不列出來，ADR-267、272）。 */
+const OWNER_LINKS = [
+  { href: "/settings/api-keys", label: "API Keys" },
+  { href: "/settings/access", label: "Access" },
+] as const;
+
+export function SettingsMenu({ owner = false }: { owner?: boolean }) {
   const [open, setOpen] = useState(false);
   const theme = useSyncExternalStore(subscribe, getTheme, getServerTheme);
   const scale = useSyncExternalStore(subscribe, getFontScale, getServerFontScale);
@@ -83,13 +89,20 @@ export function SettingsMenu() {
               ))}
             </div>
           </fieldset>
-          <Link
-            href="/settings/api-keys"
-            onClick={() => setOpen(false)}
-            className="mt-4 block rounded-md bg-surface-raised px-3 py-2 text-xs text-muted hover:text-foreground"
-          >
-            API Keys →
-          </Link>
+          {owner && (
+            <nav aria-label="設定分類" className="mt-4 grid gap-1">
+              {OWNER_LINKS.map((l) => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  onClick={() => setOpen(false)}
+                  className="block rounded-md bg-surface-raised px-3 py-2 text-xs text-muted hover:text-foreground"
+                >
+                  {l.label} →
+                </Link>
+              ))}
+            </nav>
+          )}
         </div>
       )}
     </div>
