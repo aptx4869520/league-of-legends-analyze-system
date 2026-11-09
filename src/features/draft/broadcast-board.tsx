@@ -864,7 +864,10 @@ export function SeriesBan({
   );
   return (
     <section aria-label="Series Ban" className="pointer-events-auto w-full space-y-2.5 text-center">
-      <p className="bp-label">Series Ban</p>
+      {/* 標題兩側細線（使用者 2026-11-10），中間欄窄時細線跟著縮短（bp-heading-fit）。 */}
+      <p className="bp-heading bp-heading-center bp-heading-fit">
+        <span className="bp-label">Series Ban</span>
+      </p>
       <div className="flex flex-wrap items-start justify-center gap-x-3 gap-y-2">
         {groups.map((g) => (
           <div key={g.role} className="flex flex-col items-center gap-1">

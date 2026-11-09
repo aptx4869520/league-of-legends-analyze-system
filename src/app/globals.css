@@ -3195,6 +3195,13 @@ body:has(details.team-details[open]) .team-layer-cutouts {
   height: 1px;
   background: linear-gradient(to left, var(--heading-line), transparent);
 }
+/* 窄欄裡的標題（轉播版面中間的 Series Ban）：細線最長 6rem，空間不夠時縮短、不撐寬。 */
+.bp-heading-fit::before,
+.bp-heading-fit::after {
+  flex: 0 1 6rem;
+  width: auto;
+  min-width: 1.5rem;
+}
 .bp-heading .bp-label {
   color: color-mix(in oklab, var(--foreground) 78%, transparent);
 }

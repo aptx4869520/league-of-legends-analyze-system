@@ -1707,7 +1707,8 @@ function SideSeriesBan({
   const mirror = side === "red";
   return (
     <section aria-label="Series Ban" className="space-y-3 pt-4">
-      <p className={`flex items-center gap-1.5 text-muted ${mirror ? "justify-end" : ""}`}>
+      {/* 比照其他 BP 標題加往外淡出的細線，紅方鏡像（使用者 2026-11-10）。 */}
+      <p className={`bp-heading text-muted ${mirror ? "bp-heading-end" : ""}`}>
         <span className="bp-label">Series Ban</span>
         <InfoTip
           label={`Fearless（第 ${game} 局）：系列賽前幾局選過的英雄，本局雙方都不能再選，預測也會排除。依隊名分到兩側，路線依當局位置。`}
