@@ -387,6 +387,25 @@ textarea:focus-visible {
     transform: translateY(-6px) scale(0.92);
   }
 }
+/*
+ * 賽後統計表切換算法時數字往下轉（使用者 2026-11-09）：新數字從格子上方捲進來、稍微過頭再回正，
+ * 外層 overflow-hidden 讓它像滾輪；各列由 animation-delay 錯開。
+ */
+.stat-roll {
+  display: inline-block;
+  animation: stat-roll 380ms cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards;
+}
+@keyframes stat-roll {
+  from {
+    opacity: 0;
+    transform: translateY(-110%);
+    filter: blur(1.5px);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
 /* 卡片 hover：微浮起＋邊框提亮。 */
 .motion-lift {
   transition:

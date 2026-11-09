@@ -21,7 +21,6 @@ import {
   championDamageRows,
   damagePerGold,
   damageTakenRows,
-  damageTakenShare,
   skillOrder,
   teamConversion,
   type DamageCell,
@@ -37,6 +36,8 @@ import { FoldTitle, useSectionFold } from "./section-fold";
 import { LiveTeamLogo } from "./team-logo";
 import { ScoreRing } from "@/features/stats/champion-stats-table";
 import { gameScore, SCORE_LABELS, type GameScoreScale } from "@/lib/live/game-score";
+import type { StatColumn, StatContext } from "@/lib/live/stat-modes";
+import { StatModeHead, useStatModes, type ColumnMode } from "./stat-mode-head";
 
 /**
  * 即時分析的延伸面板（ADR-035）：只用 livestats 實際提供的欄位。
@@ -1015,6 +1016,13 @@ export function PostGamePanel({
   const conv = (p: LivePlayerState) =>
     hasDamage ? damagePerGold(damage(p), p.gold) : teamConversion(p, view.players);
   const missing = !extra;
+  // 可切換算法的欄位（總量／分均／佔全隊，使用者 2026-11-09）：分均用局內時鐘，不含 BP。
+  const statCtx: StatContext = {
+    players: view.players,
+    extra,
+    minutes: view.elapsedMs > 0 ? view.elapsedMs / 60_000 : null,
+  };
+  const stat = useStatModes(statCtx);
   // 單局 Score 與匯入後才有的資料（ADR-177）。
   const playerExtras = new Map<number, PlayerExtra>();
   for (const p of view.players) {
@@ -1029,7 +1037,6 @@ export function PostGamePanel({
       vision,
       gd15: extra?.[p.side].gd15ByChampion?.[p.champion] ?? null,
       firstBlood: extra?.[p.side].firstBloodByChampion?.[p.champion] ?? null,
-      taken: damageTakenShare(p, view.players, extra),
       score: scoreScale
         ? gameScore(
             {
@@ -1054,7 +1061,7 @@ export function PostGamePanel({
     vision: [...playerExtras.values()].some((x) => x.vision !== null),
     firstBlood: [...playerExtras.values()].some((x) => x.firstBlood !== null),
     gd15: [...playerExtras.values()].some((x) => x.gd15 !== null),
-    taken: [...playerExtras.values()].some((x) => x.taken !== null),
+    taken: !!stat.modes.taken,
     score: [...playerExtras.values()].some((x) => x.score !== null),
   };
   const mvp = (() => {
@@ -1158,13 +1165,15 @@ export function PostGamePanel({
               opponents={players(side === "blue" ? "red" : "blue")}
               allPlayers={view.players}
               champions={champions}
-              damage={damage}
               hasDamage={hasDamage}
               conv={conv}
               flags={flags}
               extras={playerExtras}
               mvp={mvp}
-              minutes={extra?.minutes ?? null}
+              stat={stat.modes}
+              onCycle={stat.cycle}
+              statCtx={statCtx}
+              rolled={stat.rolled}
             />
           ))}
         </div>
@@ -1309,8 +1318,6 @@ interface PlayerExtra {
   vision: number | null;
   gd15: number | null;
   firstBlood: LiveFirstBlood | null;
-  /** 承傷率（承受傷害佔全隊）；Oracle's Elixir 匯入後才有。 */
-  taken: number | null;
   score: ReturnType<typeof gameScore>;
 }
 
@@ -1361,13 +1368,15 @@ function TeamTable({
   opponents,
   allPlayers,
   champions,
-  damage,
   hasDamage,
   conv,
   flags,
   extras,
   mvp,
-  minutes,
+  stat,
+  onCycle,
+  statCtx,
+  rolled,
 }: {
   side: LiveSide;
   team: NonNullable<LiveGameView["blue"]>;
@@ -1376,17 +1385,66 @@ function TeamTable({
   opponents: Array<LivePlayerState | undefined>;
   allPlayers: readonly LivePlayerState[];
   champions: Record<string, ChampionRef>;
-  damage: (p: LivePlayerState | undefined) => number | null;
   hasDamage: boolean;
   conv: (p: LivePlayerState) => number | null;
   flags: TableFlags;
   extras: ReadonlyMap<number, PlayerExtra>;
   /** 全場 MVP（勝方最高 Score）的 participantId。 */
   mvp: number | null;
-  /** 比賽分鐘數（算 VSPM）。 */
-  minutes: number | null;
+  /** 可切換算法的欄位與目前的算法（藍紅兩張表共用）。 */
+  stat: Partial<Record<StatColumn, ColumnMode>>;
+  onCycle: (col: StatColumn) => void;
+  statCtx: StatContext;
+  /** 剛切換的欄位（播往下轉的動畫）。 */
+  rolled: StatColumn | null;
 }) {
   const top = (f: (x: LivePlayerState) => number | null) => teamTop(allPlayers, side, f);
+  /** 可切換欄位的格子：依目前算法取值與文字，同隊最高暗黃色。 */
+  const statValue = (col: StatColumn, p: LivePlayerState) => {
+    const c = stat[col];
+    if (!c) return null;
+    const v = c.mode.value(p, statCtx);
+    return {
+      text: v === null ? "—" : c.mode.text(v, p, statCtx),
+      tone: bestTone(
+        v,
+        top((x) => c.mode.value(x, statCtx)),
+      ),
+    };
+  };
+  /**
+   * 切換算法時數字往下轉（使用者 2026-11-09）：只有剛切換的欄位播，新數字從上方捲進格子，各列錯開一點；
+   * key 跟著算法變，換算法才重新掛載、重播。
+   */
+  const statSpan = (col: StatColumn, p: LivePlayerState, i: number) => {
+    const v = statValue(col, p);
+    if (!v) return null;
+    const roll = rolled === col;
+    return (
+      <span className="inline-flex overflow-hidden align-bottom">
+        <span
+          key={stat[col]!.mode.id}
+          className={`${v.tone} ${roll ? "stat-roll" : ""}`}
+          style={
+            roll ? { animationDelay: `${(side === "red" ? 5 : 0) * 35 + i * 35}ms` } : undefined
+          }
+        >
+          {v.text}
+        </span>
+      </span>
+    );
+  };
+  const statTd = (col: StatColumn, p: LivePlayerState, i: number, className = "") => (
+    <td className={`text-center ${className}`}>{statSpan(col, p, i)}</td>
+  );
+  const head = (col: StatColumn, className = "", align: "left" | "right" = "left") => (
+    <StatModeHead
+      column={stat[col]}
+      onCycle={() => onCycle(col)}
+      className={className}
+      align={align}
+    />
+  );
   const gdOf = (i: number) => {
     const p = players[i];
     const o = opponents[i];
@@ -1423,19 +1481,15 @@ function TeamTable({
         <thead className="text-muted">
           <tr>
             <th className="px-2 py-1 text-left font-normal">Player</th>
-            <th className="font-normal">KDA</th>
-            <th className="font-normal">CS</th>
-            <th className="font-normal">Gold</th>
+            {head("kda")}
+            {head("cs")}
+            {head("gold")}
             <th className="font-normal">
               <Tip label="參團率" mode="float">
                 KP
               </Tip>
             </th>
-            <th className="font-normal">
-              <Tip label={hasDamage ? "對英雄傷害" : "隊內傷害佔比"} mode="float">
-                DMG
-              </Tip>
-            </th>
+            {head("dmg")}
             <th className="font-normal">
               <Tip
                 label={
@@ -1448,16 +1502,7 @@ function TeamTable({
                 DMG/Gold
               </Tip>
             </th>
-            {has("taken") && (
-              <th className={`font-normal ${late}`}>
-                <Tip
-                  label="承傷率：承受傷害佔全隊的比例，看誰在前排吃傷害（Oracle's Elixir 隔天更新）"
-                  mode="float"
-                >
-                  DT%
-                </Tip>
-              </th>
-            )}
+            {has("taken") && head("taken", late)}
             <th className="font-normal">
               <Tip
                 label={
@@ -1482,13 +1527,7 @@ function TeamTable({
                 </Tip>
               </th>
             )}
-            {has("vspm") && (
-              <th className={`font-normal ${late}`}>
-                <Tip label="每分鐘視野分；插眼／排眼次數在懸停說明" mode="float" align="right">
-                  VSPM
-                </Tip>
-              </th>
-            )}
+            {has("vspm") && head("vision", late, "right")}
             {has("wards") && (
               <th className="font-normal">
                 <Tip
@@ -1517,7 +1556,6 @@ function TeamTable({
           {players.map((p, i) => {
             if (!p) return null;
             const c = champions[p.champion];
-            const dmg = damage(p);
             const gd = gdOf(i);
             const ex = extras.get(p.participantId);
             const share = deathShare(p);
@@ -1560,25 +1598,9 @@ function TeamTable({
                     )}
                   </span>
                 </td>
-                <td className={`text-center ${bestTone(kdaRatio(p), top(kdaRatio))}`}>
-                  {p.kills}/{p.deaths}/{p.assists}
-                </td>
-                <td
-                  className={`text-center ${bestTone(
-                    p.cs,
-                    top((x) => x.cs),
-                  )}`}
-                >
-                  {p.cs}
-                </td>
-                <td
-                  className={`text-center ${bestTone(
-                    p.gold,
-                    top((x) => x.gold),
-                  )}`}
-                >
-                  {k1(p.gold)}
-                </td>
+                {statTd("kda", p, i)}
+                {statTd("cs", p, i)}
+                {statTd("gold", p, i)}
                 <td
                   className={`text-center ${bestTone(
                     p.killParticipation,
@@ -1588,36 +1610,11 @@ function TeamTable({
                   {p.killParticipation === null ? "—" : pct(p.killParticipation)}
                 </td>
                 {/* 比例條拿掉（使用者 2026-11-08）：旁邊已有數字，傷害比例另有「對英雄傷害」區塊。 */}
-                <td
-                  className={`text-center ${bestTone(
-                    hasDamage ? dmg : p.damageShare,
-                    top((x) => (hasDamage ? damage(x) : x.damageShare)),
-                  )}`}
-                >
-                  {hasDamage
-                    ? dmg === null
-                      ? "—"
-                      : k1(dmg)
-                    : p.damageShare === null
-                      ? "—"
-                      : pct(p.damageShare)}
-                </td>
+                {statTd("dmg", p, i)}
                 <td className={`text-center ${bestTone(conv(p), top(conv))}`}>
                   {conv(p) === null ? "—" : conv(p)!.toFixed(2)}
                 </td>
-                {has("taken") && (
-                  <td
-                    className={`text-center ${late} ${bestTone(
-                      ex?.taken ?? null,
-                      Math.max(
-                        0,
-                        ...players.map((x) => (x ? (extras.get(x.participantId)?.taken ?? 0) : 0)),
-                      ),
-                    )}`}
-                  >
-                    {ex?.taken === null || ex?.taken === undefined ? "—" : pct(ex.taken)}
-                  </td>
-                )}
+                {has("taken") && statTd("taken", p, i, late)}
                 <td className="text-center">
                   <span className="flex flex-col items-center gap-0.5 leading-none">
                     <span
@@ -1661,19 +1658,7 @@ function TeamTable({
                         mode="float"
                         align="right"
                       >
-                        <span
-                          className={bestTone(
-                            ex.vision,
-                            Math.max(
-                              0,
-                              ...players.map((x) =>
-                                x ? (extras.get(x.participantId)?.vision ?? 0) : 0,
-                              ),
-                            ),
-                          )}
-                        >
-                          {minutes ? (ex.vision / minutes).toFixed(1) : "—"}
-                        </span>
+                        {statSpan("vision", p, i)}
                       </Tip>
                     )}
                   </td>
