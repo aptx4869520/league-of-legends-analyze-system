@@ -346,11 +346,12 @@ export function ProSoloqTableView({
                 <td className={td}>
                   {r.champions.length === 0 ? (
                     // 沒有對局也佔同樣的高度（3.75rem，同英雄格），各列高度一致（使用者 2026-11-08）。
-                    <span className="flex h-[3.75rem] items-center text-xs text-muted">
+                    <span className="flex h-[3.75rem] items-center justify-center text-xs text-muted">
                       {byEvent ? "No games in this event" : `No games in ${days}d`}
                     </span>
                   ) : (
-                    <span className="flex items-center gap-2">
+                    // 內容與表頭一樣置中（使用者 2026-11-11，ADR-389）。
+                    <span className="flex items-center justify-center gap-2">
                       <Tip
                         label={`${byEvent ? "賽事期間" : `近 ${days} 天`} ${r.games} 場，${r.gameWins} 勝 ${r.games - r.gameWins} 敗。點擊看這位選手的每日戰況（近 14 天）`}
                         mode="float"
@@ -366,7 +367,7 @@ export function ProSoloqTableView({
                         </Link>
                       </Tip>
                       {/* 只排一行：放不下的英雄換到第二行後被高度裁掉，欄寬越大顯示越多。 */}
-                      <span className="flex h-[3.75rem] min-w-0 flex-1 flex-wrap gap-x-1.5 overflow-hidden">
+                      <span className="flex h-[3.75rem] min-w-0 flex-wrap justify-center gap-x-1.5 overflow-hidden">
                         {r.champions.slice(0, MAX_CHAMPIONS).map((c) => {
                           const meta = champions[c.championId];
                           const cr = rate(c.wins, c.games);
