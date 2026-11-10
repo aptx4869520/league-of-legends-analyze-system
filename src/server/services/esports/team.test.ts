@@ -1,3 +1,4 @@
+import os from "node:os";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -19,6 +20,8 @@ beforeEach(async () => {
   applyImport(db, previewImport(db, parseImportFile(text).bundle!, "esports-fixture"));
 });
 
+/** 測試的職稱對照寫到暫存檔，不碰 data/staff-titles.json。 */
+const titlesTmp = path.join(os.tmpdir(), `staff-titles-test-${process.pid}.json`);
 describe("TeamService.profile", () => {
   it("computes game record, side win rates and average length with sample sizes", () => {
     const p = new TeamService(db, now, "zh_TW").profile("scm")!;
@@ -259,9 +262,11 @@ describe("roster status and coaches", () => {
         { ID: "Old", OverviewPage: "Old", Team: "Scarlet Monarchs", Role: "Coach", IsRetired: "1" },
       ],
     } as unknown as LeaguepediaClient;
-    const first = await syncStaff({ db, client, today: "2026-11-01" });
+    const first = await syncStaff({ db, client, today: "2026-11-01", titlesFile: titlesTmp });
     expect(first).toMatchObject({ coaches: 1, added: 1 });
-    expect((await syncStaff({ db, client, today: "2026-11-02" })).added).toBe(0);
+    expect(
+      (await syncStaff({ db, client, today: "2026-11-02", titlesFile: titlesTmp })).added,
+    ).toBe(0);
     const roster = new TeamService(db, now, "zh_TW").profile("scm")!.roster;
     expect(roster.filter((r) => r.status === "coach").map((r) => r.player.handle)).toEqual([
       "Coachy",

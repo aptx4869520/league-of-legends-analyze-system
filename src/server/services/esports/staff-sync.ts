@@ -8,6 +8,13 @@ import { LEAGUEPEDIA_PROVIDER_ID } from "@/server/providers/leaguepedia/adapter"
 import type { LeaguepediaClient } from "@/server/providers/leaguepedia/client";
 import { EsportsRepository } from "@/server/repositories/esports-repository";
 import { ProvenanceRepository } from "@/server/repositories/provenance-repository";
+import { readRosterChanges } from "./roster-changes-store";
+import {
+  staffTitleKey,
+  titlesFromChanges,
+  writeStaffTitles,
+  type StaffTitles,
+} from "./staff-titles";
 
 const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;
 /** 與匯入相同的內部 ID 規則（import-service 的 slug）。 */
@@ -23,6 +30,8 @@ export async function syncStaff(options: {
   /** 名單開始日（YYYY-MM-DD）；預設今天。 */
   today?: string;
   log?: (m: string) => void;
+  /** 職稱對照檔（測試用）；預設 data/staff-titles.json（ADR-366）。 */
+  titlesFile?: string;
 }): Promise<{ teams: number; coaches: number; added: number }> {
   const { db, client } = options;
   const log = options.log ?? (() => {});
@@ -40,6 +49,9 @@ export async function syncStaff(options: {
   const teamIdByName = new Map(teams.map((t) => [t.name, t.id]));
   let coaches = 0;
   let added = 0;
+  const titles: StaffTitles = {};
+  // 轉會紀錄的最新職稱優先（Players 表多半只寫 Coach，ADR-366）。
+  const changeTitles = titlesFromChanges(readRosterChanges()?.changes ?? []);
   for (let i = 0; i < teams.length; i += 30) {
     const batch = teams.slice(i, i + 30);
     const rows = await client.query({
@@ -66,6 +78,8 @@ export async function syncStaff(options: {
           nationality: null,
           aliases: [],
         });
+      const title = changeTitles.get(`${r.Team}|${link}`) ?? r.Role;
+      if (title) titles[staffTitleKey(teamId, playerId)] = title;
       const before = db
         .prepare(
           "SELECT COUNT(*) AS n FROM roster_membership WHERE team_id = ? AND player_id = ? AND role = 'coach'",
@@ -75,6 +89,7 @@ export async function syncStaff(options: {
       if (before.n === 0) added++;
     }
   }
+  writeStaffTitles(titles, options.titlesFile);
   log(`隊伍 ${teams.length}，教練 ${coaches} 位，新增名單 ${added} 筆`);
   return { teams: teams.length, coaches, added };
 }

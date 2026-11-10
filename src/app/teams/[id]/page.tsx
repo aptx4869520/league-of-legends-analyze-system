@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import { PlayerPhoto } from "@/features/common/player-photo";
 import { RosterCard, ROSTER_GRID, type RosterEntryView } from "@/features/team/roster-card";
+import { coachRank, readStaffTitles, staffTitleKey } from "@/server/services/esports/staff-titles";
 import { LogoGlow } from "@/features/common/logo-glow";
 import { teamLogoSrc } from "@/server/services/media/media-service";
 import { notFound } from "next/navigation";
@@ -399,7 +400,11 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
             <NoteTip label="尚無名單資料" />
           </div>
         ) : (
-          <RosterGroups roster={p.roster} ageOf={ageOf} />
+          <RosterGroups
+            // 教練依職稱排序，總教練排第一（使用者 2026-11-10，ADR-366）。
+            roster={sortCoaches(p.roster, p.team.id)}
+            ageOf={ageOf}
+          />
         )}
       </section>
 
@@ -1171,4 +1176,12 @@ function ShareCell({ label, value }: { label: string; value: number | null }) {
       </span>
     </Tip>
   );
+}
+
+/** 教練依 Leaguepedia 職稱排序（總教練最前），選手順序不變（ADR-366）。 */
+function sortCoaches(roster: RosterEntryView[], teamId: string): RosterEntryView[] {
+  const titles = readStaffTitles();
+  const rank = (r: RosterEntryView) => coachRank(titles[staffTitleKey(teamId, r.playerId)]);
+  const coaches = roster.filter((r) => r.status === "coach").sort((a, b) => rank(a) - rank(b));
+  return [...roster.filter((r) => r.status !== "coach"), ...coaches];
 }

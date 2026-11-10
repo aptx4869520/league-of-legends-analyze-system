@@ -4,6 +4,7 @@
  * - 新賽季陣容：Leaguepedia 名單異動（`npm run sync:transfers`）中，該聯賽最後一場比賽之後的加入／離隊／續約。
  * - 官方確認的異動優先；沒有官方消息的位置若有傳言（RosterRumors），附上傳言並標示 Rumor 與來源；都沒有顯示「—」。
  */
+import { coachRank, readStaffTitles, staffTitleKey } from "./staff-titles";
 import type Database from "better-sqlite3";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
 import type { Competition, Team } from "@/lib/domain/esports";
@@ -279,10 +280,16 @@ export class TransfersService {
     }
     for (const c of [...counts.values()].sort((a, b) => b.n - a.n))
       if (!out.has(c.role)) out.set(c.role, { name: c.name, playerId: c.id });
-    // 教練名單是同步當天才建立（staff-sync），取今天的名單。
+    // 教練名單是同步當天才建立（staff-sync），取今天的名單；有多位教練時優先總教練（ADR-366）。
+    const titles = readStaffTitles();
     const coach = this.esports
       .roster(teamId, new Date().toISOString().slice(0, 10))
-      .find((r) => r.role === "coach");
+      .filter((r) => r.role === "coach")
+      .sort(
+        (a, b) =>
+          coachRank(titles[staffTitleKey(teamId, a.playerId)]) -
+          coachRank(titles[staffTitleKey(teamId, b.playerId)]),
+      )[0];
     if (coach) out.set("coach", { name: coach.player.handle, playerId: coach.playerId });
     return out;
   }

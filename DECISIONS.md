@@ -3321,3 +3321,10 @@
 - 背景：用新的個人金鑰重跑單排同步，18 秒就因 Riot 400 中止。實測：資料庫裡的 PUUID 都是舊開發金鑰取得的，拿到新金鑰底下查牌位回 400「Exception decrypting」；用 Riot ID 重新查會得到不同的 PUUID，新 ID 查詢正常。Riot 的加密 ID 綁定申請的應用程式，換成另一個應用程式的金鑰後舊 ID 全部失效。
 - 決策：同步時若用本機已存的 PUUID 查牌位回 400，改用該帳號的 Riot ID 重新取得 PUUID，`ProSoloqRepository.renamePuuid` 在同一個交易裡把帳號與已存的對局改成新 ID（外鍵延後檢查；新 ID 已存在時保留新的），名次升降與每日 LP 兩個快照檔的鍵也一起換，再重試。同步結果多記「換新 PUUID N 個」。第一次換完後每個帳號多一次 account-v1 請求，之後不再需要。
 - 驗證：`tsc`、eslint 通過；新增換 ID 測試，單排相關測試 10 項通過。
+
+## ADR-366：教練顯示總教練優先（轉會頁與隊伍頁）
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「為何 T1 主教練是 Tom、GEN 是 Ryu，這邊卻沒有顯示」→「改成顯示總教練」「隊伍的教練也是把總教練放第一」）
+- 背景：教練名單只記 role＝coach，轉會頁取名單第一位，因此 GEN 顯示 Lyn、T1 顯示 Easyhoon。Leaguepedia Players 表 156 位教練的 Role 全部只寫「Coach」，分不出總教練；轉會紀錄（RosterChanges）才有 Head Coach、Interim Head Coach 等職稱（例如 2025-11-17 Ryu 以 Head Coach 加入 GEN；2026-03-22 Tom 以 Interim Head Coach 接任 T1，同日 kkOma 有成對的 Head Coach 加入與離隊）。
+- 決策：不改資料表，教練同步另存職稱對照 `data/staff-titles.json`（隊伍|選手 → 職稱，不進版控）：職稱取轉會紀錄中該教練在該隊最新一天的加入職稱，同一天有職稱相同的加入與離隊時無法判斷、不採用，再退回 Players 表的 Role（`titlesFromChanges`）。排序 `coachRank`：含 Head Coach（含 Interim）最前，其次 Coach，沒有職稱，其他（Assistant、Strategic 等）。轉會頁的教練欄與隊伍頁 Coaches 都依此排序。測試的教練同步改寫暫存檔，不碰正式檔。
+- 驗證：`tsc`、eslint、賽事服務測試 114 項通過（新增職稱排序與轉會紀錄推職稱測試）；重跑 `npm run sync:staff` 後職稱分布 Coach 81、Head Coach 38、Assistant 26、Strategic 6、Interim Head Coach 2；轉會頁 GEN 教練 Ryu、T1 教練 Tom；隊伍頁 T1 依序 Tom、Easyhoon、kkOma、Mata，GEN 依序 Ryu、Lyn、Nova。
