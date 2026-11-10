@@ -10,7 +10,14 @@ import { PageSkeleton } from "@/features/common/page-skeleton";
 import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
 import { RoleIcon, roleName } from "@/features/common/viz";
 import { ComparePicker } from "@/features/compare/compare-picker";
-import { CompareRow, CompareSection, type CompareValue } from "@/features/compare/compare-row";
+import {
+  CompareRow,
+  CompareSection,
+  CompareTable,
+  type CompareMetric,
+  type CompareValue,
+} from "@/features/compare/compare-row";
+import { ViewToggle, ViewToggleButton, ViewTogglePane } from "@/features/common/view-toggle";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { PageShell } from "@/features/shell/page-shell";
@@ -55,11 +62,107 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
     return `/compare/teams?${q.toString()}`;
   };
   const both = c.a && c.b ? { a: c.a, b: c.b } : null;
-  const row = (
+  const metric = (
     label: string,
     pick: (s: TeamCompareSide) => CompareValue,
     opts: { hint?: string; lowerIsBetter?: boolean; neutral?: boolean } = {},
-  ) => both && <CompareRow label={label} a={pick(both.a)} b={pick(both.b)} {...opts} />;
+  ): CompareMetric | null => (both ? { label, a: pick(both.a), b: pick(both.b), ...opts } : null);
+  const overview: CompareMetric[] = both
+    ? [
+        metric("GPR", (s) => val(s.gpr?.team.score ?? null, s.gpr ? `${s.gpr.team.score}` : "–"), {
+          hint: "LoL Esports Global Power Rankings 分數（最新一期）",
+        }),
+        metric(
+          "World Rank",
+          (s) => val(s.gpr?.team.rank ?? null, s.gpr ? `#${s.gpr.team.rank}` : "–"),
+          { lowerIsBetter: true, hint: "GPR 全球名次" },
+        ),
+        metric(
+          "Game WR",
+          (s) => ({
+            value: s.profile.record.rate,
+            display: pct(s.profile.record.rate),
+            sub: `${s.profile.record.wins}–${s.profile.record.losses}`,
+          }),
+          { hint: "單局勝率與勝敗（所選年份）" },
+        ),
+        metric("Blue WR", (s) => val(s.profile.blueSide.rate, pct(s.profile.blueSide.rate)), {
+          hint: "藍方勝率",
+        }),
+        metric("Red WR", (s) => val(s.profile.redSide.rate, pct(s.profile.redSide.rate)), {
+          hint: "紅方勝率",
+        }),
+        metric(
+          "GD@15",
+          (s) =>
+            val(
+              s.profile.objectives.goldDiff15.value,
+              signed(s.profile.objectives.goldDiff15.value),
+            ),
+          { hint: "15 分鐘平均經濟差" },
+        ),
+        metric(
+          "FB%",
+          (s) =>
+            val(s.profile.objectives.firstBlood.rate, pct(s.profile.objectives.firstBlood.rate)),
+          { hint: "拿到首殺的局數比例" },
+        ),
+        metric(
+          "FT%",
+          (s) =>
+            val(s.profile.objectives.firstTower.rate, pct(s.profile.objectives.firstTower.rate)),
+          { hint: "拿到首塔的局數比例" },
+        ),
+        metric(
+          "FD%",
+          (s) =>
+            val(s.profile.objectives.firstDragon.rate, pct(s.profile.objectives.firstDragon.rate)),
+          { hint: "拿到首龍的局數比例" },
+        ),
+        metric(
+          "FBaron%",
+          (s) =>
+            val(s.profile.objectives.firstBaron.rate, pct(s.profile.objectives.firstBaron.rate)),
+          { hint: "拿到首隻巴龍的局數比例" },
+        ),
+        metric(
+          "Kills",
+          (s) => val(s.profile.objectives.kills.value, fixed(s.profile.objectives.kills.value)),
+          { hint: "場均擊殺" },
+        ),
+        metric(
+          "Dragons",
+          (s) => val(s.profile.objectives.dragons.value, fixed(s.profile.objectives.dragons.value)),
+          { hint: "場均小龍" },
+        ),
+        metric(
+          "Grubs",
+          (s) => val(s.profile.objectives.grubs.value, fixed(s.profile.objectives.grubs.value)),
+          { hint: "場均巢蟲" },
+        ),
+        metric(
+          "Barons",
+          (s) => val(s.profile.objectives.barons.value, fixed(s.profile.objectives.barons.value)),
+          { hint: "場均巴龍" },
+        ),
+        metric(
+          "Towers",
+          (s) => val(s.profile.objectives.towers.value, fixed(s.profile.objectives.towers.value)),
+          { hint: "場均推塔" },
+        ),
+        metric(
+          "Game Time",
+          (s) =>
+            val(
+              s.profile.avgGameMinutes.value,
+              s.profile.avgGameMinutes.value === null
+                ? "–"
+                : `${s.profile.avgGameMinutes.value.toFixed(1)}m`,
+            ),
+          { neutral: true, hint: "平均每局時長（沒有好壞方向，不分領先）" },
+        ),
+      ].flatMap((m) => (m ? [m] : []))
+    : [];
 
   return (
     <PageShell>
@@ -126,135 +229,37 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
           </p>
         ) : (
           <>
-            <CompareSection
-              id="overview-heading"
-              title="Overview"
-              sub={`${c.year ?? ""} 戰績與數據`}
-            >
-              <ul>
-                {row(
-                  "GPR",
-                  (s) => val(s.gpr?.team.score ?? null, s.gpr ? `${s.gpr.team.score}` : "–"),
-                  { hint: "LoL Esports Global Power Rankings 分數（最新一期）" },
-                )}
-                {row(
-                  "World Rank",
-                  (s) => val(s.gpr?.team.rank ?? null, s.gpr ? `#${s.gpr.team.rank}` : "–"),
-                  { lowerIsBetter: true, hint: "GPR 全球名次" },
-                )}
-                {row(
-                  "Game WR",
-                  (s) =>
-                    ({
-                      value: s.profile.record.rate,
-                      display: pct(s.profile.record.rate),
-                      sub: `${s.profile.record.wins}–${s.profile.record.losses}`,
-                    }),
-                  { hint: "單局勝率與勝敗（所選年份）" },
-                )}
-                {row("Blue WR", (s) => val(s.profile.blueSide.rate, pct(s.profile.blueSide.rate)), {
-                  hint: "藍方勝率",
-                })}
-                {row("Red WR", (s) => val(s.profile.redSide.rate, pct(s.profile.redSide.rate)), {
-                  hint: "紅方勝率",
-                })}
-                {row(
-                  "GD@15",
-                  (s) =>
-                    val(
-                      s.profile.objectives.goldDiff15.value,
-                      signed(s.profile.objectives.goldDiff15.value),
-                    ),
-                  { hint: "15 分鐘平均經濟差" },
-                )}
-                {row(
-                  "FB%",
-                  (s) =>
-                    val(
-                      s.profile.objectives.firstBlood.rate,
-                      pct(s.profile.objectives.firstBlood.rate),
-                    ),
-                  { hint: "拿到首殺的局數比例" },
-                )}
-                {row(
-                  "FT%",
-                  (s) =>
-                    val(
-                      s.profile.objectives.firstTower.rate,
-                      pct(s.profile.objectives.firstTower.rate),
-                    ),
-                  { hint: "拿到首塔的局數比例" },
-                )}
-                {row(
-                  "FD%",
-                  (s) =>
-                    val(
-                      s.profile.objectives.firstDragon.rate,
-                      pct(s.profile.objectives.firstDragon.rate),
-                    ),
-                  { hint: "拿到首龍的局數比例" },
-                )}
-                {row(
-                  "FBaron%",
-                  (s) =>
-                    val(
-                      s.profile.objectives.firstBaron.rate,
-                      pct(s.profile.objectives.firstBaron.rate),
-                    ),
-                  { hint: "拿到首隻巴龍的局數比例" },
-                )}
-                {row(
-                  "Kills",
-                  (s) =>
-                    val(s.profile.objectives.kills.value, fixed(s.profile.objectives.kills.value)),
-                  { hint: "場均擊殺" },
-                )}
-                {row(
-                  "Dragons",
-                  (s) =>
-                    val(
-                      s.profile.objectives.dragons.value,
-                      fixed(s.profile.objectives.dragons.value),
-                    ),
-                  { hint: "場均小龍" },
-                )}
-                {row(
-                  "Grubs",
-                  (s) =>
-                    val(s.profile.objectives.grubs.value, fixed(s.profile.objectives.grubs.value)),
-                  { hint: "場均巢蟲" },
-                )}
-                {row(
-                  "Barons",
-                  (s) =>
-                    val(
-                      s.profile.objectives.barons.value,
-                      fixed(s.profile.objectives.barons.value),
-                    ),
-                  { hint: "場均巴龍" },
-                )}
-                {row(
-                  "Towers",
-                  (s) =>
-                    val(
-                      s.profile.objectives.towers.value,
-                      fixed(s.profile.objectives.towers.value),
-                    ),
-                  { hint: "場均推塔" },
-                )}
-                {row(
-                  "Game Time",
-                  (s) =>
-                    val(
-                      s.profile.avgGameMinutes.value,
-                      s.profile.avgGameMinutes.value === null
-                        ? "–"
-                        : `${s.profile.avgGameMinutes.value.toFixed(1)}m`,
-                    ),
-                  { neutral: true, hint: "平均每局時長（沒有好壞方向，不分領先）" },
-                )}
-              </ul>
-            </CompareSection>
+            {/* 鏡像比例條與數字表兩種檢視，點副標切換（使用者 2026-11-10，ADR-334）。 */}
+            <ViewToggle storageKey="compare-teams-overview-view">
+              <CompareSection
+                id="overview-heading"
+                title="Overview"
+                sub={
+                  <ViewToggleButton
+                    label={`${c.year ?? ""} 戰績與數據`}
+                    names={["鏡像比例條", "數字表"]}
+                    className="px-1"
+                  />
+                }
+              >
+                <ViewTogglePane index={0}>
+                  <ul>
+                    {overview.map((m) => (
+                      <CompareRow key={m.label} {...m} />
+                    ))}
+                  </ul>
+                </ViewTogglePane>
+                <ViewTogglePane index={1}>
+                  <CompareTable
+                    sides={[
+                      <SideLabel key="a" side={both.a} />,
+                      <SideLabel key="b" side={both.b} />,
+                    ]}
+                    metrics={overview}
+                  />
+                </ViewTogglePane>
+              </CompareSection>
+            </ViewToggle>
 
             {both.a.profile.radarDetail && both.b.profile.radarDetail && (
               <CompareSection
@@ -427,6 +432,16 @@ function StarterCell({
       <span className="text-xs text-muted tabular-nums">
         {p.games}G · KDA {kda}
       </span>
+    </Link>
+  );
+}
+
+/** 數字表的列首：隊伍 Logo＋簡稱，連到隊伍頁。 */
+function SideLabel({ side }: { side: TeamCompareSide }) {
+  return (
+    <Link href={`/teams/${side.team.id}`} className="hover-glow flex items-center gap-2">
+      <TeamMark team={side.team} size={20} />
+      <span className="truncate">{side.team.code}</span>
     </Link>
   );
 }

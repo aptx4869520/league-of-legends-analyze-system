@@ -87,7 +87,7 @@ export function CompareSection({
 }: {
   id: string;
   title: string;
-  sub: string;
+  sub: React.ReactNode;
   /** 標題列右側（說明圖示等）。 */
   aside?: React.ReactNode;
   children: React.ReactNode;
@@ -101,5 +101,91 @@ export function CompareSection({
       </h2>
       {children}
     </section>
+  );
+}
+
+/** 數字表的一欄（比對項目）：與 CompareRow 相同的資料。 */
+export interface CompareMetric {
+  label: string;
+  hint?: string;
+  a: CompareValue;
+  b: CompareValue;
+  lowerIsBetter?: boolean;
+  neutral?: boolean;
+}
+
+/**
+ * 比對的數字表檢視（使用者 2026-11-10，ADR-334）：兩隊各一列、每個比對項目一欄，數字上下並排。
+ * 欄太多時每 `perTable` 欄分一張表上下排，不必橫向捲動；樣式同全站小型數據表（.data-table）。
+ * 有好壞方向的欄領先方白色加粗、另一方轉灰；沒有方向的欄兩邊都一般白；次要數字放主值下方。
+ */
+export function CompareTable({
+  sides,
+  metrics,
+  perTable = 8,
+}: {
+  /** 列首：兩隊的 Logo＋名稱（已含連結）。 */
+  sides: readonly [React.ReactNode, React.ReactNode];
+  metrics: readonly CompareMetric[];
+  perTable?: number;
+}) {
+  const chunks: CompareMetric[][] = [];
+  for (let i = 0; i < metrics.length; i += perTable) chunks.push(metrics.slice(i, i + perTable));
+  const cell = (m: CompareMetric, side: "a" | "b") => {
+    const lead = m.neutral ? null : leader(m.a.value, m.b.value, m.lowerIsBetter);
+    const v = side === "a" ? m.a : m.b;
+    const tone =
+      lead === null
+        ? "text-foreground/85"
+        : lead === side
+          ? "font-semibold text-foreground"
+          : "text-muted";
+    return (
+      <td key={m.label} className="text-center tabular-nums">
+        <span className="flex flex-col items-center gap-1 leading-none">
+          <span className={tone}>{v.display}</span>
+          {v.sub && <span className="text-[11px] text-muted">{v.sub}</span>}
+        </span>
+      </td>
+    );
+  };
+  return (
+    <div className="space-y-5">
+      {chunks.map((cols) => (
+        <div key={cols[0].label} className="overflow-x-auto">
+          <table className="data-table w-full min-w-[36rem] table-fixed text-sm whitespace-nowrap">
+            <colgroup>
+              <col className="w-36" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th />
+                {cols.map((m) => (
+                  <th key={m.label} className="text-center">
+                    {m.hint ? (
+                      <Tip label={m.hint} mode="float">
+                        <span>{m.label}</span>
+                      </Tip>
+                    ) : (
+                      m.label
+                    )}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(["a", "b"] as const).map((side, i) => (
+                <tr key={side}>
+                  <th scope="row" className="text-left font-semibold">
+                    {sides[i]}
+                  </th>
+                  {cols.map((m) => cell(m, side))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </div>
   );
 }

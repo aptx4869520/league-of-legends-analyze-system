@@ -3110,3 +3110,12 @@
 - 狀態：Accepted（使用者 2026-11-10：「不需要再多 TABLE 和圖表的 ICON，只需要在左邊字樣變成按鈕，點擊後右邊出現兩個小點上下切換，一段時間隱藏」）；取代 ADR-331 的兩個圖示按鈕，數字表本身（ADR-331／332）不變。
 - 決策：拿掉 Mirror／Table 圖示；「2026 All Events」文字本身是按鈕（懸停微光），點一下換到另一種檢視。點擊後文字右側浮出上下兩個 4px 小點，亮的是目前檢視（上＝鏡像、下＝數字表），停 1.6 秒後 0.5 秒淡出；小點絕對定位，不推動旁邊的完整比對圖示。按鈕的 aria-label 寫明會切換成哪一種。記住選擇的方式不變（localStorage，載入後延後一拍套用，避免在 effect 裡同步 setState）。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器：圖示按鈕 0 個；點擊後出現 2 張表、小點不透明度 1，2.3 秒後為 0；再點一次換回鏡像；截圖確認兩點亮暗。
+
+## ADR-334：完整比對頁 Overview 加數字表檢視；切換抽成共用元件
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「完整數據也是多一個 TABLE 模式」）
+- 決策：
+  - 新增共用 `ViewToggle`／`ViewToggleButton`／`ViewTogglePane`（`src/features/common/view-toggle.tsx`）：文字本身是切換按鈕，點擊後右側上下兩點指示並淡出（ADR-333 的做法），選擇記在 localStorage。系列賽 Team Stats 改用它（記憶鍵改為 `series-team-stats-view-v2`，值改成 0／1）。
+  - 完整比對頁（/compare/teams）Overview 的 16 項改成一份資料陣列，鏡像列（CompareRow）與數字表共用；點副標「年份 戰績與數據」切換。
+  - 新增通用數字表 `CompareTable`（compare-row.tsx）：兩隊各一列，每 8 欄一張表上下排，樣式同 `.data-table`；領先方白色加粗、另一方轉灰，沒有方向的欄兩邊一般白，World Rank 依「越小越好」判斷；`CompareSection` 的副標改接受元件。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器：比對頁鏡像 16 列，點副標後出現 2 張表、表寬 896＝內容寬；系列賽頁切換仍正常（0→2 張表）；截圖確認。
