@@ -3258,3 +3258,9 @@
 - 狀態：Accepted（使用者 2026-11-10：「圓點往文字靠近一點，ICON 可以再近」）；修改 ADR-354。
 - 決策：共用切換圓點 `-right-1.5` → `-right-0.5`（落在按鈕右側內距裡，離文字約 3px）；系列賽 Team Stats 範圍文字與天平的間距 8px → 4px（`gap-2` → `gap-1`）。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器量測間距 4px；2 倍截圖確認圓點不壓到文字與圖示。
+
+## ADR-356：勝率卡 Scores／Factors 改成一般副標寫法
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「Scores 和 Factors 改成正常副標形式的字樣」）
+- 決策：勝率卡內小標由全大寫加字距的 text-xs 改為全站一般副標 `section-label`（一般大小寫、text-sm、淡色中文副標、自帶往外淡出的細線，同 Recent Form），移除自繪的細線。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器截圖確認顯示「Scores 比分分布」「Factors 勝率背後的因素」。

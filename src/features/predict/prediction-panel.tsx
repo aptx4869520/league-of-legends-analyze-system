@@ -95,15 +95,12 @@ export function PredictionPanel({
 /** 小標：英文主標＋淡色中文副標（UI_DESIGN 原則 36）。 */
 function SubHead({ label, sub, tip }: { label: string; sub: string; tip?: string }) {
   return (
-    // 小標後接一段往外淡出的細線，和上方內容明確分開（比照 BP 頁標題，ADR-318）。
-    <h3 className="mb-3.5 flex items-center gap-1.5 text-xs text-muted">
-      <span className="tracking-[0.12em] uppercase">{label}</span>
+    // 一般副標寫法，同頁面上的 Recent Form（使用者 2026-11-10，ADR-356）；
+    // section-label 自帶往外淡出的細線（ADR-318 的區隔仍在）。
+    <h3 className="section-label mb-3.5 flex items-center gap-1.5 text-sm text-muted">
+      {label}
       <span className="section-sub">{sub}</span>
       {tip && <InfoTip label={tip} />}
-      <span
-        aria-hidden="true"
-        className="ml-1.5 h-px flex-1 bg-linear-to-r from-foreground/25 to-transparent"
-      />
     </h3>
   );
 }
