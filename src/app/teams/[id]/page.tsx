@@ -616,7 +616,8 @@ function TournamentBar({ p, href }: { p: TeamProfile; href: (t: string | null) =
       {p.tournaments.length > 0 && (
         // key 隨分段改變，切換後選單重新掛載而自動收起。
         <details key={t?.key ?? String(p.scope.year ?? "all")} className="group relative ml-auto">
-          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg bg-surface px-3 py-1.5 text-sm text-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
+          {/* 不用底色膠囊，和右側比對圖示同樣份量（使用者 2026-11-10：一大一小不協調），同全站篩選選單。 */}
+          <summary className="flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-full px-2 text-sm text-muted hover-glow hover:text-foreground [&::-webkit-details-marker]:hidden">
             {t && <CompetitionMark competition={t.competition} size={16} />}
             {t ? t.competition.code : p.scope.kind === "year" ? p.scope.year : "歷年"}
             <span className="text-xs transition group-open:rotate-180">▾</span>
