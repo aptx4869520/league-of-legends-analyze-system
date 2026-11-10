@@ -25,7 +25,6 @@ import { CompareLink } from "@/features/compare/compare-select";
 import { PageShell, Panel } from "@/features/shell/page-shell";
 import {
   formatPct,
-  MiniBar,
   ObjectiveIcon,
   type ObjectiveKind,
   rateTone,
@@ -298,7 +297,10 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
             <div className="min-w-0 flex-1">
               <TournamentBar p={p} href={href} />
             </div>
-            <CompareLink href={`/compare/teams?a=${encodeURIComponent(p.team.id)}`} />
+            {/* 賽事分段列上方有 4px 留白，比對圖示一起下移，兩者中心對齊（使用者 2026-11-10）。 */}
+            <span className="mt-1 flex">
+              <CompareLink href={`/compare/teams?a=${encodeURIComponent(p.team.id)}`} />
+            </span>
           </div>
         </div>
       </div>
@@ -1200,13 +1202,12 @@ function StandingsPanel({
   );
 }
 
-/** 完整名單的比例欄：百分比＋細比例條（數字附比例圖形，UI_DESIGN 第 9 條），懸停顯示欄名。 */
+/** 完整名單的比例欄：只顯示百分比（使用者 2026-11-10，ADR-369：拿掉下方細比例條），懸停顯示欄名。 */
 function ShareCell({ label, value }: { label: string; value: number | null }) {
   return (
     <Tip label={label} mode="float">
-      <span className="hidden w-14 flex-col items-center gap-0.5 text-xs text-muted tabular-nums sm:flex">
+      <span className="hidden w-14 justify-center text-xs text-muted tabular-nums sm:flex">
         {value === null ? "—" : formatPct(value)}
-        <MiniBar ratio={value} width="w-10" className="bg-foreground/40" />
       </span>
     </Tip>
   );
