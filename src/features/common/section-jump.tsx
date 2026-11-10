@@ -21,7 +21,14 @@ const MIN_SECTIONS = 2;
  * 沒有資料的區塊不會出現在頁面上，圖示也跟著不顯示；自己算捲動位置：標題要停在精簡列正下方，
  * 而且不能捲到讓標頭展開的高度。
  */
-export function SectionJump({ sections }: { sections: readonly JumpSection[] }) {
+export function SectionJump({
+  sections,
+  afterFirst,
+}: {
+  sections: readonly JumpSection[];
+  /** 放在第一個圖示後面的連結（隊伍頁的隊伍比對，使用者 2026-11-10，ADR-370）。 */
+  afterFirst?: React.ReactNode;
+}) {
   const ref = useRef<HTMLElement>(null);
   const [present, setPresent] = useState<ReadonlySet<string>>(new Set());
   // 換分頁時區塊會變，以 ID 清單當依賴，不受每次重新渲染的新陣列影響。
@@ -51,7 +58,7 @@ export function SectionJump({ sections }: { sections: readonly JumpSection[] }) 
   if (shown.length < MIN_SECTIONS) return <nav ref={ref} aria-hidden="true" className="hidden" />;
   return (
     <nav ref={ref} aria-label="跳到區塊" className="flex shrink-0 items-center gap-0.5">
-      {shown.map(({ id, label, icon }) => (
+      {shown.flatMap(({ id, label, icon }, i) => [
         <button
           key={id}
           type="button"
@@ -63,8 +70,9 @@ export function SectionJump({ sections }: { sections: readonly JumpSection[] }) 
           <span aria-hidden="true" className="tip-label">
             <span>{label}</span>
           </span>
-        </button>
-      ))}
+        </button>,
+        ...(i === 0 && afterFirst ? [<span key="after-first">{afterFirst}</span>] : []),
+      ])}
     </nav>
   );
 }

@@ -52,6 +52,7 @@ import {
   CalendarClock,
   History,
   ListOrdered,
+  Scale,
 } from "@/features/common/icons";
 import { findGprTeam, gprYears, readGpr } from "@/server/services/rankings/gpr-service";
 import { NoteTip, Tip, InfoTip, SubTip } from "@/features/common/tip";
@@ -310,7 +311,22 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
           <div className="flex items-center gap-3 py-2.5">
             <TeamMark team={p.team} size={20} />
             <span className="min-w-0 truncate font-semibold">{p.team.name}</span>
-            <SectionJump sections={TEAM_SECTIONS} />
+            <SectionJump
+              sections={TEAM_SECTIONS}
+              // 捲動後標頭的比對入口跟著收起，精簡列也放一個，位置同系列賽頁（Overview 後面）。
+              afterFirst={
+                <Link
+                  href={`/compare/teams?a=${encodeURIComponent(p.team.id)}`}
+                  aria-label="Compare teams"
+                  className="inline-flex h-7 items-center rounded-full px-1.5 text-muted hover-glow hover:text-foreground"
+                >
+                  <Scale size={16} aria-hidden="true" />
+                  <span aria-hidden="true" className="tip-label">
+                    <span>Compare</span>
+                  </span>
+                </Link>
+              }
+            />
             <span className="ml-auto flex shrink-0 items-center gap-4 text-sm tabular-nums">
               <span className="text-foreground">
                 {p.record.wins}W – {p.record.losses}L
