@@ -15,6 +15,7 @@ import {
 import { getLiveScoreService } from "@/server/services/esports/live-score-service";
 import { LiveRefresh } from "@/features/common/live-refresh";
 import { getPredictionService } from "@/server/services/predict/prediction-service";
+import { getMarketService } from "@/server/services/predict/market-service";
 import {
   CalendarDays,
   CircleCheck,
@@ -114,6 +115,33 @@ async function Schedule({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
     const p = predictions.get(id);
     return p?.sufficient ? p.team1SeriesProbability : null;
   };
+  // Polymarket 盤口：每個賽事只取最近一場還沒開打的比賽（使用者 2026-11-10，ADR-342），
+  // 取不到（功能關閉、對不上、連不上）時那場維持「–」。
+  const nearest = new Map<string, SeriesView>();
+  if (view === "schedule")
+    for (const x of groups.flatMap((g) => g.series).filter(isUpcoming)) {
+      const cur = nearest.get(x.competitionId);
+      if (!cur || x.scheduledAt < cur.scheduledAt) nearest.set(x.competitionId, x);
+    }
+  const marketService = getMarketService();
+  const markets = new Map(
+    await Promise.all(
+      [...nearest.values()].map(async (x) => {
+        const m = await marketService.forSeries(x).catch(() => null);
+        return [
+          x.id,
+          m
+            ? {
+                team1: m.team1Probability,
+                team2: m.team2Probability,
+                fetchedAt: m.fetchedAt,
+                lowVolume: m.lowVolume,
+              }
+            : null,
+        ] as const;
+      }),
+    ),
+  );
   const status = service.competitionStatus();
   for (const g of groups)
     for (const x of g.series) if (x.status === "in_progress") status.set(x.competitionId, "live");
@@ -336,6 +364,7 @@ async function Schedule({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
                       series={s}
                       team1Probability={probabilityOf(s.id)}
                       next={s.id === nextId}
+                      market={markets.get(s.id) ?? null}
                     />
                   </li>
                 ))}

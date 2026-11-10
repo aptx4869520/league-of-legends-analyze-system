@@ -12,6 +12,7 @@ import { TeamLogoLink } from "./team-mark";
 import { FormStrip } from "./form-strip";
 import { TeamHalo } from "./team-halo";
 import { Scale } from "@/features/common/icons";
+import { PolymarketMark } from "@/features/live/polymarket-mark";
 import type { FormEntry } from "@/server/services/esports/team-service";
 
 /** 比賽列（UI_DESIGN §5.1，參考 Sheep Matches）。 */
@@ -19,12 +20,18 @@ export function MatchRow({
   series,
   team1Probability = null,
   next = false,
+  market = null,
 }: {
   series: SeriesView;
   /** 模型估計的 team1 系列賽勝率；樣本不足或不適用時為 null（不顯示）。 */
   team1Probability?: number | null;
   /** 賽程上的下一場：時間旁加相對倒數小字（使用者 2026-11-05）。 */
   next?: boolean;
+  /**
+   * 還沒開打時比分欄改顯示 Polymarket 盤口勝率（使用者 2026-11-10，ADR-342）；
+   * 每個賽事只有最近一場未開打的比賽會帶，其餘為 null。
+   */
+  market?: { team1: number; team2: number; fetchedAt: string; lowVolume: boolean } | null;
 }) {
   const finished = series.status === "completed";
   const winner =
@@ -73,6 +80,9 @@ export function MatchRow({
           won={winner === 1}
           dim={winner === 2}
           probability={team1Probability}
+          market={market ? { value: market.team1, lead: market.team1 > market.team2 } : null}
+          marketTip={market ? marketTip(market) : ""}
+          wide={!!market}
         />
         <TeamLine
           team={series.team2}
@@ -80,11 +90,17 @@ export function MatchRow({
           won={winner === 2}
           dim={winner === 1}
           probability={team1Probability === null ? null : 1 - team1Probability}
+          market={market ? { value: market.team2, lead: market.team2 > market.team1 } : null}
+          marketTip={market ? marketTip(market) : ""}
+          wide={!!market}
         />
       </div>
     </div>
   );
 }
+
+const marketTip = (m: { fetchedAt: string; lowVolume: boolean }) =>
+  `Polymarket 盤口勝率（取得於 ${formatDateTime(m.fetchedAt)}）${m.lowVolume ? "；交易量低，參考價值有限" : ""}`;
 
 function TeamLine({
   team,
@@ -92,12 +108,20 @@ function TeamLine({
   won,
   dim,
   probability,
+  market = null,
+  marketTip = "",
+  wide = false,
 }: {
   team: Team | null;
   score: number | null;
   won: boolean;
   dim: boolean;
   probability: number | null;
+  /** 還沒開打時取代「–」的盤口勝率；lead 為較被看好的一方（前面加 Polymarket 標誌）。 */
+  market?: { value: number; lead: boolean } | null;
+  marketTip?: string;
+  /** 這場有盤口時兩列的比分欄一起加寬，數字才會對齊。 */
+  wide?: boolean;
 }) {
   return (
     <TeamGlowLine
@@ -109,9 +133,24 @@ function TeamLine({
       <span className={`min-w-0 flex-1 truncate ${won ? "font-semibold" : ""}`}>
         {team ? team.name : "TBD"}
       </span>
-      <span className={`w-6 text-right tabular-nums ${won ? "font-semibold" : ""}`}>
-        {score ?? "–"}
-      </span>
+      {score === null && market ? (
+        <span className="relative z-10 flex w-16 justify-end">
+          <Tip label={marketTip} mode="float" align="right">
+            <span
+              className={`flex items-center gap-1 text-sm tabular-nums ${market.lead ? "font-semibold text-foreground" : "text-muted"}`}
+            >
+              {market.lead && <PolymarketMark size={12} className="text-muted" />}
+              {Math.round(market.value * 100)}%
+            </span>
+          </Tip>
+        </span>
+      ) : (
+        <span
+          className={`${wide ? "w-16" : "w-6"} text-right tabular-nums ${won ? "font-semibold" : ""}`}
+        >
+          {score ?? "–"}
+        </span>
+      )}
       {probability !== null && (
         // 不用箭頭標示被看好的一方：綠色加粗已經表達；數字的涵義懸停浮出。
         <span className="flex w-14 justify-end">
