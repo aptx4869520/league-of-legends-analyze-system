@@ -20,6 +20,7 @@ export function ComparePicker({
   base,
   params,
   placeholder,
+  trigger,
 }: {
   options: CompareOption[];
   side: "a" | "b";
@@ -30,6 +31,11 @@ export function ComparePicker({
   /** 目前網址的參數（a、b、y）。 */
   params: Record<string, string>;
   placeholder: string;
+  /**
+   * 自訂按鈕內容（例如隊伍 Logo，使用者 2026-11-10，ADR-336）：點它開啟清單，
+   * 向下箭頭平常隱藏、展開時才出現。省略時用「Change」文字按鈕。
+   */
+  trigger?: React.ReactNode;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -67,20 +73,39 @@ export function ComparePicker({
 
   return (
     <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className={`hover-glow inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs ${current ? "text-muted" : "text-foreground"}`}
-      >
-        {current ? "Change" : placeholder}
-        <ChevronDown size={12} aria-hidden="true" className={open ? "rotate-180" : ""} />
-      </button>
+      {trigger ? (
+        <button
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-label={current ? `Change: ${current}` : placeholder}
+          onClick={() => setOpen((v) => !v)}
+          className="hover-glow relative flex cursor-pointer items-center rounded-lg"
+        >
+          {trigger}
+          {/* 向下箭頭只在展開時出現，放在 Logo 下緣、不佔版面。 */}
+          <ChevronDown
+            size={12}
+            aria-hidden="true"
+            className={`absolute -bottom-3.5 left-1/2 -translate-x-1/2 text-muted transition-opacity duration-200 ${open ? "opacity-100" : "opacity-0"}`}
+          />
+        </button>
+      ) : (
+        <button
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className={`hover-glow inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs ${current ? "text-muted" : "text-foreground"}`}
+        >
+          {current ? "Change" : placeholder}
+          <ChevronDown size={12} aria-hidden="true" className={open ? "rotate-180" : ""} />
+        </button>
+      )}
       {open && (
         <div
           ref={boxRef}
-          className={`absolute top-full z-40 mt-1 w-64 rounded-lg bg-surface-raised p-1 shadow-xl ring-1 shadow-black/40 ring-border ${side === "a" ? "left-0 origin-top-left" : "right-0 origin-top-right"}`}
+          className={`absolute top-full z-40 ${trigger ? "mt-4" : "mt-1"} w-64 rounded-lg bg-surface-raised p-1 shadow-xl ring-1 shadow-black/40 ring-border ${side === "a" ? "left-0 origin-top-left" : "right-0 origin-top-right"}`}
         >
           <label className="flex items-center gap-2 px-2 py-1.5 text-xs text-muted">
             <Search size={14} aria-hidden="true" />

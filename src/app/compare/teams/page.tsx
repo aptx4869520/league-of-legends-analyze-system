@@ -62,6 +62,21 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
     return `/compare/teams?${q.toString()}`;
   };
   const both = c.a && c.b ? { a: c.a, b: c.b } : null;
+  // 點隊伍 Logo 開啟換隊清單（使用者 2026-11-10，ADR-336）；還沒選隊伍時顯示「Choose a team」。
+  const picker = (side: "a" | "b") => {
+    const chosen = side === "a" ? c.a : c.b;
+    return (
+      <ComparePicker
+        options={c.options}
+        side={side}
+        current={chosen?.team.name ?? null}
+        base="/compare/teams"
+        params={params}
+        placeholder="Choose a team"
+        trigger={chosen ? <TeamMark team={chosen.team} size={48} /> : undefined}
+      />
+    );
+  };
   const birthdates = playerBirthdates();
   const today = new Date().toISOString().slice(0, 10);
   const ageOf = (playerId: string) =>
@@ -193,7 +208,7 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
         </div>
         {/* 標頭：A 藍在左、B 紅在右，中間是互換。 */}
         <header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
-          <TeamHead side={c.a} align="left" />
+          <TeamHead side={c.a} align="left" picker={picker("a")} />
           <div className="flex justify-center">
             {both && (
               <Tip label="Swap：左右兩隊對調" mode="float">
@@ -207,28 +222,7 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
               </Tip>
             )}
           </div>
-          <TeamHead side={c.b} align="right" />
-          <div className="flex justify-start">
-            <ComparePicker
-              options={c.options}
-              side="a"
-              current={c.a?.team.name ?? null}
-              base="/compare/teams"
-              params={params}
-              placeholder="Choose a team"
-            />
-          </div>
-          <span />
-          <div className="flex justify-end">
-            <ComparePicker
-              options={c.options}
-              side="b"
-              current={c.b?.team.name ?? null}
-              base="/compare/teams"
-              params={params}
-              placeholder="Choose a team"
-            />
-          </div>
+          <TeamHead side={c.b} align="right" picker={picker("b")} />
         </header>
 
         {!both ? (
@@ -356,7 +350,7 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
             </CompareSection>
 
             {/* 先發改成照片卡片，比照系列賽頁的雙方先發；出場數與 KDA 保留（使用者 2026-11-10，ADR-335）。 */}
-            <CompareSection id="roster-heading" title="Starters" sub="先發陣容（所選年份出場最多）">
+            <CompareSection id="roster-heading" title="Rosters" sub="先發陣容（所選年份出場最多）">
               <SeriesRosters
                 team1={both.a.team}
                 team2={both.b.team}
@@ -373,17 +367,25 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
   );
 }
 
-function TeamHead({ side, align }: { side: TeamCompareSide | null; align: "left" | "right" }) {
+function TeamHead({
+  side,
+  align,
+  picker,
+}: {
+  side: TeamCompareSide | null;
+  align: "left" | "right";
+  /** 換隊選單：有隊伍時以 Logo 為按鈕，沒有時是「Choose a team」。 */
+  picker: React.ReactNode;
+}) {
   if (!side)
-    return <div className={`text-sm text-muted ${align === "right" ? "text-right" : ""}`}>—</div>;
+    return <div className={`flex ${align === "right" ? "justify-end" : ""}`}>{picker}</div>;
   const g = side.gpr;
   return (
-    <Link
-      href={`/teams/${side.team.id}`}
-      className={`flex items-center gap-3 hover:text-accent ${align === "right" ? "flex-row-reverse text-right" : ""}`}
+    <div
+      className={`flex items-center gap-3 ${align === "right" ? "flex-row-reverse text-right" : ""}`}
     >
-      <TeamMark team={side.team} size={48} />
-      <span className="min-w-0">
+      {picker}
+      <Link href={`/teams/${side.team.id}`} className="min-w-0 hover:text-accent">
         <span
           className={`block truncate text-lg font-semibold ${align === "left" ? "text-blue-side" : "text-red-side"}`}
         >
@@ -394,8 +396,8 @@ function TeamHead({ side, align }: { side: TeamCompareSide | null; align: "left"
             ? `${g.team.league?.name ?? ""} #${g.leagueRank} · World #${g.team.rank}`
             : side.team.code}
         </span>
-      </span>
-    </Link>
+      </Link>
+    </div>
   );
 }
 
