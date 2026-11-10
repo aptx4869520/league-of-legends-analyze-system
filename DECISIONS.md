@@ -3301,3 +3301,9 @@
 - 狀態：Accepted（使用者 2026-11-10：「比較移到 OVERVIEW 後面」）；修改 ADR-361 的位置。
 - 決策：分類列順序改為 Overview → Compare teams → Analysis → BP → Odds（比對連結常可用，放在可能停用的分類之前）。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器讀取順序為 Overview、Compare teams、三個停用分類；截圖確認。
+
+## ADR-363：切換動畫統一為波浪上浮；Champion Pool 用逐張上下翻
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：看過六種範例後「讓 Overview（鏡像／數字表）、Rosters 這些切換也都加上動畫，統一用 5，全站適合的地方都用 5，除非之前我已經有指定的地方不改」「但這個地方可用 3」）；修改 ADR-350 的整塊翻轉。
+- 決策：共用 `ViewTogglePane` 預設改為「波浪上浮」：切換進來的清單項目與表格資料列逐列淡入、由下往上浮 10px（320ms、每列錯開 30ms、最多錯開 10 列，總長約 0.6 秒）；沒有清單或表格時用直接子元素。`flip`（Champion Pool）改為範例第 3 種「逐張上下翻」：每個英雄依序繞水平軸 -90°→0°（380ms、錯開 45ms）。兩者都只在使用者切換時播，載入時不播。套用處：系列賽 Team Stats、隊伍比對頁 Overview 與 Rosters、選手比對頁 Overview（波浪）；選手比對頁 Champion Pool（逐張翻）。其他已有指定動畫的地方（收合與下拉的 popIn、捲動淡入 ScrollMotion）不變。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器只計這兩種動畫：載入時 0；Champion Pool 切換 12 個翻轉；兩個 Overview 與 Team Stats 切到數字表各 4 列上浮；Rosters 切到上下排列 10 張上浮。

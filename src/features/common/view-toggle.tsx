@@ -106,8 +106,8 @@ export function ViewToggleButton({
 }
 
 /**
- * 只在目前檢視是 `index` 時顯示。`flip` 時切換進來的內容繞水平軸上下翻轉出現
- * （使用者 2026-11-10：Champion Pool 上下旋轉切換，ADR-350）；剛載入時不播。
+ * 只在目前檢視是 `index` 時顯示。切換進來的內容預設逐列波浪上浮；`flip` 時逐張上下翻
+ * （使用者 2026-11-10：Champion Pool 上下旋轉切換，ADR-350／363）；剛載入時不播。
  */
 export function ViewTogglePane({
   index,
@@ -120,28 +120,78 @@ export function ViewTogglePane({
 }) {
   const { view, toggles } = useToggle();
   if (view !== index) return null;
-  return flip ? <FlipIn play={toggles > 0}>{children}</FlipIn> : <>{children}</>;
+  // 預設波浪上浮（使用者 2026-11-10，ADR-363：全站切換統一）；flip 是使用者指定上下旋轉的地方（Champion Pool）。
+  return flip ? (
+    <FlipIn play={toggles > 0}>{children}</FlipIn>
+  ) : (
+    <WaveIn play={toggles > 0}>{children}</WaveIn>
+  );
 }
 
+/** 每列錯開多久、最多錯開幾列（列多時後面的列一起出現，整體不超過約 0.6 秒）。 */
+const WAVE_STEP_MS = 30;
+const WAVE_MAX_STEPS = 10;
+
+/**
+ * 波浪上浮：切換進來的內容逐列淡入、由下往上浮 10px（ADR-363）。
+ * 「列」是清單項目與表格資料列；都沒有時用直接子元素。只在切換時播，剛載入時不播。
+ */
+function WaveIn({ play, children }: { play: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!play || !el?.animate) return;
+    const rows = el.querySelectorAll<HTMLElement>("li, tbody tr");
+    const items = rows.length > 0 ? [...rows] : [...(el.children as HTMLCollectionOf<HTMLElement>)];
+    const anims = items.map((item, i) =>
+      item.animate(
+        [
+          { transform: "translateY(10px)", opacity: 0 },
+          { transform: "translateY(0)", opacity: 1 },
+        ],
+        {
+          duration: 320,
+          delay: Math.min(i, WAVE_MAX_STEPS) * WAVE_STEP_MS,
+          easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+          fill: "backwards",
+        },
+      ),
+    );
+    return () => anims.forEach((a) => a.cancel());
+    // 只在掛載（切換進來）時播一次。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return <div ref={ref}>{children}</div>;
+}
+
+/**
+ * 逐張上下翻（使用者 2026-11-10，ADR-363：Champion Pool 用範例第 3 種）：
+ * 每個清單項目依序繞水平軸由 -90° 翻到 0°，錯開 45ms；沒有清單項目時整塊翻。只在切換時播。
+ */
 function FlipIn({ play, children }: { play: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!play || !el?.animate) return;
-    const anim = el.animate(
-      [
-        { transform: "perspective(800px) rotateX(-90deg)", opacity: 0 },
-        { transform: "perspective(800px) rotateX(0deg)", opacity: 1 },
-      ],
-      { duration: 420, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+    const rows = el.querySelectorAll<HTMLElement>("li");
+    const items = rows.length > 0 ? [...rows] : [el];
+    const anims = items.map((item, i) =>
+      item.animate(
+        [
+          { transform: "perspective(600px) rotateX(-90deg)", opacity: 0 },
+          { transform: "perspective(600px) rotateX(0deg)", opacity: 1 },
+        ],
+        {
+          duration: 380,
+          delay: Math.min(i, WAVE_MAX_STEPS) * 45,
+          easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+          fill: "backwards",
+        },
+      ),
     );
-    return () => anim.cancel();
+    return () => anims.forEach((a) => a.cancel());
     // 只在掛載（切換進來）時播一次。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return (
-    <div ref={ref} style={{ transformOrigin: "50% 0%" }}>
-      {children}
-    </div>
-  );
+  return <div ref={ref}>{children}</div>;
 }
