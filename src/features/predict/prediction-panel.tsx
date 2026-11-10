@@ -139,8 +139,11 @@ function Scores({
       </span>
     </Tip>
   );
+  // 比分一律勝方在前（右側 GEN 也寫 3:0，使用者 2026-11-10，ADR-380）。
   const score = (o: Outcome, mirror: boolean) => (
-    <span className={`text-muted tabular-nums ${mirror ? "text-right" : ""}`}>{o.score}</span>
+    <span className={`text-muted tabular-nums ${mirror ? "text-right" : ""}`}>
+      {Math.max(o.team1Wins, o.team2Wins)}:{Math.min(o.team1Wins, o.team2Wins)}
+    </span>
   );
   // 分布條：team1 橫掃 → team1 險勝 → team2 險勝 → team2 橫掃，由外往中線越接近五五波。
   const ordered = [...l, ...[...r].reverse()];
