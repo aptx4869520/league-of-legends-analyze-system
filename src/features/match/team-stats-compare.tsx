@@ -189,13 +189,10 @@ export function TeamStatsCompare({
         <div className="grid gap-x-12 gap-y-6 lg:grid-cols-2">
           {GROUPS.map((g) => (
             <section key={g.title} aria-label={g.sub}>
-              <h3 className="mb-3 flex items-center gap-1.5 text-xs text-muted">
-                <span className="tracking-[0.12em] uppercase">{g.title}</span>
+              {/* 一般副標寫法（使用者 2026-11-10，ADR-357），section-label 自帶淡出細線。 */}
+              <h3 className="section-label mb-3 flex items-center gap-1.5 text-sm text-muted">
+                {g.title}
                 <span className="section-sub">{g.sub}</span>
-                <span
-                  aria-hidden="true"
-                  className="ml-1.5 h-px flex-1 bg-linear-to-r from-foreground/25 to-transparent"
-                />
               </h3>
               <ul>
                 {g.rows.map((m) => (
@@ -268,10 +265,10 @@ function StatsTable({
                   <th
                     key={g.title}
                     colSpan={g.rows.length}
-                    className={`!bg-transparent !px-2 !pt-0 !pb-2 text-left text-xs text-muted ${gi > 0 ? "!pl-4" : ""}`}
+                    className={`!bg-transparent !px-2 !pt-0 !pb-2 text-left text-sm font-normal text-muted ${gi > 0 ? "!pl-4" : ""}`}
                   >
                     <span className="flex items-center gap-1.5">
-                      <span className="tracking-[0.12em] uppercase">{g.title}</span>
+                      <span>{g.title}</span>
                       <span className="section-sub">{g.sub}</span>
                       <span
                         aria-hidden="true"

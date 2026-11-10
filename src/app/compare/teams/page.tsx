@@ -333,8 +333,8 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
                     if (axesA.length < 3 || axesB.length < 3) return null;
                     return (
                       <section key={g.title} aria-label={g.sub}>
-                        <h3 className="mb-1 flex items-center justify-center gap-1.5 text-xs text-muted">
-                          <span className="tracking-[0.12em] uppercase">{g.title}</span>
+                        <h3 className="mb-1 flex items-center justify-center gap-1.5 text-sm text-muted">
+                          <span>{g.title}</span>
                           <span className="section-sub">{g.sub}</span>
                         </h3>
                         <RadarChart
