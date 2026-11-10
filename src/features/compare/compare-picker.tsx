@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Search } from "@/features/common/icons";
+import { ChevronDown, RefreshCw, Search } from "@/features/common/icons";
+import { Tip } from "@/features/common/tip";
 import { popIn } from "@/features/common/pop-motion";
 import { matchesQuery } from "@/features/schedule/team-search";
 import type { CompareOption } from "@/server/services/compare/compare-service";
@@ -74,22 +75,38 @@ export function ComparePicker({
   return (
     <div ref={ref} className="relative">
       {trigger ? (
-        <button
-          type="button"
-          aria-haspopup="listbox"
-          aria-expanded={open}
-          aria-label={current ? `Change: ${current}` : placeholder}
-          onClick={() => setOpen((v) => !v)}
-          className="hover-glow relative flex cursor-pointer items-center rounded-lg"
-        >
-          {trigger}
-          {/* 向下箭頭只在展開時出現，放在 Logo 下緣、不佔版面。 */}
-          <ChevronDown
-            size={12}
-            aria-hidden="true"
-            className={`absolute -bottom-3.5 left-1/2 -translate-x-1/2 text-muted transition-opacity duration-200 ${open ? "opacity-100" : "opacity-0"}`}
-          />
-        </button>
+        <Tip label="Change" mode="float">
+          <button
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            aria-label={current ? `Change: ${current}` : placeholder}
+            onClick={() => setOpen((v) => !v)}
+            className="hover-glow relative flex cursor-pointer items-center rounded-lg"
+          >
+            {trigger}
+            {/* 向下箭頭只在展開時出現，放在 Logo 下緣、不佔版面。 */}
+            <ChevronDown
+              size={12}
+              aria-hidden="true"
+              className={`absolute -bottom-3.5 left-1/2 -translate-x-1/2 text-muted transition-opacity duration-200 ${open ? "opacity-100" : "opacity-0"}`}
+            />
+          </button>
+        </Tip>
+      ) : current ? (
+        // 已選但沒有頭像可當按鈕時：只放圖示，「Change」懸停才出現（使用者 2026-11-10）。
+        <Tip label="Change" mode="float">
+          <button
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            aria-label={`Change: ${current}`}
+            onClick={() => setOpen((v) => !v)}
+            className="hover-glow flex rounded-full p-1.5 text-muted"
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+          </button>
+        </Tip>
       ) : (
         <button
           type="button"
@@ -98,7 +115,7 @@ export function ComparePicker({
           onClick={() => setOpen((v) => !v)}
           className={`hover-glow inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs ${current ? "text-muted" : "text-foreground"}`}
         >
-          {current ? "Change" : placeholder}
+          {placeholder}
           <ChevronDown size={12} aria-hidden="true" className={open ? "rotate-180" : ""} />
         </button>
       )}

@@ -3148,3 +3148,12 @@
 - 狀態：Accepted（使用者 2026-11-10：「Rosters 改在 Overview 上方」）
 - 決策：隊伍比對頁區塊順序改為 Rosters → Overview → Profile → Head-to-Head，先看兩隊是誰在打，再看數據。
 - 驗證：`tsc` 通過；無頭瀏覽器讀取區塊標題順序。
+
+## ADR-339：隊伍比對頁 Rosters 可切換成同位置兩兩對比；換隊按鈕懸停說明 Change
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「要不要兩兩對比，或是有按鈕切換成兩兩對比」→ 採建議「照建議做」；「CHANGE 平常是 ICON，懸停才說明是 CHANGE」）
+- 決策：
+  - Rosters 標題本身是切換按鈕（共用 ViewToggle，副標放浮出卡片），預設照片卡片，第二種是同位置兩兩對比：每個位置一列，兩隊先發左右鏡像（小照片、名字、KDA、出場數），KDA 較高的一方白色加粗；中間路線圖示可點，直接比對這兩位選手（補回 ADR-335 拿掉的連結）。窄螢幕隱藏小照片、數據可換行，避免被切掉。
+  - `ComparePicker`：Logo／頭像按鈕懸停浮出「Change」；已選但沒有頭像可用時改成 RefreshCw 圖示按鈕（懸停說明 Change），不再顯示「Change」文字。尚未選擇時仍是「Choose a …」文字按鈕。
+  - 使用者截圖仍是 Change 文字列，經 curl 確認伺服器已送新版（按鈕 aria-label 為 Change: 隊名、頁面無 Change 文字），是瀏覽器分頁未重新整理。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器：Logo 懸停出現 Change 卡片；點 Rosters 切換後 5 列、5 個比對連結；390px 無橫向捲動、數字完整；截圖確認。

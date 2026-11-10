@@ -9,6 +9,9 @@ import { ArrowLeftRight, CalendarDays } from "@/features/common/icons";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
 import { ComparePicker } from "@/features/compare/compare-picker";
+import { PlayerPhoto } from "@/features/common/player-photo";
+import { RoleIcon, roleName } from "@/features/common/viz";
+import { ROLES } from "@/lib/domain/esports";
 import {
   CompareRow,
   CompareSection,
@@ -231,17 +234,35 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
           </p>
         ) : (
           <>
-            {/* 先發改成照片卡片，比照系列賽頁的雙方先發；出場數與 KDA 保留（使用者 2026-11-10，ADR-335）；放在 Overview 上方（ADR-338）。 */}
-            <CompareSection id="roster-heading" title="Rosters" sub="先發陣容（所選年份出場最多）">
-              <SeriesRosters
-                team1={both.a.team}
-                team2={both.b.team}
-                roster1={both.a.profile.roster}
-                roster2={both.b.profile.roster}
-                ageOf={ageOf}
-                showGames
-              />
-            </CompareSection>
+            {/* 先發照片卡片（ADR-335），放在 Overview 上方（ADR-338）；點標題切換成同位置兩兩對比（使用者 2026-11-10，ADR-339）。 */}
+            <ViewToggle storageKey="compare-teams-rosters-view">
+              <CompareSection
+                id="roster-heading"
+                title={
+                  <Tip label="先發陣容（所選年份出場最多）" mode="float">
+                    <ViewToggleButton
+                      label="Rosters"
+                      names={["照片卡片", "同位置兩兩對比"]}
+                      className="px-1"
+                    />
+                  </Tip>
+                }
+              >
+                <ViewTogglePane index={0}>
+                  <SeriesRosters
+                    team1={both.a.team}
+                    team2={both.b.team}
+                    roster1={both.a.profile.roster}
+                    roster2={both.b.profile.roster}
+                    ageOf={ageOf}
+                    showGames
+                  />
+                </ViewTogglePane>
+                <ViewTogglePane index={1}>
+                  <RosterPairs a={both.a} b={both.b} year={c.year} />
+                </ViewTogglePane>
+              </CompareSection>
+            </ViewToggle>
 
             {/* 鏡像比例條與數字表兩種檢視，點副標切換（使用者 2026-11-10，ADR-334）。 */}
             <ViewToggle storageKey="compare-teams-overview-view">
@@ -408,5 +429,87 @@ function SideLabel({ side }: { side: TeamCompareSide }) {
       <TeamMark team={side.team} size={20} />
       <span className="truncate">{side.team.code}</span>
     </Link>
+  );
+}
+
+type Starter = TeamCompareSide["profile"]["roster"][number];
+
+/**
+ * 同位置兩兩對比（使用者 2026-11-10，ADR-339）：每個位置一列，兩隊先發左右鏡像（照片、名字、KDA、出場數），
+ * 中間路線圖示點下去直接比對這兩位選手。KDA 較高的一方白色加粗、另一方轉灰（同 Overview 鏡像列）。
+ */
+function RosterPairs({
+  a,
+  b,
+  year,
+}: {
+  a: TeamCompareSide;
+  b: TeamCompareSide;
+  year: number | null;
+}) {
+  const starter = (s: TeamCompareSide, role: string) =>
+    s.profile.roster.find((x) => x.role === role && x.status === "starter") ?? null;
+  const kdaOf = (p: Starter | null) =>
+    p?.kda.ratio === "perfect" ? Number.POSITIVE_INFINITY : (p?.kda.ratio ?? null);
+  const cell = (p: Starter | null, mirrored: boolean, lead: boolean | null) => {
+    if (!p) return <span className={`text-muted ${mirrored ? "" : "text-right"}`}>–</span>;
+    const kda =
+      p.kda.ratio === "perfect" ? "Perfect" : p.kda.ratio === null ? "–" : p.kda.ratio.toFixed(2);
+    return (
+      <Link
+        href={`/players/${p.player.id}`}
+        className={`hover-glow flex min-w-0 items-center gap-3 ${mirrored ? "" : "flex-row-reverse"}`}
+      >
+        <PlayerPhoto playerId={p.player.id} size={36} cutout className="max-sm:hidden" />
+        <span className={`min-w-0 ${mirrored ? "text-left" : "text-right"}`}>
+          <span className="block truncate font-semibold">{p.player.handle}</span>
+          <span className="block text-xs text-muted tabular-nums">
+            <span
+              className={
+                lead === null ? "text-foreground/85" : lead ? "font-semibold text-foreground" : ""
+              }
+            >
+              {kda}
+            </span>{" "}
+            KDA · {p.games} G
+          </span>
+        </span>
+      </Link>
+    );
+  };
+  return (
+    <ul className="divide-y divide-border/40">
+      {ROLES.map((r) => {
+        const pa = starter(a, r);
+        const pb = starter(b, r);
+        const ka = kdaOf(pa);
+        const kb = kdaOf(pb);
+        const lead = ka === null || kb === null || ka === kb ? null : ka > kb ? "a" : "b";
+        return (
+          <li
+            key={r}
+            className="grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-center gap-3 py-2"
+          >
+            {cell(pa, false, lead === null ? null : lead === "a")}
+            <span className="flex justify-center">
+              {pa && pb ? (
+                <Tip label={`Compare ${roleName(r, "en")}`} mode="float">
+                  <Link
+                    href={`/compare/players?a=${pa.player.id}&b=${pb.player.id}${year !== null ? `&y=${year}` : ""}`}
+                    aria-label={`Compare ${roleName(r, "en")}`}
+                    className="hover-glow inline-flex rounded-full p-1"
+                  >
+                    <RoleIcon role={r} size={20} />
+                  </Link>
+                </Tip>
+              ) : (
+                <RoleIcon role={r} size={20} />
+              )}
+            </span>
+            {cell(pb, true, lead === null ? null : lead === "b")}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
