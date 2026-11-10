@@ -79,7 +79,8 @@ export function SeriesTabs({
             </span>
           </Link>
         ) : (
-          <Tip key={t.key} label={label}>
+          // 沒有資料的分類只留圖示，說明改用浮出卡片（使用者 2026-11-10），不在列中展開文字。
+          <Tip key={t.key} label={label} mode="float">
             <span
               aria-disabled="true"
               className="inline-flex h-8 items-center px-2.5 text-muted/40"
