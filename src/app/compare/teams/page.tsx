@@ -19,6 +19,7 @@ import {
   type CompareValue,
 } from "@/features/compare/compare-row";
 import { RosterCard } from "@/features/team/roster-card";
+import { SeriesRosters } from "@/features/match/series-rosters";
 import { ageOn, playerBirthdates } from "@/server/services/esports/player-birthdates";
 import { ViewToggle, ViewToggleButton, ViewTogglePane } from "@/features/common/view-toggle";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
@@ -233,10 +234,35 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
           </p>
         ) : (
           <>
-            {/* 上下排列、同位置對齊的單一檢視（使用者 2026-11-10，ADR-343，取代 ADR-339 的兩種切換）；放在 Overview 上方。 */}
-            <CompareSection id="roster-heading" title="Rosters" sub="所選年份出場最多的先發">
-              <RosterGrid a={both.a} b={both.b} year={c.year} ageOf={ageOf} />
-            </CompareSection>
+            {/* 預設左右並排的照片卡片，點 Rosters 切換成上下排列、同位置對齊（使用者 2026-11-10，ADR-344）；放在 Overview 上方。 */}
+            <ViewToggle storageKey="compare-teams-rosters-view-v2">
+              <CompareSection
+                id="roster-heading"
+                title={
+                  <Tip label="所選年份出場最多的先發" mode="float">
+                    <ViewToggleButton
+                      label="Rosters"
+                      names={["左右並排", "上下排列"]}
+                      className="px-1"
+                    />
+                  </Tip>
+                }
+              >
+                <ViewTogglePane index={0}>
+                  <SeriesRosters
+                    team1={both.a.team}
+                    team2={both.b.team}
+                    roster1={both.a.profile.roster}
+                    roster2={both.b.profile.roster}
+                    ageOf={ageOf}
+                    showGames
+                  />
+                </ViewTogglePane>
+                <ViewTogglePane index={1}>
+                  <RosterGrid a={both.a} b={both.b} year={c.year} ageOf={ageOf} />
+                </ViewTogglePane>
+              </CompareSection>
+            </ViewToggle>
 
             {/* 鏡像比例條與數字表兩種檢視，點副標切換（使用者 2026-11-10，ADR-334）。 */}
             <ViewToggle storageKey="compare-teams-overview-view">
@@ -453,6 +479,7 @@ function RosterGrid({
             age={ageOf(p.player.id)}
             compact
             games
+            hideRole
             dimKda={lead !== null && lead !== side}
           />
         ) : (
@@ -466,7 +493,8 @@ function RosterGrid({
   return (
     // 限寬置中：卡片照片依寬度等比放大，撐滿整頁寬會讓這區太高。
     <div className="mx-auto max-w-2xl space-y-2">
-      {teamLine(a, "text-blue-side")}
+      {/* 隊名與卡片之間多留一點距離（使用者 2026-11-10）。 */}
+      <div className="pb-2">{teamLine(a, "text-blue-side")}</div>
       {row("a")}
       <div className="grid grid-cols-5 gap-2 py-1">
         {pairs.map(({ role, pa, pb }) => (
@@ -488,7 +516,7 @@ function RosterGrid({
         ))}
       </div>
       {row("b")}
-      <div className="flex justify-end">{teamLine(b, "text-red-side")}</div>
+      <div className="flex justify-end pt-2">{teamLine(b, "text-red-side")}</div>
     </div>
   );
 }

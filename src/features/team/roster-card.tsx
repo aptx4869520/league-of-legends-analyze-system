@@ -19,6 +19,7 @@ export function RosterCard({
   compact = false,
   games = false,
   dimKda = false,
+  hideRole = false,
 }: {
   r: RosterEntryView;
   age: number | null;
@@ -28,6 +29,8 @@ export function RosterCard({
   games?: boolean;
   /** 同位置比較時 KDA 較低的一方：KDA 數字轉灰（比對頁上下排列，ADR-343）。 */
   dimKda?: boolean;
+  /** 不顯示左上角路線（比對頁上下排列：中間已有一列路線圖示，ADR-344）。 */
+  hideRole?: boolean;
 }) {
   return (
     <li>
@@ -40,9 +43,11 @@ export function RosterCard({
             cutout
             className="!h-full !w-full !rounded-none !bg-transparent object-cover object-top [mask-image:linear-gradient(to_bottom,black_72%,transparent)] transition group-hover:scale-105"
           />
-          <span className="absolute top-2 left-2">
-            <RoleBadge role={r.role} size={16} lang="en" />
-          </span>
+          {!hideRole && (
+            <span className="absolute top-2 left-2">
+              <RoleBadge role={r.role} size={16} lang="en" />
+            </span>
+          )}
         </span>
         <span
           className="mt-1 truncate px-2 font-semibold transition-colors group-hover:text-warn"
