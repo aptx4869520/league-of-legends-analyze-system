@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BackLink } from "@/features/common/back-link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ChampionIcon } from "@/features/catalog/champion-icon";
@@ -84,6 +85,10 @@ async function CompareChampions({ searchParams }: PageProps<"/compare/champions"
     <PageShell>
       <h1 className="sr-only">Compare Champions</h1>
       <div className="mx-auto max-w-4xl space-y-6">
+        {/* 左上角回上一頁（使用者 2026-11-10）。 */}
+        <div className="-mb-4 -ml-1.5">
+          <BackLink />
+        </div>
         <header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
           <ChampionHead side={c.a} align="left" version={c.version} />
           <div className="flex flex-col items-center gap-1">
@@ -158,10 +163,13 @@ async function CompareChampions({ searchParams }: PageProps<"/compare/champions"
                 {row(
                   "WR",
                   (s) =>
-                    val(
-                      s.stat?.winRate.rate,
-                      s.stat ? `${pct(s.stat.winRate.rate)} · ${s.stat.wins}W` : "–",
-                    ),
+                    s.stat
+                      ? {
+                          value: s.stat.winRate.rate,
+                          display: pct(s.stat.winRate.rate),
+                          sub: `${s.stat.wins}W`,
+                        }
+                      : val(null, "–"),
                   { hint: "勝率與勝場（樣本少時僅供參考）" },
                 )}
                 {row("KDA", (s) => val(s.perf?.kda, num(s.perf?.kda)), {

@@ -5,6 +5,8 @@ import { leader, shareOf } from "@/lib/esports/compare";
 export interface CompareValue {
   value: number | null;
   display: string;
+  /** 附帶的次要數字（例如勝敗、局數）：左側寫在主值後面、右側寫在主值前面，兩側都靠中線（鏡像）。 */
+  sub?: string;
 }
 
 /**
@@ -42,7 +44,9 @@ export function CompareRow({
     lead === side ? (side === "a" ? "bg-blue-side/60" : "bg-red-side/60") : "bg-foreground/15";
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_9rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 py-1.5">
-      <span className={`text-right text-sm tabular-nums ${num("a")}`}>{a.display}</span>
+      <span className={`text-right text-sm tabular-nums ${num("a")}`}>
+        {a.sub ? `${a.display} · ${a.sub}` : a.display}
+      </span>
       <span className="text-center text-xs text-muted">
         {hint ? (
           <Tip label={hint} mode="float">
@@ -52,7 +56,9 @@ export function CompareRow({
           label
         )}
       </span>
-      <span className={`text-left text-sm tabular-nums ${num("b")}`}>{b.display}</span>
+      <span className={`text-left text-sm tabular-nums ${num("b")}`}>
+        {b.sub ? `${b.sub} · ${b.display}` : b.display}
+      </span>
       {share === null ? (
         <span aria-hidden="true" className="col-span-3 h-0.5 rounded-full bg-foreground/[0.06]" />
       ) : (

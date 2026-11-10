@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BackLink } from "@/features/common/back-link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { RadarChart } from "@/features/common/charts";
@@ -64,6 +65,10 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
     <PageShell>
       <h1 className="sr-only">Compare Teams</h1>
       <div className="mx-auto max-w-4xl space-y-6">
+        {/* 左上角回上一頁（使用者 2026-11-10）。 */}
+        <div className="-mb-4 -ml-1.5">
+          <BackLink />
+        </div>
         {/* 標頭：A 藍在左、B 紅在右，中間是年份與互換。 */}
         <header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
           <TeamHead side={c.a} align="left" />
@@ -140,10 +145,11 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
                 {row(
                   "Game WR",
                   (s) =>
-                    val(
-                      s.profile.record.rate,
-                      `${pct(s.profile.record.rate)} · ${s.profile.record.wins}–${s.profile.record.losses}`,
-                    ),
+                    ({
+                      value: s.profile.record.rate,
+                      display: pct(s.profile.record.rate),
+                      sub: `${s.profile.record.wins}–${s.profile.record.losses}`,
+                    }),
                   { hint: "單局勝率與勝敗（所選年份）" },
                 )}
                 {row("Blue WR", (s) => val(s.profile.blueSide.rate, pct(s.profile.blueSide.rate)), {

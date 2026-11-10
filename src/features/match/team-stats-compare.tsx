@@ -32,8 +32,11 @@ const GROUPS: ReadonlyArray<{ title: string; sub: string; rows: Metric[] }> = [
       {
         label: "WR",
         hint: "單局勝率，後面是系列賽勝敗。",
-        pick: (r) =>
-          v(r.winRate, `${pct(r.winRate)} · ${r.seriesWins}-${r.series - r.seriesWins}`),
+        pick: (r) => ({
+          value: r.winRate,
+          display: pct(r.winRate),
+          sub: `${r.seriesWins}-${r.series - r.seriesWins}`,
+        }),
       },
       { label: "Games", hint: "局數。", pick: (r) => v(r.games, String(r.games)), neutral: true },
       {
@@ -73,12 +76,13 @@ const GROUPS: ReadonlyArray<{ title: string; sub: string; rows: Metric[] }> = [
         label: "FP After L",
         hint: "輸掉上一局後，下一局拿先手的比例。來源沒有誰決定選邊或選序，這是實際結果。",
         pick: (r) =>
-          v(
-            r.firstPickAfterLoss,
-            r.firstPickAfterLoss === null
-              ? "–"
-              : `${pct(r.firstPickAfterLoss)} · ${r.afterLossGames}`,
-          ),
+          r.firstPickAfterLoss === null
+            ? v(null, "–")
+            : {
+                value: r.firstPickAfterLoss,
+                display: pct(r.firstPickAfterLoss),
+                sub: String(r.afterLossGames),
+              },
         neutral: true,
       },
       {
