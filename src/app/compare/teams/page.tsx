@@ -8,7 +8,6 @@ import { FilterMenu } from "@/features/common/filter-menu";
 import { ArrowLeftRight, CalendarDays } from "@/features/common/icons";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
-import { RoleIcon, roleName } from "@/features/common/viz";
 import { ComparePicker } from "@/features/compare/compare-picker";
 import {
   CompareRow,
@@ -17,11 +16,12 @@ import {
   type CompareMetric,
   type CompareValue,
 } from "@/features/compare/compare-row";
+import { SeriesRosters } from "@/features/match/series-rosters";
+import { ageOn, playerBirthdates } from "@/server/services/esports/player-birthdates";
 import { ViewToggle, ViewToggleButton, ViewTogglePane } from "@/features/common/view-toggle";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { PageShell } from "@/features/shell/page-shell";
-import { ROLES } from "@/lib/domain/esports";
 import { compareTeams, type TeamCompareSide } from "@/server/services/compare/compare-service";
 
 export const metadata: Metadata = { title: "Compare Teams · LOL A.S" };
@@ -62,6 +62,10 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
     return `/compare/teams?${q.toString()}`;
   };
   const both = c.a && c.b ? { a: c.a, b: c.b } : null;
+  const birthdates = playerBirthdates();
+  const today = new Date().toISOString().slice(0, 10);
+  const ageOf = (playerId: string) =>
+    birthdates[playerId] ? ageOn(birthdates[playerId], today) : null;
   const metric = (
     label: string,
     pick: (s: TeamCompareSide) => CompareValue,
@@ -168,35 +172,39 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
     <PageShell>
       <h1 className="sr-only">Compare Teams</h1>
       <div className="mx-auto max-w-4xl space-y-6">
-        {/* 左上角回上一頁（使用者 2026-11-10）。 */}
-        <div className="-ml-1.5">
-          <BackLink />
+        {/* 左上角回上一頁、右上角年份同一行（使用者 2026-11-10）；中間只留互換，和隊名對齊。 */}
+        <div className="flex items-center justify-between">
+          <div className="-ml-1.5">
+            <BackLink />
+          </div>
+          {c.years.length > 0 && (
+            <FilterMenu
+              label="Year"
+              icon={<CalendarDays size={13} aria-hidden="true" />}
+              plain
+              items={c.years.map((y) => ({
+                key: String(y),
+                label: String(y),
+                href: href({ y: String(y) }),
+                active: y === c.year,
+              }))}
+            />
+          )}
         </div>
-        {/* 標頭：A 藍在左、B 紅在右，中間是年份與互換。 */}
+        {/* 標頭：A 藍在左、B 紅在右，中間是互換。 */}
         <header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
           <TeamHead side={c.a} align="left" />
-          <div className="flex flex-col items-center gap-1">
-            {c.years.length > 0 && (
-              <FilterMenu
-                label="Year"
-                icon={<CalendarDays size={13} aria-hidden="true" />}
-                plain
-                items={c.years.map((y) => ({
-                  key: String(y),
-                  label: String(y),
-                  href: href({ y: String(y) }),
-                  active: y === c.year,
-                }))}
-              />
-            )}
+          <div className="flex justify-center">
             {both && (
-              <Link
-                href={href({ a: both.b.team.id, b: both.a.team.id })}
-                aria-label="Swap"
-                className="hover-glow rounded-full p-1.5 text-muted"
-              >
-                <ArrowLeftRight size={15} aria-hidden="true" />
-              </Link>
+              <Tip label="Swap：左右兩隊對調" mode="float">
+                <Link
+                  href={href({ a: both.b.team.id, b: both.a.team.id })}
+                  aria-label="Swap"
+                  className="hover-glow flex rounded-full p-1.5 text-muted"
+                >
+                  <ArrowLeftRight size={15} aria-hidden="true" />
+                </Link>
+              </Tip>
             )}
           </div>
           <TeamHead side={c.b} align="right" />
@@ -233,13 +241,15 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
             <ViewToggle storageKey="compare-teams-overview-view">
               <CompareSection
                 id="overview-heading"
-                title="Overview"
-                sub={
-                  <ViewToggleButton
-                    label={`${c.year ?? ""} 戰績與數據`}
-                    names={["鏡像比例條", "數字表"]}
-                    className="px-1"
-                  />
+                title={
+                  // 標題只寫 Overview，本身是切換按鈕；範圍說明放浮出卡片（使用者 2026-11-10）。
+                  <Tip label={`${c.year ?? ""} 戰績與數據`} mode="float">
+                    <ViewToggleButton
+                      label="Overview"
+                      names={["鏡像比例條", "數字表"]}
+                      className="px-1"
+                    />
+                  </Tip>
                 }
               >
                 <ViewTogglePane index={0}>
@@ -345,40 +355,16 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
               )}
             </CompareSection>
 
+            {/* 先發改成照片卡片，比照系列賽頁的雙方先發；出場數與 KDA 保留（使用者 2026-11-10，ADR-335）。 */}
             <CompareSection id="roster-heading" title="Starters" sub="先發陣容（所選年份出場最多）">
-              <ul className="divide-y divide-border/40">
-                {ROLES.map((r) => {
-                  const pick = (s: TeamCompareSide) =>
-                    s.profile.roster.find((x) => x.role === r && x.status === "starter") ?? null;
-                  const pa = pick(both.a);
-                  const pb = pick(both.b);
-                  return (
-                    <li
-                      key={r}
-                      className="grid grid-cols-[minmax(0,1fr)_2.5rem_minmax(0,1fr)] items-center gap-3 py-1.5 text-sm"
-                    >
-                      <StarterCell p={pa} align="right" />
-                      {/* 路線圖示可點：直接比對這一路的兩位先發。 */}
-                      <span className="flex justify-center">
-                        {pa && pb ? (
-                          <Tip label={`Compare ${roleName(r, "en")}`} mode="float">
-                            <Link
-                              href={`/compare/players?a=${pa.player.id}&b=${pb.player.id}${c.year !== null ? `&y=${c.year}` : ""}`}
-                              aria-label={`Compare ${roleName(r, "en")}`}
-                              className="hover-glow inline-flex rounded-full p-1"
-                            >
-                              <RoleIcon role={r} size={18} />
-                            </Link>
-                          </Tip>
-                        ) : (
-                          <RoleIcon role={r} size={18} />
-                        )}
-                      </span>
-                      <StarterCell p={pb} align="left" />
-                    </li>
-                  );
-                })}
-              </ul>
+              <SeriesRosters
+                team1={both.a.team}
+                team2={both.b.team}
+                roster1={both.a.profile.roster}
+                roster2={both.b.profile.roster}
+                ageOf={ageOf}
+                showGames
+              />
             </CompareSection>
           </>
         )}
@@ -408,29 +394,6 @@ function TeamHead({ side, align }: { side: TeamCompareSide | null; align: "left"
             ? `${g.team.league?.name ?? ""} #${g.leagueRank} · World #${g.team.rank}`
             : side.team.code}
         </span>
-      </span>
-    </Link>
-  );
-}
-
-function StarterCell({
-  p,
-  align,
-}: {
-  p: TeamCompareSide["profile"]["roster"][number] | null;
-  align: "left" | "right";
-}) {
-  if (!p) return <span className={`text-muted ${align === "right" ? "text-right" : ""}`}>–</span>;
-  const kda =
-    p.kda.ratio === "perfect" ? "Perfect" : p.kda.ratio === null ? "–" : p.kda.ratio.toFixed(2);
-  return (
-    <Link
-      href={`/players/${p.player.id}`}
-      className={`flex items-baseline gap-2 hover:text-accent ${align === "right" ? "flex-row-reverse" : ""}`}
-    >
-      <span className="truncate">{p.player.handle}</span>
-      <span className="text-xs text-muted tabular-nums">
-        {p.games}G · KDA {kda}
       </span>
     </Link>
   );

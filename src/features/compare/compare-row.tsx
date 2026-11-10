@@ -86,18 +86,36 @@ export function CompareSection({
   children,
 }: {
   id: string;
-  title: string;
-  sub: React.ReactNode;
+  /** 主標；可以是元件（例如切換按鈕）。 */
+  title: React.ReactNode;
+  /** 副標：懸停主標時以浮出卡片顯示；省略時沒有卡片。 */
+  sub?: string;
   /** 標題列右側（說明圖示等）。 */
   aside?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="border-t border-border/60 pt-5">
-      <h2 id={id} className="mb-3 flex items-center justify-center gap-2 text-sm">
-        <span className="font-medium">{title}</span>
-        <span className="text-xs text-muted">{sub}</span>
-        {aside}
+    <section aria-labelledby={id} className="pt-2">
+      {/* 只顯示主標，副標改在浮出卡片；標題左右各一條往外淡出的細線（使用者 2026-11-10，ADR-335）。 */}
+      <h2 id={id} className="mb-4 flex items-center justify-center gap-3 text-sm">
+        <span
+          aria-hidden="true"
+          className="h-px flex-1 bg-linear-to-l from-foreground/25 to-transparent"
+        />
+        <span className="flex items-center gap-2">
+          {sub ? (
+            <Tip label={sub} mode="float">
+              <span className="font-medium">{title}</span>
+            </Tip>
+          ) : (
+            <span className="font-medium">{title}</span>
+          )}
+          {aside}
+        </span>
+        <span
+          aria-hidden="true"
+          className="h-px flex-1 bg-linear-to-r from-foreground/25 to-transparent"
+        />
       </h2>
       {children}
     </section>

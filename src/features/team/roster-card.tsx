@@ -17,11 +17,14 @@ export function RosterCard({
   r,
   age,
   compact = false,
+  games = false,
 }: {
   r: RosterEntryView;
   age: number | null;
   /** 窄卡（系列賽頁一排十張）：只留 KDA，年齡與局數懸停名字時看。 */
   compact?: boolean;
+  /** 精簡卡片在 KDA 下方另起一行顯示出場數（比對頁，使用者 2026-11-10：數據要保留）。 */
+  games?: boolean;
 }) {
   return (
     <li>
@@ -66,6 +69,11 @@ export function RosterCard({
             </span>
           )}
         </span>
+        {compact && games && (
+          <span className="mt-0.5 text-[0.625rem] whitespace-nowrap text-muted tabular-nums">
+            <span className="text-xs font-semibold text-foreground">{r.games}</span> G
+          </span>
+        )}
       </Link>
     </li>
   );

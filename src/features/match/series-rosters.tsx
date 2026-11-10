@@ -18,12 +18,15 @@ export function SeriesRosters({
   roster1,
   roster2,
   ageOf,
+  showGames = false,
 }: {
   team1: Team;
   team2: Team;
   roster1: RosterEntryView[];
   roster2: RosterEntryView[];
   ageOf: (playerId: string) => number | null;
+  /** 卡片多一行出場數（完整比對頁）。 */
+  showGames?: boolean;
 }) {
   const side = (team: Team, roster: RosterEntryView[], mirrored: boolean) => {
     const starters = roster
@@ -48,6 +51,7 @@ export function SeriesRosters({
                 r={r}
                 age={ageOf(r.playerId)}
                 compact
+                games={showGames}
               />
             ))}
           </ul>
