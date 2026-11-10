@@ -190,12 +190,20 @@ function Factors({
   mark: (side: "team1" | "team2", size: number) => React.ReactNode;
 }) {
   const { team1: a, team2: b, headToHead: h } = context;
-  const wl = (w: WinLoss): React.ReactNode =>
+  // 局數小字鏡像（使用者 2026-11-10）：左隊寫在百分比右邊、右隊寫在左邊，都靠中線。
+  const wl = (w: WinLoss, mirror = false): React.ReactNode =>
     w.games ? (
-      <>
-        {pct(w.wins / w.games, 0)}
-        <span className="ml-1 text-[10px] text-muted">{w.games}</span>
-      </>
+      mirror ? (
+        <>
+          <span className="mr-1 text-[10px] text-muted">{w.games}</span>
+          {pct(w.wins / w.games, 0)}
+        </>
+      ) : (
+        <>
+          {pct(w.wins / w.games, 0)}
+          <span className="ml-1 text-[10px] text-muted">{w.games}</span>
+        </>
+      )
     ) : (
       "—"
     );
@@ -235,7 +243,7 @@ function Factors({
       label: "Blue WR",
       tip: "今年藍方勝率，小字為局數",
       left: wl(a.blue),
-      right: wl(b.blue),
+      right: wl(b.blue, true),
       l: rate(a.blue),
       r: rate(b.blue),
     },
@@ -243,7 +251,7 @@ function Factors({
       label: "Red WR",
       tip: "今年紅方勝率，小字為局數",
       left: wl(a.red),
-      right: wl(b.red),
+      right: wl(b.red, true),
       l: rate(a.red),
       r: rate(b.red),
     },
