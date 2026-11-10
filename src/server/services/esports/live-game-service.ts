@@ -156,8 +156,9 @@ export class LiveGameService {
     const events = result.events.filter((e) => competitionIdForLeague(e.leagueSlug));
     const t = this.now().getTime();
     const local = this.localSeries(
-      new Date(t - 2 * 86_400_000).toISOString(),
-      new Date(t + 5 * 86_400_000).toISOString(),
+      // 比 lolesports 賽程（前 3 天到後 10 天）各多一天，對得到本機系列賽。
+      new Date(t - 4 * 86_400_000).toISOString(),
+      new Date(t + 11 * 86_400_000).toISOString(),
     );
     const byEvent = new Map<string, string>();
     for (const [seriesId, m] of matchEvents(local, events)) byEvent.set(m.event.id, seriesId);

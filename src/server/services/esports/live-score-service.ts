@@ -111,7 +111,10 @@ export function applyLive<T extends SeriesView>(s: T, m: LiveMatch, fetchedAt: s
 }
 
 export class LiveScoreService {
-  /** near：比分覆蓋用（前後 12 小時）；wide：即時分析頁的賽程（前 1 天到後 4 天）。 */
+  /**
+   * near：比分覆蓋用（前後 12 小時）；wide：即時分析頁的賽程（前 3 天到後 10 天，ADR-307：原本前 1 後 4 天，
+   * 世界賽四強打完、決賽還在 4 天外時 LIVE 頁整頁空白）。
+   */
   private cache = new Map<
     "near" | "wide" | "recent",
     { at: number; events: LolesportsEvent[] | null; fetchedAt: string }
@@ -178,7 +181,7 @@ export class LiveScoreService {
       slot === "near"
         ? { from: new Date(t - 12 * HOUR), to: new Date(t + 12 * HOUR) }
         : slot === "wide"
-          ? { from: new Date(t - 24 * HOUR), to: new Date(t + 96 * HOUR) }
+          ? { from: new Date(t - 72 * HOUR), to: new Date(t + 240 * HOUR) }
           : { from: new Date(t - RECENT), to: new Date(t) };
     const fetchImpl = this.options.fetchImpl;
     try {
@@ -243,7 +246,7 @@ export class LiveScoreService {
     return result();
   }
 
-  /** 即時分析頁的賽程：前 1 天到後 4 天的 lolesports 賽事（快取 60 秒）；取不到時回傳 null。 */
+  /** 即時分析頁的賽程：前 3 天到後 10 天的 lolesports 賽事（快取 60 秒）；取不到時回傳 null。 */
   schedule(): Promise<{ events: LolesportsEvent[]; fetchedAt: string } | null> {
     return this.events("wide");
   }

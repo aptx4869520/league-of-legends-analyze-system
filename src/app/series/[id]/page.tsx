@@ -24,7 +24,8 @@ import {
 import { SeriesGameJump } from "@/features/match/series-game-jump";
 import { PredictionPanel } from "@/features/predict/prediction-panel";
 import { getPredictionService } from "@/server/services/predict/prediction-service";
-import { formatPct, SplitBar, probabilityTone } from "@/features/common/viz";
+import { formatPct } from "@/features/common/viz";
+import { InfoTip } from "@/features/common/tip";
 import { getTeamService } from "@/server/services/esports/team-service";
 import { Database, Percent } from "@/features/common/icons";
 import { archiveForSeries } from "@/server/services/esports/match-archive-store";
@@ -74,6 +75,9 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
     s.status !== "completed" && s.team1 && s.team2
       ? getPredictionService().predictSeries(s.id)
       : null;
+  // 看板上兩隊 Logo 下方的勝率（樣本不足或隊伍未定不顯示）。
+  const seriesProb =
+    prediction?.sufficient && s.team1 && s.team2 ? prediction.team1SeriesProbability : null;
   const teamService = getTeamService();
   // 交手與近況只看本場開賽前，避免洩漏本場結果。
   const h2h =
@@ -260,8 +264,12 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                     <StatusBadge status={s.status} dataMode={s.dataMode} />
                   </span>
                 </div>
+                {/* 勝率改放在兩隊 Logo 下方、白色，拿掉比例條與分隔線，說明改懸停（使用者 2026-11-10，ADR-307）。 */}
                 <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
-                  <TeamHeader team={s.team1} />
+                  <div className="flex min-w-0 flex-col items-center gap-2">
+                    <TeamHeader team={s.team1} />
+                    {seriesProb !== null && <WinProb value={seriesProb} />}
+                  </div>
                   <div className="text-center">
                     {s.team1Score === null && s.team2Score === null ? (
                       <p className="text-sm font-semibold text-muted/70">VS</p>
@@ -274,37 +282,18 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                     {s.live?.currentGame && (
                       <p className="mt-1 text-xs text-win">Game {s.live.currentGame} · Live</p>
                     )}
+                    {seriesProb !== null && (
+                      <p className="mt-2 flex items-center justify-center gap-1 text-xs text-muted">
+                        模型勝率
+                        <InfoTip label="模型估計的系列賽勝率，非預言；詳見右欄說明與比分分布。" />
+                      </p>
+                    )}
                   </div>
-                  <TeamHeader team={s.team2} />
+                  <div className="flex min-w-0 flex-col items-center gap-2">
+                    <TeamHeader team={s.team2} />
+                    {seriesProb !== null && <WinProb value={1 - seriesProb} />}
+                  </div>
                 </div>
-                {prediction?.sufficient && s.team1 && s.team2 && (
-                  <div className="mt-5 border-t border-border pt-4">
-                    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-                      <p
-                        className={`text-3xl font-bold tabular-nums ${probabilityTone(prediction.team1SeriesProbability)}`}
-                      >
-                        {formatPct(prediction.team1SeriesProbability, 0)}
-                      </p>
-                      <p className="text-center text-xs text-muted">模型估計勝率</p>
-                      <p
-                        className={`text-right text-3xl font-bold tabular-nums ${probabilityTone(1 - prediction.team1SeriesProbability)}`}
-                      >
-                        {formatPct(1 - prediction.team1SeriesProbability, 0)}
-                      </p>
-                    </div>
-                    <div className="mt-2">
-                      <SplitBar
-                        left={prediction.team1SeriesProbability}
-                        right={1 - prediction.team1SeriesProbability}
-                        leftClass="bg-blue-side"
-                        rightClass="bg-red-side"
-                      />
-                    </div>
-                    <p className="mt-2 text-center text-xs text-muted">
-                      非預言，詳見右欄說明與比分分布。
-                    </p>
-                  </div>
-                )}
               </header>
 
               <SeriesTabs seriesId={s.id} active={tab} archive={archive} hasDrafts={hasDrafts} />
@@ -434,6 +423,11 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
       </PageShell>
     </SeriesGameProvider>
   );
+}
+
+/** 看板上 Logo 下方的系列賽勝率（白色，使用者 2026-11-10）。 */
+function WinProb({ value }: { value: number }) {
+  return <p className="text-2xl font-bold text-foreground tabular-nums">{formatPct(value, 0)}</p>;
 }
 
 function TeamHeader({ team }: { team: Team | null }) {
