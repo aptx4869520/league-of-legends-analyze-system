@@ -4,6 +4,12 @@ import { BackLink } from "@/features/common/back-link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ChampionIcon } from "@/features/catalog/champion-icon";
+import {
+  championEdges,
+  EDGE_MIN_GAMES,
+  EDGE_MIN_RATE,
+  type ChampionEdge,
+} from "@/lib/esports/champion-edge";
 import { RadarChart } from "@/features/common/charts";
 import { FilterMenu } from "@/features/common/filter-menu";
 import { ArrowLeftRight, CalendarDays } from "@/features/common/icons";
@@ -232,18 +238,36 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
                 x.profile.champions.slice(0, POOL).map((ch) => ch.championId);
               const shared = new Set(ids(both.a).filter((id) => ids(both.b).includes(id)));
               // 說明都放標題的浮出卡片：不用句尾括號（提示元件會把它拆到下一行），黃框說明另起一行（使用者 2026-11-10）。
+              const edgesA = championEdges(both.a.career, both.b.career, POOL);
+              const edgesB = championEdges(both.b.career, both.a.career, POOL);
               const sub = [
                 "所選年份的英雄池",
                 shared.size > 0 ? `黃框是兩人都常用的英雄，共 ${shared.size} 隻` : null,
+                edgesA.length + edgesB.length > 0
+                  ? `第二行：自己歷年拿手（${EDGE_MIN_GAMES} 局以上、勝率 ${Math.round(EDGE_MIN_RATE * 100)}% 以上），對面很少選或表現不佳`
+                  : null,
               ]
                 .filter(Boolean)
                 .join("\n");
               return (
                 <CompareSection id="pool-heading" title="Champion Pool" sub={sub}>
                   <div className="grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-start gap-3">
-                    <ChampionPool side={both.a} shared={shared} version={version} />
+                    <ChampionPool
+                      side={both.a}
+                      other={both.b}
+                      shared={shared}
+                      edges={edgesA}
+                      version={version}
+                    />
                     <span />
-                    <ChampionPool side={both.b} mirror shared={shared} version={version} />
+                    <ChampionPool
+                      side={both.b}
+                      other={both.a}
+                      mirror
+                      shared={shared}
+                      edges={edgesB}
+                      version={version}
+                    />
                   </div>
                 </CompareSection>
               );
@@ -297,7 +321,7 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
                 }
               >
                 {/* 依分類比較幾張雷達圖（使用者 2026-11-10，ADR-346）：綜合沿用原本的軸，其餘從同一份百分位挑軸。 */}
-                <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-4">
                   {RADAR_GROUPS.map((g) => {
                     const pick = (r: NonNullable<PlayerCompareSide["ranking"]>) =>
                       g.keys === null
@@ -316,12 +340,12 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
                           axes={axesA}
                           size={220}
                           pad={52}
-                          padX={64}
+                          padX={58}
                           labelRatio={1.18}
-                          labelSize={12}
+                          labelSize={11}
                           medianLabel={false}
                           values={false}
-                          className="mx-auto h-auto w-full max-w-sm"
+                          className="mx-auto h-auto w-full"
                           color="var(--blue-side)"
                           subject={both.a.profile.player.handle}
                           compare={{
@@ -412,41 +436,96 @@ const POOL = 8;
 /** 英雄池：最常用的在最外側；mirror（右側）整列反向，兩邊由外往內的順序相同（UI_DESIGN 第 17 條）。 */
 function ChampionPool({
   side,
+  other,
   mirror = false,
   shared,
+  edges,
   version,
 }: {
   side: PlayerCompareSide;
+  /** 對面選手：第二行說明對面為什麼弱（ADR-347）。 */
+  other: PlayerCompareSide;
   mirror?: boolean;
   shared: Set<string>;
+  /** 第二行：自己歷年拿手、對面很少選或表現不佳的英雄。 */
+  edges: ChampionEdge[];
   version: string | null;
 }) {
+  const info = new Map(side.career.map((c) => [c.championId, c]));
+  const me = side.profile.player.handle;
+  const them = other.profile.player.handle;
   return (
-    <ul className={`flex flex-wrap gap-2 ${mirror ? "flex-row-reverse" : ""}`}>
-      {side.profile.champions.slice(0, POOL).map((ch) => (
-        <li
-          key={ch.championId}
-          className={`flex w-10 flex-col items-center rounded-md ${shared.has(ch.championId) ? "ring-1 ring-warn/50" : ""}`}
+    <div className="space-y-3">
+      <ul className={`flex flex-wrap gap-2 ${mirror ? "flex-row-reverse" : ""}`}>
+        {side.profile.champions.slice(0, POOL).map((ch) => (
+          <li
+            key={ch.championId}
+            className={`flex w-10 flex-col items-center rounded-md ${shared.has(ch.championId) ? "ring-1 ring-warn/50" : ""}`}
+          >
+            {ch.image && ch.slug && version ? (
+              <ChampionIcon
+                slug={ch.slug}
+                version={version}
+                src={ch.image}
+                name={ch.name ?? ch.slug}
+                size={32}
+                note={`${side.profile.player.handle} · ${ch.games} G · ${ch.wins}–${ch.games - ch.wins}`}
+              />
+            ) : (
+              <span className="size-8 rounded bg-surface-raised" />
+            )}
+            <span className="text-[0.625rem] leading-tight text-muted tabular-nums">
+              {ch.games}G
+            </span>
+            <span className="text-[0.625rem] leading-tight text-muted tabular-nums">
+              {ch.rate === null ? "" : `${Math.round(ch.rate * 100)}%`}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {edges.length > 0 && (
+        // 第二行：歷年拿手、對面少選或表現差（使用者 2026-11-10，ADR-347）。英雄外框虛線，和上一行區隔。
+        <ul
+          aria-label={`${me} 的拿手英雄（${them} 少選或表現不佳）`}
+          className={`flex flex-wrap gap-2 ${mirror ? "flex-row-reverse" : ""}`}
         >
-          {ch.image && ch.slug && version ? (
-            <ChampionIcon
-              slug={ch.slug}
-              version={version}
-              src={ch.image}
-              name={ch.name ?? ch.slug}
-              size={32}
-              note={`${side.profile.player.handle} · ${ch.games} G · ${ch.wins}–${ch.games - ch.wins}`}
-            />
-          ) : (
-            <span className="size-8 rounded bg-surface-raised" />
-          )}
-          <span className="text-[0.625rem] leading-tight text-muted tabular-nums">{ch.games}G</span>
-          <span className="text-[0.625rem] leading-tight text-muted tabular-nums">
-            {ch.rate === null ? "" : `${Math.round(ch.rate * 100)}%`}
-          </span>
-        </li>
-      ))}
-    </ul>
+          {edges.map((e) => {
+            const ch = info.get(e.championId);
+            const why =
+              e.reason === "rare"
+                ? e.theirGames === 0
+                  ? `${them} 沒用過`
+                  : `${them} 只用過 ${e.theirGames} 局`
+                : `${them} ${e.theirGames} 局勝率 ${Math.round((e.theirWins / e.theirGames) * 100)}%`;
+            return (
+              <li
+                key={e.championId}
+                className="flex w-10 flex-col items-center rounded-md border border-dashed border-border"
+              >
+                {ch?.image && ch.slug && version ? (
+                  <ChampionIcon
+                    slug={ch.slug}
+                    version={version}
+                    src={ch.image}
+                    name={ch.name ?? ch.slug}
+                    size={32}
+                    note={`${me} 歷年 ${e.games} G · ${e.wins}–${e.games - e.wins}；${why}`}
+                  />
+                ) : (
+                  <span className="size-8 rounded bg-surface-raised" />
+                )}
+                <span className="text-[0.625rem] leading-tight text-muted tabular-nums">
+                  {e.games}G
+                </span>
+                <span className="text-[0.625rem] leading-tight text-muted tabular-nums">
+                  {Math.round((e.wins / e.games) * 100)}%
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -489,7 +568,13 @@ function PlayerHead({
         >
           <TeamMark team={p.team} size={14} />
           <span className="truncate">
-            {[p.team?.name, role ? roleName(role, "en") : null].filter(Boolean).join(" · ")}
+            {/* 右側鏡像：位置在前、隊名靠 Logo（使用者 2026-11-10）。 */}
+            {(align === "right"
+              ? [role ? roleName(role, "en") : null, p.team?.name]
+              : [p.team?.name, role ? roleName(role, "en") : null]
+            )
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         </span>
       </Link>
