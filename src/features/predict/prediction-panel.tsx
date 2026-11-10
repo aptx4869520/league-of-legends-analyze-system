@@ -107,7 +107,7 @@ function SubHead({ label, sub, tip }: { label: string; sub: string; tip?: string
 
 /**
  * 比分分布（使用者 2026-11-10，ADR-375：小比例條太小、幫助低，改版）：
- * 上方一條分布條，六種比分由左（team1 橫掃）排到右（team2 橫掃），每段寬度就是機率，滑過看比分與機率；
+ * 數字下方一條分布條（ADR-376），六種比分由左（team1 橫掃）排到右（team2 橫掃），每段寬度就是機率，滑過看比分與機率；
  * 下方三列只留比分與數字，左右鏡像（左邊 team1 贏、右邊 team2 贏，同列是對稱比分）；
  * 最下方是打滿局數與橫掃的合計機率。
  */
@@ -156,26 +156,6 @@ function Scores({
         sub="比分分布"
         tip={`各比分出現的機率（Elo 模擬，只用賽前資料）。左邊是 ${team1} 勝的比分，右邊是 ${team2} 勝的比分`}
       />
-      <div className="mb-4 flex h-2 gap-0.5">
-        {ordered.map((o) => {
-          const left = o.team1Wins > o.team2Wins;
-          return (
-            <span
-              key={o.score}
-              className="h-full"
-              style={{ width: `${Math.max(o.probability * 100, 1)}%` }}
-            >
-              <Tip label={tip(o)} mode="float" className="block h-full w-full">
-                <span
-                  className={`absolute inset-0 rounded-[2px] ${left ? "bg-blue-side" : "bg-red-side"}`}
-                  // 越不可能的比分越淡，最可能的那段最亮。
-                  style={{ opacity: 0.35 + 0.65 * (o.probability / maxP) }}
-                />
-              </Tip>
-            </span>
-          );
-        })}
-      </div>
       <div className="grid grid-cols-[1.75rem_2.5rem_minmax(0,1fr)_2.5rem_1.75rem] items-center gap-x-2.5 gap-y-2.5">
         {Array.from({ length: Math.max(l.length, r.length) }, (_, i) => (
           <div key={i} className="contents">
@@ -199,7 +179,28 @@ function Scores({
           </div>
         ))}
       </div>
-      <p className="mt-3 flex justify-center gap-6 text-xs text-muted tabular-nums">
+      {/* 分布條放在數字下方（使用者 2026-11-10，ADR-376）。 */}
+      <div className="mt-4 flex h-2 gap-0.5">
+        {ordered.map((o) => {
+          const left = o.team1Wins > o.team2Wins;
+          return (
+            <span
+              key={o.score}
+              className="h-full"
+              style={{ width: `${Math.max(o.probability * 100, 1)}%` }}
+            >
+              <Tip label={tip(o)} mode="float" className="block h-full w-full">
+                <span
+                  className={`absolute inset-0 rounded-[2px] ${left ? "bg-blue-side" : "bg-red-side"}`}
+                  // 越不可能的比分越淡，最可能的那段最亮。
+                  style={{ opacity: 0.35 + 0.65 * (o.probability / maxP) }}
+                />
+              </Tip>
+            </span>
+          );
+        })}
+      </div>
+      <p className="mt-4 flex justify-center gap-6 text-xs text-muted tabular-nums">
         <Tip label={`打滿 ${maxGames} 局的機率（兩種比分合計）`} mode="float">
           <span>
             Full {maxGames} <span className="text-foreground">{pct(full, 0)}</span>
