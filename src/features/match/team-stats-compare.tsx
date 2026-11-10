@@ -231,7 +231,9 @@ function StatsTable({
   teams: readonly [Team, Team];
   rows: readonly [TeamTableRow, TeamTableRow];
 }) {
-  const cell = (m: Metric, i: 0 | 1) => {
+  // 每組第一欄左側加細線，讓分組在表格裡也看得出來。
+  const sep = (first: boolean) => (first ? "border-l border-border/50" : "");
+  const cell = (m: Metric, i: 0 | 1, first: boolean) => {
     const [a, b] = [m.pick(rows[0]), m.pick(rows[1])];
     const lead = m.neutral ? null : leader(a.value, b.value);
     const mine = i === 0 ? a : b;
@@ -242,7 +244,7 @@ function StatsTable({
           ? "font-semibold text-foreground"
           : "text-muted";
     return (
-      <td key={m.label} className="px-1.5 py-2 text-center tabular-nums">
+      <td key={m.label} className={`text-center tabular-nums ${sep(first)}`}>
         <span className="flex flex-col items-center gap-1 leading-none">
           <span className={tone}>{mine.display}</span>
           {mine.sub && <span className="text-[11px] text-muted">{mine.sub}</span>}
@@ -253,29 +255,39 @@ function StatsTable({
   // 分兩張表上下排（Overview＋Draft、Objectives＋Economy），一張塞得下、不必橫向捲動。
   const halves = [GROUPS.slice(0, 2), GROUPS.slice(2)];
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {halves.map((groups) => (
         <div key={groups[0].title} className="overflow-x-auto">
-          <table className="w-full text-sm whitespace-nowrap">
+          <table className="data-table w-full min-w-[40rem] table-fixed text-sm whitespace-nowrap">
+            <colgroup>
+              <col className="w-24" />
+            </colgroup>
             <thead>
-              <tr className="text-[11px] text-muted">
-                <th />
-                {groups.map((g) => (
+              {/* 分組標題不套表頭色帶（只有欄名那列有），後接淡出細線，與區塊小標一致。 */}
+              <tr>
+                <th className="!bg-transparent !p-0" />
+                {groups.map((g, gi) => (
                   <th
                     key={g.title}
                     colSpan={g.rows.length}
-                    className="px-1.5 pb-1 text-left font-normal"
+                    className={`!bg-transparent !px-2 !pt-0 !pb-2 text-left text-xs text-muted ${gi > 0 ? "!pl-4" : ""}`}
                   >
-                    <span className="tracking-[0.12em] uppercase">{g.title}</span>
-                    <span className="section-sub ml-1.5">{g.sub}</span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="tracking-[0.12em] uppercase">{g.title}</span>
+                      <span className="section-sub">{g.sub}</span>
+                      <span
+                        aria-hidden="true"
+                        className="ml-1.5 h-px flex-1 bg-linear-to-r from-foreground/25 to-transparent"
+                      />
+                    </span>
                   </th>
                 ))}
               </tr>
-              <tr className="border-b border-border/60 text-xs text-muted">
+              <tr>
                 <th />
                 {groups.flatMap((g) =>
-                  g.rows.map((m) => (
-                    <th key={m.label} className="px-1.5 py-1.5 text-center font-normal">
+                  g.rows.map((m, mi) => (
+                    <th key={m.label} className={`text-center ${sep(mi === 0 && g !== groups[0])}`}>
                       <Tip label={m.hint} mode="float">
                         <span>{m.label}</span>
                       </Tip>
@@ -286,14 +298,16 @@ function StatsTable({
             </thead>
             <tbody>
               {teams.map((team, i) => (
-                <tr key={team.id} className="border-b border-border/40">
-                  <th scope="row" className="w-24 py-2 pr-4 text-left font-semibold">
+                <tr key={team.id}>
+                  <th scope="row" className="text-left font-semibold">
                     <Link href={`/teams/${team.id}`} className="hover-glow flex items-center gap-2">
                       <TeamMark team={team} size={20} />
                       <span>{team.code}</span>
                     </Link>
                   </th>
-                  {groups.flatMap((g) => g.rows.map((m) => cell(m, i as 0 | 1)))}
+                  {groups.flatMap((g) =>
+                    g.rows.map((m, mi) => cell(m, i as 0 | 1, mi === 0 && g !== groups[0])),
+                  )}
                 </tr>
               ))}
             </tbody>
