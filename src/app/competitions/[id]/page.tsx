@@ -246,9 +246,10 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
           dim="opacity-60"
           className="-z-10"
         />
-        <div className="flex items-center gap-5">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
           <CompetitionMark competition={d.competition} size={64} />
-          <div className="min-w-0">
+          {/* 標題區至少 14rem（手機上仍和 Logo 同一行）：放不下時右側主辦國與獎金換到下一行，不擠壓標題。 */}
+          <div className="min-w-[14rem] flex-1">
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
               {d.competition.code}{" "}
               <span className="font-semibold text-muted tabular-nums">{d.year ?? ""}</span>
@@ -261,13 +262,13 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
                 </IconText>
               )}
               {d.competition.region && <IconText icon={MapPin}>{d.competition.region}</IconText>}
-              {/* 主辦國與獎金（ADR-305）。 */}
-              <EventHost info={d.info} small />
               <IconText icon={Swords} className="tabular-nums">
                 {(d.upcoming.length + d.results.length).toLocaleString("en-US")} Series
               </IconText>
             </p>
           </div>
+          {/* 主辦國與獎金放右側（ADR-311）：下方那行只留賽程（日期、場數），不再四項擠在一起；窄螢幕排到下方。 */}
+          <EventHost info={d.info} stacked className="ml-auto" />
         </div>
       </header>
 

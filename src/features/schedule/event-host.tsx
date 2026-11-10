@@ -11,12 +11,15 @@ const usd = (v: number) => `$ ${v.toLocaleString("en-US")}`;
 export function EventHost({
   info,
   className = "",
-  small = false,
+  stacked = false,
 }: {
   info: EventInfoView | null;
   className?: string;
-  /** 詳情頁標頭那一行是小字，跟著用 text-xs。 */
-  small?: boolean;
+  /**
+   * 賽事詳情頁標頭右側（使用者 2026-11-10，ADR-311）：上排小字國旗＋國名、下排放大的獎金，靠右對齊，
+   * 不和日期、場數擠在同一行。
+   */
+  stacked?: boolean;
 }) {
   if (!info || (info.countries.length === 0 && info.prizeUsd === null)) return null;
   const source = info.source === "liquipedia" ? "Liquipedia" : "Leaguepedia";
@@ -27,18 +30,34 @@ export function EventHost({
   ]
     .filter(Boolean)
     .join("；");
+  const places = info.countries.map((c, i) => (
+    <span key={c} className="flex items-center gap-1.5">
+      {i > 0 && <span className="text-muted/50">/</span>}
+      {countryFlag(c) && <span aria-hidden="true">{countryFlag(c)}</span>}
+      <span>{c}</span>
+    </span>
+  ));
+  if (stacked)
+    return (
+      <Tip mode="float" label={tip} align="right" className={`relative z-10 ${className}`}>
+        <span className="flex flex-col items-end gap-1 text-right">
+          {places.length > 0 && (
+            <span className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted">
+              {places}
+            </span>
+          )}
+          {info.prizeUsd !== null && (
+            <span className="text-2xl font-semibold text-foreground/90 tabular-nums">
+              {usd(info.prizeUsd)}
+            </span>
+          )}
+        </span>
+      </Tip>
+    );
   return (
     <Tip mode="float" label={tip} className={`relative z-10 ${className}`}>
-      <span
-        className={`flex min-w-0 items-center text-muted ${small ? "gap-1.5 text-xs" : "gap-2 text-sm"}`}
-      >
-        {info.countries.map((c, i) => (
-          <span key={c} className="flex items-center gap-1.5">
-            {i > 0 && <span className="text-muted/50">/</span>}
-            {countryFlag(c) && <span aria-hidden="true">{countryFlag(c)}</span>}
-            <span>{c}</span>
-          </span>
-        ))}
+      <span className="flex min-w-0 items-center gap-2 text-sm text-muted">
+        {places}
         {info.prizeUsd !== null && (
           <>
             {info.countries.length > 0 && <span className="text-muted/50">·</span>}
