@@ -136,7 +136,8 @@ function FormList({
   const row = mirrored ? "sm:flex-row-reverse" : "";
   return (
     <div className="min-w-0">
-      <div className={`flex items-center gap-2 border-b border-border pb-2 text-sm ${row}`}>
+      {/* 隊伍列與下方清單隔開一點（使用者 2026-11-10，ADR-314）。 */}
+      <div className={`mb-2 flex items-center gap-2 border-b border-border pb-3 text-sm ${row}`}>
         <Link
           href={`/teams/${team.id}`}
           className={`hover-glow flex min-w-0 items-center gap-2 ${row}`}

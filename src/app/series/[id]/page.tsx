@@ -43,6 +43,7 @@ import { bpChampions, bpTeams, bpVersion } from "@/server/services/draft/bp-data
 import { competitionLogoSrc } from "@/server/services/media/competition-logos";
 import { teamLogoSrc } from "@/server/services/media/media-service";
 import { LogoGlow } from "@/features/common/logo-glow";
+import { IdleGlowLayer } from "@/features/common/idle-glow-layer";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 
 export default function SeriesPage(props: PageProps<"/series/[id]">) {
@@ -232,26 +233,28 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
               >
                 ← Schedule
               </Link>
-              {/* 比照下一場卡片（使用者 2026-11-06）：兩隊 Logo 主色混黑後由左右兩側暈開，平常暗、滑鼠移上變亮。 */}
+              {/* 比照 LIVE 看板的黑色基底（使用者 2026-11-10，ADR-314）：平常黑，每隔一段時間兩隊 Logo 主色緩慢亮起再暗下。 */}
               <header className="group relative isolate mt-2 overflow-hidden rounded-xl bg-surface p-5">
-                <LogoGlow
-                  src={s.team1 ? teamLogoSrc(s.team1.id) : null}
-                  at="0% 75%"
-                  strength={45}
-                  reach={60}
-                  tone="dark"
-                  dim="opacity-60"
-                  className="-z-10"
-                />
-                <LogoGlow
-                  src={s.team2 ? teamLogoSrc(s.team2.id) : null}
-                  at="100% 75%"
-                  strength={45}
-                  reach={60}
-                  tone="dark"
-                  dim="opacity-60"
-                  className="-z-10"
-                />
+                <IdleGlowLayer>
+                  <LogoGlow
+                    src={s.team1 ? teamLogoSrc(s.team1.id) : null}
+                    at="0% 75%"
+                    strength={45}
+                    reach={60}
+                    tone="dark"
+                    dim="opacity-100"
+                    bright=""
+                  />
+                  <LogoGlow
+                    src={s.team2 ? teamLogoSrc(s.team2.id) : null}
+                    at="100% 75%"
+                    strength={45}
+                    reach={60}
+                    tone="dark"
+                    dim="opacity-100"
+                    bright=""
+                  />
+                </IdleGlowLayer>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
                   <span className="flex min-w-0 items-center gap-2">
                     <CompetitionMark competition={s.competition} size={20} />
@@ -349,9 +352,10 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
 
             {s.team1 && s.team2 && (form1.length > 0 || form2.length > 0) && (
               <section aria-labelledby="form-heading" className="mt-8">
+                {/* 副標與下方空間加大（使用者 2026-11-10，ADR-314）。 */}
                 <h2
                   id="form-heading"
-                  className="section-label mb-3 flex items-center gap-1.5 text-sm text-muted"
+                  className="section-label mb-5 flex items-center gap-1.5 text-sm text-muted"
                 >
                   Recent Form<span className="section-sub">本場之前</span>
                 </h2>

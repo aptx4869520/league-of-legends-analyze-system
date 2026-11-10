@@ -2967,3 +2967,12 @@
 - 狀態：Accepted（使用者 2026-11-10：「ITEM 和 TIER 交換位置，BP 移到 TIER 後面」）；修改 ADR-312 的順序。
 - 決策：順序為 Schedule · Live → Events · Rankings · Teams · Players · Transfers → Champions · Items · Tier · BP · Rift · Patches → Analysis。BP 從 Live 旁移回遊戲資料組、接在 Tier 後；地圖內容改在 BP 之後（不再緊接裝備，ADR-078 的位置被取代）。
 - 驗證：導覽設定測試（完整順序）通過；網站 HTML 的導覽列順序一致。
+
+## ADR-314：系列賽頁勝率卡美化、近期戰績加間距、看板改黑底定時呼吸光
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「圖 1 美化」「圖 2 副標和下方空間大一點，隊伍列與清單有一點區隔」「圖 3 改為基本黑色一段時間緩慢呼吸燈，比照 LIVE 的基底」）
+- 決策：
+  - Win Probability 卡（`PredictionPanel`）：只讓隊名與比例條帶陣營色，領先的百分比白色加粗、落後的灰；比例條改 3px 漸層、兩段都往中線亮。比分分布改雙方鏡像（同一列 3:0 對 0:3，比例條由外往中線長，最高的那格白色加粗）。因素改英文短標籤（Elo、Form、Last 10、Blue WR、Red WR、H2H）＋懸停說明，不再換行，局數改小字。模型版本、樣本與單局估計等長說明收進 Info 懸停；小標改「英文主標＋中文副標」。
+  - Recent Form：標題與內容間距 12→20px；隊伍列與清單之間加 8px、隊伍列底部多留空間。
+  - 系列賽看板：平常黑底（比照 LIVE），兩隊 Logo 主色每 14 秒緩慢亮到 75% 再暗下（`IdleGlowLayer`，Web Animations，不改全站 CSS）。
+- 驗證：無頭瀏覽器截圖勝率卡與近期戰績；看板光暈每 1.5 秒取樣 0→0.59→0。
