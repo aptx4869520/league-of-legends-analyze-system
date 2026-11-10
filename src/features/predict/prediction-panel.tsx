@@ -180,7 +180,7 @@ function Scores({
         ))}
       </div>
       {/* 分布條放在數字下方（使用者 2026-11-10，ADR-376）。 */}
-      <div className="mt-4 flex h-2 gap-0.5">
+      <div className="mt-2.5 flex h-2 gap-0.5">
         {ordered.map((o) => {
           const left = o.team1Wins > o.team2Wins;
           return (
@@ -200,7 +200,7 @@ function Scores({
           );
         })}
       </div>
-      <p className="mt-4 flex justify-center gap-6 text-xs text-muted tabular-nums">
+      <p className="mt-6 flex justify-center gap-6 text-xs text-muted tabular-nums">
         <Tip label={`打滿 ${maxGames} 局的機率（兩種比分合計）`} mode="float">
           <span>
             Full {maxGames} <span className="text-foreground">{pct(full, 0)}</span>
