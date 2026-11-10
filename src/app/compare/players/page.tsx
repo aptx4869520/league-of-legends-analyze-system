@@ -12,7 +12,14 @@ import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
 import { PlayerPhoto } from "@/features/common/player-photo";
 import { RoleIcon, roleName } from "@/features/common/viz";
 import { ComparePicker } from "@/features/compare/compare-picker";
-import { CompareRow, CompareSection, type CompareValue } from "@/features/compare/compare-row";
+import {
+  CompareRow,
+  CompareSection,
+  CompareTable,
+  type CompareMetric,
+  type CompareValue,
+} from "@/features/compare/compare-row";
+import { ViewToggle, ViewToggleButton, ViewTogglePane } from "@/features/common/view-toggle";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { PageShell } from "@/features/shell/page-shell";
 import { rankScore, tierLabel } from "@/lib/domain/pro-soloq";
@@ -99,6 +106,67 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
       : null;
   const metric = (s: PlayerCompareSide, key: string) =>
     s.ranking?.metrics.find((m) => m.key === key) ?? null;
+  // Overview 的各列（鏡像列與數字表共用，使用者 2026-11-10，ADR-340）。
+  const overview: CompareMetric[] = both
+    ? [
+        {
+          label: "Games",
+          hint: "所選年份的職業賽局數",
+          neutral: true,
+          a: val(both.a.profile.record.games, String(both.a.profile.record.games)),
+          b: val(both.b.profile.record.games, String(both.b.profile.record.games)),
+        },
+        {
+          label: "WR",
+          hint: "單局勝率與勝場",
+          a: {
+            value: both.a.profile.record.rate,
+            display: pct(both.a.profile.record.rate),
+            sub: `${both.a.profile.record.wins}W`,
+          },
+          b: {
+            value: both.b.profile.record.rate,
+            display: pct(both.b.profile.record.rate),
+            sub: `${both.b.profile.record.wins}W`,
+          },
+        },
+        ...METRICS.flatMap((m): CompareMetric[] => {
+          const ma = metric(both.a, m.key);
+          const mb = metric(both.b, m.key);
+          if (!ma && !mb) {
+            // 沒有排名資料（例如該年沒出賽）時，KDA 退回選手頁的整體數字。
+            if (m.key !== "kda") return [];
+            return [
+              {
+                label: "KDA",
+                hint: m.hint,
+                a: val(kdaValue(both.a.profile.kda.ratio), kdaText(both.a.profile.kda.ratio)),
+                b: val(kdaValue(both.b.profile.kda.ratio), kdaText(both.b.profile.kda.ratio)),
+              },
+            ];
+          }
+          return [
+            {
+              label: ma?.label ?? mb!.label,
+              hint: m.hint,
+              lowerIsBetter: m.lowerIsBetter,
+              a: val(ma?.value ?? null, ma?.display ?? "–"),
+              b: val(mb?.value ?? null, mb?.display ?? "–"),
+            },
+          ];
+        }),
+        ...(both.a.soloq || both.b.soloq
+          ? [
+              {
+                label: "SoloQ",
+                hint: "個人單排（Pro SoloQ，本地伺服器牌位最高的帳號）",
+                a: soloqValue(both.a),
+                b: soloqValue(both.b),
+              },
+            ]
+          : []),
+      ]
+    : [];
 
   return (
     <PageShell>
@@ -147,81 +215,63 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
           </p>
         ) : (
           <>
-            <CompareSection
-              id="overview-heading"
-              title="Overview"
-              sub={`${c.year ?? ""} 職業賽數據`}
-              aside={
-                roleOf(both.a) !== roleOf(both.b) ? (
-                  <NoteTip label="兩人位置不同：分均數據受位置影響很大，比較時只看參考。" />
-                ) : undefined
-              }
-            >
-              <ul>
-                <CompareRow
-                  label="Games"
-                  hint="所選年份的職業賽局數"
-                  neutral
-                  a={val(both.a.profile.record.games, String(both.a.profile.record.games))}
-                  b={val(both.b.profile.record.games, String(both.b.profile.record.games))}
-                />
-                <CompareRow
-                  label="WR"
-                  hint="單局勝率與勝場"
-                  a={{
-                    value: both.a.profile.record.rate,
-                    display: pct(both.a.profile.record.rate),
-                    sub: `${both.a.profile.record.wins}W`,
-                  }}
-                  b={{
-                    value: both.b.profile.record.rate,
-                    display: pct(both.b.profile.record.rate),
-                    sub: `${both.b.profile.record.wins}W`,
-                  }}
-                />
-                {METRICS.map((m) => {
-                  const ma = metric(both.a, m.key);
-                  const mb = metric(both.b, m.key);
-                  if (!ma && !mb) {
-                    // 沒有排名資料（例如該年沒出賽）時，KDA 退回選手頁的整體數字。
-                    if (m.key !== "kda") return null;
-                    return (
-                      <CompareRow
-                        key={m.key}
-                        label="KDA"
-                        hint={m.hint}
-                        a={val(
-                          kdaValue(both.a.profile.kda.ratio),
-                          kdaText(both.a.profile.kda.ratio),
-                        )}
-                        b={val(
-                          kdaValue(both.b.profile.kda.ratio),
-                          kdaText(both.b.profile.kda.ratio),
-                        )}
-                      />
-                    );
-                  }
-                  return (
-                    <CompareRow
-                      key={m.key}
-                      label={ma?.label ?? mb!.label}
-                      hint={m.hint}
-                      lowerIsBetter={m.lowerIsBetter}
-                      a={val(ma?.value ?? null, ma?.display ?? "–")}
-                      b={val(mb?.value ?? null, mb?.display ?? "–")}
-                    />
-                  );
-                })}
-                {(both.a.soloq || both.b.soloq) && (
-                  <CompareRow
-                    label="SoloQ"
-                    hint="個人單排（Pro SoloQ，本地伺服器牌位最高的帳號）"
-                    a={soloqValue(both.a)}
-                    b={soloqValue(both.b)}
-                  />
-                )}
-              </ul>
+            {/* 英雄池放在 Overview 上方（使用者 2026-11-10，ADR-340）。 */}
+            <CompareSection id="pool-heading" title="Champion Pool" sub="英雄池（所選年份）">
+              {(() => {
+                const ids = (x: PlayerCompareSide) =>
+                  x.profile.champions.slice(0, POOL).map((ch) => ch.championId);
+                const shared = new Set(ids(both.a).filter((id) => ids(both.b).includes(id)));
+                return (
+                  <div className="grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-start gap-3">
+                    <ChampionPool side={both.a} shared={shared} version={version} />
+                    <span className="flex justify-center pt-2">
+                      {shared.size > 0 && (
+                        <InfoTip label={`黃框是兩人都常用的英雄（${shared.size} 隻）`} />
+                      )}
+                    </span>
+                    <ChampionPool side={both.b} mirror shared={shared} version={version} />
+                  </div>
+                );
+              })()}
             </CompareSection>
+
+            {/* 點 Overview 切換鏡像列與數字表，年份說明放浮出卡片（使用者 2026-11-10，ADR-340）。 */}
+            <ViewToggle storageKey="compare-players-overview-view">
+              <CompareSection
+                id="overview-heading"
+                title={
+                  <Tip label={`${c.year ?? ""} 職業賽數據`} mode="float">
+                    <ViewToggleButton
+                      label="Overview"
+                      names={["鏡像比例條", "數字表"]}
+                      className="px-1"
+                    />
+                  </Tip>
+                }
+                aside={
+                  roleOf(both.a) !== roleOf(both.b) ? (
+                    <NoteTip label="兩人位置不同：分均數據受位置影響很大，比較時只看參考。" />
+                  ) : undefined
+                }
+              >
+                <ViewTogglePane index={0}>
+                  <ul>
+                    {overview.map((m) => (
+                      <CompareRow key={m.label} {...m} />
+                    ))}
+                  </ul>
+                </ViewTogglePane>
+                <ViewTogglePane index={1}>
+                  <CompareTable
+                    sides={[
+                      <SideLabel key="a" side={both.a} />,
+                      <SideLabel key="b" side={both.b} />,
+                    ]}
+                    metrics={overview}
+                  />
+                </ViewTogglePane>
+              </CompareSection>
+            </ViewToggle>
 
             {both.a.ranking && both.b.ranking && (
               <CompareSection
@@ -254,25 +304,6 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
                 </div>
               </CompareSection>
             )}
-
-            <CompareSection id="pool-heading" title="Champion Pool" sub="英雄池（所選年份）">
-              {(() => {
-                const ids = (x: PlayerCompareSide) =>
-                  x.profile.champions.slice(0, POOL).map((ch) => ch.championId);
-                const shared = new Set(ids(both.a).filter((id) => ids(both.b).includes(id)));
-                return (
-                  <div className="grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-start gap-3">
-                    <ChampionPool side={both.a} shared={shared} version={version} />
-                    <span className="flex justify-center pt-2">
-                      {shared.size > 0 && (
-                        <InfoTip label={`黃框是兩人都常用的英雄（${shared.size} 隻）`} />
-                      )}
-                    </span>
-                    <ChampionPool side={both.b} mirror shared={shared} version={version} />
-                  </div>
-                );
-              })()}
-            </CompareSection>
 
             <CompareSection id="h2h-heading" title="Head-to-Head" sub="歷年交手">
               {c.versus && c.versus.meetings.games > 0 ? (
@@ -431,5 +462,18 @@ function PlayerHead({
         </span>
       </Link>
     </div>
+  );
+}
+
+/** 數字表的列首：選手照片＋名稱，連到選手頁。 */
+function SideLabel({ side }: { side: PlayerCompareSide }) {
+  return (
+    <Link
+      href={`/players/${side.profile.player.id}`}
+      className="hover-glow flex items-center gap-2"
+    >
+      <PlayerPhoto playerId={side.profile.player.id} size={24} cutout />
+      <span className="truncate">{side.profile.player.handle}</span>
+    </Link>
   );
 }

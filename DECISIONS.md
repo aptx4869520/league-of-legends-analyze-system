@@ -3157,3 +3157,9 @@
   - `ComparePicker`：Logo／頭像按鈕懸停浮出「Change」；已選但沒有頭像可用時改成 RefreshCw 圖示按鈕（懸停說明 Change），不再顯示「Change」文字。尚未選擇時仍是「Choose a …」文字按鈕。
   - 使用者截圖仍是 Change 文字列，經 curl 確認伺服器已送新版（按鈕 aria-label 為 Change: 隊名、頁面無 Change 文字），是瀏覽器分頁未重新整理。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器：Logo 懸停出現 Change 卡片；點 Rosters 切換後 5 列、5 個比對連結；390px 無橫向捲動、數字完整；截圖確認。
+
+## ADR-340：選手比對頁 Overview 加數字表檢視；Champion Pool 移到 Overview 上方
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「選手對比頁面 Champion Pool 改在 OVERVIEW 上面，點選 OVERVIEW 一樣可以切成 TABLE」）
+- 決策：選手比對頁的 Overview 各列改成一份資料陣列（Games、WR、排名指標、KDA 退回值、SoloQ），鏡像列與 `CompareTable` 共用；「Overview」主標本身是切換按鈕（共用 ViewToggle，記憶鍵 `compare-players-overview-view`），「年份 職業賽數據」放浮出卡片，位置不同的提醒仍在標題旁。數字表列首是選手照片＋名稱。區塊順序改為 Champion Pool → Overview → Profile → Head-to-Head。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器 Chovy 對 Knight：區塊順序正確、鏡像 15 列、點 Overview 出現 2 張表且寬 896＝內容寬；截圖確認（四捨五入後同為 1.9 的 Deaths 依原始值判斷領先方）。
