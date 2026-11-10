@@ -4,7 +4,7 @@ import type { SeriesPrediction } from "@/server/services/predict/prediction-serv
 import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
 import { TeamMark } from "@/features/schedule/team-mark";
 import type { Team } from "@/lib/domain/esports";
-import { BarTicks } from "@/features/common/viz";
+import {} from "@/features/common/viz";
 import { ChartLine } from "@/features/common/icons";
 
 /**
@@ -86,7 +86,7 @@ export function PredictionPanel({
           <span className="bar-grad-rev flex-1 rounded-full bg-red-side" />
         </div>
       </div>
-      <Scores prediction={prediction} />
+      <Scores prediction={prediction} team1={team1} team2={team2} />
       {context && <Factors context={context} mark={mark} />}
     </div>
   );
@@ -106,68 +106,111 @@ function SubHead({ label, sub, tip }: { label: string; sub: string; tip?: string
 }
 
 /**
- * 比分分布：左邊 team1 贏的比分、右邊 team2 贏的比分，同一列是對稱的比分（3:0 對 0:3）。
- * 固定欄寬讓各列對齊；每條有底軌與頭尾刻度（BarTicks），由外往中線長（使用者 2026-11-10，ADR-316）。
+ * 比分分布（使用者 2026-11-10，ADR-375：小比例條太小、幫助低，改版）：
+ * 上方一條分布條，六種比分由左（team1 橫掃）排到右（team2 橫掃），每段寬度就是機率，滑過看比分與機率；
+ * 下方三列只留比分與數字，左右鏡像（左邊 team1 贏、右邊 team2 贏，同列是對稱比分）；
+ * 最下方是打滿局數與橫掃的合計機率。
  */
-function Scores({ prediction }: { prediction: Extract<SeriesPrediction, { sufficient: true }> }) {
+function Scores({
+  prediction,
+  team1,
+  team2,
+}: {
+  prediction: Extract<SeriesPrediction, { sufficient: true }>;
+  team1: string;
+  team2: string;
+}) {
   const list = prediction.distribution;
   const maxP = Math.max(...list.map((o) => o.probability));
   // 依「輸的那方贏幾局」配對：3:0 對 0:3、3:1 對 1:3。
   const l = list.filter((o) => o.team1Wins > o.team2Wins).sort((a, b) => a.team2Wins - b.team2Wins);
   const r = list.filter((o) => o.team2Wins > o.team1Wins).sort((a, b) => a.team1Wins - b.team1Wins);
   type Outcome = (typeof list)[number];
+  const winnerOf = (o: Outcome) => (o.team1Wins > o.team2Wins ? team1 : team2);
+  const tip = (o: Outcome) => `${winnerOf(o)} 以 ${o.score} 勝出的機率 ${pct(o.probability, 0)}`;
   const value = (o: Outcome, mirror: boolean) => (
-    <span
-      className={`tabular-nums ${mirror ? "text-right" : "text-left"} ${o.probability === maxP ? "font-semibold text-foreground" : "text-foreground/70"}`}
-    >
-      {pct(o.probability, 0)}
-    </span>
-  );
-  const bar = (o: Outcome, mirror: boolean) => {
-    const ratio = o.probability / maxP;
-    return (
+    <Tip label={tip(o)} mode="float">
       <span
-        aria-hidden="true"
-        className={`relative block h-1 rounded-full bg-surface-raised ${mirror ? "text-red-side" : "text-blue-side"}`}
+        className={`block tabular-nums ${mirror ? "text-right" : "text-left"} ${o.probability === maxP ? "font-semibold text-foreground" : "text-foreground/70"}`}
       >
-        <BarTicks from={mirror ? "right" : "left"} full={ratio >= 1} height={7} />
-        <span
-          className={`block h-full rounded-full bg-current ${mirror ? "bar-grad-rev ml-auto" : "bar-grad"}`}
-          style={{ width: `${Math.round(ratio * 100)}%` }}
-        />
+        {pct(o.probability, 0)}
       </span>
-    );
-  };
+    </Tip>
+  );
   const score = (o: Outcome, mirror: boolean) => (
     <span className={`text-muted tabular-nums ${mirror ? "text-right" : ""}`}>{o.score}</span>
   );
+  // 分布條：team1 橫掃 → team1 險勝 → team2 險勝 → team2 橫掃，由外往中線越接近五五波。
+  const ordered = [...l, ...[...r].reverse()];
+  const maxGames = Math.max(...list.map((o) => o.team1Wins + o.team2Wins));
+  const full = list
+    .filter((o) => o.team1Wins + o.team2Wins === maxGames)
+    .reduce((s, o) => s + o.probability, 0);
+  const sweep = list
+    .filter((o) => Math.min(o.team1Wins, o.team2Wins) === 0)
+    .reduce((s, o) => s + o.probability, 0);
   return (
     <section aria-label="比分分布">
-      <SubHead label="Scores" sub="比分分布" />
-      <div className="grid grid-cols-[1.75rem_2.25rem_minmax(0,1fr)_minmax(0,1fr)_2.25rem_1.75rem] items-center gap-x-2.5 gap-y-3">
+      <SubHead
+        label="Scores"
+        sub="比分分布"
+        tip={`各比分出現的機率（Elo 模擬，只用賽前資料）。左邊是 ${team1} 勝的比分，右邊是 ${team2} 勝的比分`}
+      />
+      <div className="mb-4 flex h-2 gap-0.5">
+        {ordered.map((o) => {
+          const left = o.team1Wins > o.team2Wins;
+          return (
+            <span
+              key={o.score}
+              className="h-full"
+              style={{ width: `${Math.max(o.probability * 100, 1)}%` }}
+            >
+              <Tip label={tip(o)} mode="float" className="block h-full w-full">
+                <span
+                  className={`absolute inset-0 rounded-[2px] ${left ? "bg-blue-side" : "bg-red-side"}`}
+                  // 越不可能的比分越淡，最可能的那段最亮。
+                  style={{ opacity: 0.35 + 0.65 * (o.probability / maxP) }}
+                />
+              </Tip>
+            </span>
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-[1.75rem_2.5rem_minmax(0,1fr)_2.5rem_1.75rem] items-center gap-x-2.5 gap-y-2.5">
         {Array.from({ length: Math.max(l.length, r.length) }, (_, i) => (
           <div key={i} className="contents">
             {l[i] ? (
               <>
                 {score(l[i], false)}
                 {value(l[i], false)}
-                {bar(l[i], false)}
               </>
             ) : (
-              <span className="col-span-3" />
+              <span className="col-span-2" />
             )}
+            <span />
             {r[i] ? (
               <>
-                {bar(r[i], true)}
                 {value(r[i], true)}
                 {score(r[i], true)}
               </>
             ) : (
-              <span className="col-span-3" />
+              <span className="col-span-2" />
             )}
           </div>
         ))}
       </div>
+      <p className="mt-3 flex justify-center gap-6 text-xs text-muted tabular-nums">
+        <Tip label={`打滿 ${maxGames} 局的機率（兩種比分合計）`} mode="float">
+          <span>
+            Full {maxGames} <span className="text-foreground">{pct(full, 0)}</span>
+          </span>
+        </Tip>
+        <Tip label="任一方橫掃的機率（兩種比分合計）" mode="float">
+          <span>
+            Sweep <span className="text-foreground">{pct(sweep, 0)}</span>
+          </span>
+        </Tip>
+      </p>
     </section>
   );
 }
