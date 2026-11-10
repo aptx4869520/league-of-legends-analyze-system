@@ -2961,3 +2961,9 @@
 - 狀態：Accepted（使用者 2026-11-10：「賽事調整到 LIVE 旁邊或是賽程前後有比較好嗎，這個列的順序有沒有需要調整」→「照建議重排」）；取代 ADR-035「BP 緊接在 Tier 之後」的位置。
 - 決策：順序改為 看比賽（Schedule · Live · BP）→ 職業圈（Events · Rankings · Teams · Players · Transfers）→ 遊戲資料（Champions · Tier · Items · Rift · Patches）→ 模型（Analysis）。BP 選角時和 LIVE 一起看，移到 LIVE 旁；賽事是職業圈資料的總覽，放在該組開頭而不是 LIVE 旁（避免把最常用的 LIVE 推到第三格）；Tier 是在評英雄，緊跟英雄。地圖內容仍在裝備右邊（ADR-078）。
 - 驗證：導覽設定測試更新為完整順序並通過；頁面 HTML 的導覽列順序與設定一致。
+
+## ADR-313：導覽列 Items 與 Tier 交換、BP 移到 Tier 後面
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「ITEM 和 TIER 交換位置，BP 移到 TIER 後面」）；修改 ADR-312 的順序。
+- 決策：順序為 Schedule · Live → Events · Rankings · Teams · Players · Transfers → Champions · Items · Tier · BP · Rift · Patches → Analysis。BP 從 Live 旁移回遊戲資料組、接在 Tier 後；地圖內容改在 BP 之後（不再緊接裝備，ADR-078 的位置被取代）。
+- 驗證：導覽設定測試（完整順序）通過；網站 HTML 的導覽列順序一致。

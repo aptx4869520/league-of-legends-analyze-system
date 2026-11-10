@@ -15,19 +15,19 @@ describe("navigation", () => {
       "/",
       "/live",
     ]);
-    // 依用途分組（ADR-312）：看比賽 → 職業圈 → 遊戲資料 → 模型；地圖內容仍在裝備右邊（ADR-078）。
+    // 依用途分組（ADR-312、313）：看比賽 → 職業圈 → 遊戲資料（英雄、裝備、Tier、BP、地圖、改版）→ 模型。
     expect(NAV_ITEMS.map((i) => i.href)).toEqual([
       "/",
       "/live",
-      "/bp",
       "/competitions",
       "/rankings",
       "/teams",
       "/players",
       "/transfers",
       "/champions",
-      "/tier",
       "/items",
+      "/tier",
+      "/bp",
       "/rift",
       "/patches",
       "/predictions",
