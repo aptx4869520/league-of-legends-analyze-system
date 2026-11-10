@@ -462,11 +462,17 @@ function RosterGrid({
     const lead = ka === null || kb === null || ka === kb ? null : ka > kb ? "a" : "b";
     return { role: r, pa, pb, lead };
   });
-  const teamLine = (s: TeamCompareSide, color: string) => (
-    <Link href={`/teams/${s.team.id}`} className="hover-glow flex w-fit items-center gap-2 text-sm">
-      <TeamMark team={s.team} size={20} />
-      <span className={`font-semibold ${color}`}>{s.team.name}</span>
-    </Link>
+  // 隊伍以 Logo 標示（使用者 2026-11-10）：藍方 Logo 在上排卡片左邊、紅方在下排卡片右邊。
+  const teamMark = (s: TeamCompareSide) => (
+    <Tip label={s.team.name} mode="float">
+      <Link
+        href={`/teams/${s.team.id}`}
+        aria-label={s.team.name}
+        className="hover-glow flex rounded-lg p-1"
+      >
+        <TeamMark team={s.team} size={36} />
+      </Link>
+    </Tip>
   );
   const row = (side: "a" | "b") => (
     <ul className="grid grid-cols-5 gap-2">
@@ -492,10 +498,12 @@ function RosterGrid({
   );
   return (
     // 限寬置中：卡片照片依寬度等比放大，撐滿整頁寬會讓這區太高。
-    <div className="mx-auto max-w-2xl space-y-2">
-      {/* 隊名與卡片之間多留一點距離（使用者 2026-11-10）。 */}
-      <div className="pb-2">{teamLine(a, "text-blue-side")}</div>
+    // 三欄：左 Logo（藍方）｜五張卡｜右 Logo（紅方），兩側欄等寬，卡片維持置中；窄螢幕改一欄，Logo 移到卡片上下。
+    <div className="mx-auto grid max-w-3xl grid-cols-1 sm:grid-cols-[3rem_minmax(0,1fr)_3rem] items-center gap-x-3 gap-y-2">
+      <span className="flex justify-start sm:justify-center">{teamMark(a)}</span>
       {row("a")}
+      <span className="hidden sm:block" />
+      <span className="hidden sm:block" />
       <div className="grid grid-cols-5 gap-2 py-1">
         {pairs.map(({ role, pa, pb }) => (
           <span key={role} className="flex justify-center">
@@ -515,8 +523,10 @@ function RosterGrid({
           </span>
         ))}
       </div>
+      <span className="hidden sm:block" />
+      <span className="hidden sm:block" />
       {row("b")}
-      <div className="flex justify-end pt-2">{teamLine(b, "text-red-side")}</div>
+      <span className="flex justify-end sm:justify-center">{teamMark(b)}</span>
     </div>
   );
 }
