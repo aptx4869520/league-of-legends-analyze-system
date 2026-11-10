@@ -180,7 +180,7 @@ export function CompareTable({
           {v.icon ? (
             <span className={`flex max-w-full items-center gap-1 ${tone}`}>
               {v.icon}
-              <span className="min-w-0 truncate">{v.display}</span>
+              {v.display && <span className="min-w-0 truncate">{v.display}</span>}
             </span>
           ) : (
             <span className={`max-w-full truncate ${tone}`}>{v.display}</span>
