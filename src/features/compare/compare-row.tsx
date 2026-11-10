@@ -7,6 +7,10 @@ export interface CompareValue {
   display: string;
   /** 附帶的次要數字（例如勝敗、局數）：左側寫在主值後面、右側寫在主值前面，兩側都靠中線（鏡像）。 */
   sub?: string;
+  /** 數值前的圖示（例如單排段位徽章，ADR-386）；鏡像列中左側放在數值右邊、右側放在左邊，都靠中線。 */
+  icon?: React.ReactNode;
+  /** 懸停說明（例如完整段位名稱）。 */
+  title?: string;
 }
 
 /**
@@ -44,8 +48,12 @@ export function CompareRow({
     lead === side ? (side === "a" ? "bg-blue-side/60" : "bg-red-side/60") : "bg-foreground/15";
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_9rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 py-1.5">
-      <span className={`text-right text-sm tabular-nums ${num("a")}`}>
+      <span
+        className={`flex items-center justify-end gap-1.5 text-right text-sm tabular-nums ${num("a")}`}
+        title={a.title}
+      >
         {a.sub ? `${a.display} · ${a.sub}` : a.display}
+        {a.icon}
       </span>
       <span className="text-center text-xs text-muted">
         {hint ? (
@@ -56,7 +64,11 @@ export function CompareRow({
           label
         )}
       </span>
-      <span className={`text-left text-sm tabular-nums ${num("b")}`}>
+      <span
+        className={`flex items-center justify-start gap-1.5 text-left text-sm tabular-nums ${num("b")}`}
+        title={b.title}
+      >
+        {b.icon}
         {b.sub ? `${b.sub} · ${b.display}` : b.display}
       </span>
       {share === null ? (
@@ -160,9 +172,20 @@ export function CompareTable({
           : "text-muted";
     return (
       <td key={m.label} className="text-center tabular-nums">
-        <span className="flex flex-col items-center gap-1 leading-none">
-          <span className={tone}>{v.display}</span>
-          {v.sub && <span className="text-[11px] text-muted">{v.sub}</span>}
+        {/* 欄寬固定：太長的內容截斷加刪節號，不壓到隔壁欄（ADR-386）；完整內容懸停 title。 */}
+        <span
+          className="flex min-w-0 flex-col items-center gap-1 leading-none"
+          title={v.title ?? (v.sub ? `${v.display} · ${v.sub}` : v.display)}
+        >
+          {v.icon ? (
+            <span className={`flex max-w-full items-center gap-1 ${tone}`}>
+              {v.icon}
+              <span className="min-w-0 truncate">{v.display}</span>
+            </span>
+          ) : (
+            <span className={`max-w-full truncate ${tone}`}>{v.display}</span>
+          )}
+          {v.sub && <span className="max-w-full truncate text-[11px] text-muted">{v.sub}</span>}
         </span>
       </td>
     );
@@ -173,7 +196,8 @@ export function CompareTable({
         <div key={cols[0].label} className="overflow-x-auto">
           <table className="data-table w-full min-w-[36rem] table-fixed text-sm whitespace-nowrap">
             <colgroup>
-              <col className="w-36" />
+              {/* 列首窄一點，讓出寬度給數據欄（使用者 2026-11-11，ADR-386）。 */}
+              <col className="w-28" />
             </colgroup>
             <thead>
               <tr>

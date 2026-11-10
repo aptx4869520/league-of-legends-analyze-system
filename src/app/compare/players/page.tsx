@@ -30,6 +30,7 @@ import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { PageShell } from "@/features/shell/page-shell";
 import { rankScore, tierLabel } from "@/lib/domain/pro-soloq";
+import { RankEmblem } from "@/features/rankings/rank-emblem";
 import { comparePlayers, type PlayerCompareSide } from "@/server/services/compare/compare-service";
 import { getCatalogService } from "@/server/services/catalog/catalog-service";
 
@@ -513,7 +514,7 @@ function ChampionPool({
               {ch.image && ch.slug && version ? (
                 // 只框頭像，框的是對面常用英雄裡沒有的（使用者 2026-11-11，ADR-385，與原本相反）。
                 <span
-                  className={`flex rounded ${shared.has(ch.championId) ? "" : "ring-1 ring-warn/60"}`}
+                  className={`flex overflow-hidden rounded ${shared.has(ch.championId) ? "" : "ring-1 ring-warn/60"}`}
                 >
                   <ChampionIcon
                     slug={ch.slug}
@@ -582,10 +583,16 @@ function ChampionPool({
 
 function soloqValue(s: PlayerCompareSide): CompareValue {
   if (!s.soloq?.tier) return val(null, "–");
-  return val(
-    rankScore(s.soloq),
-    `${tierLabel(s.soloq.tier, s.soloq.division)} ${s.soloq.lp ?? 0} LP`,
-  );
+  // 段位用官方徽章表示（比照 Pro SoloQ 表，使用者 2026-11-11，ADR-386），文字只留分級與 LP，完整段位放懸停。
+  return {
+    value: rankScore(s.soloq),
+    // 有分級時「I」一行、LP 放下方小字；Master 以上沒有分級就寫分數，LP 放下方。
+    ...(s.soloq.division
+      ? { display: s.soloq.division, sub: `${s.soloq.lp ?? 0} LP` }
+      : { display: String(s.soloq.lp ?? 0), sub: "LP" }),
+    icon: <RankEmblem tier={s.soloq.tier} height={18} />,
+    title: `${tierLabel(s.soloq.tier, s.soloq.division)} ${s.soloq.lp ?? 0} LP`,
+  };
 }
 
 function PlayerHead({
