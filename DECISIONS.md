@@ -2909,3 +2909,10 @@
 - 原因：圖示本身是 256px，不是解析度問題。彗星、相位衝刺等官方 PNG 外圍有一圈幾乎透明的圓盤底（透明度 0～0.12 的像素佔 10%～50%），`drop-shadow` 照透明度畫光暈時把圓盤形狀一起畫出來，邊界清楚，看起來像一圈壞掉的光環。
 - 決策：閃爍與光暈（`rune-icon-flicker`、`rune-key-lit`）移到外層 span，圖片固定套 SVG 濾鏡 `#rune-alpha-cut`（透明度低於 0.2 切掉、其餘線性拉回，放在根版面 `LitToneFilter`）。光暈只跟著圖案本體；動畫的濾鏡清單不變，仍可平滑漸變。符文總覽的基石、圓格裡的符文、候選列三處一起改。
 - 驗證：無頭瀏覽器懸停巫術欄放大截圖比對，彗星、相位衝刺外圍的灰白圓盤消失。
+
+## ADR-305：賽事顯示主辦國與獎金
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「在賽事加上比賽的國家以及獎金」；Liquipedia User-Agent 聯絡方式使用者同意用自己的 Gmail，只放本機 `.env.local`）
+- 決策：國際賽（世界賽、MSI、First Stand、EWC）的地點與總獎金取 Liquipedia 年度頁 infobox（MediaWiki API，遵守每 2 秒 1 次、gzip、User-Agent 附聯絡方式、標示來源）；國家缺漏與聯賽取 Leaguepedia `Tournaments.Country`（每年最常見的國家）。聯賽各分段獎金來源不齊，不顯示。`npm run sync:event-info` 寫入 `data/event-info.json`，賽事頁進行中卡片與賽事詳情頁標頭顯示「國旗＋國名 · $ 獎金」（`EventHost`），城市、來源與取得日期懸停顯示；沒資料不顯示。新來源經 provider（`providers/liquipedia/event-info.ts`、`providers/leaguepedia/event-countries.ts`）接入。
+- 驗證：同步 108 筆（Worlds 2026 美國 $5,000,000、MSI 2026 南韓 $2,000,000、EWC 2026 法國 $2,025,000、First Stand 2026 巴西 $1,000,000）；無頭瀏覽器截圖確認卡片與詳情頁顯示、懸停說明正確；解析與批次查詢單元測試通過。
+- 未做：賽事列表的其他賽事列（Major／Regions 表格）沒加這一欄。

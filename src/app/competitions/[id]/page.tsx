@@ -9,6 +9,7 @@ import { ChampionHover } from "@/features/catalog/champion-icon";
 import { RoleIcon, formatPct, RateValue, RoleBadge, rateTone } from "@/features/common/viz";
 import { FilterMenu } from "@/features/common/filter-menu";
 import { LogoGlow } from "@/features/common/logo-glow";
+import { EventHost } from "@/features/schedule/event-host";
 import { Bracket, StageBoard } from "@/features/schedule/bracket";
 import { MatchLine } from "@/features/schedule/match-row";
 import { outlierPercentileTone, percentileIn } from "@/lib/stats/metric-tone";
@@ -260,6 +261,8 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
                 </IconText>
               )}
               {d.competition.region && <IconText icon={MapPin}>{d.competition.region}</IconText>}
+              {/* 主辦國與獎金（ADR-305）。 */}
+              <EventHost info={d.info} small />
               <IconText icon={Swords} className="tabular-nums">
                 {(d.upcoming.length + d.results.length).toLocaleString("en-US")} Series
               </IconText>

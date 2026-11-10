@@ -197,6 +197,12 @@ Sheep 官方產品頁公開描述：
 - 虎撲沒有預測勝率：賽前頁只有「前瞻」（近期交鋒、近 5 場戰績），這些可由本機賽果自行計算，不需串接（2026-11-04 使用者以 App 確認）。
 - 虎牙：直播間競猜找不到公開來源，看起來需要登入，不串接。
 
+### 8.y 賽事主辦國與獎金（2026-11-10 實測並接入，ADR-305）
+
+- **Liquipedia MediaWiki API**（`liquipedia.net/leagueoflegends/api.php`，`action=query&prop=revisions`）：國際賽年度頁（`World_Championship/2026`、`Mid-Season_Invitational/2026`、`First_Stand_Tournament/2026`、`Esports_World_Cup/2026`）的 infobox 有 `country`／`city`（多地為 `country2`…）與 `prizepoolusd`。聯賽沒有單一年度頁，不抓。條款：每 2 秒最多 1 次、`action=parse` 每 30 秒 1 次、要支援 gzip、User-Agent 要辨識專案並附聯絡方式（`.env.local` 的 `LIQUIPEDIA_CONTACT`，不進版控）、禁止自動抓 HTML 頁、內容 CC-BY-SA 3.0 須標示來源（懸停說明寫「來源：Liquipedia」與取得日期）。一次批次查 50 頁，68 頁只需 2 次請求。Node 走 IPv6 連不上，腳本設 IPv4 優先。LiquipediaDB API（需申請）不使用。
+- **Leaguepedia Cargo `Tournaments.Country`**：聯賽與國際賽都有填，取每個賽事每年一級賽事最常見的國家；`Prizepool` 欄 2026 只有 EWC 有填、`TournamentResults.Prize` 只有 2025 世界賽且加總不正確，獎金不採用。
+- 同步：`npm run sync:event-info` → `data/event-info.json`（不進版控）；資料很少變，賽事公布地點或獎金後再跑一次。缺檔時畫面不顯示這一列。
+
 ## 單排帳號對應（2026-11-07 調查，尚未接入）
 
 - 來源：Leaguepedia 選手頁的 `Soloqueue IDs`（Cargo `Players.SoloqueueIds`），依地區列出、同地區可多個帳號。匿名查 Cargo 當天被限流（`ratelimited`），欄位內容改由選手頁確認。

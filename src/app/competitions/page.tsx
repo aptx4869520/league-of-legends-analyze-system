@@ -6,6 +6,7 @@ import { Trophy } from "@/features/common/icons";
 import { LogoGlow } from "@/features/common/logo-glow";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import { NoteTip } from "@/features/common/tip";
+import { EventHost } from "@/features/schedule/event-host";
 import { MiniBar } from "@/features/common/viz";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamGlowLine } from "@/features/schedule/team-glow-line";
@@ -86,7 +87,7 @@ function SectionLabel({ id, label, sub }: { id: string; label: string; sub: stri
 
 /** 進行中的賽事：比照系列賽頁看板，賽事 Logo 主色從左側暈開；進度只算這一屆，不混入歷年場數。 */
 function LiveEvent({ event }: { event: CompetitionOverview }) {
-  const { competition, next, edition, champion } = event;
+  const { competition, next, edition, champion, info } = event;
   return (
     <li className="group relative isolate overflow-hidden rounded-xl bg-surface p-5">
       <LogoGlow
@@ -110,6 +111,8 @@ function LiveEvent({ event }: { event: CompetitionOverview }) {
             <p className="text-2xl font-bold">{competition.code}</p>
             <p className="truncate text-sm text-muted">{competition.name}</p>
             {next?.stage && <p className="mt-0.5 truncate text-xs text-muted/70">{next.stage}</p>}
+            {/* 主辦國與獎金（使用者 2026-11-10，ADR-305）。 */}
+            <EventHost info={info} className="mt-1.5" />
           </div>
         </div>
         {next && (

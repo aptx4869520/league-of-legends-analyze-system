@@ -17,6 +17,7 @@ import {
   type StoredResult,
 } from "./tournament-results";
 import { teamNameKey } from "@/lib/esports/placements";
+import { eventInfoFor, type EventInfoView } from "./event-info";
 
 export interface CompetitionSummary {
   competition: Competition;
@@ -69,6 +70,8 @@ export interface CompetitionOverview extends CompetitionSummary {
   next: SeriesView | null;
   /** 下一場所在年份的進度（不混入歷年場數）；沒有下一場時為 null。 */
   edition: { year: string; completed: number; total: number } | null;
+  /** 這一屆（有下一場用那一年，否則最近一年）的主辦國與獎金（ADR-305）。 */
+  info: EventInfoView | null;
 }
 
 export interface PlayerStatRow {
@@ -261,6 +264,8 @@ export interface CompetitionDetail {
   stages: Array<{ stage: string; teams: Team[] }>;
   /** 這一年各分段的冠軍（依結束日）；名次檔還沒有結果時為空陣列。 */
   titles: CompetitionChampion[];
+  /** 這一年的主辦國與獎金（ADR-305）；沒有資料為 null。 */
+  info: EventInfoView | null;
   upcoming: SeriesView[];
   results: SeriesView[];
   standings: StandingRow[];
@@ -365,6 +370,7 @@ export class CompetitionService {
               total: inEdition.length,
             }
           : null,
+        info: eventInfoFor(summary.competition.id, year ?? summary.years[0]),
       };
     });
   }
@@ -461,6 +467,7 @@ export class CompetitionService {
       lastAt: null,
       stages: [],
       titles: [],
+      info: eventInfoFor(competitionId, year),
       upcoming: [],
       results: [],
       standings: [],
