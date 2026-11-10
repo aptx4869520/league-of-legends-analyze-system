@@ -2,6 +2,8 @@ import type { MatchupContext, WinLoss } from "@/lib/predict/context";
 import { pct } from "@/lib/stats/rates";
 import type { SeriesPrediction } from "@/server/services/predict/prediction-service";
 import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
+import { BarTicks } from "@/features/common/viz";
+import { ChartLine } from "@/features/common/icons";
 
 /**
  * 系列賽勝率估計（AI_ANALYSIS §2.4）：附樣本、模型版本與「非預言」說明。
@@ -44,7 +46,10 @@ export function PredictionPanel({
               {pct(p1, 0)}
             </span>
           </span>
-          <InfoTip label={modelNote} align="right" />
+          {/* 中間用預測圖示（和導覽列 Analysis、看板同一個，使用者 2026-11-10），說明懸停。 */}
+          <Tip label={modelNote} mode="float" align="right" focusable>
+            <ChartLine size={18} aria-hidden="true" className="text-muted" />
+          </Tip>
           <span className="flex items-baseline gap-2">
             <span
               className={`text-2xl ${!lead1 ? "font-bold text-foreground" : "font-semibold text-muted"}`}
@@ -77,52 +82,66 @@ function SubHead({ label, sub, tip }: { label: string; sub: string; tip?: string
   );
 }
 
-/** 比分分布：左邊 team1 贏的比分、右邊 team2 贏的比分，同一列是對稱的比分（3:0 對 0:3）。 */
+/**
+ * 比分分布：左邊 team1 贏的比分、右邊 team2 贏的比分，同一列是對稱的比分（3:0 對 0:3）。
+ * 固定欄寬讓各列對齊；每條有底軌與頭尾刻度（BarTicks），由外往中線長（使用者 2026-11-10，ADR-316）。
+ */
 function Scores({ prediction }: { prediction: Extract<SeriesPrediction, { sufficient: true }> }) {
   const list = prediction.distribution;
   const maxP = Math.max(...list.map((o) => o.probability));
-  const left = list.filter((o) => o.team1Wins > o.team2Wins);
-  const right = list.filter((o) => o.team2Wins > o.team1Wins);
   // 依「輸的那方贏幾局」配對：3:0 對 0:3、3:1 對 1:3。
-  const byLoser = (side: typeof list, loser: (o: (typeof list)[number]) => number) =>
-    [...side].sort((a, b) => loser(a) - loser(b));
-  const l = byLoser(left, (o) => o.team2Wins);
-  const r = byLoser(right, (o) => o.team1Wins);
-  const cell = (o: (typeof list)[number] | undefined, mirror: boolean) => {
-    if (!o) return <span />;
-    const top = o.probability === maxP;
-    const value = (
+  const l = list.filter((o) => o.team1Wins > o.team2Wins).sort((a, b) => a.team2Wins - b.team2Wins);
+  const r = list.filter((o) => o.team2Wins > o.team1Wins).sort((a, b) => a.team1Wins - b.team1Wins);
+  type Outcome = (typeof list)[number];
+  const value = (o: Outcome, mirror: boolean) => (
+    <span
+      className={`tabular-nums ${mirror ? "text-left" : "text-right"} ${o.probability === maxP ? "font-semibold text-foreground" : "text-foreground/70"}`}
+    >
+      {pct(o.probability, 0)}
+    </span>
+  );
+  const bar = (o: Outcome, mirror: boolean) => {
+    const ratio = o.probability / maxP;
+    return (
       <span
-        className={`w-9 shrink-0 tabular-nums ${mirror ? "text-right" : "text-left"} ${top ? "font-semibold text-foreground" : "text-foreground/70"}`}
+        aria-hidden="true"
+        className={`relative block h-1 rounded-full bg-surface-raised ${mirror ? "text-red-side" : "text-blue-side"}`}
       >
-        {pct(o.probability, 0)}
-      </span>
-    );
-    // 由外往中線長：左側長條靠左、右側靠右，亮端在中線（原則 38）。
-    const bar = (
-      <span className={`flex h-1 flex-1 ${mirror ? "justify-end" : "justify-start"}`}>
+        <BarTicks from={mirror ? "right" : "left"} full={ratio >= 1} height={7} />
         <span
-          className={`h-1 rounded-full ${mirror ? "bar-grad-rev bg-red-side" : "bar-grad bg-blue-side"}`}
-          style={{ width: `${(o.probability / maxP) * 100}%` }}
+          className={`block h-full rounded-full bg-current ${mirror ? "bar-grad-rev ml-auto" : "bar-grad"}`}
+          style={{ width: `${Math.round(ratio * 100)}%` }}
         />
       </span>
     );
-    return (
-      <span className={`flex items-center gap-2 ${mirror ? "flex-row-reverse" : ""}`}>
-        <span className="w-7 shrink-0 text-muted tabular-nums">{o.score}</span>
-        {value}
-        {bar}
-      </span>
-    );
   };
+  const score = (o: Outcome, mirror: boolean) => (
+    <span className={`text-muted tabular-nums ${mirror ? "text-right" : ""}`}>{o.score}</span>
+  );
   return (
     <section aria-label="比分分布">
       <SubHead label="Scores" sub="比分分布" />
-      <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+      <div className="grid grid-cols-[1.75rem_2.25rem_minmax(0,1fr)_minmax(0,1fr)_2.25rem_1.75rem] items-center gap-x-2.5 gap-y-2.5">
         {Array.from({ length: Math.max(l.length, r.length) }, (_, i) => (
           <div key={i} className="contents">
-            {cell(l[i], false)}
-            {cell(r[i], true)}
+            {l[i] ? (
+              <>
+                {score(l[i], false)}
+                {value(l[i], false)}
+                {bar(l[i], false)}
+              </>
+            ) : (
+              <span className="col-span-3" />
+            )}
+            {r[i] ? (
+              <>
+                {bar(r[i], true)}
+                {value(r[i], true)}
+                {score(r[i], true)}
+              </>
+            ) : (
+              <span className="col-span-3" />
+            )}
           </div>
         ))}
       </div>
@@ -213,12 +232,9 @@ function Factors({
       r: h.team1Wins + h.team2Wins ? h.team2Wins : null,
     },
   ];
+  // 減少紅綠（使用者 2026-11-10，ADR-316）：較好的一方白色加粗、較差或持平的一方灰，只讓該注意的數字跳出來（原則 40）。
   const tone = (x: number | null, y: number | null) =>
-    x === null || y === null || Math.abs(x - y) < 1e-9
-      ? "text-muted"
-      : x > y
-        ? "text-win"
-        : "text-loss";
+    x !== null && y !== null && x - y > 1e-9 ? "font-semibold text-foreground" : "text-muted";
   return (
     <section aria-label="勝率背後的因素">
       <SubHead
@@ -226,20 +242,26 @@ function Factors({
         sub="勝率背後的因素"
         tip="只用開賽前的對局；背景參考，不納入模型勝率。"
       />
-      <div className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-x-3 gap-y-1.5 tabular-nums">
-        <span className="text-xs font-semibold text-blue-side">{team1}</span>
+      {/* 每列一條淡細線分隔、標籤欄固定寬，比原本的雙色大字整齊（使用者 2026-11-10：凌亂感）。 */}
+      <div className="grid grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)] pb-1 text-xs font-semibold">
+        <span className="text-blue-side">{team1}</span>
         <span />
-        <span className="text-right text-xs font-semibold text-red-side">{team2}</span>
+        <span className="text-right text-red-side">{team2}</span>
+      </div>
+      <ul className="divide-y divide-border/40 tabular-nums">
         {rows.map((row) => (
-          <div key={row.label} className="contents">
+          <li
+            key={row.label}
+            className="grid grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)] items-baseline py-1.5"
+          >
             <span className={tone(row.l, row.r)}>{row.left}</span>
             <Tip label={row.tip} mode="float" className="justify-center">
-              <span className="text-xs whitespace-nowrap text-muted">{row.label}</span>
+              <span className="text-xs whitespace-nowrap text-muted/80">{row.label}</span>
             </Tip>
             <span className={`text-right ${tone(row.r, row.l)}`}>{row.right}</span>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
