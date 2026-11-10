@@ -1266,10 +1266,18 @@ function ScopeBar({
       </div>
       {/* key 隨範圍改變，切換後選單重新掛載而自動收起。 */}
       <details key={tournament?.key ?? String(year)} className="group relative ml-auto">
-        <summary className="flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-full px-2 text-sm text-muted hover-glow hover:text-foreground [&::-webkit-details-marker]:hidden">
+        <summary className="relative flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-full px-2 text-sm text-muted hover-glow hover:text-foreground [&::-webkit-details-marker]:hidden">
           {tournament && <CompetitionMark competition={tournament.competition} size={16} />}
           {tournament ? tournament.label : year}
-          <span className="text-xs transition group-open:rotate-180">▾</span>
+          {/* 箭頭平常收起，滑過或展開時往右彈出（使用者 2026-11-10，ADR-374）；浮在右側空隙、不推動文字，動畫同全站 tip-label。 */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-full z-10 -ml-1.5 grid -translate-y-1/2 grid-cols-[0fr] opacity-0 transition-[grid-template-columns,opacity] duration-[380ms] ease-[cubic-bezier(0.3,1.35,0.5,1)] group-hover:grid-cols-[1fr] group-hover:opacity-100 group-open:grid-cols-[1fr] group-open:opacity-100"
+          >
+            <span className="min-w-0 overflow-hidden text-xs">
+              <span className="inline-block transition group-open:rotate-180">▾</span>
+            </span>
+          </span>
         </summary>
         <ScrollArea
           snap="proximity"
