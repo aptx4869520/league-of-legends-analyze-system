@@ -2,6 +2,7 @@ import { getStatsService } from "@/server/services/stats/stats-service";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import Link from "next/link";
+import { ScheduledFor } from "@/features/schedule/scheduled-for";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import {
@@ -622,7 +623,11 @@ function SeriesHeader({
         {team(a)}
         <span className="text-5xl font-bold tabular-nums">
           {item.state === "unstarted" ? (
-            <span className="text-base text-muted">VS</span>
+            // 即將開打：VS 上方標示開賽時間，與系列賽看板相同（使用者 2026-11-10）。
+            <span className="flex flex-col items-center gap-3">
+              <ScheduledFor at={item.startTime} />
+              <span className="text-base text-muted">VS</span>
+            </span>
           ) : (
             <>
               {/* 比分一律白色，落後方稍暗（UI_DESIGN 原則 16）。 */}

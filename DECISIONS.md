@@ -3043,3 +3043,12 @@
   - Team Stats 四組小標與下方列表的間距 `mb-1` → `mb-3`。
   - 系列賽看板未開賽時，中間比分上方加細線膠囊「Scheduled for HH:MM」（台北時間，與全站一致）。
 - 驗證：`tsc`、賽事服務測試 112 項通過；無頭瀏覽器截圖看板、名單（桌面與 390px）、Team Stats；390px 無橫向捲動；隊伍頁名單仍正常（11 張卡）。
+
+## ADR-325：交手紀錄改以近 12 個月為主、歷年放副行；LIVE 看板加開賽時間標籤
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：交手紀錄「是否要分歷年還有近年」→ 採建議「照建議改」；「LIVE 頁面也是改有 Scheduled for」）
+- 決策：
+  - 系列賽 Head to Head 的大比分與比例條改算本場開賽前 365 天內的交手（陣容、版本較接近），副行寫「Last 12 Months · N Games · Series a–b」，再下一行淡色「All-time 局數 · Series」。近 12 個月內沒交手時主數字退回歷年，標「All-time」並註明「近 12 個月未交手」；全部交手都在近 12 個月內時不重複顯示歷年。計算為純函式 `src/lib/esports/h2h-window.ts`（附測試）。
+  - 不採用切換按鈕：跨賽區隊伍只在國際賽碰面，近一年常只有 0～2 個系列賽，單一切換容易一邊是空的。
+  - 「Scheduled for HH:MM」抽成共用的 `ScheduledFor`（`src/features/schedule/scheduled-for.tsx`），系列賽看板與 LIVE 看板（未開賽時，VS 上方）都用它。
+- 驗證：`tsc`、eslint、`h2h-window` 測試 3 項通過；無頭瀏覽器截圖 BLG 對 GEN（退回歷年）、T1 對 GEN（近 12 個月 11–13，歷年 103–98）、LIVE 看板未開賽的標籤。

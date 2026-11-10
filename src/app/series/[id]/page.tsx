@@ -10,7 +10,8 @@ import { TeamMark } from "@/features/schedule/team-mark";
 import { PageShell, Panel } from "@/features/shell/page-shell";
 import { dataModeLabel } from "@/lib/domain/data-mode";
 import type { Team } from "@/lib/domain/esports";
-import { formatDateTime, formatTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { ScheduledFor } from "@/features/schedule/scheduled-for";
 import { getScheduleService, type GameDetail } from "@/server/services/esports/schedule-service";
 import { getLiveScoreService } from "@/server/services/esports/live-score-service";
 import { cancelEmptyGameAction, startNextGameAction } from "./actions";
@@ -298,11 +299,9 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                 <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
                   <TeamColumn team={s.team1} seed={seed1} />
                   <div className="text-center">
-                    {/* 即將開打：中間上方標示開賽時間（使用者 2026-11-10，台北時間）。 */}
+                    {/* 即將開打：中間上方標示開賽時間（使用者 2026-11-10）。 */}
                     {s.status === "scheduled" && (
-                      <p className="mx-auto mb-3 w-fit rounded-full border border-border/60 px-3.5 py-1 font-mono text-[11px] tracking-[0.14em] whitespace-nowrap text-muted uppercase tabular-nums">
-                        Scheduled for {formatTime(s.scheduledAt)}
-                      </p>
+                      <ScheduledFor at={s.scheduledAt} className="mb-3" />
                     )}
                     {s.team1Score === null && s.team2Score === null ? (
                       <p className="text-sm font-semibold text-muted/70">VS</p>
@@ -379,7 +378,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                   </h2>
                   <LastMeeting h2h={h2h} />
                 </div>
-                <HeadToHeadSummary h2h={h2h} team1={s.team1} team2={s.team2} />
+                <HeadToHeadSummary h2h={h2h} team1={s.team1} team2={s.team2} asOf={s.scheduledAt} />
               </section>
             )}
 
