@@ -87,7 +87,7 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
       <h1 className="sr-only">Compare Players</h1>
       <div className="mx-auto max-w-4xl space-y-6">
         {/* 左上角回上一頁（使用者 2026-11-10）。 */}
-        <div className="-mb-4 -ml-1.5">
+        <div className="-ml-1.5">
           <BackLink />
         </div>
         <header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
