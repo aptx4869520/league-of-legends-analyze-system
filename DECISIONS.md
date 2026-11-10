@@ -3314,3 +3314,10 @@
 - 背景：同步逐一把帳號寫入新的 `listed_at`，頁面只顯示最新時間戳的帳號。11/10 12:11 的排程同步用到已失效的舊開發金鑰（Riot 401），只寫入 Kael 一個帳號就中止，兩個頁面因此只剩一人；11/09 那次也在約 150／682 個帳號時中止，名單只剩一半。違反 AGENTS 第 10 條（連不上時保留上一筆成功資料）。
 - 決策：`ProSoloqRepository.latestCompleteListedAt()` 取最後一次成功的 `pro-soloq` 同步開始時間（同步開始時間就是該批的 `listed_at`），Pro SoloQ 表與 Daily 改用它；之後失敗的同步已更新的帳號時間戳更新，仍會列入；從沒成功過時退回最新時間戳。
 - 驗證：新增 `pro-soloq-repository.test.ts`（成功後又中途失敗、從沒成功兩種情境）通過，單排相關測試 9 項通過；`tsc`、eslint 通過；頁面恢復：Pro SoloQ 本地 100 列、International 64 列，Daily 有 Chovy、Faker 等。
+
+## ADR-365：換金鑰後舊 PUUID 失效時自動重新取得
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「修好並重跑」，重跑時發現的第二個問題）
+- 背景：用新的個人金鑰重跑單排同步，18 秒就因 Riot 400 中止。實測：資料庫裡的 PUUID 都是舊開發金鑰取得的，拿到新金鑰底下查牌位回 400「Exception decrypting」；用 Riot ID 重新查會得到不同的 PUUID，新 ID 查詢正常。Riot 的加密 ID 綁定申請的應用程式，換成另一個應用程式的金鑰後舊 ID 全部失效。
+- 決策：同步時若用本機已存的 PUUID 查牌位回 400，改用該帳號的 Riot ID 重新取得 PUUID，`ProSoloqRepository.renamePuuid` 在同一個交易裡把帳號與已存的對局改成新 ID（外鍵延後檢查；新 ID 已存在時保留新的），名次升降與每日 LP 兩個快照檔的鍵也一起換，再重試。同步結果多記「換新 PUUID N 個」。第一次換完後每個帳號多一次 account-v1 請求，之後不再需要。
+- 驗證：`tsc`、eslint 通過；新增換 ID 測試，單排相關測試 10 項通過。

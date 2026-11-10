@@ -58,4 +58,28 @@ describe("latestCompleteListedAt", () => {
     account(repo, "a", "2026-11-10T00:00:00.000Z");
     expect(repo.latestCompleteListedAt()).toBe("2026-11-10T00:00:00.000Z");
   });
+
+  it("換 PUUID 時帳號與已存的對局一起改成新 ID", () => {
+    const db = openDatabase(":memory:");
+    const repo = new ProSoloqRepository(db);
+    account(repo, "old", "2026-11-10T00:00:00.000Z");
+    repo.saveGame({
+      matchId: "KR_1",
+      puuid: "old",
+      platform: "kr",
+      gameStart: "2026-11-09T00:00:00.000Z",
+      durationS: 1800,
+      championId: "ahri",
+      position: "mid",
+      win: true,
+      kills: 1,
+      deaths: 0,
+      assists: 2,
+      fetchedAt: "2026-11-10T00:00:00.000Z",
+    });
+    repo.renamePuuid("old", "new");
+    expect(repo.accounts("").map((a) => a.puuid)).toEqual(["new"]);
+    expect(repo.hasGame("KR_1", "new")).toBe(true);
+    expect(repo.hasGame("KR_1", "old")).toBe(false);
+  });
 });

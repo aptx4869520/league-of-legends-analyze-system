@@ -64,6 +64,8 @@ export interface ProSoloqSyncResult {
   gamesSaved: number;
   requests: number;
   opggFromCache: string[];
+  /** 換金鑰後舊 PUUID 解不開、重新取得並換掉的帳號數（ADR-365）。 */
+  repuuid?: number;
 }
 
 export async function syncProSoloq(options: {
@@ -216,6 +218,7 @@ export async function syncProSoloq(options: {
       const platform = a.platform as RiotPlatform;
       const paused = !fetchAbroad && accountScope(gpr.league?.slug ?? null, platform) === "abroad";
       let puuid = repo.puuidOf(a.gameName, a.tagline, platform);
+      const cachedPuuid = puuid;
       // 暫停的海外帳號不花請求解析新帳號；已知的帳號照樣列進最新清單，頁面才會沿用舊資料。
       if (paused && !puuid) {
         result.abroadPaused++;
@@ -248,7 +251,20 @@ export async function syncProSoloq(options: {
         result.abroadPaused++;
         continue;
       }
-      const rank = await options.client.soloRank(platform, puuid);
+      let rank;
+      try {
+        rank = await options.client.soloRank(platform, puuid);
+      } catch (e) {
+        // 換了不同應用程式的金鑰：舊 PUUID 解不開（400），用 Riot ID 重新取得後換掉再查（ADR-365）。
+        if (!(e instanceof RiotApiError && e.status === 400 && cachedPuuid === puuid)) throw e;
+        const fresh = await options.client.puuidByRiotId(a.gameName, a.tagline);
+        if (!fresh || fresh === puuid) throw e;
+        repo.renamePuuid(puuid, fresh);
+        renamePuuidInSnapshots(options.cacheDir, puuid, fresh);
+        result.repuuid = (result.repuuid ?? 0) + 1;
+        puuid = fresh;
+        rank = await options.client.soloRank(platform, puuid);
+      }
       repo.updateRank(puuid, rank, now().toISOString());
       if (rank) {
         result.ranked++;
@@ -326,6 +342,31 @@ export async function syncProSoloq(options: {
     provenance.finishSyncRun(runId, { status: "failed", error: (e as Error).message });
     throw e;
   }
+}
+
+/** 換 PUUID 時一併改兩個快照檔（名次升降、每日 LP）的鍵，升降與 LP 變化才接得上（ADR-365）。 */
+export function renamePuuidInSnapshots(
+  cacheDir: string | undefined,
+  oldPuuid: string,
+  newPuuid: string,
+): void {
+  if (!cacheDir) return;
+  const move = <T>(rec: Record<string, T>) => {
+    if (!(oldPuuid in rec)) return false;
+    rec[newPuuid] = rec[oldPuuid];
+    delete rec[oldPuuid];
+    return true;
+  };
+  try {
+    const file = path.join(cacheDir, PREVIOUS_SCORES_FILE);
+    const prev = JSON.parse(readFileSync(file, "utf8")) as PreviousScores;
+    if (move(prev.scores)) writeFileSync(file, JSON.stringify(prev));
+  } catch {
+    // 沒有快照：略過。
+  }
+  const history = readLpHistory(cacheDir);
+  if (history.map((s) => move(s.ranks)).some(Boolean))
+    writeFileSync(path.join(cacheDir, LP_HISTORY_FILE), JSON.stringify(history));
 }
 
 /** 名次升降快照（data/cache/opgg/）：puuid → 前一天的 rankScore。不改資料表。 */

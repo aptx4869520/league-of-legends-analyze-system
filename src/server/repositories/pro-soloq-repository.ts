@@ -112,6 +112,30 @@ export class ProSoloqRepository {
       .run({ ...a, source });
   }
 
+  /**
+   * 換掉帳號的 PUUID（ADR-365）：Riot 的加密 ID 綁定申請的應用程式，換成另一個應用程式的金鑰後，
+   * 舊 PUUID 查詢會回 400「Exception decrypting」。帳號與已存的對局一起改成新 ID（同一個交易，外鍵延後檢查）；
+   * 新 ID 已存在時（同一帳號被重複列入）保留新的那筆、刪掉舊的。
+   */
+  renamePuuid(oldPuuid: string, newPuuid: string) {
+    if (oldPuuid === newPuuid) return;
+    this.db.transaction(() => {
+      this.db.pragma("defer_foreign_keys = ON");
+      this.db
+        .prepare("UPDATE OR IGNORE pro_soloq_game SET puuid = ? WHERE puuid = ?")
+        .run(newPuuid, oldPuuid);
+      this.db.prepare("DELETE FROM pro_soloq_game WHERE puuid = ?").run(oldPuuid);
+      const exists = this.db
+        .prepare("SELECT 1 FROM pro_soloq_account WHERE puuid = ?")
+        .get(newPuuid);
+      if (exists) this.db.prepare("DELETE FROM pro_soloq_account WHERE puuid = ?").run(oldPuuid);
+      else
+        this.db
+          .prepare("UPDATE pro_soloq_account SET puuid = ? WHERE puuid = ?")
+          .run(newPuuid, oldPuuid);
+    })();
+  }
+
   updateRank(
     puuid: string,
     r: { tier: string; division: string | null; lp: number; wins: number; losses: number } | null,

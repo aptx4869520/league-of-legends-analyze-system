@@ -63,7 +63,7 @@ try {
   });
   const minutes = ((Date.now() - started) / 60000).toFixed(1);
   console.log(
-    `完成：清單 ${r.listed} 個帳號，範圍內寫入 ${r.accounts}（有牌位 ${r.ranked}），名單過時略過 ${r.stale}、查無帳號 ${r.unresolved}、海外暫停 ${r.abroadPaused}（國際賽：${r.abroadActive.join("、") || "無"}）；新存 ${r.gamesSaved} 場；${r.requests} 次請求，${minutes} 分鐘${r.opggFromCache.length ? `；OP.GG 用快取：${r.opggFromCache.join("、")}` : ""}`,
+    `完成：清單 ${r.listed} 個帳號，範圍內寫入 ${r.accounts}（有牌位 ${r.ranked}），名單過時略過 ${r.stale}、查無帳號 ${r.unresolved}、海外暫停 ${r.abroadPaused}（國際賽：${r.abroadActive.join("、") || "無"}）；新存 ${r.gamesSaved} 場${r.repuuid ? `；換新 PUUID ${r.repuuid} 個` : ""}；${r.requests} 次請求，${minutes} 分鐘${r.opggFromCache.length ? `；OP.GG 用快取：${r.opggFromCache.join("、")}` : ""}`,
   );
 } catch (e) {
   if (e instanceof RiotApiError) {
