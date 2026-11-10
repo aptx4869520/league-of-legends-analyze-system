@@ -3270,3 +3270,10 @@
 - 狀態：Accepted（使用者 2026-11-10：其他地方的全大寫小標也一起改 →「一起改」，延續 ADR-356）
 - 決策：系列賽 Team Stats 鏡像檢視的分組標題改用 `section-label`（一般大小寫、text-sm、自帶淡出細線）；數字表的分組標題、隊伍與選手比對頁的雷達圖標題改為一般大小寫的 text-sm（置中的雷達標題不加細線）。BP 轉播看板與英雄池面板的隊名維持全大寫，那是隊名標示不是小標。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器截圖 Team Stats 兩種檢視、選手比對頁雷達標題（Overall、Laning、Combat、Economy）。
+
+## ADR-358：系列賽頁右欄加入市場賠率（Sources 上方）
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「Sources 資料來源上方新增這個賠率表」，附 LIVE 頁 Market Odds 截圖）
+- 決策：新增 `SeriesOdds`（`src/app/series/[id]/series-odds.tsx`）：用本機系列賽 ID 對到 LoL Esports 賽程的那一場（`localSeriesId`），並行取 Polymarket、Kalshi、Pinnacle、B 站，每個來源最多等 4 秒，畫成與 LIVE 頁相同的 `PredictionCard`；已結束的比賽 Polymarket 改用比賽存檔最後一筆（ADR-277）。對不到那一場或沒有任何來源時整塊不顯示。放在右欄 Sources 上方，包在 Suspense 裡串流，不讓外部連線拖慢頁面（AGENTS 第 10、11 條）。
+- 已知差異：卡片沿用 LoL Esports 的隊伍順序（LIVE 頁同），可能與系列賽頁的 team1／team2 左右相反。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器 BLG 對 GEN：主要內容 1.6 秒出現、網路靜止 2.2 秒；賠率卡在 Sources 之前、4 個來源列；截圖確認。

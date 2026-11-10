@@ -34,6 +34,7 @@ import { archiveForSeries } from "@/server/services/esports/match-archive-store"
 import { readPreGame } from "@/server/services/esports/pregame-odds";
 import { refreshArchiveHupu } from "@/server/services/esports/match-archive";
 import { ArchiveSection, SeriesTabs, seriesTabOf } from "./archive-sections";
+import { SeriesOdds } from "./series-odds";
 import { liveCatalog, liveHupuPeople, seriesDraftGames } from "@/app/live/live-data";
 import { SeriesDrafts } from "@/features/draft/series-drafts";
 import { HupuScoreCard } from "@/features/live/hupu-score-card";
@@ -193,6 +194,10 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                 />
               </Panel>
             )}
+            {/* 市場賠率（同 LIVE 頁，使用者 2026-11-10，ADR-358）：外部來源慢時先顯示頁面，賠率晚一點補上。 */}
+            <Suspense fallback={null}>
+              <SeriesOdds seriesId={s.id} />
+            </Suspense>
             <Panel label="Sources" sub="資料來源" id="provenance-heading" icon={Database}>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
                 <dt className="text-muted">Mode</dt>
