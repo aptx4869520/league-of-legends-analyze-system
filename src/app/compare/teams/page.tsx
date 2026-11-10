@@ -231,6 +231,18 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
           </p>
         ) : (
           <>
+            {/* 先發改成照片卡片，比照系列賽頁的雙方先發；出場數與 KDA 保留（使用者 2026-11-10，ADR-335）；放在 Overview 上方（ADR-338）。 */}
+            <CompareSection id="roster-heading" title="Rosters" sub="先發陣容（所選年份出場最多）">
+              <SeriesRosters
+                team1={both.a.team}
+                team2={both.b.team}
+                roster1={both.a.profile.roster}
+                roster2={both.b.profile.roster}
+                ageOf={ageOf}
+                showGames
+              />
+            </CompareSection>
+
             {/* 鏡像比例條與數字表兩種檢視，點副標切換（使用者 2026-11-10，ADR-334）。 */}
             <ViewToggle storageKey="compare-teams-overview-view">
               <CompareSection
@@ -347,18 +359,6 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
                   <NoteTip label="兩隊沒有交手紀錄" />
                 </p>
               )}
-            </CompareSection>
-
-            {/* 先發改成照片卡片，比照系列賽頁的雙方先發；出場數與 KDA 保留（使用者 2026-11-10，ADR-335）。 */}
-            <CompareSection id="roster-heading" title="Rosters" sub="先發陣容（所選年份出場最多）">
-              <SeriesRosters
-                team1={both.a.team}
-                team2={both.b.team}
-                roster1={both.a.profile.roster}
-                roster2={both.b.profile.roster}
-                ageOf={ageOf}
-                showGames
-              />
             </CompareSection>
           </>
         )}
