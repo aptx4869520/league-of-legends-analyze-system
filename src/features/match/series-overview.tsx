@@ -80,14 +80,15 @@ export function HeadToHeadSummary({
         <div className="flex justify-end">{side(team2, true)}</div>
       </div>
       <div className="mt-3 flex items-center gap-3 text-xs tabular-nums">
-        <span className={won1 >= won2 ? "text-win" : "text-muted"}>
+        {/* 打平時兩側都中性（使用者 2026-11-10：8–8 卻只有左邊上色），只有嚴格領先才上色。 */}
+        <span className={won1 > won2 ? "text-win" : "text-muted"}>
           {formatPct(won1 / total, 0)}
         </span>
         <div className="flex-1">
           <SplitBar
             left={won1}
             right={won2}
-            leftClass={won1 >= won2 ? "fade-win" : "bg-foreground/15"}
+            leftClass={won1 > won2 ? "fade-win" : "bg-foreground/15"}
             rightClass={won2 > won1 ? "fade-win [--fade-dir:to_left]" : "bg-foreground/15"}
           />
         </div>
