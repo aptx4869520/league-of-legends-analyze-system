@@ -67,6 +67,17 @@ const METRICS: Array<{ key: string; hint: string; lowerIsBetter?: boolean }> = [
   { key: "deaths", hint: "場均死亡（越少越好）" },
 ];
 
+/**
+ * Profile 的分類雷達圖（ADR-346）：keys 為 null 時用排名服務原本的雷達軸（綜合）；
+ * 其餘從同一份百分位（ranking.metrics）挑軸，依列出的順序繞一圈。軸少於 3 條時不畫。
+ */
+const RADAR_GROUPS: Array<{ title: string; sub: string; keys: string[] | null }> = [
+  { title: "Overall", sub: "綜合", keys: null },
+  { title: "Laning", sub: "對線", keys: ["gd15", "csd15", "xpd15", "csm"] },
+  { title: "Combat", sub: "戰鬥", keys: ["kda", "kp", "dmgShare", "dpm", "deaths"] },
+  { title: "Economy", sub: "經濟與視野", keys: ["gpm", "goldShare", "dpg", "vspm"] },
+];
+
 async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
   await connection();
   const sp = await searchParams;
@@ -285,25 +296,43 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
                   <InfoTip label="百分位：各自與所選年份同位置、出場夠多的選手比較；兩人位置不同時比較基準不同。懸停看兩人的數值與名次。" />
                 }
               >
-                <div className="mx-auto max-w-md">
-                  <RadarChart
-                    axes={both.a.ranking.axes}
-                    size={220}
-                    pad={52}
-                    padX={64}
-                    labelRatio={1.18}
-                    labelSize={12}
-                    medianLabel={false}
-                    values={false}
-                    className="h-auto w-full"
-                    color="var(--blue-side)"
-                    subject={both.a.profile.player.handle}
-                    compare={{
-                      axes: both.b.ranking.axes,
-                      color: "var(--red-side)",
-                      subject: both.b.profile.player.handle,
-                    }}
-                  />
+                {/* 依分類比較幾張雷達圖（使用者 2026-11-10，ADR-346）：綜合沿用原本的軸，其餘從同一份百分位挑軸。 */}
+                <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+                  {RADAR_GROUPS.map((g) => {
+                    const pick = (r: NonNullable<PlayerCompareSide["ranking"]>) =>
+                      g.keys === null
+                        ? r.axes
+                        : g.keys.flatMap((k) => r.metrics.filter((m) => m.key === k));
+                    const axesA = pick(both.a.ranking!);
+                    const axesB = pick(both.b.ranking!);
+                    if (axesA.length < 3 || axesB.length < 3) return null;
+                    return (
+                      <section key={g.title} aria-label={g.sub}>
+                        <h3 className="mb-1 flex items-center justify-center gap-1.5 text-xs text-muted">
+                          <span className="tracking-[0.12em] uppercase">{g.title}</span>
+                          <span className="section-sub">{g.sub}</span>
+                        </h3>
+                        <RadarChart
+                          axes={axesA}
+                          size={220}
+                          pad={52}
+                          padX={64}
+                          labelRatio={1.18}
+                          labelSize={12}
+                          medianLabel={false}
+                          values={false}
+                          className="mx-auto h-auto w-full max-w-sm"
+                          color="var(--blue-side)"
+                          subject={both.a.profile.player.handle}
+                          compare={{
+                            axes: axesB,
+                            color: "var(--red-side)",
+                            subject: both.b.profile.player.handle,
+                          }}
+                        />
+                      </section>
+                    );
+                  })}
                 </div>
               </CompareSection>
             )}
