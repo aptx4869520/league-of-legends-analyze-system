@@ -128,6 +128,11 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
   // 賽後存檔（ADR-072）：分析、盤口、虎撲分類；沒有存檔時只有總覽。
   const saved = archiveForSeries(s.id);
   const archive = saved ? await refreshArchiveHupu(saved) : null;
+  // 分類列的隊伍比對連結（使用者 2026-11-10，ADR-361）：用這場的年份。
+  const compareHref =
+    s.team1 && s.team2
+      ? `/compare/teams?a=${encodeURIComponent(s.team1.id)}&b=${encodeURIComponent(s.team2.id)}&y=${s.scheduledAt.slice(0, 4)}`
+      : null;
   const hasDrafts =
     !!archive ||
     games.some((g) => g.teamStats.length > 0 || g.participants.some((p) => p.championId));
@@ -251,6 +256,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                 active={tab}
                 archive={archive}
                 hasDrafts={hasDrafts}
+                compareHref={compareHref}
                 className=""
               />
               <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
@@ -349,7 +355,13 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                 </div>
               </header>
 
-              <SeriesTabs seriesId={s.id} active={tab} archive={archive} hasDrafts={hasDrafts} />
+              <SeriesTabs
+                seriesId={s.id}
+                active={tab}
+                archive={archive}
+                hasDrafts={hasDrafts}
+                compareHref={compareHref}
+              />
             </>
           }
         />

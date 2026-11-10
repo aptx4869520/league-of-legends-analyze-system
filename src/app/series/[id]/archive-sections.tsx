@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   ChartCandlestick,
   Microscope,
+  Scale,
 } from "@/features/common/icons";
 import { Tip, InfoTip } from "@/features/common/tip";
 import { LiveGamePanel } from "@/features/live/live-game-panel";
@@ -41,6 +42,7 @@ export function SeriesTabs({
   active,
   archive,
   hasDrafts,
+  compareHref = null,
   className = "mt-6",
 }: {
   seriesId: string;
@@ -48,6 +50,8 @@ export function SeriesTabs({
   archive: MatchArchive | null;
   /** 有 BP 資料（本機賽後資料或賽後存檔；有存檔時也可能有 LIVE 頁讀到的結果）。 */
   hasDrafts: boolean;
+  /** 兩隊的完整比對頁；有兩隊時在分類後面放一個比對圖示（使用者 2026-11-10，ADR-361）。 */
+  compareHref?: string | null;
   className?: string;
 }) {
   const has: Record<SeriesTab, boolean> = {
@@ -91,6 +95,17 @@ export function SeriesTabs({
           </Tip>
         );
       })}
+      {compareHref && (
+        <Tip label="Compare teams" mode="float">
+          <Link
+            href={compareHref}
+            aria-label="Compare teams"
+            className="inline-flex h-8 items-center rounded-full px-2.5 text-muted hover-glow hover:text-foreground"
+          >
+            <Scale size={16} aria-hidden="true" />
+          </Link>
+        </Tip>
+      )}
       {archive && (
         <span className="ml-2 flex items-center gap-1 text-xs text-muted">
           <InfoTip

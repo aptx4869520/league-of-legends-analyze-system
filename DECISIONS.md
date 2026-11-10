@@ -3289,3 +3289,9 @@
 - 狀態：Accepted（使用者 2026-11-10：捲動時上方仍有模糊的頁面穿透 → 採建議「改成不透明」）
 - 決策：`TopBar` 由 `bg-background/90 backdrop-blur` 改為 `bg-background`、不再模糊：下方緊接不透明的精簡標頭，透出的只是模糊雜訊。精簡標頭下緣的捲動淡出（`.scroll-edge-top`，2026-11-06）保留。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器捲動後導覽列背景 rgb(11,11,12)、backdrop-filter none；截圖確認。
+
+## ADR-361：系列賽分類列加上隊伍比對圖示
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「這邊新增可以直接看隊伍對比的 ICON」）
+- 決策：`SeriesTabs` 新增 `compareHref`：兩隊都有時，在 Overview／Analysis／BP／Odds 之後放天平圖示（懸停浮出「Compare teams」），連到兩隊的完整比對頁並帶這場的年份。展開與捲動後的精簡列兩處分類列都有。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器：圖示 1 個、連結為 /compare/teams?a=…bilibili…&b=…gen-g&y=2026，點擊後進入比對頁；截圖確認。
