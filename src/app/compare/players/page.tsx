@@ -586,10 +586,10 @@ function soloqValue(s: PlayerCompareSide): CompareValue {
   // 段位用官方徽章表示（比照 Pro SoloQ 表，使用者 2026-11-11，ADR-386），文字只留分級與 LP，完整段位放懸停。
   return {
     value: rankScore(s.soloq),
-    // 有分級時「I」一行、LP 放下方小字；Master 以上沒有分級就寫分數，LP 放下方。
+    // 有分級時「I」一行、LP 放下方小字；Master 以上沒有分級，主行只有徽章，分數與 LP 都在下方（使用者 2026-11-11）。
     ...(s.soloq.division
       ? { display: s.soloq.division, sub: `${s.soloq.lp ?? 0} LP` }
-      : { display: String(s.soloq.lp ?? 0), sub: "LP" }),
+      : { display: "", sub: `${s.soloq.lp ?? 0} LP` }),
     icon: <RankEmblem tier={s.soloq.tier} height={18} />,
     title: `${tierLabel(s.soloq.tier, s.soloq.division)} ${s.soloq.lp ?? 0} LP`,
   };

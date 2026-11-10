@@ -52,7 +52,7 @@ export function CompareRow({
         className={`flex items-center justify-end gap-1.5 text-right text-sm tabular-nums ${num("a")}`}
         title={a.title}
       >
-        {a.sub ? `${a.display} · ${a.sub}` : a.display}
+        {[a.display, a.sub].filter(Boolean).join(" · ")}
         {a.icon}
       </span>
       <span className="text-center text-xs text-muted">
@@ -69,7 +69,7 @@ export function CompareRow({
         title={b.title}
       >
         {b.icon}
-        {b.sub ? `${b.sub} · ${b.display}` : b.display}
+        {[b.sub, b.display].filter(Boolean).join(" · ")}
       </span>
       {share === null ? (
         <span aria-hidden="true" className="col-span-3 h-0.5 rounded-full bg-foreground/[0.06]" />
