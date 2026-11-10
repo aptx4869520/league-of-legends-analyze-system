@@ -16,6 +16,7 @@ import {
   tournamentLabel,
 } from "@/lib/esports/tournament";
 import { championImageUrl } from "@/lib/catalog/images";
+import { coreTally, type CoreHit, type CoreTally } from "@/lib/esports/h2h-core";
 import { average, kdaRatio, share, sumKda, type Average, type KdaTotals } from "@/lib/stats/kda";
 import { radarProfile, type RadarAxis } from "@/lib/stats/radar";
 import { TEAM_RADAR_AXES, teamRadarSummary } from "@/lib/stats/team-radar";
@@ -1232,6 +1233,32 @@ export class TeamService {
       ...r,
       status: (r.games >= (most.get(r.role) ?? 0) ? "starter" : "sub") as "starter" | "sub",
     }));
+  }
+
+  /**
+   * 交手紀錄依目前陣容（ADR-328）：本場兩隊先發在 `seriesIds`（兩隊過去的交手）裡的出場紀錄，
+   * 交給 `coreTally` 判斷哪些局雙方各有 3 名以上先發上場。
+   */
+  coreHeadToHead(
+    team1Id: string,
+    team2Id: string,
+    starters1: readonly string[],
+    starters2: readonly string[],
+    seriesIds: ReadonlySet<string>,
+  ): CoreTally {
+    const side1 = new Set(starters1);
+    const side2 = new Set(starters2);
+    const hits: CoreHit[] = [];
+    for (const r of this.esports.seriesParticipants([...seriesIds])) {
+      const side =
+        r.teamId === team1Id && side1.has(r.playerId)
+          ? "team1"
+          : r.teamId === team2Id && side2.has(r.playerId)
+            ? "team2"
+            : null;
+      if (side) hits.push({ gameId: r.gameId, seriesId: r.seriesId, side, won: r.won });
+    }
+    return coreTally(hits);
   }
 
   /** 隊伍在 `before` 之前最近已結束的系列賽（新到舊）。 */

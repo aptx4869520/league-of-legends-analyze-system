@@ -8,7 +8,7 @@ import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { RoleBadge } from "@/features/common/viz";
 import type { Team } from "@/lib/domain/esports";
-import { h2hWindow } from "@/lib/esports/h2h-window";
+import { CORE_MIN, type CoreTally } from "@/lib/esports/h2h-core";
 import { formatDateTime, formatFullDate } from "@/lib/format";
 import type { GameDetail } from "@/server/services/esports/schedule-service";
 import type { FormEntry, HeadToHead } from "@/server/services/esports/team-service";
@@ -42,28 +42,22 @@ export function HeadToHeadSummary({
   h2h,
   team1,
   team2,
-  asOf,
+  core,
 }: {
   h2h: HeadToHead;
   team1: Team;
   team2: Team;
-  /** 本場開賽時間：主數字算這之前 12 個月內的交手（ADR-325）。 */
-  asOf: string;
+  /** 雙方各有 3 名以上本場先發上場的交手局（ADR-328）；沒有名單時為 null。 */
+  core: CoreTally | null;
 }) {
   if (h2h.meetings.length === 0) {
     return <p className="text-sm text-muted">已匯入的資料中兩隊尚未交手。</p>;
   }
-  // 主數字用近 12 個月（陣容與版本較接近），歷年放副行；近 12 個月沒交手時退回歷年（使用者 2026-11-10）。
-  const range = h2hWindow(
-    h2h.meetings.map((e) => ({
-      scheduledAt: e.series.scheduledAt,
-      result: e.result,
-      score: e.score,
-    })),
-    asOf,
-  );
-  const { team1: won1, team2: won2 } = range.main.games;
-  const main = range.main;
+  // 主數字只算目前陣容（雙方各 3 名以上本場先發）的交手局，歷年放副行；
+  // 目前陣容沒交手過時主數字退回歷年（使用者 2026-11-10，ADR-328）。
+  const useCore = !!core && core.games.team1 + core.games.team2 > 0;
+  const { team1: won1, team2: won2 } = useCore ? core!.games : h2h.games;
+  const allGames = h2h.games.team1 + h2h.games.team2;
   const total = Math.max(1, won1 + won2);
   const side = (team: Team, reverse: boolean) => (
     <Link
@@ -88,20 +82,30 @@ export function HeadToHeadSummary({
             {score(won2, won1)}
           </p>
           <p className="mt-1.5 text-xs text-muted tabular-nums">
-            <span className="text-muted/70">
-              {range.scope === "recent" ? "Last 12 Months" : "All-time"}
-            </span>{" "}
-            · {gamesLabel(won1 + won2)} · Series {main.series.team1}–{main.series.team2}
+            {useCore ? (
+              <>
+                <Tip
+                  label={`只算雙方各至少 ${CORE_MIN} 名本場先發上場的局；缺上場名單的舊對局不計入。`}
+                  mode="float"
+                >
+                  <span className="text-muted/70">Current Rosters</span>
+                </Tip>{" "}
+                · {gamesLabel(won1 + won2)} · {core!.series} Series
+              </>
+            ) : (
+              <>
+                <span className="text-muted/70">All-time</span> · {gamesLabel(won1 + won2)} · Series{" "}
+                {h2h.series.team1}–{h2h.series.team2}
+              </>
+            )}
           </p>
-          {range.allTime && (
+          {useCore && won1 + won2 < allGames && (
             <p className="mt-1 text-[11px] text-muted/70 tabular-nums">
-              All-time {range.allTime.games.team1}–{range.allTime.games.team2} · Series{" "}
-              {range.allTime.series.team1}–{range.allTime.series.team2}
+              All-time {h2h.games.team1}–{h2h.games.team2} · Series {h2h.series.team1}–
+              {h2h.series.team2}
             </p>
           )}
-          {range.scope === "all" && (
-            <p className="mt-1 text-[11px] text-muted/70">近 12 個月未交手</p>
-          )}
+          {!useCore && <p className="mt-1 text-[11px] text-muted/70">目前陣容未交手</p>}
         </div>
         <div className="flex justify-end">{side(team2, true)}</div>
       </div>

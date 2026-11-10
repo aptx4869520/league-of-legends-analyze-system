@@ -555,6 +555,35 @@ export class EsportsRepository {
     ).map((r) => ({ ...toGame(r), scheduledAt: r.scheduled_at as string }));
   }
 
+  /**
+   * 指定系列賽裡每局的上場名單與勝負（交手紀錄依目前陣容計算用，ADR-328）。
+   * 只查這幾場，比逐一讀選手生涯紀錄快很多。
+   */
+  seriesParticipants(seriesIds: readonly string[]): Array<{
+    gameId: string;
+    seriesId: string;
+    teamId: string;
+    playerId: string;
+    won: boolean | null;
+  }> {
+    if (seriesIds.length === 0) return [];
+    const marks = seriesIds.map(() => "?").join(",");
+    const rows = this.db
+      .prepare(
+        `SELECT gp.game_id, g.series_id, gp.team_id, gp.player_id, g.winner_team_id, g.status
+         FROM game_participant gp JOIN game g ON g.id = gp.game_id
+         WHERE g.series_id IN (${marks})`,
+      )
+      .all(...seriesIds) as Array<Record<string, string | null>>;
+    return rows.map((r) => ({
+      gameId: String(r.game_id),
+      seriesId: String(r.series_id),
+      teamId: String(r.team_id),
+      playerId: String(r.player_id),
+      won: r.status === "completed" && r.winner_team_id ? r.winner_team_id === r.team_id : null,
+    }));
+  }
+
   /** 選手出賽紀錄（含英雄與勝負），新到舊。 */
   playerGames(playerId: string): Array<{
     gameId: string;

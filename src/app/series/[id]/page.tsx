@@ -100,6 +100,19 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
   // 雙方先發（使用者 2026-11-10，比照隊伍頁 Roster）：開賽前的名單、今年的出場數與 KDA。
   const roster1 = s.team1 ? teamService.rosterBefore(s.team1.id, s.scheduledAt) : [];
   const roster2 = s.team2 ? teamService.rosterBefore(s.team2.id, s.scheduledAt) : [];
+  // 交手紀錄的主數字只算雙方各有 3 名以上本場先發上場的局（ADR-328）。
+  const starterIds = (r: typeof roster1) =>
+    r.filter((x) => x.status === "starter").map((x) => x.playerId);
+  const coreH2H =
+    h2h && s.team1 && s.team2 && h2h.meetings.length > 0
+      ? teamService.coreHeadToHead(
+          s.team1.id,
+          s.team2.id,
+          starterIds(roster1),
+          starterIds(roster2),
+          new Set(h2h.meetings.map((m) => m.series.id)),
+        )
+      : null;
   const birthdates = playerBirthdates();
   const today = new Date().toISOString().slice(0, 10);
   const ageOf = (playerId: string) =>
@@ -378,7 +391,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                   </h2>
                   <LastMeeting h2h={h2h} />
                 </div>
-                <HeadToHeadSummary h2h={h2h} team1={s.team1} team2={s.team2} asOf={s.scheduledAt} />
+                <HeadToHeadSummary h2h={h2h} team1={s.team1} team2={s.team2} core={coreH2H} />
               </section>
             )}
 
