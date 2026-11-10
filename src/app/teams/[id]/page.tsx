@@ -21,7 +21,7 @@ import { HonorsCard, PlacementMark } from "@/features/schedule/placement";
 import { TeamNews } from "@/features/schedule/team-news";
 import { CollapsingHero } from "@/features/player/collapsing-hero";
 import { SectionJump, type JumpSection } from "@/features/common/section-jump";
-import { CompareLink } from "@/features/compare/compare-select";
+import { CompareJumpLink, CompareLink } from "@/features/compare/compare-select";
 import { PageShell, Panel } from "@/features/shell/page-shell";
 import {
   formatPct,
@@ -52,7 +52,6 @@ import {
   CalendarClock,
   History,
   ListOrdered,
-  Scale,
 } from "@/features/common/icons";
 import { findGprTeam, gprYears, readGpr } from "@/server/services/rankings/gpr-service";
 import { NoteTip, Tip, InfoTip, SubTip } from "@/features/common/tip";
@@ -315,16 +314,7 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
               sections={TEAM_SECTIONS}
               // 捲動後標頭的比對入口跟著收起，精簡列也放一個，位置同系列賽頁（Overview 後面）。
               afterFirst={
-                <Link
-                  href={`/compare/teams?a=${encodeURIComponent(p.team.id)}`}
-                  aria-label="Compare teams"
-                  className="inline-flex h-7 items-center rounded-full px-1.5 text-muted hover-glow hover:text-foreground"
-                >
-                  <Scale size={16} aria-hidden="true" />
-                  <span aria-hidden="true" className="tip-label">
-                    <span>Compare</span>
-                  </span>
-                </Link>
+                <CompareJumpLink href={`/compare/teams?a=${encodeURIComponent(p.team.id)}`} />
               }
             />
             <span className="ml-auto flex shrink-0 items-center gap-4 text-sm tabular-nums">

@@ -122,3 +122,22 @@ export function CompareLink({ href }: { href: string }) {
     </Link>
   );
 }
+
+/**
+ * 精簡列上的比對入口（ADR-370／372）：捲動後標頭收起、原本的比對圖示跟著消失，精簡列第一個區塊圖示後面放這個；
+ * 樣式與同排的區塊圖示一致（h-7、懸停展開名稱）。
+ */
+export function CompareJumpLink({ href }: { href: string }) {
+  return (
+    <Link
+      href={href}
+      aria-label="Compare"
+      className="inline-flex h-7 items-center rounded-full px-1.5 text-muted hover-glow hover:text-foreground"
+    >
+      <Scale size={16} aria-hidden="true" />
+      <span aria-hidden="true" className="tip-label">
+        <span>Compare</span>
+      </span>
+    </Link>
+  );
+}

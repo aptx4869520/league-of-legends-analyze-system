@@ -23,7 +23,7 @@ import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamNews } from "@/features/schedule/team-news";
 import { CollapsingHero } from "@/features/player/collapsing-hero";
 import { SectionJump, type JumpSection } from "@/features/common/section-jump";
-import { CompareLink } from "@/features/compare/compare-select";
+import { CompareJumpLink, CompareLink } from "@/features/compare/compare-select";
 import { PlayerInsightsView, type ChampionPatchLine } from "@/features/player/player-insights";
 import { patchVerdict } from "@/lib/catalog/patch-tone";
 import { championPatchHistory } from "@/server/services/catalog/patch-notes-service";
@@ -319,6 +319,8 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
       {p.team && <span className="text-xs text-muted">{p.team.code}</span>}
       <SectionJump
         sections={playerSections(tab, role ? `${roleName(role, "en")} Performance` : "Performance")}
+        // 捲動後也能比對（同隊伍頁，使用者 2026-11-10，ADR-372）。
+        afterFirst={<CompareJumpLink href={`/compare/players?a=${encodeURIComponent(id)}`} />}
       />
       <span className="ml-auto flex shrink-0 items-center gap-4 text-sm tabular-nums">
         <span className="text-muted">{gamesLabel(p.record.games)}</span>
@@ -348,7 +350,10 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
             />
           )}
         </div>
-        <CompareLink href={`/compare/players?a=${encodeURIComponent(id)}`} />
+        {/* 範圍列上方有 4px 留白，比對圖示一起下移，兩者中心對齊（使用者 2026-11-10）。 */}
+        <span className="mt-1 flex">
+          <CompareLink href={`/compare/players?a=${encodeURIComponent(id)}`} />
+        </span>
       </div>
       <CollapsingHero hero={hero} compact={compact} />
 
@@ -1261,7 +1266,7 @@ function ScopeBar({
       </div>
       {/* key 隨範圍改變，切換後選單重新掛載而自動收起。 */}
       <details key={tournament?.key ?? String(year)} className="group relative ml-auto">
-        <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg bg-surface px-3 py-1.5 text-sm text-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
+        <summary className="flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-full px-2 text-sm text-muted hover-glow hover:text-foreground [&::-webkit-details-marker]:hidden">
           {tournament && <CompetitionMark competition={tournament.competition} size={16} />}
           {tournament ? tournament.label : year}
           <span className="text-xs transition group-open:rotate-180">▾</span>
