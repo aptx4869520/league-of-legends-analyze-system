@@ -136,7 +136,8 @@ export function proSoloqDaily(
   const now = options.now ?? new Date();
   const since = new Date(now.getTime() - days * DAY_MS).toISOString();
   const repo = new ProSoloqRepository(getDatabase());
-  const syncedAt = repo.latestListedAt();
+  // 用最後一次完整同步的名單，中途失敗的同步不會把名單蓋成只剩幾人（ADR-364）。
+  const syncedAt = repo.latestCompleteListedAt();
   const empty: DailyBoard = {
     teams: [],
     days,

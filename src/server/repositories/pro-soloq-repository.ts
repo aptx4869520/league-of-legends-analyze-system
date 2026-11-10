@@ -204,6 +204,22 @@ export class ProSoloqRepository {
     return row.t;
   }
 
+  /**
+   * 最後一次「完整跑完」的名單時間（使用者 2026-11-10，ADR-364）：同步逐一寫入帳號，中途失敗時
+   * 只有前面幾個帳號拿到新的 listed_at；頁面若取最新時間戳，整份名單會只剩那幾個人。
+   * 同步開始時間就是該批的 listed_at，所以取最後一次成功的 pro-soloq 同步；之後失敗的同步已更新的帳號
+   * 時間戳更新，`accounts(since)` 仍會列入。從沒成功過時退回最新時間戳。
+   */
+  latestCompleteListedAt(): string | null {
+    const row = this.db
+      .prepare(
+        `SELECT MAX(started_at) AS t FROM sync_run
+         WHERE resource = 'pro-soloq' AND status = 'succeeded'`,
+      )
+      .get() as { t: string | null } | undefined;
+    return row?.t ?? this.latestListedAt();
+  }
+
   /** 國際賽的系列賽（判斷賽事期間與參賽隊伍，ADR-184）。 */
   internationalSeries(since: string): InternationalSeries[] {
     return (

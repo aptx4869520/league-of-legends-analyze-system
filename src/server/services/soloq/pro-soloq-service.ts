@@ -81,7 +81,8 @@ export function proSoloqTable(
   } = {},
 ): ProSoloqTable {
   const repo = new ProSoloqRepository(getDatabase());
-  const syncedAt = repo.latestListedAt();
+  // 用最後一次完整同步的名單，中途失敗的同步不會把名單蓋成只剩幾人（ADR-364）。
+  const syncedAt = repo.latestCompleteListedAt();
   const days = options.days ?? 30;
   const now = options.now ?? new Date();
   if (!syncedAt) return { rows: [], syncedAt: null, days, events: [], otherCount: 0 };

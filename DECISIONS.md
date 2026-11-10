@@ -3307,3 +3307,10 @@
 - 狀態：Accepted（使用者 2026-11-10：看過六種範例後「讓 Overview（鏡像／數字表）、Rosters 這些切換也都加上動畫，統一用 5，全站適合的地方都用 5，除非之前我已經有指定的地方不改」「但這個地方可用 3」）；修改 ADR-350 的整塊翻轉。
 - 決策：共用 `ViewTogglePane` 預設改為「波浪上浮」：切換進來的清單項目與表格資料列逐列淡入、由下往上浮 10px（320ms、每列錯開 30ms、最多錯開 10 列，總長約 0.6 秒）；沒有清單或表格時用直接子元素。`flip`（Champion Pool）改為範例第 3 種「逐張上下翻」：每個英雄依序繞水平軸 -90°→0°（380ms、錯開 45ms）。兩者都只在使用者切換時播，載入時不播。套用處：系列賽 Team Stats、隊伍比對頁 Overview 與 Rosters、選手比對頁 Overview（波浪）；選手比對頁 Champion Pool（逐張翻）。其他已有指定動畫的地方（收合與下拉的 popIn、捲動淡入 ScrollMotion）不變。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器只計這兩種動畫：載入時 0；Champion Pool 切換 12 個翻轉；兩個 Overview 與 Team Stats 切到數字表各 4 列上浮；Rosters 切到上下排列 10 張上浮。
+
+## ADR-364：單排頁改用最後一次完整同步的名單
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：Pro SoloQ 與 Daily 都只剩一位選手 → 採建議「修好並重跑」）
+- 背景：同步逐一把帳號寫入新的 `listed_at`，頁面只顯示最新時間戳的帳號。11/10 12:11 的排程同步用到已失效的舊開發金鑰（Riot 401），只寫入 Kael 一個帳號就中止，兩個頁面因此只剩一人；11/09 那次也在約 150／682 個帳號時中止，名單只剩一半。違反 AGENTS 第 10 條（連不上時保留上一筆成功資料）。
+- 決策：`ProSoloqRepository.latestCompleteListedAt()` 取最後一次成功的 `pro-soloq` 同步開始時間（同步開始時間就是該批的 `listed_at`），Pro SoloQ 表與 Daily 改用它；之後失敗的同步已更新的帳號時間戳更新，仍會列入；從沒成功過時退回最新時間戳。
+- 驗證：新增 `pro-soloq-repository.test.ts`（成功後又中途失敗、從沒成功兩種情境）通過，單排相關測試 9 項通過；`tsc`、eslint 通過；頁面恢復：Pro SoloQ 本地 100 列、International 64 列，Daily 有 Chovy、Faker 等。
