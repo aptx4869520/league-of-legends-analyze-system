@@ -35,7 +35,8 @@ export function PredictionPanel({
   const lead1 = p1 >= 0.5;
   const modelNote = `模型估計，非預言。${prediction.modelVersion}，只用比賽前的已匯入對局（${team1} ${prediction.gamesBefore.team1} 局、${team2} ${prediction.gamesBefore.team2} 局）。單局估計 ${team1} ${pct(prediction.team1GameProbability)}；Elo ${Math.round(prediction.ratings.team1)} vs ${Math.round(prediction.ratings.team2)}。`;
   return (
-    <div className="space-y-5 text-sm">
+    // 區塊之間多留呼吸空間（使用者 2026-11-10，ADR-318：太擠）。
+    <div className="space-y-8 text-sm">
       <div>
         <div className="flex items-baseline justify-between tabular-nums">
           <span className="flex items-baseline gap-2">
@@ -74,10 +75,15 @@ export function PredictionPanel({
 /** 小標：英文主標＋淡色中文副標（UI_DESIGN 原則 36）。 */
 function SubHead({ label, sub, tip }: { label: string; sub: string; tip?: string }) {
   return (
-    <h3 className="mb-2 flex items-center gap-1.5 text-xs text-muted">
+    // 小標後接一段往外淡出的細線，和上方內容明確分開（比照 BP 頁標題，ADR-318）。
+    <h3 className="mb-3.5 flex items-center gap-1.5 text-xs text-muted">
       <span className="tracking-[0.12em] uppercase">{label}</span>
       <span className="section-sub">{sub}</span>
       {tip && <InfoTip label={tip} />}
+      <span
+        aria-hidden="true"
+        className="ml-1.5 h-px flex-1 bg-linear-to-r from-foreground/25 to-transparent"
+      />
     </h3>
   );
 }
@@ -95,7 +101,7 @@ function Scores({ prediction }: { prediction: Extract<SeriesPrediction, { suffic
   type Outcome = (typeof list)[number];
   const value = (o: Outcome, mirror: boolean) => (
     <span
-      className={`tabular-nums ${mirror ? "text-left" : "text-right"} ${o.probability === maxP ? "font-semibold text-foreground" : "text-foreground/70"}`}
+      className={`tabular-nums ${mirror ? "text-right" : "text-left"} ${o.probability === maxP ? "font-semibold text-foreground" : "text-foreground/70"}`}
     >
       {pct(o.probability, 0)}
     </span>
@@ -121,7 +127,7 @@ function Scores({ prediction }: { prediction: Extract<SeriesPrediction, { suffic
   return (
     <section aria-label="比分分布">
       <SubHead label="Scores" sub="比分分布" />
-      <div className="grid grid-cols-[1.75rem_2.25rem_minmax(0,1fr)_minmax(0,1fr)_2.25rem_1.75rem] items-center gap-x-2.5 gap-y-2.5">
+      <div className="grid grid-cols-[1.75rem_2.25rem_minmax(0,1fr)_minmax(0,1fr)_2.25rem_1.75rem] items-center gap-x-2.5 gap-y-3">
         {Array.from({ length: Math.max(l.length, r.length) }, (_, i) => (
           <div key={i} className="contents">
             {l[i] ? (
