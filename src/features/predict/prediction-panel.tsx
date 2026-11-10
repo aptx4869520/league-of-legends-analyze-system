@@ -156,7 +156,7 @@ function Scores({
         tip={`各比分出現的機率（Elo 模擬，只用賽前資料）。左邊是 ${team1} 勝的比分，右邊是 ${team2} 勝的比分`}
       />
       {/* 比分放中間共用：左機率｜勝場:敗場｜右機率（使用者 2026-11-10，ADR-381），左右鏡像。 */}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-8 gap-y-2.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-16 gap-y-2.5">
         {Array.from({ length: Math.max(l.length, r.length) }, (_, i) => {
           const o = l[i] ?? r[i];
           return (
