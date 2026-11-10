@@ -171,19 +171,17 @@ export function TeamStatsCompare({
   );
   return (
     <TeamStatsViewSwitch
-      scope={
-        <>
-          {scopeLabel}
-          <Tip label="完整比對" mode="float">
-            <Link
-              href={compareHref}
-              aria-label="Compare teams"
-              className="hover-glow flex rounded-full p-1"
-            >
-              <Scale size={14} aria-hidden="true" />
-            </Link>
-          </Tip>
-        </>
+      label={scopeLabel}
+      extra={
+        <Tip label="完整比對" mode="float">
+          <Link
+            href={compareHref}
+            aria-label="Compare teams"
+            className="hover-glow flex rounded-full p-1"
+          >
+            <Scale size={14} aria-hidden="true" />
+          </Link>
+        </Tip>
       }
       left={teamLink(team1, false)}
       right={teamLink(team2, true)}
