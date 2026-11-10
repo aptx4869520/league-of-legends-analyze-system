@@ -3277,3 +3277,9 @@
 - 決策：新增 `SeriesOdds`（`src/app/series/[id]/series-odds.tsx`）：用本機系列賽 ID 對到 LoL Esports 賽程的那一場（`localSeriesId`），並行取 Polymarket、Kalshi、Pinnacle、B 站，每個來源最多等 4 秒，畫成與 LIVE 頁相同的 `PredictionCard`；已結束的比賽 Polymarket 改用比賽存檔最後一筆（ADR-277）。對不到那一場或沒有任何來源時整塊不顯示。放在右欄 Sources 上方，包在 Suspense 裡串流，不讓外部連線拖慢頁面（AGENTS 第 10、11 條）。
 - 已知差異：卡片沿用 LoL Esports 的隊伍順序（LIVE 頁同），可能與系列賽頁的 team1／team2 左右相反。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器 BLG 對 GEN：主要內容 1.6 秒出現、網路靜止 2.2 秒；賠率卡在 Sources 之前、4 個來源列；截圖確認。
+
+## ADR-359：系列賽頁賠率卡的左右與系列賽一致
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：賠率卡改成跟系列賽頁同一邊 →「對調成一致」）；修改 ADR-358 的已知差異。
+- 決策：`SeriesOdds` 收本機 team1 代碼；LoL Esports 的第二隊等於本機 team1 時，把賽程項目的兩隊、Polymarket／Kalshi／Pinnacle 的勝率與賠率倍數、B 站的勝率與賠率一起對調，Polymarket 走勢（記第一隊勝率）改成 1 減原值，卡片左右因此與系列賽頁看板一致。LIVE 頁不受影響，仍依 LoL Esports 順序。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器 BLG 對 GEN：卡片左側 BLG，Polymarket 38%（2.67x）／62%（1.60x），B 站列同步換邊；截圖確認。

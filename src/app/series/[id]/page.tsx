@@ -196,7 +196,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
             )}
             {/* 市場賠率（同 LIVE 頁，使用者 2026-11-10，ADR-358）：外部來源慢時先顯示頁面，賠率晚一點補上。 */}
             <Suspense fallback={null}>
-              <SeriesOdds seriesId={s.id} />
+              <SeriesOdds seriesId={s.id} team1Code={s.team1?.code ?? null} />
             </Suspense>
             <Panel label="Sources" sub="資料來源" id="provenance-heading" icon={Database}>
               <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
