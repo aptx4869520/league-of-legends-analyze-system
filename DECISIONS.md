@@ -3295,3 +3295,9 @@
 - 狀態：Accepted（使用者 2026-11-10：「這邊新增可以直接看隊伍對比的 ICON」）
 - 決策：`SeriesTabs` 新增 `compareHref`：兩隊都有時，在 Overview／Analysis／BP／Odds 之後放天平圖示（懸停浮出「Compare teams」），連到兩隊的完整比對頁並帶這場的年份。展開與捲動後的精簡列兩處分類列都有。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器：圖示 1 個、連結為 /compare/teams?a=…bilibili…&b=…gen-g&y=2026，點擊後進入比對頁；截圖確認。
+
+## ADR-362：系列賽分類列的隊伍比對移到 Overview 後面
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「比較移到 OVERVIEW 後面」）；修改 ADR-361 的位置。
+- 決策：分類列順序改為 Overview → Compare teams → Analysis → BP → Odds（比對連結常可用，放在可能停用的分類之前）。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器讀取順序為 Overview、Compare teams、三個停用分類；截圖確認。

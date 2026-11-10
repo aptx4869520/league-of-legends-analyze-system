@@ -61,15 +61,27 @@ export function SeriesTabs({
       !!archive && !!(archive.market || archive.kalshi || archive.bookmaker || archive.bilibili),
     bp: hasDrafts,
   };
+  // 隊伍比對放在 Overview 後面（使用者 2026-11-10，ADR-362）。
+  const compareLink = compareHref && (
+    <Tip key="compare" label="Compare teams" mode="float">
+      <Link
+        href={compareHref}
+        aria-label="Compare teams"
+        className="inline-flex h-8 items-center rounded-full px-2.5 text-muted hover-glow hover:text-foreground"
+      >
+        <Scale size={16} aria-hidden="true" />
+      </Link>
+    </Tip>
+  );
   return (
     <nav aria-label="系列賽分類" className={`flex items-center gap-1 ${className}`}>
-      {SERIES_TABS.map((t) => {
+      {SERIES_TABS.flatMap((t) => {
         const Icon = t.icon;
         const on = t.key === active;
         // 不用句尾全形括號或「 · 」：提示元件會在這兩處換行（使用者 2026-11-10：要同一行）。
         const label = has[t.key] ? t.label : `${t.label}：沒有存檔資料`;
         // 名稱放在連結裡，展開後整塊都能點。
-        return has[t.key] ? (
+        const item = has[t.key] ? (
           <Link
             key={t.key}
             href={t.key === "overview" ? `/series/${seriesId}` : `/series/${seriesId}?tab=${t.key}`}
@@ -94,18 +106,8 @@ export function SeriesTabs({
             </span>
           </Tip>
         );
+        return t.key === "overview" && compareLink ? [item, compareLink] : [item];
       })}
-      {compareHref && (
-        <Tip label="Compare teams" mode="float">
-          <Link
-            href={compareHref}
-            aria-label="Compare teams"
-            className="inline-flex h-8 items-center rounded-full px-2.5 text-muted hover-glow hover:text-foreground"
-          >
-            <Scale size={16} aria-hidden="true" />
-          </Link>
-        </Tip>
-      )}
       {archive && (
         <span className="ml-2 flex items-center gap-1 text-xs text-muted">
           <InfoTip
