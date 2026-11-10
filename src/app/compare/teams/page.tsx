@@ -29,6 +29,20 @@ import { compareTeams, type TeamCompareSide } from "@/server/services/compare/co
 
 export const metadata: Metadata = { title: "Compare Teams · LOL A.S" };
 
+/**
+ * Profile 的分類雷達圖（ADR-349）：keys 為 null 時用隊伍雷達原本全部的軸（綜合）；
+ * 其餘從同一份百分位挑軸。軸少於 3 條時不畫。
+ */
+const TEAM_RADAR_GROUPS: Array<{ title: string; sub: string; keys: string[] | null }> = [
+  { title: "Overall", sub: "綜合", keys: null },
+  {
+    title: "Objectives",
+    sub: "資源",
+    keys: ["firstTower", "grubs", "firstDragon", "herald", "firstBaron"],
+  },
+  { title: "Economy", sub: "經濟與團戰", keys: ["gpm", "dpm", "kd", "vspm"] },
+];
+
 /** 兩隊比對（ADR-188）：/compare/teams?a=…&b=…&y=… */
 export default function CompareTeamsPage(props: PageProps<"/compare/teams">) {
   return (
@@ -307,26 +321,44 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
                   <InfoTip label="百分位：各隊與自己同範圍（所選年份參加的賽事）的隊伍比較，兩隊母體不同時只看相對位置。懸停看兩隊數值與名次。" />
                 }
               >
-                <div className="mx-auto max-w-md">
-                  <RadarChart
-                    axes={both.a.profile.radarDetail}
-                    size={220}
-                    pad={52}
-                    padX={70}
-                    labelRatio={1.2}
-                    labelCenterBand={28}
-                    labelSize={12}
-                    medianLabel={false}
-                    values={false}
-                    className="h-auto w-full"
-                    color="var(--blue-side)"
-                    subject={both.a.team.name}
-                    compare={{
-                      axes: both.b.profile.radarDetail,
-                      color: "var(--red-side)",
-                      subject: both.b.team.name,
-                    }}
-                  />
+                {/* 依分類比較幾張雷達圖、同一排（使用者 2026-11-10，ADR-349）：綜合是原本全部的軸，其餘挑軸。 */}
+                <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-3">
+                  {TEAM_RADAR_GROUPS.map((g) => {
+                    const pick = (axes: NonNullable<TeamCompareSide["profile"]["radarDetail"]>) =>
+                      g.keys === null
+                        ? axes
+                        : g.keys.flatMap((k) => axes.filter((x) => x.key === k));
+                    const axesA = pick(both.a.profile.radarDetail!);
+                    const axesB = pick(both.b.profile.radarDetail!);
+                    if (axesA.length < 3 || axesB.length < 3) return null;
+                    return (
+                      <section key={g.title} aria-label={g.sub}>
+                        <h3 className="mb-1 flex items-center justify-center gap-1.5 text-xs text-muted">
+                          <span className="tracking-[0.12em] uppercase">{g.title}</span>
+                          <span className="section-sub">{g.sub}</span>
+                        </h3>
+                        <RadarChart
+                          axes={axesA}
+                          size={220}
+                          pad={52}
+                          padX={64}
+                          labelRatio={1.2}
+                          labelCenterBand={28}
+                          labelSize={11}
+                          medianLabel={false}
+                          values={false}
+                          className="mx-auto h-auto w-full max-w-xs"
+                          color="var(--blue-side)"
+                          subject={both.a.team.name}
+                          compare={{
+                            axes: axesB,
+                            color: "var(--red-side)",
+                            subject: both.b.team.name,
+                          }}
+                        />
+                      </section>
+                    );
+                  })}
                 </div>
               </CompareSection>
             )}
