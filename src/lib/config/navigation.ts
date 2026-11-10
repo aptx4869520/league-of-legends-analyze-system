@@ -29,19 +29,12 @@ export interface NavItem {
 
 /** 頂部分頁（UI_DESIGN.md §2）。功能未開啟的項目不顯示。 */
 export const NAV_ITEMS: readonly NavItem[] = [
+  // 依用途分四組（使用者 2026-11-10，ADR-312）：看比賽 → 職業圈 → 遊戲資料 → 模型。
+  // 看比賽：BP 在選角時和 LIVE 一起看，放在 LIVE 旁邊。
   { href: "/", label: "賽程", en: "Schedule", icon: "schedule" },
   { href: "/live", label: "即時", en: "Live", icon: "live", feature: "liveAnalysis" },
-  { href: "/champions", label: "英雄", en: "Champions", icon: "champions", feature: "catalog" },
-  { href: "/items", label: "裝備", en: "Items", icon: "items", feature: "catalog" },
-  // 地圖內容：符文、召喚師技能、地圖物件（ADR-078）。
-  { href: "/rift", label: "地圖", en: "Rift", icon: "rift", feature: "catalog" },
-  { href: "/patches", label: "改版", en: "Patches", icon: "patches", feature: "catalog" },
-  { href: "/tier", label: "Tier", en: "Tier", icon: "tier", feature: "tierList" },
   { href: "/bp", label: "BP", en: "BP", icon: "bp", feature: "bpSimulator" },
-  { href: "/teams", label: "隊伍", en: "Teams", icon: "teams", feature: "teamPages" },
-  { href: "/players", label: "選手", en: "Players", icon: "players", feature: "teamPages" },
-  { href: "/transfers", label: "轉會", en: "Transfers", icon: "transfers", feature: "teamPages" },
-  { href: "/rankings", label: "排行", en: "Rankings", icon: "rankings", feature: "teamPages" },
+  // 職業圈：由大到小，賽事 → 排行 → 隊伍 → 選手 → 轉會。
   {
     href: "/competitions",
     label: "賽事",
@@ -49,6 +42,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: "competitions",
     feature: "competitionPages",
   },
+  { href: "/rankings", label: "排行", en: "Rankings", icon: "rankings", feature: "teamPages" },
+  { href: "/teams", label: "隊伍", en: "Teams", icon: "teams", feature: "teamPages" },
+  { href: "/players", label: "選手", en: "Players", icon: "players", feature: "teamPages" },
+  { href: "/transfers", label: "轉會", en: "Transfers", icon: "transfers", feature: "teamPages" },
+  // 遊戲資料：Tier 是在評英雄，緊跟在英雄後面。
+  { href: "/champions", label: "英雄", en: "Champions", icon: "champions", feature: "catalog" },
+  { href: "/tier", label: "Tier", en: "Tier", icon: "tier", feature: "tierList" },
+  { href: "/items", label: "裝備", en: "Items", icon: "items", feature: "catalog" },
+  // 地圖內容：符文、召喚師技能、地圖物件（ADR-078）。
+  { href: "/rift", label: "地圖", en: "Rift", icon: "rift", feature: "catalog" },
+  { href: "/patches", label: "改版", en: "Patches", icon: "patches", feature: "catalog" },
+  // 模型：回測與模型說明。
   {
     href: "/predictions",
     label: "預測",

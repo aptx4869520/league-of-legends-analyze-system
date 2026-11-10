@@ -15,11 +15,23 @@ describe("navigation", () => {
       "/",
       "/live",
     ]);
-    // BP 模擬緊接在 Tier 之後（ADR-035）。
-    const hrefs = NAV_ITEMS.map((i) => i.href);
-    expect(hrefs.indexOf("/bp")).toBe(hrefs.indexOf("/tier") + 1);
-    // 地圖內容在裝備右邊（ADR-078）。
-    expect(hrefs.indexOf("/rift")).toBe(hrefs.indexOf("/items") + 1);
+    // 依用途分組（ADR-312）：看比賽 → 職業圈 → 遊戲資料 → 模型；地圖內容仍在裝備右邊（ADR-078）。
+    expect(NAV_ITEMS.map((i) => i.href)).toEqual([
+      "/",
+      "/live",
+      "/bp",
+      "/competitions",
+      "/rankings",
+      "/teams",
+      "/players",
+      "/transfers",
+      "/champions",
+      "/tier",
+      "/items",
+      "/rift",
+      "/patches",
+      "/predictions",
+    ]);
   });
 
   it("marks the home tab active only on the exact path", () => {
