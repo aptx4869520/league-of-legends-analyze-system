@@ -243,7 +243,7 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
               const edgesB = championEdges(both.b.career, both.a.career, POOL);
               const sub = [
                 "點標題切換：所選年份的英雄池／歷年拿手英雄",
-                shared.size > 0 ? `黃框是兩人都常用的英雄，共 ${shared.size} 隻` : null,
+                "黃框是對面常用英雄裡沒有的，沒框的是兩人都常用的",
                 `拿手英雄：本路 ${EDGE_MIN_GAMES} 局以上、勝率 ${Math.round(EDGE_MIN_RATE * 100)}% 以上，對面很少選或表現不佳`,
               ]
                 .filter(Boolean)
@@ -509,19 +509,21 @@ function ChampionPool({
       {show === "pool" && (
         <ul className={`flex flex-wrap gap-2 ${mirror ? "flex-row-reverse" : ""}`}>
           {side.profile.champions.slice(0, POOL).map((ch) => (
-            <li
-              key={ch.championId}
-              className={`flex w-10 flex-col items-center rounded-md ${shared.has(ch.championId) ? "ring-1 ring-warn/50" : ""}`}
-            >
+            <li key={ch.championId} className="flex w-10 flex-col items-center">
               {ch.image && ch.slug && version ? (
-                <ChampionIcon
-                  slug={ch.slug}
-                  version={version}
-                  src={ch.image}
-                  name={ch.name ?? ch.slug}
-                  size={32}
-                  note={`${side.profile.player.handle} · ${ch.games} G · ${ch.wins}–${ch.games - ch.wins}`}
-                />
+                // 只框頭像，框的是對面常用英雄裡沒有的（使用者 2026-11-11，ADR-385，與原本相反）。
+                <span
+                  className={`flex rounded ${shared.has(ch.championId) ? "" : "ring-1 ring-warn/60"}`}
+                >
+                  <ChampionIcon
+                    slug={ch.slug}
+                    version={version}
+                    src={ch.image}
+                    name={ch.name ?? ch.slug}
+                    size={32}
+                    note={`${side.profile.player.handle} · ${ch.games} G · ${ch.wins}–${ch.games - ch.wins}`}
+                  />
+                </span>
               ) : (
                 <span className="size-8 rounded bg-surface-raised" />
               )}
