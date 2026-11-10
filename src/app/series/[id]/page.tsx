@@ -10,7 +10,7 @@ import { TeamMark } from "@/features/schedule/team-mark";
 import { PageShell, Panel } from "@/features/shell/page-shell";
 import { dataModeLabel } from "@/lib/domain/data-mode";
 import type { Team } from "@/lib/domain/esports";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatTime } from "@/lib/format";
 import { getScheduleService, type GameDetail } from "@/server/services/esports/schedule-service";
 import { getLiveScoreService } from "@/server/services/esports/live-score-service";
 import { cancelEmptyGameAction, startNextGameAction } from "./actions";
@@ -47,6 +47,8 @@ import { LogoGlow } from "@/features/common/logo-glow";
 import { IdleGlowLayer } from "@/features/common/idle-glow-layer";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamStatsCompare } from "@/features/match/team-stats-compare";
+import { SeriesRosters } from "@/features/match/series-rosters";
+import { ageOn, playerBirthdates } from "@/server/services/esports/player-birthdates";
 import { getStatsService } from "@/server/services/stats/stats-service";
 
 export default function SeriesPage(props: PageProps<"/series/[id]">) {
@@ -94,13 +96,18 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
     s.team1 && s.team2 ? teamService.headToHead(s.team1.id, s.team2.id, s.scheduledAt) : null;
   const form1 = s.team1 ? teamService.form(s.team1.id, s.scheduledAt) : [];
   const form2 = s.team2 ? teamService.form(s.team2.id, s.scheduledAt) : [];
+  // 雙方先發（使用者 2026-11-10，比照隊伍頁 Roster）：開賽前的名單、今年的出場數與 KDA。
+  const roster1 = s.team1 ? teamService.rosterBefore(s.team1.id, s.scheduledAt) : [];
+  const roster2 = s.team2 ? teamService.rosterBefore(s.team2.id, s.scheduledAt) : [];
+  const birthdates = playerBirthdates();
+  const today = new Date().toISOString().slice(0, 10);
+  const ageOf = (playerId: string) =>
+    birthdates[playerId] ? ageOn(birthdates[playerId], today) : null;
   // 雙方 Pro Stats 對比（使用者 2026-11-10）：同年份所有賽事、算到開賽前一天，避免含本場。
   const statsYear = new Date(s.scheduledAt).getUTCFullYear();
   const statsTo = new Date(Date.parse(s.scheduledAt) - 86_400_000).toISOString().slice(0, 10);
   const teamRows =
-    s.team1 && s.team2
-      ? getStatsService().teamTable({ year: statsYear, to: statsTo }).rows
-      : [];
+    s.team1 && s.team2 ? getStatsService().teamTable({ year: statsYear, to: statsTo }).rows : [];
   const statsRow1 = s.team1 ? teamRows.find((r) => r.teamId === s.team1!.id) : undefined;
   const statsRow2 = s.team2 ? teamRows.find((r) => r.teamId === s.team2!.id) : undefined;
   // 賽後存檔（ADR-072）：分析、盤口、虎撲分類；沒有存檔時只有總覽。
@@ -291,6 +298,12 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                 <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
                   <TeamColumn team={s.team1} seed={seed1} />
                   <div className="text-center">
+                    {/* 即將開打：中間上方標示開賽時間（使用者 2026-11-10，台北時間）。 */}
+                    {s.status === "scheduled" && (
+                      <p className="mx-auto mb-3 w-fit rounded-full border border-border/60 px-3.5 py-1 font-mono text-[11px] tracking-[0.14em] whitespace-nowrap text-muted uppercase tabular-nums">
+                        Scheduled for {formatTime(s.scheduledAt)}
+                      </p>
+                    )}
                     {s.team1Score === null && s.team2Score === null ? (
                       <p className="text-sm font-semibold text-muted/70">VS</p>
                     ) : (
@@ -367,6 +380,24 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                   <LastMeeting h2h={h2h} />
                 </div>
                 <HeadToHeadSummary h2h={h2h} team1={s.team1} team2={s.team2} />
+              </section>
+            )}
+
+            {s.team1 && s.team2 && (roster1.length > 0 || roster2.length > 0) && (
+              <section aria-labelledby="rosters-heading" className="mt-8">
+                <h2
+                  id="rosters-heading"
+                  className="section-label mb-5 flex items-center gap-1.5 text-sm text-muted"
+                >
+                  Rosters<span className="section-sub">先發名單</span>
+                </h2>
+                <SeriesRosters
+                  team1={s.team1}
+                  team2={s.team2}
+                  roster1={roster1}
+                  roster2={roster2}
+                  ageOf={ageOf}
+                />
               </section>
             )}
 

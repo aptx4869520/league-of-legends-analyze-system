@@ -1204,6 +1204,36 @@ export class TeamService {
     return out;
   }
 
+  /**
+   * 比賽前的名單（系列賽頁 Rosters，使用者 2026-11-10）：`before` 當天在隊上的選手，
+   * 出場數與 KDA 只算同一年、開賽前的局；同位置出場最多者為先發。比 `profile()` 輕很多（不算戰績表等）。
+   */
+  rosterBefore(teamId: string, before: string): TeamProfile["roster"] {
+    const year = before.slice(0, 4);
+    const entries = this.esports
+      .roster(teamId, before.slice(0, 10))
+      .filter((r) => r.role !== "coach");
+    const withGames = entries.map((r) => {
+      const played = this.esports
+        .playerGames(r.playerId)
+        .filter(
+          (pg) =>
+            pg.teamId === teamId && pg.scheduledAt < before && pg.scheduledAt.startsWith(year),
+        );
+      return {
+        ...r,
+        games: played.length,
+        kda: toKdaSummary(sumKda(played.map((pg) => pg.stats))),
+      };
+    });
+    const most = new Map<string, number>();
+    for (const r of withGames) most.set(r.role, Math.max(most.get(r.role) ?? 0, r.games));
+    return withGames.map((r) => ({
+      ...r,
+      status: (r.games >= (most.get(r.role) ?? 0) ? "starter" : "sub") as "starter" | "sub",
+    }));
+  }
+
   /** 隊伍在 `before` 之前最近已結束的系列賽（新到舊）。 */
   form(teamId: string, before?: string, limit = 8): FormEntry[] {
     return this.esports

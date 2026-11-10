@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import { PlayerPhoto } from "@/features/common/player-photo";
+import { RosterCard, ROSTER_GRID, type RosterEntryView } from "@/features/team/roster-card";
 import { LogoGlow } from "@/features/common/logo-glow";
 import { teamLogoSrc } from "@/server/services/media/media-service";
 import { notFound } from "next/navigation";
@@ -29,7 +30,6 @@ import {
   RateValue,
   resultBorder,
   ResultMark,
-  RoleBadge,
   RoleIcon,
   roleName,
   SideRateBar,
@@ -37,12 +37,7 @@ import {
 } from "@/features/common/viz";
 import { formatKda, formatSigned, type Average } from "@/lib/stats/kda";
 import { MIN_SAMPLE } from "@/lib/stats/rates";
-import type {
-  Rate,
-  TeamProfile,
-  TeamService,
-  TeamTournament,
-} from "@/server/services/esports/team-service";
+import type { Rate, TeamProfile, TeamTournament } from "@/server/services/esports/team-service";
 import { getTeamService } from "@/server/services/esports/team-service";
 import { getLiveScoreService } from "@/server/services/esports/live-score-service";
 import {
@@ -751,58 +746,6 @@ function AvgStat({ label, value, kind }: { label: string; value: Average; kind: 
         </span>
       )}
     </Stat>
-  );
-}
-
-type RosterEntryView = NonNullable<ReturnType<TeamService["profile"]>>["roster"][number];
-
-// 先發固定五人一排（sm 以上 5 欄）；卡片內容隨欄寬縮放。
-const ROSTER_GRID = "grid grid-cols-2 gap-2 sm:grid-cols-5";
-
-/**
- * 現役名單：去背照直接放在頁面上、底部淡出，不做成卡片（使用者 2026-11-05，比照選手頁 Teammates）；
- * 名字在照片下方，再下一列年齡、KDA、局數（數字亮、單位暗，隨賽事分段篩選）。
- */
-function RosterCard({ r, age }: { r: RosterEntryView; age: number | null }) {
-  return (
-    <li>
-      <Link href={`/players/${r.playerId}`} className="group flex h-full flex-col text-center">
-        <span className="relative block aspect-[4/5] overflow-hidden">
-          {/* !important 蓋過照片元件的固定尺寸與圓形裁切，改成滿版。 */}
-          <PlayerPhoto
-            playerId={r.playerId}
-            size={128}
-            cutout
-            className="!h-full !w-full !rounded-none !bg-transparent object-cover object-top [mask-image:linear-gradient(to_bottom,black_72%,transparent)] transition group-hover:scale-105"
-          />
-          <span className="absolute top-2 left-2">
-            <RoleBadge role={r.role} size={16} lang="en" />
-          </span>
-        </span>
-        <span
-          className="mt-1 truncate px-2 font-semibold transition-colors group-hover:text-warn"
-          title={r.player.handle}
-        >
-          {r.player.handle}
-        </span>
-        <span className="mt-1 flex justify-center gap-x-3 text-[0.625rem] whitespace-nowrap text-muted tabular-nums">
-          {age !== null && (
-            <span>
-              <span className="text-xs font-semibold text-foreground">{age}</span> y
-            </span>
-          )}
-          <span>
-            <span className="text-xs font-semibold text-foreground">
-              {r.kda.ratio === null ? "—" : formatKda(r.kda.ratio, 2)}
-            </span>{" "}
-            KDA
-          </span>
-          <span>
-            <span className="text-xs font-semibold text-foreground">{r.games}</span> G
-          </span>
-        </span>
-      </Link>
-    </li>
   );
 }
 

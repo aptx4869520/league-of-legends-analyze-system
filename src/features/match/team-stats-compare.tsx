@@ -188,7 +188,7 @@ export function TeamStatsCompare({
       <div className="grid gap-x-12 gap-y-6 lg:grid-cols-2">
         {GROUPS.map((g) => (
           <section key={g.title} aria-label={g.sub}>
-            <h3 className="mb-1 flex items-center gap-1.5 text-xs text-muted">
+            <h3 className="mb-3 flex items-center gap-1.5 text-xs text-muted">
               <span className="tracking-[0.12em] uppercase">{g.title}</span>
               <span className="section-sub">{g.sub}</span>
               <span
