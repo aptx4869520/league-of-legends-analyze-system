@@ -92,7 +92,7 @@ export function ViewToggleButton({
       {label}
       <span
         aria-hidden="true"
-        className={`absolute top-1/2 -right-1.5 flex -translate-y-1/2 flex-col gap-[3px] transition-opacity duration-500 ${dots ? "opacity-100" : "opacity-0"}`}
+        className={`absolute top-1/2 -right-0.5 flex -translate-y-1/2 flex-col gap-[3px] transition-opacity duration-500 ${dots ? "opacity-100" : "opacity-0"}`}
       >
         {[0, 1].map((v) => (
           <span

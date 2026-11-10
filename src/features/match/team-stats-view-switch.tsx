@@ -25,7 +25,7 @@ export function TeamStatsViewSwitch({
   table: ReactNode;
 }) {
   const center = (
-    <span className="flex items-center gap-2 text-xs text-muted">
+    <span className="flex items-center gap-1 text-xs text-muted">
       <ViewToggleButton label={label} names={["鏡像比例條", "數字表"]} className="h-7 px-1" />
       <span className="flex items-center">{extra}</span>
     </span>
