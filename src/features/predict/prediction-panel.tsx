@@ -139,12 +139,6 @@ function Scores({
       </span>
     </Tip>
   );
-  // 比分一律勝方在前（右側 GEN 也寫 3:0，使用者 2026-11-10，ADR-380）。
-  const score = (o: Outcome, mirror: boolean) => (
-    <span className={`text-muted tabular-nums ${mirror ? "text-right" : ""}`}>
-      {Math.max(o.team1Wins, o.team2Wins)}:{Math.min(o.team1Wins, o.team2Wins)}
-    </span>
-  );
   // 分布條：team1 橫掃 → team1 險勝 → team2 險勝 → team2 橫掃，由外往中線越接近五五波。
   const ordered = [...l, ...[...r].reverse()];
   const maxGames = Math.max(...list.map((o) => o.team1Wins + o.team2Wins));
@@ -161,28 +155,20 @@ function Scores({
         sub="比分分布"
         tip={`各比分出現的機率（Elo 模擬，只用賽前資料）。左邊是 ${team1} 勝的比分，右邊是 ${team2} 勝的比分`}
       />
-      <div className="grid grid-cols-[1.75rem_2.5rem_minmax(0,1fr)_2.5rem_1.75rem] items-center gap-x-2.5 gap-y-2.5">
-        {Array.from({ length: Math.max(l.length, r.length) }, (_, i) => (
-          <div key={i} className="contents">
-            {l[i] ? (
-              <>
-                {score(l[i], false)}
-                {value(l[i], false)}
-              </>
-            ) : (
-              <span className="col-span-2" />
-            )}
-            <span />
-            {r[i] ? (
-              <>
-                {value(r[i], true)}
-                {score(r[i], true)}
-              </>
-            ) : (
-              <span className="col-span-2" />
-            )}
-          </div>
-        ))}
+      {/* 比分放中間共用：左機率｜勝場:敗場｜右機率（使用者 2026-11-10，ADR-381），左右鏡像。 */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-8 gap-y-2.5">
+        {Array.from({ length: Math.max(l.length, r.length) }, (_, i) => {
+          const o = l[i] ?? r[i];
+          return (
+            <div key={i} className="contents">
+              <span className="flex justify-end">{l[i] && value(l[i], true)}</span>
+              <span className="text-center text-muted tabular-nums">
+                {Math.max(o.team1Wins, o.team2Wins)}:{Math.min(o.team1Wins, o.team2Wins)}
+              </span>
+              <span className="flex justify-start">{r[i] && value(r[i], false)}</span>
+            </div>
+          );
+        })}
       </div>
       {/* 分布條放在數字下方（使用者 2026-11-10，ADR-376）。 */}
       <div className="mt-2.5 flex h-2 gap-0.5">
