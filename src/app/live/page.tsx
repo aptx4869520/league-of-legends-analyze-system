@@ -617,7 +617,8 @@ function SeriesHeader({
           <LiveBadge />
         </div>
       </Presence>
-      <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+      {/* 兩隊與上方賽事資訊多留一點距離（使用者 2026-11-10：GEN Logo 太靠近日期）。 */}
+      <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
         {team(a)}
         <span className="text-5xl font-bold tabular-nums">
           {item.state === "unstarted" ? (
