@@ -13,3 +13,12 @@ export async function startNextGameAction(formData: FormData) {
   if (!result.ok) redirect(`/series/${seriesId}?error=${encodeURIComponent(result.error)}`);
   redirect(`/series/${seriesId}/games/${result.ordinal}`);
 }
+
+/** 放棄還沒記錄任何事件的手動局（誤按開始時用），系列賽改回未開打。 */
+export async function cancelEmptyGameAction(formData: FormData) {
+  await requireOwner();
+  const seriesId = String(formData.get("seriesId") ?? "");
+  const result = getMatchService().cancelEmptyGame(seriesId);
+  if (!result.ok) redirect(`/series/${seriesId}?error=${encodeURIComponent(result.error)}`);
+  redirect(`/series/${seriesId}`);
+}

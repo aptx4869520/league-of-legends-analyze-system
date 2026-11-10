@@ -2916,3 +2916,11 @@
 - 決策：國際賽（世界賽、MSI、First Stand、EWC）的地點與總獎金取 Liquipedia 年度頁 infobox（MediaWiki API，遵守每 2 秒 1 次、gzip、User-Agent 附聯絡方式、標示來源）；國家缺漏與聯賽取 Leaguepedia `Tournaments.Country`（每年最常見的國家）。聯賽各分段獎金來源不齊，不顯示。`npm run sync:event-info` 寫入 `data/event-info.json`，賽事頁進行中卡片與賽事詳情頁標頭顯示「國旗＋國名 · $ 獎金」（`EventHost`），城市、來源與取得日期懸停顯示；沒資料不顯示。新來源經 provider（`providers/liquipedia/event-info.ts`、`providers/leaguepedia/event-countries.ts`）接入。
 - 驗證：同步 108 筆（Worlds 2026 美國 $5,000,000、MSI 2026 南韓 $2,000,000、EWC 2026 法國 $2,025,000、First Stand 2026 巴西 $1,000,000）；無頭瀏覽器截圖確認卡片與詳情頁顯示、懸停說明正確；解析與批次查詢單元測試通過。
 - 未做：賽事列表的其他賽事列（Major／Regions 表格）沒加這一欄。
+
+## ADR-306：手動記錄不能過早開始、可放棄空白局；每日匯入自動更新主辦國與獎金
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「我點到手動紀錄就變成 LIVE 了，但實際上還沒打」「設定有偵測到新的賽事自動跑更新」）
+- 原因：系列賽頁的「Start Game 1（手動記錄）」隨時都能按，按下會建立一局「進行中、手動」並把整個系列賽改成進行中，賽事頁與系列賽頁就顯示 LIVE。世界賽決賽（預定 11/15 03:00）在 11/10 12:50 被這樣建了第 1 局，沒有任何事件。
+- 決策：第一局要到預定開賽前 30 分鐘才能開始手動記錄（`manualStartOpen`，服務與頁面都檢查；晚開不擋）；手動、進行中、沒有任何事件的局可在系列賽頁「放棄」（`cancelEmptyGame`：刪掉這一局，系列賽沒有其他局時改回 scheduled／historical），有事件就拒絕。`npm run import:daily` 結束後檢查近 30 天起的賽事年度：有新年度沒資料，或國際賽還沒獎金且上次抓超過 3 天，就自動跑 `sync:event-info`（失敗只提示、不影響比賽匯入）。
+- 驗證：服務單元測試（過早被擋、30 分鐘內可開始、放棄後系列賽回到 scheduled、有事件拒絕）與重抓判斷測試通過；無頭瀏覽器確認決賽頁出現「放棄 Game 1」；`import:daily --dry-run` 目前判斷不需更新。
+- 未做：誤建的決賽第 1 局沒有替使用者刪除，由使用者在系列賽頁按「放棄 Game 1」。

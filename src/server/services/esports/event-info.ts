@@ -107,6 +107,30 @@ export function writeEventInfo(data: EventInfoFile, file = defaultFile()) {
 
 export type EventInfoView = EventInfo & { fetchedAt: string };
 
+/** 國際賽還沒公布獎金時，每隔幾天重抓一次（Liquipedia 規定能快取就快取，不重複請求）。 */
+export const PRIZE_RECHECK_MS = 3 * 86_400_000;
+
+/**
+ * 每日匯入後要不要重抓主辦國與獎金（使用者 2026-11-10：偵測到新的賽事自動跑更新）。
+ * 有賽事年度還沒有資料 → 要；國際賽還沒有獎金、而且距離上次抓超過 3 天 → 要。回傳原因，不需要時為空陣列。
+ */
+export function eventInfoRefreshReasons(
+  keys: readonly string[],
+  file: EventInfoFile | null,
+  now: Date,
+): string[] {
+  const reasons: string[] = [];
+  const missing = keys.filter((k) => !file?.events[k]);
+  if (missing.length > 0) reasons.push(`新的賽事年度：${missing.join("、")}`);
+  const old = !file || now.getTime() - Date.parse(file.fetchedAt) > PRIZE_RECHECK_MS;
+  const noPrize = keys.filter(
+    (k) =>
+      file?.events[k] && k.split("|")[0] in LIQUIPEDIA_PAGES && file.events[k].prizeUsd === null,
+  );
+  if (old && noPrize.length > 0) reasons.push(`國際賽還沒有獎金：${noPrize.join("、")}`);
+  return reasons;
+}
+
 /** 某賽事某年的主辦國與獎金，附取得時間；沒有資料為 null。 */
 export function eventInfoFor(
   competitionId: string,

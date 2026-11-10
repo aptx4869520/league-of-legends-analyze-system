@@ -13,7 +13,8 @@ import type { Team } from "@/lib/domain/esports";
 import { formatDateTime } from "@/lib/format";
 import { getScheduleService, type GameDetail } from "@/server/services/esports/schedule-service";
 import { getLiveScoreService } from "@/server/services/esports/live-score-service";
-import { startNextGameAction } from "./actions";
+import { cancelEmptyGameAction, startNextGameAction } from "./actions";
+import { getMatchService, manualStartOpen } from "@/server/services/match/match-service";
 import {
   GameRow,
   HeadToHeadSummary,
@@ -62,6 +63,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
   const { id } = await params;
   const sp = await searchParams;
   const actionError = typeof sp.error === "string" ? sp.error : null;
+  const cancellable = getMatchService().cancellableGame(id);
   const detail = getScheduleService().seriesDetail(id, { english: true });
   if (!detail) notFound();
   const { games, updatedAt } = detail;
@@ -368,6 +370,21 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
               </section>
             )}
 
+            {/* 誤按開始、還沒記錄任何事件：可以放棄這一局，系列賽改回未開打（使用者 2026-11-10，ADR-306）。 */}
+            {cancellable && (
+              <form
+                action={cancelEmptyGameAction}
+                className="mt-6 flex flex-wrap items-center gap-3 rounded-xl bg-surface p-4 text-sm"
+              >
+                <input type="hidden" name="seriesId" value={s.id} />
+                <span className="text-muted">
+                  Game {cancellable.ordinal} 已開始手動記錄，但還沒有任何事件。
+                </span>
+                <button type="submit" className="hover-glow h-9 rounded-md px-4 text-muted">
+                  放棄 Game {cancellable.ordinal}
+                </button>
+              </form>
+            )}
             {canStartNextGame(s, games) && s.team1 && s.team2 && (
               <form
                 action={startNextGameAction}
@@ -436,8 +453,13 @@ function TeamHeader({ team }: { team: Team | null }) {
   );
 }
 
-function canStartNextGame(s: { status: string; bestOf: number }, games: GameDetail[]): boolean {
+function canStartNextGame(
+  s: { status: string; bestOf: number; scheduledAt: string },
+  games: GameDetail[],
+): boolean {
   return (
+    // 第一局要到預定開賽前 30 分鐘才顯示（ADR-306），避免還沒打就被標成 LIVE。
+    (games.length > 0 || manualStartOpen(s.scheduledAt, new Date())) &&
     s.status !== "completed" &&
     s.status !== "cancelled" &&
     games.length < s.bestOf &&

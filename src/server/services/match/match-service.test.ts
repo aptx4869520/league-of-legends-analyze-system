@@ -161,7 +161,48 @@ describe("startNextGame", () => {
       error: "系列賽已結束",
     });
     expect(s.startNextGame("lck-r1-scm-bst", "hbl")).toMatchObject({ ok: false });
-    expect(s.startNextGame("lck-r1-scm-bst", "scm")).toMatchObject({ ok: true, ordinal: 1 });
+    // 預定 2026-11-04 08:00，測試時間 11-02：太早，不能開始（ADR-306）。
+    expect(s.startNextGame("lck-r1-scm-bst", "scm")).toMatchObject({
+      ok: false,
+      error: "還沒開賽：預定開賽前 30 分鐘內才能開始手動記錄",
+    });
+    const soon = new MatchService(db, () => new Date("2026-11-04T07:31:00Z"));
+    expect(soon.startNextGame("lck-r1-scm-bst", "scm")).toMatchObject({ ok: true, ordinal: 1 });
+  });
+});
+
+describe("cancelEmptyGame (ADR-306)", () => {
+  it("removes an untouched manual game and puts the series back to scheduled", () => {
+    const s = new MatchService(db, () => new Date("2026-11-04T07:40:00Z"));
+    expect(s.cancellableGame("lck-r1-scm-bst")).toBeNull();
+    s.startNextGame("lck-r1-scm-bst", "scm");
+    expect(s.cancellableGame("lck-r1-scm-bst")).toMatchObject({ ordinal: 1 });
+    expect(s.cancelEmptyGame("lck-r1-scm-bst")).toEqual({ ok: true });
+    const repo = new EsportsRepository(db);
+    expect(repo.games("lck-r1-scm-bst")).toHaveLength(0);
+    expect(repo.series("lck-r1-scm-bst")).toMatchObject({
+      status: "scheduled",
+      dataMode: "historical",
+    });
+  });
+
+  it("refuses once an event has been recorded", () => {
+    const s = svc();
+    s.record({
+      gameId: GAME,
+      clientEventId: cid(1),
+      payload: { type: "end", winner: "blue" },
+      gameTimeMs: null,
+    });
+    expect(s.startNextGame("worlds-sf2", "bst")).toMatchObject({ ok: true, ordinal: 3 });
+    s.record({
+      gameId: "worlds-sf2-g3",
+      clientEventId: cid(2),
+      payload: { type: "end", winner: "blue" },
+      gameTimeMs: null,
+    });
+    expect(s.cancellableGame("worlds-sf2")).toBeNull();
+    expect(s.cancelEmptyGame("worlds-sf2")).toMatchObject({ ok: false });
   });
 });
 

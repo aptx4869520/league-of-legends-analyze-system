@@ -167,6 +167,11 @@ export class EsportsRepository {
       .run(s);
   }
 
+  /** 刪除一局（只給「放棄還沒記錄的手動局」用；相關列以外鍵 CASCADE 一起刪）。 */
+  deleteGame(gameId: string) {
+    this.db.prepare("DELETE FROM game WHERE id = ?").run(gameId);
+  }
+
   upsertGame(g: Game) {
     this.db
       .prepare(

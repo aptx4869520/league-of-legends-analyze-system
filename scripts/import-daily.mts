@@ -8,6 +8,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { getDatabase } from "@/server/db/client";
+import { eventInfoRefreshReasons, readEventInfo } from "@/server/services/esports/event-info";
 
 const dryRun = process.argv.includes("--dry-run");
 const read = (file: string): Record<string, { page?: string }> =>
@@ -55,6 +56,24 @@ for (const { id, season } of rows) {
   );
   if (run.status !== 0) failed++;
 }
+// 偵測到新的賽事年度（或國際賽獎金還沒公布）時，順便更新主辦國與獎金（ADR-306）；失敗不影響比賽匯入。
+const eventKeys = (
+  getDatabase()
+    .prepare(
+      `SELECT DISTINCT competition_id || '|' || substr(scheduled_at, 1, 4) AS key FROM series
+       WHERE scheduled_at >= @from`,
+    )
+    .all({ from: new Date(Date.now() - 30 * 86_400_000).toISOString() }) as Array<{ key: string }>
+).map((r) => r.key);
+const reasons = eventInfoRefreshReasons(eventKeys, readEventInfo(), new Date());
+if (reasons.length > 0) {
+  console.log(`更新主辦國與獎金：${reasons.join("；")}`);
+  if (!dryRun) {
+    const run = spawnSync("npx", ["tsx", "scripts/sync-event-info.mts"], { stdio: "inherit" });
+    if (run.status !== 0) console.error("主辦國與獎金更新失敗（沿用舊資料）。");
+  }
+}
+
 if (failed > 0) {
   console.error(`${failed} 個賽事匯入失敗。`);
   process.exit(1);
