@@ -3234,3 +3234,9 @@
 - 狀態：Accepted（使用者 2026-11-10：「這邊可以再加上是什麼賽事」「用 LOGO 表示」「整列可以再和上面拉開一點距離」）
 - 決策：`TeamService.playerVersus` 另回傳 `seriesInfo`（交手系列賽的賽事與階段，取自選手出賽紀錄，不另查詢）。選手比對頁交手清單每列改為「賽事 Logo（懸停浮出賽事名稱）｜日期｜階段｜比分」，賽事不寫代碼文字。兩個比對頁的交手清單與上方數據列的間距 `mt-3` → `mt-6`。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器 Chovy 對 Knight：4 列、4 個賽事 Logo、階段正確（MSI Finals、Bracket Round 4、Worlds Main Event）；截圖確認。
+
+## ADR-352：選手交手清單的比分兩側加上當時兩隊 Logo
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「勝負上面可以再顯示兩隊的 LOGO」）
+- 決策：選手常換隊，清單上方只放一組隊伍 Logo 會讓舊交手標錯隊，所以改成每一列比分兩側放當時兩人所屬的隊伍 Logo（16px）：左邊是左側選手當時的隊伍、右邊是對手當時的隊伍。`playerVersus` 的 `seriesInfo` 另帶 `aTeam`／`bTeam`（取自出賽紀錄的 teamId／opponentId）。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器 Chovy 對 Knight：2024 MSI 為 GEN 對 BLG、2020 Worlds 為 DRX 對 TES；截圖確認。

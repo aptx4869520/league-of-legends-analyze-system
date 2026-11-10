@@ -1164,7 +1164,10 @@ export class TeamService {
     meetings: PlayerMeetings;
     lane: LaneMatchup | null;
     /** 交手系列賽的賽事與階段（比對頁交手清單，使用者 2026-11-10，ADR-351）。 */
-    seriesInfo: Record<string, { competition: Competition; stage: string | null }>;
+    seriesInfo: Record<
+      string,
+      { competition: Competition; stage: string | null; aTeam: Team | null; bTeam: Team | null }
+    >;
   } {
     const a = this.esports.playerGames(aId);
     const meetings = playerMeetings(a, this.esports.playerGames(bId));
@@ -1177,13 +1180,19 @@ export class TeamService {
           ).find((x) => x.playerId === bId) ?? null)
         : null;
     const competitionOf = this.competitionLookup();
-    const seriesInfo: Record<string, { competition: Competition; stage: string | null }> = {};
+    const seriesInfo: Record<
+      string,
+      { competition: Competition; stage: string | null; aTeam: Team | null; bTeam: Team | null }
+    > = {};
     const ids = new Set(meetings.series.map((m) => m.seriesId));
     for (const g of a)
       if (ids.has(g.seriesId) && !seriesInfo[g.seriesId])
         seriesInfo[g.seriesId] = {
           competition: competitionOf(null, g.competitionId),
           stage: g.stage,
+          // 當時兩人所屬的隊伍（換隊後舊交手仍顯示當年的隊伍，使用者 2026-11-10）。
+          aTeam: this.esports.team(g.teamId),
+          bTeam: g.opponentId ? this.esports.team(g.opponentId) : null,
         };
     return { meetings, lane, seriesInfo };
   }
