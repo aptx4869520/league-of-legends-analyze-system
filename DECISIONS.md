@@ -3283,3 +3283,9 @@
 - 狀態：Accepted（使用者 2026-11-10：賠率卡改成跟系列賽頁同一邊 →「對調成一致」）；修改 ADR-358 的已知差異。
 - 決策：`SeriesOdds` 收本機 team1 代碼；LoL Esports 的第二隊等於本機 team1 時，把賽程項目的兩隊、Polymarket／Kalshi／Pinnacle 的勝率與賠率倍數、B 站的勝率與賠率一起對調，Polymarket 走勢（記第一隊勝率）改成 1 減原值，卡片左右因此與系列賽頁看板一致。LIVE 頁不受影響，仍依 LoL Esports 順序。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器 BLG 對 GEN：卡片左側 BLG，Polymarket 38%（2.67x）／62%（1.60x），B 站列同步換邊；截圖確認。
+
+## ADR-360：頂部導覽列改成完全不透明
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：捲動時上方仍有模糊的頁面穿透 → 採建議「改成不透明」）
+- 決策：`TopBar` 由 `bg-background/90 backdrop-blur` 改為 `bg-background`、不再模糊：下方緊接不透明的精簡標頭，透出的只是模糊雜訊。精簡標頭下緣的捲動淡出（`.scroll-edge-top`，2026-11-06）保留。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器捲動後導覽列背景 rgb(11,11,12)、backdrop-filter none；截圖確認。

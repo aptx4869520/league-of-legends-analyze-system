@@ -15,8 +15,9 @@ import { currentIdentity } from "@/server/access/access";
 
 export function TopBar() {
   const items = visibleNavItems(NAV_ITEMS, isFeatureEnabled);
+  // 完全不透明（使用者 2026-11-10，ADR-360）：下方緊接不透明的精簡標頭，透出的只是模糊雜訊。
   return (
-    <header className="sticky top-0 z-30 bg-background/90 backdrop-blur">
+    <header className="sticky top-0 z-30 bg-background">
       <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-2 px-4 sm:gap-4 sm:px-6">
         <Link href="/" className="shrink-0" aria-label="LOL A.S 首頁">
           <Logo />
