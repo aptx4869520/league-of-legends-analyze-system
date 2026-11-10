@@ -293,7 +293,7 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
           </Link>
           {/* 賽事分段列放在標頭上方，不加外框，作為標頭的範圍說明。 */}
           {/* 賽事分段列右側是比對入口（ADR-188）：本隊放左邊，右邊在比對頁挑。 */}
-          <div className="mt-4 flex items-start gap-2">
+          <div className="mt-4 flex items-start gap-0">
             <div className="min-w-0 flex-1">
               <TournamentBar p={p} href={href} />
             </div>
@@ -312,8 +312,8 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
             <span className="min-w-0 truncate font-semibold">{p.team.name}</span>
             <SectionJump
               sections={TEAM_SECTIONS}
-              // 捲動後標頭的比對入口跟著收起，精簡列也放一個，位置同系列賽頁（Overview 後面）。
-              afterFirst={
+              // 捲動後標頭的比對入口跟著收起，精簡列也放一個，放在最後面（使用者 2026-11-10，ADR-373）。
+              trailing={
                 <CompareJumpLink href={`/compare/teams?a=${encodeURIComponent(p.team.id)}`} />
               }
             />

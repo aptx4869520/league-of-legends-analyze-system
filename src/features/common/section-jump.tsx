@@ -23,11 +23,11 @@ const MIN_SECTIONS = 2;
  */
 export function SectionJump({
   sections,
-  afterFirst,
+  trailing,
 }: {
   sections: readonly JumpSection[];
-  /** 放在第一個圖示後面的連結（隊伍頁的隊伍比對，使用者 2026-11-10，ADR-370）。 */
-  afterFirst?: React.ReactNode;
+  /** 放在最後面的連結（隊伍頁、選手頁的比對，使用者 2026-11-10，ADR-370／373）。 */
+  trailing?: React.ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
   const [present, setPresent] = useState<ReadonlySet<string>>(new Set());
@@ -58,7 +58,7 @@ export function SectionJump({
   if (shown.length < MIN_SECTIONS) return <nav ref={ref} aria-hidden="true" className="hidden" />;
   return (
     <nav ref={ref} aria-label="跳到區塊" className="flex shrink-0 items-center gap-0.5">
-      {shown.flatMap(({ id, label, icon }, i) => [
+      {shown.map(({ id, label, icon }) => (
         <button
           key={id}
           type="button"
@@ -70,9 +70,9 @@ export function SectionJump({
           <span aria-hidden="true" className="tip-label">
             <span>{label}</span>
           </span>
-        </button>,
-        ...(i === 0 && afterFirst ? [<span key="after-first">{afterFirst}</span>] : []),
-      ])}
+        </button>
+      ))}
+      {trailing}
     </nav>
   );
 }

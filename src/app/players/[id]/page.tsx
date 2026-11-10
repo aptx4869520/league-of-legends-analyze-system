@@ -320,7 +320,7 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
       <SectionJump
         sections={playerSections(tab, role ? `${roleName(role, "en")} Performance` : "Performance")}
         // 捲動後也能比對（同隊伍頁，使用者 2026-11-10，ADR-372）。
-        afterFirst={<CompareJumpLink href={`/compare/players?a=${encodeURIComponent(id)}`} />}
+        trailing={<CompareJumpLink href={`/compare/players?a=${encodeURIComponent(id)}`} />}
       />
       <span className="ml-auto flex shrink-0 items-center gap-4 text-sm tabular-nums">
         <span className="text-muted">{gamesLabel(p.record.games)}</span>
@@ -336,7 +336,7 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
       right={<RightColumn p={p} id={id} href={href("champions")} />}
     >
       {/* 範圍列右側是比對入口（ADR-188）：本人放左邊，右邊在比對頁挑。 */}
-      <div className="flex items-start gap-2">
+      <div className="flex items-start gap-0">
         <div className="min-w-0 flex-1">
           {year !== null && (
             <ScopeBar
