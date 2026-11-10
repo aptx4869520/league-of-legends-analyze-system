@@ -216,24 +216,27 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
         ) : (
           <>
             {/* 英雄池放在 Overview 上方（使用者 2026-11-10，ADR-340）。 */}
-            <CompareSection id="pool-heading" title="Champion Pool" sub="英雄池（所選年份）">
-              {(() => {
-                const ids = (x: PlayerCompareSide) =>
-                  x.profile.champions.slice(0, POOL).map((ch) => ch.championId);
-                const shared = new Set(ids(both.a).filter((id) => ids(both.b).includes(id)));
-                return (
+            {(() => {
+              const ids = (x: PlayerCompareSide) =>
+                x.profile.champions.slice(0, POOL).map((ch) => ch.championId);
+              const shared = new Set(ids(both.a).filter((id) => ids(both.b).includes(id)));
+              // 說明都放標題的浮出卡片：不用句尾括號（提示元件會把它拆到下一行），黃框說明另起一行（使用者 2026-11-10）。
+              const sub = [
+                "所選年份的英雄池",
+                shared.size > 0 ? `黃框是兩人都常用的英雄，共 ${shared.size} 隻` : null,
+              ]
+                .filter(Boolean)
+                .join("\n");
+              return (
+                <CompareSection id="pool-heading" title="Champion Pool" sub={sub}>
                   <div className="grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-start gap-3">
                     <ChampionPool side={both.a} shared={shared} version={version} />
-                    <span className="flex justify-center pt-2">
-                      {shared.size > 0 && (
-                        <InfoTip label={`黃框是兩人都常用的英雄（${shared.size} 隻）`} />
-                      )}
-                    </span>
+                    <span />
                     <ChampionPool side={both.b} mirror shared={shared} version={version} />
                   </div>
-                );
-              })()}
-            </CompareSection>
+                </CompareSection>
+              );
+            })()}
 
             {/* 點 Overview 切換鏡像列與數字表，年份說明放浮出卡片（使用者 2026-11-10，ADR-340）。 */}
             <ViewToggle storageKey="compare-players-overview-view">

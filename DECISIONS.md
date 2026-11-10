@@ -3163,3 +3163,9 @@
 - 狀態：Accepted（使用者 2026-11-10：「選手對比頁面 Champion Pool 改在 OVERVIEW 上面，點選 OVERVIEW 一樣可以切成 TABLE」）
 - 決策：選手比對頁的 Overview 各列改成一份資料陣列（Games、WR、排名指標、KDA 退回值、SoloQ），鏡像列與 `CompareTable` 共用；「Overview」主標本身是切換按鈕（共用 ViewToggle，記憶鍵 `compare-players-overview-view`），「年份 職業賽數據」放浮出卡片，位置不同的提醒仍在標題旁。數字表列首是選手照片＋名稱。區塊順序改為 Champion Pool → Overview → Profile → Head-to-Head。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器 Chovy 對 Knight：區塊順序正確、鏡像 15 列、點 Overview 出現 2 張表且寬 896＝內容寬；截圖確認（四捨五入後同為 1.9 的 Deaths 依原始值判斷領先方）。
+
+## ADR-341：選手比對頁英雄池的說明併入標題浮出卡片
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「把 ICON 的內容移到懸停卡片內，且所選年份和英雄池同一行」）
+- 決策：Champion Pool 標題的浮出卡片改成兩行：「所選年份的英雄池」（不用句尾全形括號，提示元件會把它拆到下一行）與「黃框是兩人都常用的英雄，共 N 隻」（沒有共用英雄時省略）；兩欄中間的 Info 圖示拿掉，保留空欄維持左右鏡像間距。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器：區塊內 Info 圖示 0 個，懸停標題卡片為兩行（Chovy 對 Knight 共 4 隻）；截圖確認。
