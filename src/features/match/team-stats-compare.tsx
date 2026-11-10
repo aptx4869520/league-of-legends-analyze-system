@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Scale } from "@/features/common/icons";
 import { Tip } from "@/features/common/tip";
 import { CompareRow, type CompareValue } from "@/features/compare/compare-row";
+import { TeamStatsViewSwitch } from "@/features/match/team-stats-view-switch";
+import { leader } from "@/lib/esports/compare";
 import { TeamMark } from "@/features/schedule/team-mark";
 import type { Team } from "@/lib/domain/esports";
 import type { TeamTableRow } from "@/lib/stats/entity-table";
@@ -158,14 +160,19 @@ export function TeamStatsCompare({
   scopeLabel: string;
   compareHref: string;
 }) {
+  const teamLink = (team: Team, mirrored: boolean) => (
+    <Link
+      href={`/teams/${team.id}`}
+      className={`hover-glow flex min-w-0 items-center gap-2 ${mirrored ? "flex-row-reverse" : ""}`}
+    >
+      <TeamMark team={team} size={20} />
+      <span className="truncate font-semibold">{team.name}</span>
+    </Link>
+  );
   return (
-    <div>
-      <div className="mb-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-sm">
-        <Link href={`/teams/${team1.id}`} className="hover-glow flex min-w-0 items-center gap-2">
-          <TeamMark team={team1} size={20} />
-          <span className="truncate font-semibold">{team1.name}</span>
-        </Link>
-        <span className="flex items-center gap-2 text-xs text-muted">
+    <TeamStatsViewSwitch
+      scope={
+        <>
           {scopeLabel}
           <Tip label="完整比對" mode="float">
             <Link
@@ -176,41 +183,123 @@ export function TeamStatsCompare({
               <Scale size={14} aria-hidden="true" />
             </Link>
           </Tip>
-        </span>
-        <Link
-          href={`/teams/${team2.id}`}
-          className="hover-glow flex min-w-0 flex-row-reverse items-center gap-2"
-        >
-          <TeamMark team={team2} size={20} />
-          <span className="truncate font-semibold">{team2.name}</span>
-        </Link>
-      </div>
-      <div className="grid gap-x-12 gap-y-6 lg:grid-cols-2">
-        {GROUPS.map((g) => (
-          <section key={g.title} aria-label={g.sub}>
-            <h3 className="mb-3 flex items-center gap-1.5 text-xs text-muted">
-              <span className="tracking-[0.12em] uppercase">{g.title}</span>
-              <span className="section-sub">{g.sub}</span>
-              <span
-                aria-hidden="true"
-                className="ml-1.5 h-px flex-1 bg-linear-to-r from-foreground/25 to-transparent"
-              />
-            </h3>
-            <ul>
-              {g.rows.map((m) => (
-                <CompareRow
-                  key={m.label}
-                  label={m.label}
-                  hint={m.hint}
-                  a={m.pick(row1)}
-                  b={m.pick(row2)}
-                  neutral={m.neutral}
+        </>
+      }
+      left={teamLink(team1, false)}
+      right={teamLink(team2, true)}
+      mirror={
+        <div className="grid gap-x-12 gap-y-6 lg:grid-cols-2">
+          {GROUPS.map((g) => (
+            <section key={g.title} aria-label={g.sub}>
+              <h3 className="mb-3 flex items-center gap-1.5 text-xs text-muted">
+                <span className="tracking-[0.12em] uppercase">{g.title}</span>
+                <span className="section-sub">{g.sub}</span>
+                <span
+                  aria-hidden="true"
+                  className="ml-1.5 h-px flex-1 bg-linear-to-r from-foreground/25 to-transparent"
                 />
+              </h3>
+              <ul>
+                {g.rows.map((m) => (
+                  <CompareRow
+                    key={m.label}
+                    label={m.label}
+                    hint={m.hint}
+                    a={m.pick(row1)}
+                    b={m.pick(row2)}
+                    neutral={m.neutral}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      }
+      table={<StatsTable teams={[team1, team2]} rows={[row1, row2]} />}
+    />
+  );
+}
+
+/**
+ * 表格檢視（ADR-331）：每隊一列，欄位與分組和鏡像檢視相同，數字直接上下並排比較。
+ * 有好壞方向的欄位領先方白色加粗、另一方轉灰（UI_DESIGN 第 16、40 條）；沒有方向的欄位兩邊都一般白。
+ */
+function StatsTable({
+  teams,
+  rows,
+}: {
+  teams: readonly [Team, Team];
+  rows: readonly [TeamTableRow, TeamTableRow];
+}) {
+  const cell = (m: Metric, i: 0 | 1) => {
+    const [a, b] = [m.pick(rows[0]), m.pick(rows[1])];
+    const lead = m.neutral ? null : leader(a.value, b.value);
+    const mine = i === 0 ? a : b;
+    const tone =
+      lead === null
+        ? "text-foreground/85"
+        : lead === (i === 0 ? "a" : "b")
+          ? "font-semibold text-foreground"
+          : "text-muted";
+    return (
+      <td key={m.label} className="px-1.5 py-2 text-center tabular-nums">
+        <span className="flex flex-col items-center gap-1 leading-none">
+          <span className={tone}>{mine.display}</span>
+          {mine.sub && <span className="text-[11px] text-muted">{mine.sub}</span>}
+        </span>
+      </td>
+    );
+  };
+  // 分兩張表上下排（Overview＋Draft、Objectives＋Economy），一張塞得下、不必橫向捲動。
+  const halves = [GROUPS.slice(0, 2), GROUPS.slice(2)];
+  return (
+    <div className="space-y-5">
+      {halves.map((groups) => (
+        <div key={groups[0].title} className="overflow-x-auto">
+          <table className="w-full text-sm whitespace-nowrap">
+            <thead>
+              <tr className="text-[11px] text-muted">
+                <th />
+                {groups.map((g) => (
+                  <th
+                    key={g.title}
+                    colSpan={g.rows.length}
+                    className="px-1.5 pb-1 text-left font-normal"
+                  >
+                    <span className="tracking-[0.12em] uppercase">{g.title}</span>
+                    <span className="section-sub ml-1.5">{g.sub}</span>
+                  </th>
+                ))}
+              </tr>
+              <tr className="border-b border-border/60 text-xs text-muted">
+                <th />
+                {groups.flatMap((g) =>
+                  g.rows.map((m) => (
+                    <th key={m.label} className="px-1.5 py-1.5 text-center font-normal">
+                      <Tip label={m.hint} mode="float">
+                        <span>{m.label}</span>
+                      </Tip>
+                    </th>
+                  )),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {teams.map((team, i) => (
+                <tr key={team.id} className="border-b border-border/40">
+                  <th scope="row" className="w-24 py-2 pr-4 text-left font-semibold">
+                    <Link href={`/teams/${team.id}`} className="hover-glow flex items-center gap-2">
+                      <TeamMark team={team} size={20} />
+                      <span>{team.code}</span>
+                    </Link>
+                  </th>
+                  {groups.flatMap((g) => g.rows.map((m) => cell(m, i as 0 | 1)))}
+                </tr>
               ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+            </tbody>
+          </table>
+        </div>
+      ))}
     </div>
   );
 }
