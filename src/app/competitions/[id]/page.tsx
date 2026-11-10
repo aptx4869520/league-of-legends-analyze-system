@@ -386,14 +386,22 @@ function Overview({
     (seedOf(a)?.index ?? Number.POSITIVE_INFINITY) -
       (seedOf(b)?.index ?? Number.POSITIVE_INFINITY) || a.code.localeCompare(b.code);
   // 國際賽的隊伍依階段合併（來源的 Play-In Day 1～4 是同一個階段）；其他賽事依分段。
+  const teamsOf = (list: SeriesView[]) => {
+    const teams = new Map<string, Team>();
+    for (const s of list) for (const t of [s.team1, s.team2]) if (t) teams.set(t.id, t);
+    return [...teams.values()];
+  };
   const teamRows = (
     phases.length
-      ? phases.map((p) => {
-          const teams = new Map<string, Team>();
-          for (const s of [...d.results, ...d.upcoming])
-            if (stagePhase(s.stage) === p.key)
-              for (const t of [s.team1, s.team2]) if (t) teams.set(t.id, t);
-          return { stage: p.label, teams: [...teams.values()] };
+      ? phases.flatMap((p) => {
+          const list = [...d.results, ...d.upcoming].filter((s) => stagePhase(s.stage) === p.key);
+          // 單淘汰的淘汰賽（輪次只有 Quarterfinals／Semifinals／Finals）拆成 8、4、2 隊三列，
+          // 和上方對戰樹的欄名一致（使用者 2026-11-10，ADR-326）；雙敗等其他格式維持一列。
+          if (p.key === "knockout") {
+            const rounds = knockoutRounds(list);
+            if (rounds) return rounds.map((r) => ({ stage: r.label, teams: teamsOf(r.series) }));
+          }
+          return [{ stage: p.label, teams: teamsOf(list) }];
         })
       : d.stages
   ).map((r) => ({ ...r, teams: [...r.teams].sort(bySeed) }));
@@ -1306,4 +1314,23 @@ function CompetitionChampionStats({
       hideUnpicked={!!role}
     />
   );
+}
+
+/** 單淘汰的輪次（依序）；階段名稱最後一段。 */
+const SINGLE_ELIM_ROUNDS = ["Quarterfinals", "Semifinals", "Finals"] as const;
+
+/**
+ * 淘汰賽系列賽依輪次分組：每一場的階段最後一段（「Main Event · Semifinals」→ Semifinals）
+ * 都是 Quarterfinals／Semifinals／Finals 時才分，回傳有比賽的輪次；有任何其他輪次（雙敗的
+ * Bracket Round 1 等）時回傳 null，維持一列。
+ */
+function knockoutRounds(list: SeriesView[]): Array<{ label: string; series: SeriesView[] }> | null {
+  const roundOf = (s: SeriesView) => s.stage?.split(" · ").at(-1)?.trim() ?? "";
+  if (list.length === 0) return null;
+  if (!list.every((s) => (SINGLE_ELIM_ROUNDS as readonly string[]).includes(roundOf(s))))
+    return null;
+  return SINGLE_ELIM_ROUNDS.map((label) => ({
+    label,
+    series: list.filter((s) => roundOf(s) === label),
+  })).filter((r) => r.series.length > 0);
 }

@@ -3052,3 +3052,10 @@
   - 不採用切換按鈕：跨賽區隊伍只在國際賽碰面，近一年常只有 0～2 個系列賽，單一切換容易一邊是空的。
   - 「Scheduled for HH:MM」抽成共用的 `ScheduledFor`（`src/features/schedule/scheduled-for.tsx`），系列賽看板與 LIVE 看板（未開賽時，VS 上方）都用它。
 - 驗證：`tsc`、eslint、`h2h-window` 測試 3 項通過；無頭瀏覽器截圖 BLG 對 GEN（退回歷年）、T1 對 GEN（近 12 個月 11–13，歷年 103–98）、LIVE 看板未開賽的標籤。
+
+## ADR-326：賽事參賽隊伍的單淘汰賽拆成 Quarterfinals／Semifinals／Finals 三列
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「淘汰賽的部分要不要都改為 Quarterfinals」「下方是否新增 8 4 2」→「照建議改」）
+- 決策：賽事頁 Teams（參賽隊伍）的淘汰賽階段，若每場系列賽的階段名稱最後一段都是 Quarterfinals、Semifinals 或 Finals（單淘汰），就依輪次拆成三列（各列為該輪出賽的隊伍，形成 16→8→4→2 的晉級漏斗），列名與上方對戰樹欄名一致；只列已有比賽的輪次。有其他輪次名稱（例如 MSI 雙敗制的 Bracket Round 1–4）時維持一列 Knockouts，避免硬切出不存在的「4 強」。
+- 取捨：同一隊的 Logo 會在多列重複出現；沿用 Swiss 與淘汰賽本來就重複列隊伍的結構，換取一眼看出晉級深度。考慮過「一列依晉級深度排序、淘汰隊伍變淡」，要讀懂排序規則，不如分列直觀。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器截圖 Worlds 2026（Quarterfinals 8、Semifinals 4、Finals 2）與 MSI 2026（維持 Knockouts 8）。
