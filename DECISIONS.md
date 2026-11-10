@@ -3240,3 +3240,9 @@
 - 狀態：Accepted（使用者 2026-11-10：「勝負上面可以再顯示兩隊的 LOGO」）
 - 決策：選手常換隊，清單上方只放一組隊伍 Logo 會讓舊交手標錯隊，所以改成每一列比分兩側放當時兩人所屬的隊伍 Logo（16px）：左邊是左側選手當時的隊伍、右邊是對手當時的隊伍。`playerVersus` 的 `seriesInfo` 另帶 `aTeam`／`bTeam`（取自出賽紀錄的 teamId／opponentId）。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器 Chovy 對 Knight：2024 MSI 為 GEN 對 BLG、2020 Worlds 為 DRX 對 TES；截圖確認。
+
+## ADR-353：選手交手清單的隊伍 Logo 貼近比分
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「ICON 間隔拉近一點」）
+- 決策：比分與兩側隊伍 Logo 的間距 `gap-2`（8px）→ `gap-1`（4px）。
+- 驗證：`tsc` 通過；無頭瀏覽器截圖確認。

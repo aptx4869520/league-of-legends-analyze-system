@@ -448,7 +448,7 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
                               {info?.stage ?? ""}
                             </span>
                             {/* 比分兩側是當時兩人所屬的隊伍 Logo（使用者 2026-11-10，ADR-352）。 */}
-                            <span className="flex items-center gap-2 tabular-nums">
+                            <span className="flex items-center gap-1 tabular-nums">
                               <TeamMark team={info?.aTeam ?? null} size={16} />
                               <span className={m.aWins > m.bWins ? "font-semibold" : "text-muted"}>
                                 {m.aWins}
