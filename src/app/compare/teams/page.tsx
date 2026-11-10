@@ -378,7 +378,7 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
                       b={val(c.h2h.games.team2, String(c.h2h.games.team2))}
                     />
                   </ul>
-                  <ul className="mx-auto mt-3 max-w-md divide-y divide-border/60 text-sm">
+                  <ul className="mx-auto mt-6 max-w-md divide-y divide-border/60 text-sm">
                     {c.h2h.meetings.slice(0, 10).map((m) => (
                       <li key={m.series.id}>
                         <Link

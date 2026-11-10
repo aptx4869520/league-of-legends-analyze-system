@@ -26,6 +26,7 @@ import {
   type CompareValue,
 } from "@/features/compare/compare-row";
 import { ViewToggle, ViewToggleButton, ViewTogglePane } from "@/features/common/view-toggle";
+import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { PageShell } from "@/features/shell/page-shell";
 import { rankScore, tierLabel } from "@/lib/domain/pro-soloq";
@@ -422,28 +423,43 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
                       </>
                     )}
                   </ul>
-                  <ul className="mx-auto mt-3 max-w-xs divide-y divide-border/60 text-sm">
-                    {c.versus.meetings.series.slice(0, 10).map((m) => (
-                      <li key={m.seriesId}>
-                        <Link
-                          href={`/series/${m.seriesId}`}
-                          className="hover-glow flex items-center justify-between gap-3 py-1.5"
-                        >
-                          <span className="text-xs text-muted tabular-nums">
-                            {m.scheduledAt.slice(0, 10)}
-                          </span>
-                          <span className="tabular-nums">
-                            <span className={m.aWins > m.bWins ? "font-semibold" : "text-muted"}>
-                              {m.aWins}
+                  {/* 每場加上賽事 Logo 與階段，同隊伍比對頁（使用者 2026-11-10，ADR-351）。 */}
+                  <ul className="mx-auto mt-6 max-w-md divide-y divide-border/60 text-sm">
+                    {c.versus.meetings.series.slice(0, 10).map((m) => {
+                      const info = c.versus!.seriesInfo[m.seriesId];
+                      return (
+                        <li key={m.seriesId}>
+                          <Link
+                            href={`/series/${m.seriesId}`}
+                            className="hover-glow grid grid-cols-[1.5rem_5.5rem_minmax(0,1fr)_auto] items-center gap-2 py-1.5"
+                          >
+                            {info ? (
+                              <Tip label={info.competition.name} mode="float">
+                                <CompetitionMark competition={info.competition} size={18} />
+                              </Tip>
+                            ) : (
+                              <span />
+                            )}
+                            <span className="text-xs text-muted tabular-nums">
+                              {m.scheduledAt.slice(0, 10)}
                             </span>
-                            <span className="text-muted"> – </span>
-                            <span className={m.bWins > m.aWins ? "font-semibold" : "text-muted"}>
-                              {m.bWins}
+                            <span className="truncate text-xs text-muted">
+                              {/* 賽事用 Logo 表示（使用者 2026-11-10），文字只留階段。 */}
+                              {info?.stage ?? ""}
                             </span>
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
+                            <span className="tabular-nums">
+                              <span className={m.aWins > m.bWins ? "font-semibold" : "text-muted"}>
+                                {m.aWins}
+                              </span>
+                              <span className="text-muted"> – </span>
+                              <span className={m.bWins > m.aWins ? "font-semibold" : "text-muted"}>
+                                {m.bWins}
+                              </span>
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </>
               ) : (

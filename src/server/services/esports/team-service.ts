@@ -1157,7 +1157,15 @@ export class TeamService {
    * 兩名選手的交手紀錄（比對頁，ADR-188）：歷年所有在對面同場的局；
    * 兩人同位置交手過時，附上對線的 KDA 與分均傷害（a 的視角）。
    */
-  playerVersus(aId: string, bId: string): { meetings: PlayerMeetings; lane: LaneMatchup | null } {
+  playerVersus(
+    aId: string,
+    bId: string,
+  ): {
+    meetings: PlayerMeetings;
+    lane: LaneMatchup | null;
+    /** 交手系列賽的賽事與階段（比對頁交手清單，使用者 2026-11-10，ADR-351）。 */
+    seriesInfo: Record<string, { competition: Competition; stage: string | null }>;
+  } {
     const a = this.esports.playerGames(aId);
     const meetings = playerMeetings(a, this.esports.playerGames(bId));
     const lane =
@@ -1168,7 +1176,16 @@ export class TeamService {
             Number.POSITIVE_INFINITY,
           ).find((x) => x.playerId === bId) ?? null)
         : null;
-    return { meetings, lane };
+    const competitionOf = this.competitionLookup();
+    const seriesInfo: Record<string, { competition: Competition; stage: string | null }> = {};
+    const ids = new Set(meetings.series.map((m) => m.seriesId));
+    for (const g of a)
+      if (ids.has(g.seriesId) && !seriesInfo[g.seriesId])
+        seriesInfo[g.seriesId] = {
+          competition: competitionOf(null, g.competitionId),
+          stage: g.stage,
+        };
+    return { meetings, lane, seriesInfo };
   }
 
   headToHead(team1Id: string, team2Id: string, before?: string): HeadToHead {

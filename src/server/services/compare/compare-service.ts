@@ -13,8 +13,6 @@ import {
   type ChampionStat,
 } from "@/server/services/stats/stats-service";
 import type { GprTeam } from "@/lib/domain/gpr";
-import type { LaneMatchup } from "@/lib/esports/player-insights";
-import type { PlayerMeetings } from "@/lib/esports/compare";
 import {
   getCompetitionService,
   type PlayerYearRanking,
@@ -135,7 +133,7 @@ export interface PlayerCompare {
   b: PlayerCompareSide | null;
   year: number | null;
   years: number[];
-  versus: { meetings: PlayerMeetings; lane: LaneMatchup | null } | null;
+  versus: ReturnType<ReturnType<typeof getTeamService>["playerVersus"]> | null;
   options: CompareOption[];
 }
 
