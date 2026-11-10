@@ -62,7 +62,8 @@ export function SeriesTabs({
       {SERIES_TABS.map((t) => {
         const Icon = t.icon;
         const on = t.key === active;
-        const label = has[t.key] ? t.label : `${t.label}（沒有存檔資料）`;
+        // 不用句尾全形括號或「 · 」：提示元件會在這兩處換行（使用者 2026-11-10：要同一行）。
+        const label = has[t.key] ? t.label : `${t.label}：沒有存檔資料`;
         // 名稱放在連結裡，展開後整塊都能點。
         return has[t.key] ? (
           <Link
