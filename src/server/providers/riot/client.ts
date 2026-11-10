@@ -81,6 +81,9 @@ export interface RiotSoloRank {
 
 export type RiotTier = "challenger" | "grandmaster" | "master";
 
+/** 連線失敗時的重試間隔（秒）：最多 5 次，合計約 6.5 分鐘（ADR-383）。 */
+export const NETWORK_RETRY_SECONDS = [10, 30, 60, 120, 180] as const;
+
 export class RiotApiError extends Error {
   constructor(
     message: string,
@@ -271,6 +274,7 @@ export class RiotApiClient {
   }
 
   private async get(url: string): Promise<unknown> {
+    let networkFailures = 0;
     for (let attempt = 0; ; attempt++) {
       const wait = this.lastRequestAt + this.minIntervalMs - Date.now();
       if (wait > 0) await this.sleep(wait);
@@ -283,6 +287,16 @@ export class RiotApiClient {
           signal: AbortSignal.timeout(20_000),
         });
       } catch {
+        // 連線失敗（斷網、逾時）也重試，間隔逐漸拉長；同步一次要跑好幾小時，
+        // 網路閃一下不該讓整次白跑（使用者 2026-11-11，ADR-383）。真的長時間斷線才放棄。
+        const wait = NETWORK_RETRY_SECONDS[networkFailures];
+        if (wait !== undefined) {
+          networkFailures++;
+          this.log(`連不上 Riot API，${wait} 秒後重試（第 ${networkFailures} 次）`);
+          await this.sleep(wait * 1000);
+          attempt--;
+          continue;
+        }
         throw new RiotApiError("無法連線到 Riot API，請確認網路", null);
       }
       if (res.status === 429 && attempt < this.maxRetries) {
