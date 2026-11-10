@@ -127,7 +127,9 @@ function Scores({
   const r = list.filter((o) => o.team2Wins > o.team1Wins).sort((a, b) => a.team1Wins - b.team1Wins);
   type Outcome = (typeof list)[number];
   const winnerOf = (o: Outcome) => (o.team1Wins > o.team2Wins ? team1 : team2);
-  const tip = (o: Outcome) => `${winnerOf(o)} 以 ${o.score} 勝出的機率 ${pct(o.probability, 0)}`;
+  // 說明用勝方的角度寫比分（GEN 以 3:0 勝出，不是 0:3，使用者 2026-11-10）。
+  const tip = (o: Outcome) =>
+    `${winnerOf(o)} 以 ${Math.max(o.team1Wins, o.team2Wins)}:${Math.min(o.team1Wins, o.team2Wins)} 勝出的機率 ${pct(o.probability, 0)}`;
   const value = (o: Outcome, mirror: boolean) => (
     <Tip label={tip(o)} mode="float">
       <span
