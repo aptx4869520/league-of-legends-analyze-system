@@ -241,35 +241,63 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
               const edgesA = championEdges(both.a.career, both.b.career, POOL);
               const edgesB = championEdges(both.b.career, both.a.career, POOL);
               const sub = [
-                "所選年份的英雄池",
+                "點標題切換：所選年份的英雄池／歷年拿手英雄",
                 shared.size > 0 ? `黃框是兩人都常用的英雄，共 ${shared.size} 隻` : null,
-                edgesA.length + edgesB.length > 0
-                  ? `第二行：自己歷年拿手（${EDGE_MIN_GAMES} 局以上、勝率 ${Math.round(EDGE_MIN_RATE * 100)}% 以上），對面很少選或表現不佳`
-                  : null,
+                `拿手英雄：本路 ${EDGE_MIN_GAMES} 局以上、勝率 ${Math.round(EDGE_MIN_RATE * 100)}% 以上，對面很少選或表現不佳`,
               ]
                 .filter(Boolean)
                 .join("\n");
+              const pane = (show: "pool" | "edges") => (
+                <div className="grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-start gap-3">
+                  <ChampionPool
+                    side={both.a}
+                    other={both.b}
+                    shared={shared}
+                    edges={edgesA}
+                    show={show}
+                    version={version}
+                  />
+                  <span />
+                  <ChampionPool
+                    side={both.b}
+                    other={both.a}
+                    mirror
+                    shared={shared}
+                    edges={edgesB}
+                    show={show}
+                    version={version}
+                  />
+                </div>
+              );
+              // 點 Champion Pool 切換兩種，切換時上下翻轉（使用者 2026-11-10，ADR-350）。
               return (
-                <CompareSection id="pool-heading" title="Champion Pool" sub={sub}>
-                  <div className="grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-start gap-3">
-                    <ChampionPool
-                      side={both.a}
-                      other={both.b}
-                      shared={shared}
-                      edges={edgesA}
-                      version={version}
-                    />
-                    <span />
-                    <ChampionPool
-                      side={both.b}
-                      other={both.a}
-                      mirror
-                      shared={shared}
-                      edges={edgesB}
-                      version={version}
-                    />
-                  </div>
-                </CompareSection>
+                <ViewToggle storageKey="compare-players-pool-view">
+                  <CompareSection
+                    id="pool-heading"
+                    title={
+                      <Tip label={sub} mode="float">
+                        <ViewToggleButton
+                          label="Champion Pool"
+                          names={["所選年份的英雄池", "歷年拿手英雄"]}
+                          className="px-1"
+                        />
+                      </Tip>
+                    }
+                  >
+                    <ViewTogglePane index={0} flip>
+                      {pane("pool")}
+                    </ViewTogglePane>
+                    <ViewTogglePane index={1} flip>
+                      {edgesA.length + edgesB.length > 0 ? (
+                        pane("edges")
+                      ) : (
+                        <p className="flex justify-center">
+                          <NoteTip label="兩人都沒有符合條件的拿手英雄" />
+                        </p>
+                      )}
+                    </ViewTogglePane>
+                  </CompareSection>
+                </ViewToggle>
               );
             })()}
 
@@ -440,51 +468,56 @@ function ChampionPool({
   mirror = false,
   shared,
   edges,
+  show,
   version,
 }: {
   side: PlayerCompareSide;
-  /** 對面選手：第二行說明對面為什麼弱（ADR-347）。 */
+  /** 對面選手：拿手英雄的懸停說明對面為什麼弱（ADR-347）。 */
   other: PlayerCompareSide;
   mirror?: boolean;
   shared: Set<string>;
-  /** 第二行：自己歷年拿手、對面很少選或表現不佳的英雄。 */
+  /** 自己歷年拿手、對面很少選或表現不佳的英雄（切換的第二種）。 */
   edges: ChampionEdge[];
+  /** 顯示哪一種：所選年份的英雄池，或歷年拿手英雄（ADR-350）。 */
+  show: "pool" | "edges";
   version: string | null;
 }) {
   const info = new Map(side.career.map((c) => [c.championId, c]));
   const me = side.profile.player.handle;
   const them = other.profile.player.handle;
   return (
-    <div className="space-y-3">
-      <ul className={`flex flex-wrap gap-2 ${mirror ? "flex-row-reverse" : ""}`}>
-        {side.profile.champions.slice(0, POOL).map((ch) => (
-          <li
-            key={ch.championId}
-            className={`flex w-10 flex-col items-center rounded-md ${shared.has(ch.championId) ? "ring-1 ring-warn/50" : ""}`}
-          >
-            {ch.image && ch.slug && version ? (
-              <ChampionIcon
-                slug={ch.slug}
-                version={version}
-                src={ch.image}
-                name={ch.name ?? ch.slug}
-                size={32}
-                note={`${side.profile.player.handle} · ${ch.games} G · ${ch.wins}–${ch.games - ch.wins}`}
-              />
-            ) : (
-              <span className="size-8 rounded bg-surface-raised" />
-            )}
-            <span className="text-[0.625rem] leading-tight text-muted tabular-nums">
-              {ch.games}G
-            </span>
-            <span className="text-[0.625rem] leading-tight text-muted tabular-nums">
-              {ch.rate === null ? "" : `${Math.round(ch.rate * 100)}%`}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {edges.length > 0 && (
-        // 第二行：歷年拿手、對面少選或表現差（使用者 2026-11-10，ADR-347）。英雄外框虛線，和上一行區隔。
+    <div>
+      {show === "pool" && (
+        <ul className={`flex flex-wrap gap-2 ${mirror ? "flex-row-reverse" : ""}`}>
+          {side.profile.champions.slice(0, POOL).map((ch) => (
+            <li
+              key={ch.championId}
+              className={`flex w-10 flex-col items-center rounded-md ${shared.has(ch.championId) ? "ring-1 ring-warn/50" : ""}`}
+            >
+              {ch.image && ch.slug && version ? (
+                <ChampionIcon
+                  slug={ch.slug}
+                  version={version}
+                  src={ch.image}
+                  name={ch.name ?? ch.slug}
+                  size={32}
+                  note={`${side.profile.player.handle} · ${ch.games} G · ${ch.wins}–${ch.games - ch.wins}`}
+                />
+              ) : (
+                <span className="size-8 rounded bg-surface-raised" />
+              )}
+              <span className="text-[0.625rem] leading-tight text-muted tabular-nums">
+                {ch.games}G
+              </span>
+              <span className="text-[0.625rem] leading-tight text-muted tabular-nums">
+                {ch.rate === null ? "" : `${Math.round(ch.rate * 100)}%`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {show === "edges" && edges.length > 0 && (
+        // 歷年拿手、對面少選或表現差（ADR-347），改成切換的第二種後不再需要虛線區隔（ADR-350）。
         <ul
           aria-label={`${me} 的拿手英雄（${them} 少選或表現不佳）`}
           className={`flex flex-wrap gap-2 ${mirror ? "flex-row-reverse" : ""}`}
@@ -498,10 +531,7 @@ function ChampionPool({
                   : `${them} 只用過 ${e.theirGames} 局`
                 : `${them} ${e.theirGames} 局勝率 ${Math.round((e.theirWins / e.theirGames) * 100)}%`;
             return (
-              <li
-                key={e.championId}
-                className="flex w-10 flex-col items-center rounded-md border border-dashed border-border"
-              >
+              <li key={e.championId} className="flex w-10 flex-col items-center rounded-md">
                 {ch?.image && ch.slug && version ? (
                   <ChampionIcon
                     slug={ch.slug}

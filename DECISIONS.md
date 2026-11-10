@@ -3218,3 +3218,13 @@
 - 狀態：Accepted（使用者 2026-11-10：「隊伍比對頁的 Profile 也要拆成分類雷達圖」）
 - 決策：比照 ADR-346／348，Profile 由一張雷達改成同一排三張（窄螢幕一欄）：Overall 綜合（隊伍雷達原本全部 11 軸）、Objectives 資源（FT%、Grubs、FD%、Herald%、FB%）、Economy 經濟與團戰（GPM、DPM、K/D、VSPM）。軸從同一份百分位（`radarDetail`）挑選，不改後端；Win%、Champs 只有兩項，不另成圖，留在綜合。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器 BLG 對 GEN：三張雷達、標題正確、區塊高約 330px；390px 無橫向捲動；截圖確認。
+
+## ADR-350：拿手英雄只算本路；英雄池改點標題上下翻轉切換；隊伍比對頁副行鏡像
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「第二列英雄改成不計算不在該選手路線的情況，以及改成點選 Champion Pool 卡片上下旋轉切換」「下面資訊鏡像」）；修改 ADR-347。
+- 決策：
+  - 新增 `TeamService.championRecords(playerId, role)`：歷年英雄紀錄只算該位置的局（換路打的局不列入），比對資料的 `career` 改用它，位置取選手主要位置（sub／coach 時不篩選）。
+  - 英雄池不再上下兩行：「Champion Pool」主標是切換按鈕（共用 ViewToggle，記憶鍵 `compare-players-pool-view`），第一種是所選年份的英雄池，第二種是歷年拿手英雄（拿掉原本區隔用的虛線框）；浮出卡片說明切換與規則。兩人都沒有拿手英雄時第二種顯示提示。
+  - `ViewTogglePane` 新增 `flip`：切換進來的內容以 Web Animations 繞水平軸由 -90° 翻到 0°（0.42 秒），頁面剛載入時不播。
+  - 隊伍比對頁標頭右側副行改成「World #N · 賽區 #N」，與左側鏡像。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器：預設只有年份英雄池；點標題後 150ms 仍在翻轉（transform 為 matrix3d）、之後顯示兩邊拿手英雄 12 隻，數字與未篩位置時不同（例如 14 局 79% → 13 局 77%）；隊伍比對頁右側為「World #1 · LCK #1」；截圖確認。

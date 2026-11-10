@@ -446,7 +446,10 @@ function TeamHead({
         </span>
         <span className="block truncate text-xs text-muted">
           {g
-            ? `${g.team.league?.name ?? ""} #${g.leagueRank} · World #${g.team.rank}`
+            ? // 右側鏡像：World 在前、賽區名次靠 Logo（使用者 2026-11-10）。
+              align === "right"
+              ? `World #${g.team.rank} · ${g.team.league?.name ?? ""} #${g.leagueRank}`
+              : `${g.team.league?.name ?? ""} #${g.leagueRank} · World #${g.team.rank}`
             : side.team.code}
         </span>
       </Link>

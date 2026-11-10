@@ -13,7 +13,13 @@ import {
 /** 點擊後兩個小點停留多久才淡出。 */
 const DOTS_MS = 1600;
 
-const Ctx = createContext<{ view: number; dots: boolean; toggle: () => void } | null>(null);
+const Ctx = createContext<{
+  view: number;
+  dots: boolean;
+  /** 使用者按過幾次切換；0 表示剛載入，翻轉動畫不播。 */
+  toggles: number;
+  toggle: () => void;
+} | null>(null);
 
 /**
  * 兩種檢視的切換（使用者 2026-11-10，ADR-333／334）：鏡像比例條與數字表。
@@ -24,6 +30,7 @@ const Ctx = createContext<{ view: number; dots: boolean; toggle: () => void } | 
 export function ViewToggle({ storageKey, children }: { storageKey: string; children: ReactNode }) {
   const [view, setView] = useState(0);
   const [dots, setDots] = useState(false);
+  const [toggles, setToggles] = useState(0);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => {
     const restore = window.setTimeout(() => {
@@ -49,11 +56,12 @@ export function ViewToggle({ storageKey, children }: { storageKey: string; child
       }
       return next;
     });
+    setToggles((n) => n + 1);
     setDots(true);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setDots(false), DOTS_MS);
   }, [storageKey]);
-  return <Ctx.Provider value={{ view, dots, toggle }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ view, dots, toggles, toggle }}>{children}</Ctx.Provider>;
 }
 
 const useToggle = () => {
@@ -97,7 +105,43 @@ export function ViewToggleButton({
   );
 }
 
-/** 只在目前檢視是 `index` 時顯示。 */
-export function ViewTogglePane({ index, children }: { index: 0 | 1; children: ReactNode }) {
-  return useToggle().view === index ? <>{children}</> : null;
+/**
+ * 只在目前檢視是 `index` 時顯示。`flip` 時切換進來的內容繞水平軸上下翻轉出現
+ * （使用者 2026-11-10：Champion Pool 上下旋轉切換，ADR-350）；剛載入時不播。
+ */
+export function ViewTogglePane({
+  index,
+  flip = false,
+  children,
+}: {
+  index: 0 | 1;
+  flip?: boolean;
+  children: ReactNode;
+}) {
+  const { view, toggles } = useToggle();
+  if (view !== index) return null;
+  return flip ? <FlipIn play={toggles > 0}>{children}</FlipIn> : <>{children}</>;
+}
+
+function FlipIn({ play, children }: { play: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!play || !el?.animate) return;
+    const anim = el.animate(
+      [
+        { transform: "perspective(800px) rotateX(-90deg)", opacity: 0 },
+        { transform: "perspective(800px) rotateX(0deg)", opacity: 1 },
+      ],
+      { duration: 420, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+    );
+    return () => anim.cancel();
+    // 只在掛載（切換進來）時播一次。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div ref={ref} style={{ transformOrigin: "50% 0%" }}>
+      {children}
+    </div>
+  );
 }

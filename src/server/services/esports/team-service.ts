@@ -1001,6 +1001,45 @@ export class TeamService {
    * 選手資料；year 指定時，戰績、KDA、分均、英雄池、出賽歷程只算該年（選手頁年份選單，使用者 2026-11-04）。
    * 近期對局永遠是最新的 15 局，不受年份影響。
    */
+  /**
+   * 選手歷年（全部年份）在某個位置上的英雄紀錄（比對頁英雄池第二行，ADR-350）：
+   * 只算這個位置的局，換路打的局不列入；`role` 為 null 時不篩選。依局數多到少。
+   */
+  championRecords(
+    playerId: string,
+    role: string | null,
+  ): Array<{
+    championId: string;
+    games: number;
+    wins: number;
+    slug: string | null;
+    name: string | null;
+    image: string | null;
+  }> {
+    const version = this.catalog.activePatch(this.locale)?.version ?? null;
+    const names = version ? this.catalog.championNamesEnglish(version, this.locale) : new Map();
+    const by = new Map<string, { games: number; wins: number }>();
+    for (const g of this.esports.playerGames(playerId)) {
+      if (g.won === null || !g.championId || (role && g.role !== role)) continue;
+      const e = by.get(g.championId) ?? { games: 0, wins: 0 };
+      e.games++;
+      if (g.won) e.wins++;
+      by.set(g.championId, e);
+    }
+    return [...by]
+      .map(([championId, e]) => {
+        const n = names.get(championId);
+        return {
+          championId,
+          ...e,
+          slug: n?.slug ?? null,
+          name: n?.name ?? null,
+          image: n?.image && version ? championImageUrl(version, n.image) : null,
+        };
+      })
+      .sort((a, b) => b.games - a.games);
+  }
+
   player(playerId: string, year?: number | null, tournament?: string | null): PlayerProfile | null {
     const player = this.esports.player(playerId);
     if (!player) return null;

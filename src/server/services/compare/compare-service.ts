@@ -116,8 +116,8 @@ export function compareTeams(input: {
 
 export interface PlayerCompareSide {
   profile: PlayerProfile;
-  /** 歷年（全部年份）的英雄紀錄：英雄池第二行比對拿手英雄用（ADR-347）。 */
-  career: PlayerProfile["champions"];
+  /** 歷年（全部年份）在主要位置上的英雄紀錄：英雄池第二行比對拿手英雄用（ADR-347／350）。 */
+  career: ReturnType<ReturnType<typeof getTeamService>["championRecords"]>;
   ranking: PlayerYearRanking | null;
   /** 個人單排（Pro SoloQ 本地伺服器、牌位最高的帳號，ADR-181）；沒同步到時為 null。 */
   soloq: {
@@ -162,7 +162,11 @@ export function comparePlayers(input: {
     const best = soloq.get(id);
     return {
       profile,
-      career: year === null ? profile.champions : (service.player(id, null)?.champions ?? []),
+      // 只算主要位置的局（使用者 2026-11-10：不計算不在該選手路線的情況）。
+      career: service.championRecords(
+        id,
+        profile.role && profile.role !== "sub" && profile.role !== "coach" ? profile.role : null,
+      ),
       ranking: year !== null ? getCompetitionService().playerYearRanking(id, year) : null,
       soloq: best
         ? {
