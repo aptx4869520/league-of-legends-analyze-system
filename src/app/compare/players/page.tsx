@@ -8,7 +8,8 @@ import { RadarChart } from "@/features/common/charts";
 import { FilterMenu } from "@/features/common/filter-menu";
 import { ArrowLeftRight, CalendarDays } from "@/features/common/icons";
 import { PageSkeleton } from "@/features/common/page-skeleton";
-import { InfoTip, NoteTip } from "@/features/common/tip";
+import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
+import { PlayerPhoto } from "@/features/common/player-photo";
 import { RoleIcon, roleName } from "@/features/common/viz";
 import { ComparePicker } from "@/features/compare/compare-picker";
 import { CompareRow, CompareSection, type CompareValue } from "@/features/compare/compare-row";
@@ -74,6 +75,23 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
     return `/compare/players?${q.toString()}`;
   };
   const both = c.a && c.b ? { a: c.a, b: c.b } : null;
+  // 點選手照片開啟換人清單（使用者 2026-11-10，ADR-337）；還沒選時顯示「Choose a player」。
+  const picker = (side: "a" | "b") => {
+    const chosen = side === "a" ? c.a : c.b;
+    return (
+      <ComparePicker
+        options={c.options}
+        side={side}
+        current={chosen?.profile.player.handle ?? null}
+        base="/compare/players"
+        params={params}
+        placeholder="Choose a player"
+        trigger={
+          chosen ? <PlayerPhoto playerId={chosen.profile.player.id} size={48} cutout /> : undefined
+        }
+      />
+    );
+  };
   const version = getCatalogService().resolveVersion().version;
   const roleOf = (s: PlayerCompareSide) =>
     s.profile.role && s.profile.role !== "sub" && s.profile.role !== "coach"
@@ -86,58 +104,41 @@ async function ComparePlayers({ searchParams }: PageProps<"/compare/players">) {
     <PageShell>
       <h1 className="sr-only">Compare Players</h1>
       <div className="mx-auto max-w-4xl space-y-6">
-        {/* 左上角回上一頁（使用者 2026-11-10）。 */}
-        <div className="-ml-1.5">
-          <BackLink />
+        {/* 左上角回上一頁、右上角年份同一行；中間只留互換（使用者 2026-11-10，ADR-337）。 */}
+        <div className="flex items-center justify-between">
+          <div className="-ml-1.5">
+            <BackLink />
+          </div>
+          {c.years.length > 0 && (
+            <FilterMenu
+              label="Year"
+              icon={<CalendarDays size={13} aria-hidden="true" />}
+              plain
+              items={c.years.map((y) => ({
+                key: String(y),
+                label: String(y),
+                href: href({ y: String(y) }),
+                active: y === c.year,
+              }))}
+            />
+          )}
         </div>
         <header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
-          <PlayerHead side={c.a} align="left" />
-          <div className="flex flex-col items-center gap-1">
-            {c.years.length > 0 && (
-              <FilterMenu
-                label="Year"
-                icon={<CalendarDays size={13} aria-hidden="true" />}
-                plain
-                items={c.years.map((y) => ({
-                  key: String(y),
-                  label: String(y),
-                  href: href({ y: String(y) }),
-                  active: y === c.year,
-                }))}
-              />
-            )}
+          <PlayerHead side={c.a} align="left" picker={picker("a")} />
+          <div className="flex justify-center">
             {both && (
-              <Link
-                href={href({ a: both.b.profile.player.id, b: both.a.profile.player.id })}
-                aria-label="Swap"
-                className="hover-glow rounded-full p-1.5 text-muted"
-              >
-                <ArrowLeftRight size={15} aria-hidden="true" />
-              </Link>
+              <Tip label="Swap：左右對調" mode="float">
+                <Link
+                  href={href({ a: both.b.profile.player.id, b: both.a.profile.player.id })}
+                  aria-label="Swap"
+                  className="hover-glow flex rounded-full p-1.5 text-muted"
+                >
+                  <ArrowLeftRight size={15} aria-hidden="true" />
+                </Link>
+              </Tip>
             )}
           </div>
-          <PlayerHead side={c.b} align="right" />
-          <div className="flex justify-start">
-            <ComparePicker
-              options={c.options}
-              side="a"
-              current={c.a?.profile.player.handle ?? null}
-              base="/compare/players"
-              params={params}
-              placeholder="Choose a player"
-            />
-          </div>
-          <span />
-          <div className="flex justify-end">
-            <ComparePicker
-              options={c.options}
-              side="b"
-              current={c.b?.profile.player.handle ?? null}
-              base="/compare/players"
-              params={params}
-              placeholder="Choose a player"
-            />
-          </div>
+          <PlayerHead side={c.b} align="right" picker={picker("b")} />
         </header>
 
         {!both ? (
@@ -394,28 +395,41 @@ function soloqValue(s: PlayerCompareSide): CompareValue {
   );
 }
 
-function PlayerHead({ side, align }: { side: PlayerCompareSide | null; align: "left" | "right" }) {
+function PlayerHead({
+  side,
+  align,
+  picker,
+}: {
+  side: PlayerCompareSide | null;
+  align: "left" | "right";
+  /** 換人選單：有選手時以照片為按鈕，沒有時是「Choose a player」。 */
+  picker: React.ReactNode;
+}) {
   if (!side)
-    return <div className={`text-sm text-muted ${align === "right" ? "text-right" : ""}`}>—</div>;
+    return <div className={`flex ${align === "right" ? "justify-end" : ""}`}>{picker}</div>;
   const p = side.profile;
   const role = p.role && p.role !== "sub" && p.role !== "coach" ? p.role : null;
   return (
-    <Link
-      href={`/players/${p.player.id}`}
-      className={`flex items-center gap-3 hover:text-accent ${align === "right" ? "flex-row-reverse text-right" : ""}`}
+    <div
+      className={`flex items-center gap-3 ${align === "right" ? "flex-row-reverse text-right" : ""}`}
     >
-      <TeamMark team={p.team} size={44} />
-      <span className="min-w-0">
+      {picker}
+      <Link href={`/players/${p.player.id}`} className="min-w-0 hover:text-accent">
         <span
           className={`flex items-center gap-1.5 text-lg font-semibold ${align === "right" ? "flex-row-reverse" : ""} ${align === "left" ? "text-blue-side" : "text-red-side"}`}
         >
           <span className="truncate">{p.player.handle}</span>
           {role && <RoleIcon role={role} size={16} />}
         </span>
-        <span className="block truncate text-xs text-muted">
-          {[p.team?.name, role ? roleName(role, "en") : null].filter(Boolean).join(" · ")}
+        <span
+          className={`flex items-center gap-1.5 text-xs text-muted ${align === "right" ? "flex-row-reverse" : ""}`}
+        >
+          <TeamMark team={p.team} size={14} />
+          <span className="truncate">
+            {[p.team?.name, role ? roleName(role, "en") : null].filter(Boolean).join(" · ")}
+          </span>
         </span>
-      </span>
-    </Link>
+      </Link>
+    </div>
   );
 }

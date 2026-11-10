@@ -3,12 +3,11 @@ import Link from "next/link";
 import { BackLink } from "@/features/common/back-link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ChampionIcon } from "@/features/catalog/champion-icon";
 import { RadarChart } from "@/features/common/charts";
 import { FilterMenu } from "@/features/common/filter-menu";
 import { ArrowLeftRight, CalendarDays } from "@/features/common/icons";
 import { PageSkeleton } from "@/features/common/page-skeleton";
-import { InfoTip, NoteTip } from "@/features/common/tip";
+import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
 import { RoleIcon } from "@/features/common/viz";
 import { ComparePicker } from "@/features/compare/compare-picker";
 import { CompareRow, CompareSection, type CompareValue } from "@/features/compare/compare-row";
@@ -75,6 +74,34 @@ async function CompareChampions({ searchParams }: PageProps<"/compare/champions"
     return `/compare/champions?${q.toString()}`;
   };
   const both = c.a && c.b ? { a: c.a, b: c.b } : null;
+  // 點英雄頭像開啟換英雄清單（使用者 2026-11-10，ADR-337）；頭像用單純圖片（ChampionIcon 有懸停卡片與連結，不能放進按鈕）。
+  const picker = (side: "a" | "b") => {
+    const chosen = side === "a" ? c.a : c.b;
+    return (
+      <ComparePicker
+        options={c.options}
+        side={side}
+        current={chosen?.champion.name ?? null}
+        base="/compare/champions"
+        params={params}
+        placeholder="Choose a champion"
+        trigger={
+          chosen && c.version ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={championImageUrl(c.version, chosen.champion.image)}
+              alt=""
+              width={52}
+              height={52}
+              className="size-13 rounded-lg"
+            />
+          ) : chosen ? (
+            <span className="px-1 text-sm">{chosen.champion.name}</span>
+          ) : undefined
+        }
+      />
+    );
+  };
   const row = (
     label: string,
     pick: (s: ChampionCompareSide) => CompareValue,
@@ -85,58 +112,41 @@ async function CompareChampions({ searchParams }: PageProps<"/compare/champions"
     <PageShell>
       <h1 className="sr-only">Compare Champions</h1>
       <div className="mx-auto max-w-4xl space-y-6">
-        {/* 左上角回上一頁（使用者 2026-11-10）。 */}
-        <div className="-ml-1.5">
-          <BackLink />
+        {/* 左上角回上一頁、右上角年份同一行；中間只留互換（使用者 2026-11-10，ADR-337）。 */}
+        <div className="flex items-center justify-between">
+          <div className="-ml-1.5">
+            <BackLink />
+          </div>
+          {c.years.length > 0 && (
+            <FilterMenu
+              label="Year"
+              icon={<CalendarDays size={13} aria-hidden="true" />}
+              plain
+              items={c.years.map((y) => ({
+                key: String(y),
+                label: String(y),
+                href: href({ y: String(y) }),
+                active: y === c.year,
+              }))}
+            />
+          )}
         </div>
         <header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
-          <ChampionHead side={c.a} align="left" version={c.version} />
-          <div className="flex flex-col items-center gap-1">
-            {c.years.length > 0 && (
-              <FilterMenu
-                label="Year"
-                icon={<CalendarDays size={13} aria-hidden="true" />}
-                plain
-                items={c.years.map((y) => ({
-                  key: String(y),
-                  label: String(y),
-                  href: href({ y: String(y) }),
-                  active: y === c.year,
-                }))}
-              />
-            )}
+          <ChampionHead side={c.a} align="left" picker={picker("a")} />
+          <div className="flex justify-center">
             {both && (
-              <Link
-                href={href({ a: both.b.champion.slug, b: both.a.champion.slug })}
-                aria-label="Swap"
-                className="hover-glow rounded-full p-1.5 text-muted"
-              >
-                <ArrowLeftRight size={15} aria-hidden="true" />
-              </Link>
+              <Tip label="Swap：左右對調" mode="float">
+                <Link
+                  href={href({ a: both.b.champion.slug, b: both.a.champion.slug })}
+                  aria-label="Swap"
+                  className="hover-glow flex rounded-full p-1.5 text-muted"
+                >
+                  <ArrowLeftRight size={15} aria-hidden="true" />
+                </Link>
+              </Tip>
             )}
           </div>
-          <ChampionHead side={c.b} align="right" version={c.version} />
-          <div className="flex justify-start">
-            <ComparePicker
-              options={c.options}
-              side="a"
-              current={c.a?.champion.name ?? null}
-              base="/compare/champions"
-              params={params}
-              placeholder="Choose a champion"
-            />
-          </div>
-          <span />
-          <div className="flex justify-end">
-            <ComparePicker
-              options={c.options}
-              side="b"
-              current={c.b?.champion.name ?? null}
-              base="/compare/champions"
-              params={params}
-              placeholder="Choose a champion"
-            />
-          </div>
+          <ChampionHead side={c.b} align="right" picker={picker("b")} />
         </header>
 
         {!both ? (
@@ -291,29 +301,22 @@ async function CompareChampions({ searchParams }: PageProps<"/compare/champions"
 function ChampionHead({
   side,
   align,
-  version,
+  picker,
 }: {
   side: ChampionCompareSide | null;
   align: "left" | "right";
-  version: string | null;
+  /** 換英雄選單：有英雄時以頭像為按鈕，沒有時是「Choose a champion」。 */
+  picker: React.ReactNode;
 }) {
   if (!side)
-    return <div className={`text-sm text-muted ${align === "right" ? "text-right" : ""}`}>—</div>;
+    return <div className={`flex ${align === "right" ? "justify-end" : ""}`}>{picker}</div>;
   const ch = side.champion;
   const roles = (side.stat?.roles ?? []).filter((r) => r.picks > 0).slice(0, 2);
   return (
     <div
       className={`flex items-center gap-3 ${align === "right" ? "flex-row-reverse text-right" : ""}`}
     >
-      {version && (
-        <ChampionIcon
-          slug={ch.slug}
-          version={version}
-          src={championImageUrl(version, ch.image)}
-          name={ch.name}
-          size={52}
-        />
-      )}
+      {picker}
       <Link href={`/champions/${ch.slug}`} className="min-w-0 hover:text-accent">
         <span
           className={`flex items-center gap-1.5 text-lg font-semibold ${align === "right" ? "flex-row-reverse" : ""} ${align === "left" ? "text-blue-side" : "text-red-side"}`}
