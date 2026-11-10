@@ -46,6 +46,8 @@ import { teamLogoSrc } from "@/server/services/media/media-service";
 import { LogoGlow } from "@/features/common/logo-glow";
 import { IdleGlowLayer } from "@/features/common/idle-glow-layer";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
+import { TeamStatsCompare } from "@/features/match/team-stats-compare";
+import { getStatsService } from "@/server/services/stats/stats-service";
 
 export default function SeriesPage(props: PageProps<"/series/[id]">) {
   return (
@@ -92,6 +94,15 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
     s.team1 && s.team2 ? teamService.headToHead(s.team1.id, s.team2.id, s.scheduledAt) : null;
   const form1 = s.team1 ? teamService.form(s.team1.id, s.scheduledAt) : [];
   const form2 = s.team2 ? teamService.form(s.team2.id, s.scheduledAt) : [];
+  // 雙方 Pro Stats 對比（使用者 2026-11-10）：同年份所有賽事、算到開賽前一天，避免含本場。
+  const statsYear = new Date(s.scheduledAt).getUTCFullYear();
+  const statsTo = new Date(Date.parse(s.scheduledAt) - 86_400_000).toISOString().slice(0, 10);
+  const teamRows =
+    s.team1 && s.team2
+      ? getStatsService().teamTable({ year: statsYear, to: statsTo }).rows
+      : [];
+  const statsRow1 = s.team1 ? teamRows.find((r) => r.teamId === s.team1!.id) : undefined;
+  const statsRow2 = s.team2 ? teamRows.find((r) => r.teamId === s.team2!.id) : undefined;
   // 賽後存檔（ADR-072）：分析、盤口、虎撲分類；沒有存檔時只有總覽。
   const saved = archiveForSeries(s.id);
   const archive = saved ? await refreshArchiveHupu(saved) : null;
@@ -369,6 +380,25 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                   Recent Form<span className="section-sub">本場之前</span>
                 </h2>
                 <RecentForm team1={s.team1} team2={s.team2} form1={form1} form2={form2} />
+              </section>
+            )}
+
+            {s.team1 && s.team2 && statsRow1 && statsRow2 && (
+              <section aria-labelledby="team-stats-heading" className="mt-10">
+                <h2
+                  id="team-stats-heading"
+                  className="section-label mb-5 flex items-center gap-1.5 text-sm text-muted"
+                >
+                  Team Stats<span className="section-sub">本場之前</span>
+                </h2>
+                <TeamStatsCompare
+                  team1={s.team1}
+                  team2={s.team2}
+                  row1={statsRow1}
+                  row2={statsRow2}
+                  scopeLabel={`${statsYear} All Events`}
+                  compareHref={`/compare/teams?a=${s.team1.id}&b=${s.team2.id}&y=${statsYear}`}
+                />
               </section>
             )}
 
