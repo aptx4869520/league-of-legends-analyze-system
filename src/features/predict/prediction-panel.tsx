@@ -2,6 +2,8 @@ import type { MatchupContext, WinLoss } from "@/lib/predict/context";
 import { pct } from "@/lib/stats/rates";
 import type { SeriesPrediction } from "@/server/services/predict/prediction-service";
 import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
+import { TeamMark } from "@/features/schedule/team-mark";
+import type { Team } from "@/lib/domain/esports";
 import { BarTicks } from "@/features/common/viz";
 import { ChartLine } from "@/features/common/icons";
 
@@ -15,19 +17,37 @@ export function PredictionPanel({
   context = null,
   team1,
   team2,
+  marks,
 }: {
   prediction: SeriesPrediction;
   context?: MatchupContext | null;
   team1: string;
   team2: string;
+  /** 兩隊（用 Logo 取代隊名，使用者 2026-11-10，ADR-319）；沒傳就寫隊名代碼。 */
+  marks?: { team1: Team | null; team2: Team | null };
 }) {
+  // 隊伍標示：有 Logo 用 Logo（隊名給螢幕閱讀器），沒有才寫代碼。
+  const mark = (side: "team1" | "team2", size: number) => {
+    const team = marks?.[side];
+    const code = side === "team1" ? team1 : team2;
+    return team ? (
+      <span className="inline-flex items-center">
+        <TeamMark team={team} size={size} />
+        <span className="sr-only">{code}</span>
+      </span>
+    ) : (
+      <span className={`font-semibold ${side === "team1" ? "text-blue-side" : "text-red-side"}`}>
+        {code}
+      </span>
+    );
+  };
   if (!prediction.sufficient) {
     return (
       <div className="text-sm">
         <NoteTip
           label={`樣本不足：比賽前 ${team1} ${prediction.gamesBefore.team1} 局、${team2} ${prediction.gamesBefore.team2} 局，需各 ${prediction.required} 局以上才顯示估計。`}
         />
-        {context && <Factors context={context} team1={team1} team2={team2} />}
+        {context && <Factors context={context} mark={mark} />}
       </div>
     );
   }
@@ -38,9 +58,9 @@ export function PredictionPanel({
     // 區塊之間多留呼吸空間（使用者 2026-11-10，ADR-318：太擠）。
     <div className="space-y-8 text-sm">
       <div>
-        <div className="flex items-baseline justify-between tabular-nums">
-          <span className="flex items-baseline gap-2">
-            <span className="font-semibold text-blue-side">{team1}</span>
+        <div className="flex items-center justify-between tabular-nums">
+          <span className="flex items-center gap-2">
+            {mark("team1", 22)}
             <span
               className={`text-2xl ${lead1 ? "font-bold text-foreground" : "font-semibold text-muted"}`}
             >
@@ -49,15 +69,15 @@ export function PredictionPanel({
           </span>
           {/* 中間用預測圖示（和導覽列 Analysis、看板同一個，使用者 2026-11-10），說明懸停。 */}
           <Tip label={modelNote} mode="float" align="right" focusable>
-            <ChartLine size={18} aria-hidden="true" className="text-muted" />
+            <ChartLine size={14} aria-hidden="true" className="text-muted" />
           </Tip>
-          <span className="flex items-baseline gap-2">
+          <span className="flex items-center gap-2">
             <span
               className={`text-2xl ${!lead1 ? "font-bold text-foreground" : "font-semibold text-muted"}`}
             >
               {pct(1 - p1, 0)}
             </span>
-            <span className="font-semibold text-red-side">{team2}</span>
+            {mark("team2", 22)}
           </span>
         </div>
         {/* 兩段都由外往中線長、亮端在中線（原則 38 漸層）。 */}
@@ -67,7 +87,7 @@ export function PredictionPanel({
         </div>
       </div>
       <Scores prediction={prediction} />
-      {context && <Factors context={context} team1={team1} team2={team2} />}
+      {context && <Factors context={context} mark={mark} />}
     </div>
   );
 }
@@ -164,12 +184,10 @@ const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(Mat
  */
 function Factors({
   context,
-  team1,
-  team2,
+  mark,
 }: {
   context: MatchupContext;
-  team1: string;
-  team2: string;
+  mark: (side: "team1" | "team2", size: number) => React.ReactNode;
 }) {
   const { team1: a, team2: b, headToHead: h } = context;
   const wl = (w: WinLoss): React.ReactNode =>
@@ -199,7 +217,7 @@ function Factors({
     },
     {
       label: "Form",
-      tip: "近 10 局的 Elo 變化（走勢）",
+      tip: "近 10 局的 Elo 走勢",
       left: signed(a.momentum),
       right: signed(b.momentum),
       l: a.momentum,
@@ -250,9 +268,9 @@ function Factors({
       />
       {/* 每列一條淡細線分隔、標籤欄固定寬，比原本的雙色大字整齊（使用者 2026-11-10：凌亂感）。 */}
       <div className="grid grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)] pb-1 text-xs font-semibold">
-        <span className="text-blue-side">{team1}</span>
+        <span className="flex">{mark("team1", 18)}</span>
         <span />
-        <span className="text-right text-red-side">{team2}</span>
+        <span className="flex justify-end">{mark("team2", 18)}</span>
       </div>
       <ul className="divide-y divide-border/40 tabular-nums">
         {rows.map((row) => (
@@ -261,7 +279,8 @@ function Factors({
             className="grid grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)] items-baseline py-1.5"
           >
             <span className={tone(row.l, row.r)}>{row.left}</span>
-            <Tip label={row.tip} mode="float" className="justify-center">
+            {/* 說明一行顯示（使用者 2026-11-10）。 */}
+            <Tip label={row.tip} mode="float" nowrap className="justify-center">
               <span className="text-xs whitespace-nowrap text-muted/80">{row.label}</span>
             </Tip>
             <span className={`text-right ${tone(row.r, row.l)}`}>{row.right}</span>

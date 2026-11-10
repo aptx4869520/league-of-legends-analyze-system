@@ -157,6 +157,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                   context={getPredictionService().context(s.id)}
                   team1={s.team1.code}
                   team2={s.team2.code}
+                  marks={{ team1: s.team1, team2: s.team2 }}
                 />
               </Panel>
             )}
