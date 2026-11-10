@@ -87,6 +87,28 @@ const INITIAL_GAME_WAIT_MS = 1_500;
 const MARKET_WAIT_MS = 4_000;
 const SOON_MS = 60 * 60_000;
 
+/**
+ * 沒有比賽時的整頁空狀態（ADR-308）：英文主標＋淡色中文副標，置中在畫面中間。
+ * 來源連不上時改說明連不上，不和「真的沒比賽」混在一起（AGENTS 第 10 條）。
+ */
+function NoMatches({ unavailable }: { unavailable: boolean }) {
+  return (
+    <PageShell className="live-shell">
+      <h1 className="sr-only">即時</h1>
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
+        <p className="text-3xl font-semibold tracking-tight text-foreground/85 sm:text-4xl">
+          {unavailable ? "Schedule Unavailable" : "No Matches Scheduled"}
+        </p>
+        <p className="text-sm text-muted">
+          {unavailable
+            ? "LoL Esports 網站暫時無法取得，稍後重新整理"
+            : "前 3 天到後 10 天沒有支援賽事的比賽"}
+        </p>
+      </div>
+    </PageShell>
+  );
+}
+
 /** 進行中，或一小時內開賽（含已過開賽時間但來源仍標示未開始）的比賽要定期更新頁面。 */
 function refreshes(item: LiveScheduleItem) {
   if (item.state === "inProgress") return true;
@@ -115,6 +137,8 @@ async function LiveContent({ searchParams }: PageProps<"/live">) {
     byState("unstarted")[0] ??
     byState("completed")[0] ??
     null;
+  // 沒有可看的比賽：側欄、資料模式標示都收起，畫面中央只留一句大字（使用者 2026-11-10，ADR-308）。
+  if (!selected) return <NoMatches unavailable={!schedule} />;
   // 第一次查看某局要補齊經濟走勢（數十次請求），不讓整頁等它：逾時就交給面板在瀏覽器端載入。
   // 單局資料、英雄目錄、盤口、各局摘要彼此無關，同時開始、最後一起等（LIVE 提速，使用者 2026-11-09）：
   // 原本依序等待，最差要加總約 7 秒，現在取最慢的一項（約 4 秒）。
