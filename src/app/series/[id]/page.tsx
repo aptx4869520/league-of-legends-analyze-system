@@ -25,9 +25,10 @@ import { SeriesGameJump } from "@/features/match/series-game-jump";
 import { PredictionPanel } from "@/features/predict/prediction-panel";
 import { getPredictionService } from "@/server/services/predict/prediction-service";
 import { formatPct } from "@/features/common/viz";
-import { InfoTip } from "@/features/common/tip";
+import { Tip } from "@/features/common/tip";
 import { getTeamService } from "@/server/services/esports/team-service";
-import { Database, Percent } from "@/features/common/icons";
+import { ChartLine, Database, Percent } from "@/features/common/icons";
+import { findTeamSeed, teamSeeds, type TeamSeed } from "@/server/services/esports/team-seeds";
 import { archiveForSeries } from "@/server/services/esports/match-archive-store";
 import { readPreGame } from "@/server/services/esports/pregame-odds";
 import { refreshArchiveHupu } from "@/server/services/esports/match-archive";
@@ -79,6 +80,12 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
   // 看板上兩隊 Logo 下方的勝率（樣本不足或隊伍未定不顯示）。
   const seriesProb =
     prediction?.sufficient && s.team1 && s.team2 ? prediction.team1SeriesProbability : null;
+  // 種子序（Leaguepedia 參賽名單，data/team-seeds.json），比照 LIVE 看板寫在隊名下方。
+  const seedList = teamSeeds(s.competition.id, s.scheduledAt.slice(0, 4));
+  const seedOf = (t: Team | null) =>
+    t ? findTeamSeed(seedList, { code: t.code, name: t.name }) : null;
+  const seed1 = seedOf(s.team1);
+  const seed2 = seedOf(s.team2);
   const teamService = getTeamService();
   // 交手與近況只看本場開賽前，避免洩漏本場結果。
   const h2h =
@@ -267,12 +274,10 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                     <StatusBadge status={s.status} dataMode={s.dataMode} />
                   </span>
                 </div>
-                {/* 勝率改放在兩隊 Logo 下方、白色，拿掉比例條與分隔線，說明改懸停（使用者 2026-11-10，ADR-307）。 */}
+                {/* 比照 LIVE 看板（使用者 2026-11-10，ADR-315）：隊名下方寫種子序；勝率另起一列、與隊伍空開，
+                  中間用預測圖示（說明懸停），領先方白色、落後方灰。 */}
                 <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
-                  <div className="flex min-w-0 flex-col items-center gap-2">
-                    <TeamHeader team={s.team1} />
-                    {seriesProb !== null && <WinProb value={seriesProb} />}
-                  </div>
+                  <TeamColumn team={s.team1} seed={seed1} />
                   <div className="text-center">
                     {s.team1Score === null && s.team2Score === null ? (
                       <p className="text-sm font-semibold text-muted/70">VS</p>
@@ -285,17 +290,20 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                     {s.live?.currentGame && (
                       <p className="mt-1 text-xs text-win">Game {s.live.currentGame} · Live</p>
                     )}
-                    {seriesProb !== null && (
-                      <p className="mt-2 flex items-center justify-center gap-1 text-xs text-muted">
-                        模型勝率
-                        <InfoTip label="模型估計的系列賽勝率，非預言；詳見右欄說明與比分分布。" />
-                      </p>
-                    )}
                   </div>
-                  <div className="flex min-w-0 flex-col items-center gap-2">
-                    <TeamHeader team={s.team2} />
-                    {seriesProb !== null && <WinProb value={1 - seriesProb} />}
-                  </div>
+                  <TeamColumn team={s.team2} seed={seed2} />
+                  {seriesProb !== null && (
+                    <div className="col-span-3 mt-2 grid grid-cols-subgrid items-center justify-items-center pt-3 pb-1">
+                      <WinProb value={seriesProb} lead={seriesProb >= 0.5} />
+                      <Tip
+                        label="模型估計的系列賽勝率（Elo，只用賽前資料），非預言；詳見右欄說明與比分分布。"
+                        mode="float"
+                      >
+                        <ChartLine size={20} aria-hidden="true" className="text-muted" />
+                      </Tip>
+                      <WinProb value={1 - seriesProb} lead={seriesProb < 0.5} />
+                    </div>
+                  )}
                 </div>
               </header>
 
@@ -430,8 +438,31 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
 }
 
 /** 看板上 Logo 下方的系列賽勝率（白色，使用者 2026-11-10）。 */
-function WinProb({ value }: { value: number }) {
-  return <p className="text-2xl font-bold text-foreground tabular-nums">{formatPct(value, 0)}</p>;
+/** 看板上的系列賽勝率：領先方白色、落後方灰（比照 LIVE 看板）。 */
+function WinProb({ value, lead }: { value: number; lead: boolean }) {
+  return (
+    <span
+      className={`text-center text-2xl font-bold tabular-nums ${lead ? "text-foreground" : "text-muted"}`}
+    >
+      {formatPct(value, 0)}
+    </span>
+  );
+}
+
+/** 一隊：Logo、隊名，下方種子序（比照 LIVE 看板）。 */
+function TeamColumn({ team, seed }: { team: Team | null; seed: TeamSeed | null }) {
+  return (
+    <div className="flex min-w-0 flex-col items-center gap-2">
+      <TeamHeader team={team} />
+      {seed && (
+        <Tip label="賽區種子序（Leaguepedia 參賽名單）" mode="float">
+          <span className="text-xs text-muted tabular-nums">
+            {seed.league} #{seed.seed}
+          </span>
+        </Tip>
+      )}
+    </div>
+  );
 }
 
 function TeamHeader({ team }: { team: Team | null }) {
