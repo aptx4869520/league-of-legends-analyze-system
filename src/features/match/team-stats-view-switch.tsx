@@ -27,7 +27,7 @@ export function TeamStatsViewSwitch({
   const center = (
     <span className="flex items-center gap-2 text-xs text-muted">
       <ViewToggleButton label={label} names={["鏡像比例條", "數字表"]} className="h-7 px-1" />
-      <span className="ml-1.5 flex items-center">{extra}</span>
+      <span className="flex items-center">{extra}</span>
     </span>
   );
   return (

@@ -70,7 +70,7 @@ const useToggle = () => {
   return ctx;
 };
 
-/** 切換按鈕：文字本身可點，懸停微光；右側上下兩點（上＝第一種、下＝第二種）點擊後出現再淡出，不佔版面。 */
+/** 切換按鈕：文字本身可點，懸停微光；右側上下兩個 3px 小點（使用者 2026-11-10：再小一點）（上＝第一種、下＝第二種）點擊後出現再淡出，不佔版面。 */
 export function ViewToggleButton({
   label,
   names,
@@ -92,12 +92,12 @@ export function ViewToggleButton({
       {label}
       <span
         aria-hidden="true"
-        className={`absolute top-1/2 -right-2 flex -translate-y-1/2 flex-col gap-1 transition-opacity duration-500 ${dots ? "opacity-100" : "opacity-0"}`}
+        className={`absolute top-1/2 -right-1.5 flex -translate-y-1/2 flex-col gap-[3px] transition-opacity duration-500 ${dots ? "opacity-100" : "opacity-0"}`}
       >
         {[0, 1].map((v) => (
           <span
             key={v}
-            className={`size-1 rounded-full transition-colors duration-300 ${v === view ? "bg-foreground" : "bg-foreground/25"}`}
+            className={`size-[3px] rounded-full transition-colors duration-300 ${v === view ? "bg-foreground" : "bg-foreground/25"}`}
           />
         ))}
       </span>
