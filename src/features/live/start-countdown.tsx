@@ -251,7 +251,8 @@ export function StartCountdown({
             >
               Starts in
             </span>
-            <span className="cd-hover text-4xl font-semibold tracking-tight">
+            {/* 字距微寬（使用者 2026-11-10：原本 tracking-tight 加上系統字型大字本來就偏緊，冒號被夾住）。 */}
+            <span className="cd-hover text-4xl font-semibold tracking-[0.015em]">
               <Countdown at={new Date(target).toISOString()} />
             </span>
             <span
