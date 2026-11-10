@@ -399,7 +399,12 @@ function Overview({
           // 和上方對戰樹的欄名一致（使用者 2026-11-10，ADR-326）；雙敗等其他格式維持一列。
           if (p.key === "knockout") {
             const rounds = knockoutRounds(list);
-            if (rounds) return rounds.map((r) => ({ stage: r.label, teams: teamsOf(r.series) }));
+            if (rounds) {
+              const rows = rounds.map((r) => ({ stage: r.label, teams: teamsOf(r.series) }));
+              // 決賽打完再加一列冠軍（使用者 2026-11-10），接成 8→4→2→1。
+              const champion = championOf(rounds.find((r) => r.label === "Finals")?.series ?? []);
+              return champion ? [...rows, { stage: CHAMPION_ROW, teams: [champion] }] : rows;
+            }
           }
           return [{ stage: p.label, teams: teamsOf(list) }];
         })
@@ -491,7 +496,16 @@ function Overview({
               className="grid gap-x-4 gap-y-2 border-t border-border/60 py-2.5 sm:grid-cols-[7.5rem_minmax(0,1fr)_1.5rem] sm:items-center"
             >
               <span className="truncate text-sm" title={s.stage}>
-                {s.stage === "其他" ? "All" : s.stage}
+                {s.stage === CHAMPION_ROW ? (
+                  <span className="flex items-center gap-1.5">
+                    <Trophy size={14} aria-hidden="true" className="text-warn" />
+                    {CHAMPION_ROW}
+                  </span>
+                ) : s.stage === "其他" ? (
+                  "All"
+                ) : (
+                  s.stage
+                )}
               </span>
               {s.teams.length === 0 ? (
                 <span className="text-xs text-muted">TBD</span>
@@ -1314,6 +1328,17 @@ function CompetitionChampionStats({
       hideUnpicked={!!role}
     />
   );
+}
+
+const CHAMPION_ROW = "Champion";
+
+/** 決賽（單場系列賽）打完時的勝方；還沒打完或比分不明時為 null。 */
+function championOf(finals: SeriesView[]): Team | null {
+  if (finals.length !== 1) return null;
+  const f = finals[0];
+  if (f.status !== "completed" || f.team1Score === null || f.team2Score === null) return null;
+  if (f.team1Score === f.team2Score) return null;
+  return f.team1Score > f.team2Score ? f.team1 : f.team2;
 }
 
 /** 單淘汰的輪次（依序）；階段名稱最後一段。 */
