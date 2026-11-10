@@ -52,6 +52,7 @@ import {
   CalendarClock,
   History,
   ListOrdered,
+  ChevronDown,
 } from "@/features/common/icons";
 import { findGprTeam, gprYears, readGpr } from "@/server/services/rankings/gpr-service";
 import { NoteTip, Tip, InfoTip, SubTip } from "@/features/common/tip";
@@ -613,10 +614,14 @@ function TournamentBar({ p, href }: { p: TeamProfile; href: (t: string | null) =
             {/* 箭頭平常收起，滑過或展開時往右彈出（使用者 2026-11-10，ADR-374）；浮在右側空隙、不推動文字，動畫同全站 tip-label。 */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-full z-10 -ml-1.5 grid -translate-y-1/2 grid-cols-[0fr] opacity-0 transition-[grid-template-columns,opacity] duration-[380ms] ease-[cubic-bezier(0.3,1.35,0.5,1)] group-hover:grid-cols-[1fr] group-hover:opacity-100 group-open:grid-cols-[1fr] group-open:opacity-100"
+              className="pointer-events-none absolute top-1/2 left-full z-10 -ml-1.5 flex max-w-0 -translate-y-1/2 overflow-hidden opacity-0 transition-[max-width,opacity] duration-[380ms] ease-[cubic-bezier(0.3,1.35,0.5,1)] group-hover:max-w-4 group-hover:opacity-100 group-open:max-w-4 group-open:opacity-100"
             >
-              <span className="min-w-0 overflow-hidden text-xs">
-                <span className="inline-block transition group-open:rotate-180">▾</span>
+              <span className="flex shrink-0 items-center">
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  className="shrink-0 transition group-open:rotate-180"
+                />
               </span>
             </span>
           </summary>
