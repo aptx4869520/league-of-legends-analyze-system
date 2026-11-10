@@ -18,6 +18,7 @@ export function RosterCard({
   age,
   compact = false,
   games = false,
+  dimKda = false,
 }: {
   r: RosterEntryView;
   age: number | null;
@@ -25,6 +26,8 @@ export function RosterCard({
   compact?: boolean;
   /** 精簡卡片在 KDA 下方另起一行顯示出場數（比對頁，使用者 2026-11-10：數據要保留）。 */
   games?: boolean;
+  /** 同位置比較時 KDA 較低的一方：KDA 數字轉灰（比對頁上下排列，ADR-343）。 */
+  dimKda?: boolean;
 }) {
   return (
     <li>
@@ -58,7 +61,7 @@ export function RosterCard({
             </span>
           )}
           <span>
-            <span className="text-xs font-semibold text-foreground">
+            <span className={`text-xs font-semibold ${dimKda ? "text-muted" : "text-foreground"}`}>
               {r.kda.ratio === null ? "—" : formatKda(r.kda.ratio, 2)}
             </span>{" "}
             KDA
