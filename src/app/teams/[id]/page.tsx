@@ -10,6 +10,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { RadarChart } from "@/features/common/charts";
+import { pickAxes, TEAM_RADAR_GROUPS } from "@/lib/stats/radar-groups";
 import { formatDateTime } from "@/lib/format";
 import { StatusBadge } from "@/features/common/data-mode-badge";
 import { LiveRefresh } from "@/features/common/live-refresh";
@@ -146,7 +147,12 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
             id="upcoming-heading"
             icon={CalendarClock}
           >
-            {upcoming ? <UpcomingCard s={upcoming} /> : <NoteTip label="目前沒有已排定的比賽" />}
+            {upcoming ? (
+              <UpcomingCard s={upcoming} />
+            ) : (
+              // 沒有下一場：中間一句英文，不放警示圖示（使用者 2026-11-10，ADR-367）。
+              <p className="py-3 text-center text-sm text-muted">No Upcoming Matches</p>
+            )}
           </Panel>
           <Panel label="Recent Results" sub="近期戰績" id="recent-heading" icon={History}>
             {p.recent.length === 0 ? (
@@ -194,6 +200,34 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
                     label={`與${p.tournament ? ` ${p.tournament.label} ` : "本隊參加過的賽事中"}的 ${p.radar.peers} 隊比較百分位，懸停看名次。Champs 用過的英雄數、FT 首塔、FD 首龍、FB 首巴龍、Grubs 每場平均巢蟲數、Herald 拿到預示者的局數比例、VSPM 每分鐘視野；– 為沒有資料`}
                   />
                 </span>
+              </div>
+              {/* 分類雷達（同隊伍比對頁，使用者 2026-11-10，ADR-368）：綜合在上，資源與經濟兩張小圖並排。 */}
+              <div className="mt-4 grid grid-cols-2 gap-x-2 gap-y-4">
+                {TEAM_RADAR_GROUPS.filter((g) => g.keys !== null).map((g) => {
+                  const axes = pickAxes(p.radarDetail!, g.keys);
+                  if (axes.length < 3) return null;
+                  return (
+                    <section key={g.title} aria-label={g.sub}>
+                      <h3 className="mb-0.5 flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-muted">
+                        <span>{g.title}</span>
+                        <span className="section-sub">{g.sub}</span>
+                      </h3>
+                      <RadarChart
+                        axes={axes}
+                        size={110}
+                        pad={34}
+                        padX={52}
+                        labelRatio={1.24}
+                        labelSize={10}
+                        medianLabel={false}
+                        values={false}
+                        className="h-auto w-full"
+                        color="var(--foreground)"
+                        subject="本隊"
+                      />
+                    </section>
+                  );
+                })}
               </div>
             </Panel>
           )}

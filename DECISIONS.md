@@ -3328,3 +3328,15 @@
 - 背景：教練名單只記 role＝coach，轉會頁取名單第一位，因此 GEN 顯示 Lyn、T1 顯示 Easyhoon。Leaguepedia Players 表 156 位教練的 Role 全部只寫「Coach」，分不出總教練；轉會紀錄（RosterChanges）才有 Head Coach、Interim Head Coach 等職稱（例如 2025-11-17 Ryu 以 Head Coach 加入 GEN；2026-03-22 Tom 以 Interim Head Coach 接任 T1，同日 kkOma 有成對的 Head Coach 加入與離隊）。
 - 決策：不改資料表，教練同步另存職稱對照 `data/staff-titles.json`（隊伍|選手 → 職稱，不進版控）：職稱取轉會紀錄中該教練在該隊最新一天的加入職稱，同一天有職稱相同的加入與離隊時無法判斷、不採用，再退回 Players 表的 Role（`titlesFromChanges`）。排序 `coachRank`：含 Head Coach（含 Interim）最前，其次 Coach，沒有職稱，其他（Assistant、Strategic 等）。轉會頁的教練欄與隊伍頁 Coaches 都依此排序。測試的教練同步改寫暫存檔，不碰正式檔。
 - 驗證：`tsc`、eslint、賽事服務測試 114 項通過（新增職稱排序與轉會紀錄推職稱測試）；重跑 `npm run sync:staff` 後職稱分布 Coach 81、Head Coach 38、Assistant 26、Strategic 6、Interim Head Coach 2；轉會頁 GEN 教練 Ryu、T1 教練 Tom；隊伍頁 T1 依序 Tom、Easyhoon、kkOma、Mata，GEN 依序 Ryu、Lyn、Nova。
+
+## ADR-367：隊伍頁沒有下一場時置中顯示英文
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「下一場要是沒有資料，在中間用英文顯示，不需要驚嘆號 ICON」）
+- 決策：隊伍頁 Next Match 沒有已排定的比賽時，卡片中間顯示淡色「No Upcoming Matches」，不再用三角驚嘆號提示（那是「可能有誤或資料不足」的提示，這裡只是沒有比賽）。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器 T1、DK 隊伍頁截圖確認。
+
+## ADR-368：隊伍頁 Team Profile 加上分類雷達
+- 日期：2026-11-10
+- 狀態：Accepted（使用者 2026-11-10：「下方也顯示和隊伍比較頁面一樣的各類型版本」）
+- 決策：隊伍雷達分類抽成共用 `src/lib/stats/radar-groups.ts`（`TEAM_RADAR_GROUPS`、`pickAxes`），隊伍比對頁與隊伍頁共用。隊伍頁原本的綜合雷達保留，下方並排兩張小雷達（Objectives 資源、Economy 經濟與團戰），不顯示數值（數值看上方綜合雷達或懸停），左右留白 52 讓軸標籤不被切掉。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器 T1 隊伍頁：兩張小雷達、軸標籤完整；截圖確認。

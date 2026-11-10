@@ -4,6 +4,7 @@ import { BackLink } from "@/features/common/back-link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { RadarChart } from "@/features/common/charts";
+import { TEAM_RADAR_GROUPS } from "@/lib/stats/radar-groups";
 import { FilterMenu } from "@/features/common/filter-menu";
 import { ArrowLeftRight, CalendarDays } from "@/features/common/icons";
 import { PageSkeleton } from "@/features/common/page-skeleton";
@@ -28,20 +29,6 @@ import { PageShell } from "@/features/shell/page-shell";
 import { compareTeams, type TeamCompareSide } from "@/server/services/compare/compare-service";
 
 export const metadata: Metadata = { title: "Compare Teams · LOL A.S" };
-
-/**
- * Profile 的分類雷達圖（ADR-349）：keys 為 null 時用隊伍雷達原本全部的軸（綜合）；
- * 其餘從同一份百分位挑軸。軸少於 3 條時不畫。
- */
-const TEAM_RADAR_GROUPS: Array<{ title: string; sub: string; keys: string[] | null }> = [
-  { title: "Overall", sub: "綜合", keys: null },
-  {
-    title: "Objectives",
-    sub: "資源",
-    keys: ["firstTower", "grubs", "firstDragon", "herald", "firstBaron"],
-  },
-  { title: "Economy", sub: "經濟與團戰", keys: ["gpm", "dpm", "kd", "vspm"] },
-];
 
 /** 兩隊比對（ADR-188）：/compare/teams?a=…&b=…&y=… */
 export default function CompareTeamsPage(props: PageProps<"/compare/teams">) {
