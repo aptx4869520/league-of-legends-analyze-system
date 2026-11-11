@@ -43,6 +43,11 @@ function Heading({ title, sub, tip }: { title: string; sub: string; tip?: React.
   );
 }
 
+/** 表頭「Tier」與下方段位名稱切齊：讓出徽章寬度（RankEmblem 寬為高度的 1.6 倍）加 gap-2。 */
+function TierHead({ emblemHeight }: { emblemHeight: number }) {
+  return <span style={{ paddingLeft: Math.round(emblemHeight * 1.6) + 8 }}>Tier</span>;
+}
+
 function RuleList({ rules }: { rules: ReadonlyArray<{ label: string; text: string }> }) {
   return (
     <dl className="divide-y divide-border/40 text-sm">
@@ -95,7 +100,9 @@ function TierLadder() {
       <table className="data-table w-full text-sm">
         <thead>
           <tr>
-            <th className="text-left">Tier</th>
+            <th className="text-left">
+              <TierHead emblemHeight={26} />
+            </th>
             <th className="text-left">Players</th>
             <th className="text-right">Top</th>
           </tr>
@@ -106,16 +113,19 @@ function TierLadder() {
             return (
               <tr key={t.id}>
                 <td className="whitespace-nowrap">
-                  {/* 分級改放懸停（IV–I 或 LP 排名），表格不多一欄。 */}
-                  <Tip
-                    label={t.divisions ? "分 IV、III、II、I 四級" : "不分級，依 LP 排名"}
-                    mode="float"
-                  >
-                    <span className="flex items-center gap-2 font-semibold">
-                      <RankEmblem tier={t.id} height={26} />
-                      {t.name}
-                    </span>
-                  </Tip>
+                  {/* 分級改放懸停（IV–I 或 LP 排名），表格不多一欄。外層 flex：Tip 是行內元素，
+                      直接放在格內會落在文字基線上，比同列的百分比高一點。 */}
+                  <span className="flex items-center">
+                    <Tip
+                      label={t.divisions ? "分 IV、III、II、I 四級" : "不分級，依 LP 排名"}
+                      mode="float"
+                    >
+                      <span className="flex items-center gap-2 font-semibold">
+                        <RankEmblem tier={t.id} height={26} />
+                        {t.name}
+                      </span>
+                    </Tip>
+                  </span>
                 </td>
                 <td className="w-1/2">
                   <span className="flex items-center gap-2">
@@ -148,7 +158,9 @@ function DecayTable() {
     <table className="data-table w-full text-sm">
       <thead>
         <tr>
-          <th className="text-left">Tier</th>
+          <th className="text-left">
+            <TierHead emblemHeight={22} />
+          </th>
           <th className="text-right">Days / Game</th>
           <th className="text-right">Max Days</th>
           <th className="text-right">LP / Day</th>
