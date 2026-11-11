@@ -8,12 +8,14 @@
  *   懸停直條顯示各分級占比。懸停卡片時對應的直條一起亮起，反之亦然。
  */
 import { useMemo, useState } from "react";
+import { HighlightNumbers } from "@/features/common/highlight-numbers";
 import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
 import { RIOT_PLATFORMS, type RiotPlatform } from "@/lib/config/riot";
 import { mergeRegions, summarizeDistribution, type TierSummary } from "@/lib/ranked/distribution";
 import {
   DISTRIBUTION_SOURCE,
   TIER_COLORS,
+  TIER_INTROS,
   TIERS,
   type RankedTier,
 } from "@/lib/ranked/ranked-rules";
@@ -87,21 +89,43 @@ export function TierCards({
             // 桌機只跟著懸停、移開就恢復（使用者 2026-11-11：取消停在最後選取的，ADR-397）。
             // 手機沒有懸停：點按選中、再點一次取消。
             onPointerUp={(e) => e.pointerType === "touch" && onSelect(t.id)}
-            className="group relative flex min-w-0 cursor-pointer flex-col items-center px-1 pt-5 pb-3 sm:pt-7 sm:pb-4"
+            className="group relative isolate flex min-w-0 cursor-pointer flex-col items-center px-1 pt-5 pb-3 sm:pt-7 sm:pb-4"
           >
-            {/* 半透明深底：後方的發光大徽章與閃電透進來但不干擾文字（ADR-396）。 */}
+            {/* 不放底色（使用者 2026-11-11，ADR-398）。懸停時只有一團沒有邊緣的同色系柔光，
+                慢慢呼吸（Tailwind animate-pulse，不另加全域 CSS）。 */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-background/55"
-            />
-            {/* 底光：段位暗色的橢圓光暈，懸停時變亮。 */}
-            <span
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${on ? "opacity-100" : "opacity-40"}`}
+              className={`pointer-events-none absolute -inset-3 -z-10 rounded-full blur-2xl transition-opacity duration-500 ${on ? "animate-pulse opacity-100" : "opacity-0"}`}
               style={{
-                background: `radial-gradient(ellipse 90% 55% at 50% 70%, ${dark}66, transparent 75%)`,
+                background: `radial-gradient(closest-side, ${light}88, ${dark}55 55%, transparent)`,
               }}
             />
+            {/* 懸停說明卡：疊在整張卡上的感應區（Tip 是行內元素，包住內容會改變版面）。 */}
+            <Tip
+              label={`${t.name}：${TIER_INTROS[t.id]}`}
+              mode="float"
+              className="!absolute inset-0 z-10"
+              card={
+                <span className="flex w-72 gap-3 py-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- 本機的官方段位徽章 */}
+                  <img
+                    src={`/ranked-emblems/${t.id}.webp`}
+                    alt=""
+                    className="h-8 w-auto shrink-0"
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-semibold" style={{ color: light }}>
+                      {t.name}
+                    </span>
+                    <span className="mt-1 block leading-relaxed">
+                      <HighlightNumbers text={TIER_INTROS[t.id]} />
+                    </span>
+                  </span>
+                </span>
+              }
+            >
+              <span />
+            </Tip>
             {/* 頂端飾：官方小徽記（卡片外框已移除，使用者 2026-11-11，ADR-397）。 */}
             {/* eslint-disable-next-line @next/next/no-img-element -- 本機的官方小段位徽記 SVG */}
             <img

@@ -187,7 +187,8 @@ export function tierFacts(tier: RankedTier): string[] {
         ? "分 IV、III、II、I 四級，每級 100 LP；Diamond I 滿 100 LP 升 Master。"
         : `分 IV、III、II、I 四級，每級 100 LP；I 滿 100 LP 升 ${next} IV。`,
     );
-    if (prev) facts.push(`IV 掉到 0 LP 以下會降到 ${prev} I，跨段位降級有保護，降下去落在 25／50／75 LP。`);
+    if (prev)
+      facts.push(`IV 掉到 0 LP 以下會降到 ${prev} I，跨段位降級有保護，降下去落在 25／50／75 LP。`);
     else facts.push("最低段位，IV 不會再往下降。");
   }
   if (tier === "emerald") facts.push("新年度重置時起始段位最高到 Emerald I。");
@@ -215,3 +216,36 @@ export function tierFacts(tier: RankedTier): string[] {
   }
   return facts;
 }
+
+/**
+ * 段位卡懸停說明（使用者 2026-11-11：「照這個網頁的說法」，ADR-398）。
+ * 依 boostroyal.cn/lol-ranks（2026-11-10 版，該頁註明已對照 Riot 支援頁）的各段位介紹，以本站自己的句子改寫，
+ * 不照抄原文；規則數字（LP、名額、掉分）另對照 Riot 官方支援頁（RULES_SOURCE），兩邊一致才寫。
+ * 實力描述是該頁的經驗說法，不是官方定義。
+ */
+export const TIER_INTROS: Record<RankedTier, string> = {
+  iron: "排位的起點，分 IV 到 I 四級。這裡的勝負多半取決於基本功：補兵、避開明顯的 gank、熟悉自己的英雄。專練一隻英雄、一條路線，通常很快就能往上爬。",
+  bronze:
+    "略低於平均。大家知道有資源要拿，但常常為了擊殺而戰；操作跟不上判斷。打不贏的架就放掉、轉去拿免費的塔，是這裡最有效的進步方式。",
+  silver:
+    "排位的中段，Silver 和 Gold 加起來接近一半的玩家。對線還可以，但後期集合、視野和保持優勢做得不好；光是把兵線處理好，就能和 Gold 拉開差距。",
+  gold: "高於平均，一直以來被當作「打得不錯」的門檻，多數排位獎勵也以 Gold 為準。玩家看得懂地圖和勝利條件，只是執行不穩定。",
+  platinum:
+    "排位的上段。對線競爭激烈，失誤會立刻被懲罰；英雄池的深度開始有差，專精一隻的玩家表現好，沒有拿手英雄的容易卡關。",
+  emerald:
+    "2023 年加在 Platinum 和 Diamond 之間的新段位，讓上面的段位更往上推。打起來接近低端 Diamond：基本功紮實，勝負多在中期的轉線與資源布置，而不是對線。",
+  diamond:
+    "前百分之幾的玩家，也是最後一個有分級的段位。對手會懲罰小失誤、會圍繞視野與節奏打；從 IV 到 I 往往比下面整段還難爬。開始會掉分：每場存 7 天、最多 28 天，用完後每天扣 50 LP。",
+  master:
+    "第一個頂尖段位，不分級、LP 沒有上限，也沒有升宗師的晉級賽。小號、前菁英與想打職業的玩家都在這裡排隊。剛升上的前 3 場有降級保護；每場存 1 天、最多 14 天，用完後每天扣 75 LP。",
+  grandmaster:
+    "至少要 400 LP，而且要搶到名額：每個伺服器的宗師人數固定（EUW、KR、NA 等大型伺服器是 700 個），LP 必須比目前最後一名宗師高。名單每天重算一次，LP 低於 400 或掉出名額就降回 Master。",
+  challenger:
+    "最高段位。至少要 800 LP，並擠進名額（大型伺服器 300 個，小伺服器更少），名單每 24 小時重算。Master 以上存的天數用完後每天扣 75 LP，要一直打才守得住。",
+};
+
+export const TIER_INTRO_SOURCE = {
+  name: "boostroyal.cn 段位介紹（改寫），規則對照 Riot 官方支援頁",
+  url: "https://boostroyal.cn/lol-ranks",
+  verifiedAt: "2026-11-11",
+} as const;

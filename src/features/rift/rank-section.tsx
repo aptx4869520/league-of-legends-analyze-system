@@ -114,7 +114,7 @@ export function RankSection({
             sub="段位"
             spacing="mb-7"
             tip={
-              <InfoTip label="懸停段位卡（手機點按）：整頁外框、中央徽章與下方詳情換成該段位，分布圖的同一段位也會亮起。Top 是該段位以上的累計比例。" />
+              <InfoTip label="懸停段位卡（手機點按）：整頁外框、中央徽章與下方詳情換成該段位，分布圖的同一段位也會亮起。Top 是該段位以上的累計比例。卡片說明依 boostroyal.cn 段位介紹改寫（實力描述為該頁經驗說法），規則數字對照 Riot 官方支援頁，2026-11-11 查證。" />
             }
           />
           <TierCards
