@@ -16,14 +16,18 @@ import type { PerkData } from "@/lib/map/perks";
 import type { SpellRef } from "@/server/services/catalog/rune-catalog";
 import { ObjectiveList, SpellList } from "./rift-sections";
 import { PerkSearch, RuneBuilder } from "./rune-builder";
+import { RankSection } from "./rank-section";
+import { RankEmblem } from "@/features/rankings/rank-emblem";
+import type { ApexCutoffsFile } from "@/server/services/rankings/apex-cutoffs-service";
 
-export type RiftTab = "runes" | "spells" | "objectives";
+export type RiftTab = "runes" | "spells" | "objectives" | "rank";
 
 /** 分頁名稱用官方英文（UI_DESIGN 第 36 條），懸停時從圖示右側展開（使用者 2026-11-06）。 */
 const TAB_LABELS: Record<RiftTab, string> = {
   runes: "Runes",
   spells: "Summoner Spells",
   objectives: "Objectives",
+  rank: "Rank",
 };
 
 const NOTES: Record<RiftTab, string> = {
@@ -32,12 +36,14 @@ const NOTES: Record<RiftTab, string> = {
   spells:
     "來源：Data Dragon summoner.json＋CommunityDragon 遊戲數值與技能圖示（個人非商用）；升級版名稱取自遊戲用戶端台服字串表，升級條件依 LoL Wiki（2026-11-05 查證）。只列召喚峽谷（CLASSIC）可用的技能；隨等級變化算到 18 級（上路角色任務的 19–20 級未列）。",
   objectives: `來源：${OBJECTIVES_SOURCE.name}（個人非商用），${OBJECTIVES_SOURCE.verifiedAt} 查證；只列關鍵數字，隨時間或等級變化的細節請點各卡片的 Wiki 連結。元素龍 Buff 每層數值依序為 1／2／3／4 層；龍魂由第一個拿到第 4 條元素龍的隊伍取得。阿塔坎已於 26.01 移除。`,
+  rank: "段位規則以 Riot 官方支援頁為準（2026-11-11 查證）；段位分布為第三方快照（LoLValue）；頂尖段位門檻由 Riot API 每日抓取（npm run sync:apex-cutoffs）。來源與時間見各區塊的 i 圖示。",
 };
 
 const PLACEHOLDERS: Record<RiftTab, string> = {
   runes: "Search runes",
   spells: "Search spells",
   objectives: "Search objectives",
+  rank: "",
 };
 
 export function RiftView({
@@ -47,6 +53,7 @@ export function RiftView({
   perks,
   initialPage,
   spells,
+  cutoffs,
 }: {
   tab: RiftTab;
   tabHrefs: Record<RiftTab, string>;
@@ -56,6 +63,8 @@ export function RiftView({
   /** 網址的符文配置（`?p=`）。 */
   initialPage: string;
   spells: SpellRef[] | null;
+  /** Rank 分頁的頂尖段位門檻（data/cache 快照）。 */
+  cutoffs: ApexCutoffsFile | null;
 }) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
@@ -64,12 +73,14 @@ export function RiftView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="-mr-2 ml-auto flex items-center gap-1">
-          <SearchToggle
-            value={query}
-            onChange={setQuery}
-            label={`Search ${TAB_LABELS[tab].toLowerCase()}`}
-            placeholder={PLACEHOLDERS[tab]}
-          />
+          {tab !== "rank" && (
+            <SearchToggle
+              value={query}
+              onChange={setQuery}
+              label={`Search ${TAB_LABELS[tab].toLowerCase()}`}
+              placeholder={PLACEHOLDERS[tab]}
+            />
+          )}
           <nav aria-label="地圖內容分類" className="flex gap-1">
             {(Object.keys(TAB_LABELS) as RiftTab[]).map((t) => {
               const on = t === tab;
@@ -89,6 +100,10 @@ export function RiftView({
                       <img src={runeIcon} alt="" width={20} height={20} className="size-5" />
                     ) : t === "spells" ? (
                       <SummonerSpell size={18} />
+                    ) : t === "rank" ? (
+                      <span className="flex size-5 items-center justify-center">
+                        <RankEmblem tier="challenger" height={20} />
+                      </span>
                     ) : (
                       // eslint-disable-next-line @next/next/no-img-element -- 用戶端召喚峽谷地圖圖示（去背）
                       <img src={RIFT_MAP_ICON} alt="" width={18} height={18} className="size-4.5" />
@@ -103,7 +118,9 @@ export function RiftView({
           </span>
         </span>
       </div>
-      {tab === "objectives" ? (
+      {tab === "rank" ? (
+        <RankSection cutoffs={cutoffs} />
+      ) : tab === "objectives" ? (
         <ObjectiveList query={q} />
       ) : tab === "spells" ? (
         spells ? (

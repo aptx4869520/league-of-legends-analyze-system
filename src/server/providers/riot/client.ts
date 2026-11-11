@@ -322,6 +322,16 @@ export class RiotApiClient {
     return (body.entries ?? []).map((e) => e.puuid).filter((p): p is string => !!p);
   }
 
+  /** 菁英榜每位玩家的 LP（只取數字，算頂尖段位門檻用，ADR-390）。 */
+  async leagueLp(platform: RiotPlatform, tier: RiotTier): Promise<number[]> {
+    const body = (await this.get(
+      `https://${platform}.api.riotgames.com/lol/league/v4/${tier}leagues/by-queue/RANKED_SOLO_5x5`,
+    )) as { entries?: Array<{ leaguePoints?: number }> };
+    return (body.entries ?? [])
+      .map((e) => e.leaguePoints)
+      .filter((lp): lp is number => typeof lp === "number");
+  }
+
   /** 某玩家在時間範圍內的單排（queue 420）對局 ID。 */
   async matchIds(
     platform: RiotPlatform,

@@ -203,6 +203,12 @@ Sheep 官方產品頁公開描述：
 - **Leaguepedia Cargo `Tournaments.Country`**：聯賽與國際賽都有填，取每個賽事每年一級賽事最常見的國家；`Prizepool` 欄 2026 只有 EWC 有填、`TournamentResults.Prize` 只有 2025 世界賽且加總不正確，獎金不採用。
 - 同步：`npm run sync:event-info` → `data/event-info.json`（不進版控）；資料很少變，賽事公布地點或獎金後再跑一次。缺檔時畫面不顯示這一列。
 
+### 8.z 排位段位規則、分布與頂尖段位門檻（2026-11-11 接入，ADR-390）
+
+- **規則**：Riot 官方支援頁（Placements／Apex Tiers／Ranked Years，2026-05 版）人工整理到 `src/lib/ranked/ranked-rules.ts`，查證日 2026-11-11；LoL Wiki 與媒體說法沒有官方原文的不採用。
+- **段位分布**：Riot 沒有公開。League of Graphs（`/rankings/rank-distribution`）回 403 擋自動讀取，改用 ExpCarry 整理的 LoLValue 快照（2026-10-27，15 個伺服器 16,886,712 名，大師以上為推估），手動更新。
+- **頂尖段位門檻**：Riot league-v4 `{challenger,grandmaster,master}leagues/by-queue/RANKED_SOLO_5x5`，每個伺服器 3 個請求；`npm run sync:apex-cutoffs` → `data/cache/apex-cutoffs.json`（不進版控）。名單每天當地午夜重算，一天一次即可；大師榜每區最多回 1 萬筆。
+
 ## 單排帳號對應（2026-11-07 調查，尚未接入）
 
 - 來源：Leaguepedia 選手頁的 `Soloqueue IDs`（Cargo `Players.SoloqueueIds`），依地區列出、同地區可多個帳號。匿名查 Cargo 當天被限流（`ratelimited`），欄位內容改由選手頁確認。

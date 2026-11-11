@@ -5,10 +5,11 @@ import { loadCatalog } from "@/features/catalog/load";
 import { RiftView, type RiftTab } from "@/features/rift/rift-view";
 import { PageShell } from "@/features/shell/page-shell";
 import { loadPerkData, loadRuneCatalog } from "@/server/services/catalog/rune-catalog";
+import { readApexCutoffs } from "@/server/services/rankings/apex-cutoffs-service";
 
 export const metadata: Metadata = { title: "地圖 · LOL A.S" };
 
-const TABS: readonly RiftTab[] = ["runes", "spells", "objectives"];
+const TABS: readonly RiftTab[] = ["runes", "spells", "objectives", "rank"];
 const LOCALE = "zh_TW";
 /** 符文分頁的去背圖示：精準符文系（Data Dragon，經本機快取）。 */
 const RUNE_TAB_ICON = "/ddragon/cdn/img/perk-images/Styles/7201_Precision.png";
@@ -39,15 +40,22 @@ async function RiftContent({ searchParams }: Pick<PageProps<"/rift">, "searchPar
   // 只載入目前分頁需要的資料。
   const perks = tab === "runes" && version ? await loadPerkData(version) : null;
   const spells = tab === "spells" && version ? await riftSpells(version) : null;
+  const cutoffs = tab === "rank" ? readApexCutoffs() : null;
   return (
     <div className="mt-3">
       <RiftView
         tab={tab}
-        tabHrefs={{ runes: href("runes"), spells: href("spells"), objectives: href("objectives") }}
+        tabHrefs={{
+          runes: href("runes"),
+          spells: href("spells"),
+          objectives: href("objectives"),
+          rank: href("rank"),
+        }}
         runeIcon={RUNE_TAB_ICON}
         perks={perks}
         initialPage={typeof sp.p === "string" ? sp.p : ""}
         spells={spells}
+        cutoffs={cutoffs}
       />
     </div>
   );

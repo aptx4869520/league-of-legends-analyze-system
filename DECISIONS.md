@@ -3477,3 +3477,16 @@
 - 狀態：Accepted（使用者 2026-11-11：「Champions · 30d 也置中」）
 - 決策：表頭原本已置中；欄內的場數與英雄圖示改為置中（外層 justify-center，英雄列不再撐滿剩餘寬度、改置中換行），「No games in 30d」提示也置中。英雄排滿一行的列外觀不變，英雄少的列不再靠左。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器截圖 Pro SoloQ 表確認。
+
+## ADR-390：地圖頁新增 Rank 分頁（段位規則、分布、頂尖段位門檻、本季賽制）
+- 日期：2026-11-11
+- 狀態：Accepted（使用者 2026-11-11：「我想在 RIFT 頁面再做一個分頁是 Rank change 的分級介紹」，四項內容全選；計畫確認「照計畫做」）
+- 決策：
+  - `/rift?tab=rank`：分頁圖示用菁英徽章、不顯示搜尋。左欄段位表（徽章＋名稱、分級放懸停、玩家占比漸層比例條、累計前 X%，只有最多人的段位用暗黃色）與各伺服器頂尖段位門檻表；右欄晉降級、掉分、本季賽制。
+  - 規則只用 Riot 官方支援頁（2026-05 版）查得到原文的事實，整理在 `src/lib/ranked/ranked-rules.ts`（dataMode `manual`，查證日 2026-11-11）。Wiki 的 200／500 LP 是舊門檻，以官方的宗師 400、菁英 800 為準。媒體報導的 2026 改制（大師以上閃退算整場輸、補位保護細節）查不到 Riot 原文，不列，標題旁用 NoteTip 說明。
+  - 段位分布：原計畫用 League of Graphs，但該站回 403 擋自動讀取，依 AGENTS 第 6 條改用 LoLValue 經 ExpCarry 整理的 2026-10-27 快照（15 個伺服器、16,886,712 名玩家；大師以上為推估，加「≈」），dataMode `historical`，手動更新。
+  - 頂尖段位門檻：`npm run sync:apex-cutoffs`（`scripts/sync-apex-cutoffs.mts` → `apex-cutoffs-service.ts`）抓 Riot league-v4 菁英／宗師／大師榜，每個伺服器 3 個請求，取榜上最低 LP 當門檻、人數當名額，存 `data/cache/apex-cutoffs.json`（dataMode `delayed`）；某伺服器失敗時沿用上一筆，各自記錄取得時間，標在說明懸停。大師榜 API 每區最多回 1 萬筆，滿 1 萬顯示「10,000+」。名額上限只列 Riot 官方表上有的伺服器（KR／NA／EUW 700／300、BR 500／200、JP 100／50），TW2、VN2 只顯示人數。
+  - `RiotApiClient.leagueLp` 只取 LP 數字，不存 puuid。
+  - 取得時間自己換算台北時間格式，不用 `toLocaleString`（伺服器與瀏覽器輸出不同造成 hydration 錯誤，實測發生過）。
+- 驗證：`tsc`、eslint、vitest（新增 apex-cutoffs-service 測試 4 個）通過；實際執行同步 7 個伺服器都成功（例：KR 菁英 1,832 LP、宗師 1,222 LP）；無頭瀏覽器 1440 與 390 寬：無錯誤提示、頁面無橫向溢出，截圖確認版面。
+- 未做：門檻沒有排入每日排程；段位分布不會自動更新。
