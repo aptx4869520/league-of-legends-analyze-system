@@ -207,7 +207,7 @@ Sheep 官方產品頁公開描述：
 
 - **規則**：Riot 官方支援頁（Placements／Apex Tiers／Ranked Years，2026-05 版）人工整理到 `src/lib/ranked/ranked-rules.ts`，查證日 2026-11-11；LoL Wiki 與媒體說法沒有官方原文的不採用。
 - **段位分布**：Riot 沒有公開。League of Graphs（`/rankings/rank-distribution`）回 403 擋自動讀取，改用 ExpCarry 整理的 LoLValue 快照（2026-10-27，15 個伺服器 16,886,712 名，大師以上為推估），手動更新。
-- **頂尖段位門檻**：Riot league-v4 `{challenger,grandmaster,master}leagues/by-queue/RANKED_SOLO_5x5`，每個伺服器 3 個請求；`npm run sync:apex-cutoffs` → `data/cache/apex-cutoffs.json`（不進版控）。名單每天當地午夜重算，一天一次即可；大師榜每區最多回 1 萬筆。
+- **頂尖段位門檻**：Riot league-v4 `{challenger,grandmaster,master}leagues/by-queue/RANKED_SOLO_5x5`，每個伺服器 3 個請求；`npm run sync:apex-cutoffs` → `data/cache/apex-cutoffs.json`（不進版控）。名單每天當地午夜重算，一天一次即可（併入每日排程 `lol-as-pro-soloq-daily`，單排同步之後執行）；大師榜每區最多回 1 萬筆。
 
 ## 單排帳號對應（2026-11-07 調查，尚未接入）
 
