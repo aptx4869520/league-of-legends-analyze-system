@@ -152,3 +152,20 @@ export const SEASON_RULES: ReadonlyArray<{ label: string; text: string }> = [
 
 export const SEASON_NOTE =
   "媒體報導的 2026 改制（大師以上閃退算整場輸、補位保護 Aegis of Valor 的細節等）在 Riot 支援頁查不到原文，先不列。";
+
+/**
+ * 段位的金屬色（取自官方徽章的主色，ADR-394）：卡片外框與分布長條的漸層用，[亮, 暗]。
+ * 菁英是金＋藍兩色，外框用金、長條加藍色高光。
+ */
+export const TIER_COLORS: Record<RankedTier, readonly [string, string]> = {
+  iron: ["#8f7f7a", "#3b302d"],
+  bronze: ["#c98a66", "#5e3524"],
+  silver: ["#b9c6d6", "#4f5d70"],
+  gold: ["#e6b65a", "#7a5418"],
+  platinum: ["#6ec4c8", "#1f5e63"],
+  emerald: ["#3fd19e", "#11583f"],
+  diamond: ["#8a96ff", "#2a2f8f"],
+  master: ["#c27bff", "#5a1f8f"],
+  grandmaster: ["#ff6a4f", "#7a1610"],
+  challenger: ["#f4d27a", "#2f6fa8"],
+};

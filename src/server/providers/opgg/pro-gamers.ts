@@ -32,7 +32,7 @@ export async function fetchProListHtml(region: string, fetchImpl: FetchLike = fe
 }
 
 /** 從 start（"{"）找到對應的 "}"，略過字串內的括號。 */
-function matchBrace(s: string, start: number): number {
+export function matchBrace(s: string, start: number): number {
   let depth = 0;
   let inString = false;
   for (let i = start; i < s.length; i++) {

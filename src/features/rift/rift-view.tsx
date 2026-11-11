@@ -19,6 +19,7 @@ import { PerkSearch, RuneBuilder } from "./rune-builder";
 import { RankSection } from "./rank-section";
 import { RankEmblem } from "@/features/rankings/rank-emblem";
 import type { ApexCutoffsFile } from "@/server/services/rankings/apex-cutoffs-service";
+import type { RankDistributionFile } from "@/server/services/rankings/rank-distribution-service";
 
 export type RiftTab = "runes" | "spells" | "objectives" | "rank";
 
@@ -36,7 +37,7 @@ const NOTES: Record<RiftTab, string> = {
   spells:
     "來源：Data Dragon summoner.json＋CommunityDragon 遊戲數值與技能圖示（個人非商用）；升級版名稱取自遊戲用戶端台服字串表，升級條件依 LoL Wiki（2026-11-05 查證）。只列召喚峽谷（CLASSIC）可用的技能；隨等級變化算到 18 級（上路角色任務的 19–20 級未列）。",
   objectives: `來源：${OBJECTIVES_SOURCE.name}（個人非商用），${OBJECTIVES_SOURCE.verifiedAt} 查證；只列關鍵數字，隨時間或等級變化的細節請點各卡片的 Wiki 連結。元素龍 Buff 每層數值依序為 1／2／3／4 層；龍魂由第一個拿到第 4 條元素龍的隊伍取得。阿塔坎已於 26.01 移除。`,
-  rank: "段位規則以 Riot 官方支援頁為準（2026-11-11 查證）；段位分布為第三方快照（LoLValue）；頂尖段位門檻由 Riot API 每日抓取（npm run sync:apex-cutoffs）。來源與時間見各區塊的 i 圖示。",
+  rank: "段位規則以 Riot 官方支援頁為準（2026-11-11 查證）；段位分布為 OP.GG 段位統計（各伺服器每日抓取，npm run sync:rank-distribution）；頂尖段位門檻由 Riot API 每日抓取（npm run sync:apex-cutoffs）。來源與時間見各區塊的 i 圖示。",
 };
 
 const PLACEHOLDERS: Record<RiftTab, string> = {
@@ -54,6 +55,7 @@ export function RiftView({
   initialPage,
   spells,
   cutoffs,
+  distribution,
 }: {
   tab: RiftTab;
   tabHrefs: Record<RiftTab, string>;
@@ -65,6 +67,8 @@ export function RiftView({
   spells: SpellRef[] | null;
   /** Rank 分頁的頂尖段位門檻（data/cache 快照）。 */
   cutoffs: ApexCutoffsFile | null;
+  /** Rank 分頁的段位分布（OP.GG 快照）。 */
+  distribution: RankDistributionFile | null;
 }) {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
@@ -119,7 +123,7 @@ export function RiftView({
         </span>
       </div>
       {tab === "rank" ? (
-        <RankSection cutoffs={cutoffs} />
+        <RankSection cutoffs={cutoffs} distribution={distribution} />
       ) : tab === "objectives" ? (
         <ObjectiveList query={q} />
       ) : tab === "spells" ? (

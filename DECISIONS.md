@@ -3508,3 +3508,14 @@
 - 狀態：Accepted（使用者 2026-11-11：「全部的 TITLE 都對齊」）；修改 ADR-390 的版面。
 - 決策：兩欄各自往下堆改成兩欄兩列的格線，每列左右兩格頂端對齊：第一列 Tiers｜Ladder＋Decay，第二列 Apex Cutoffs｜Season 2026。Decay 是 Ladder 下方的子區塊，不另成一列（否則 Tiers 表右側會空出一大塊）。手機單欄時順序為 Tiers、Ladder、Decay、Apex Cutoffs、Season。
 - 驗證：eslint 通過；無頭瀏覽器 1440 寬量測 Tiers／Ladder 小標同在 y=140、Apex Cutoffs／Season 2026 同在 y=670，左欄 x=24、右欄 x=744；390 寬單欄 x 皆為 16、無橫向溢出；截圖確認。
+
+## ADR-394：Rank 分頁改成視覺化（段位卡主視覺、段位色分布圖、OP.GG 逐級分布）
+- 日期：2026-11-11
+- 狀態：Accepted（使用者 2026-11-11：附用戶端段位卡框、排位獎勵頁、官方 Ranked Changes 分布圖等參考圖，「希望多做視覺化的呈現」「圖一的外框做成圖四的背景外框，圖四做成主視覺，懸停外框改變或亮起」「數據圖可以用這樣顏色的分布」，數據參考 OP.GG 與 League of Graphs）；修改 ADR-390、393。
+- 決策：
+  - **段位卡（主視覺）**：10 張直式卡，外框為段位金屬色上下亮、中段暗的漸層細線，四角加粗角飾，頂端壓官方小段位徽記（`ranked-mini-crests`，參考圖卡片頂端的同一個圖示），內有段位色底光。平常半亮，懸停時外框全亮、內外透出段位色光、徽章上浮。參考圖一的卡框在 CommunityDragon 的用戶端素材裡找不到現成圖檔（找過 regalia trims／bannerskins、rankedcrests、ranked-emblem 等），所以用 CSS 依段位配色畫；`TIER_COLORS` 取自官方徽章主色。
+  - **分布圖**：參考官方分布圖的段位色金屬直條（左右暗、中間亮）與每 5% 刻度，最多人的段位數字用暗黃色；懸停直條顯示各分級（IV–I）占比與前 X%。卡片與直條共用懸停狀態，指到其中一個另一個跟著亮。可切換 All／各伺服器。手機上 1% 以下的數字標籤隱藏（太窄會疊在一起），懸停說明仍有。
+  - **資料**：段位分布改用 OP.GG 段位統計頁（`op.gg/lol/statistics/tiers?region=…` 內嵌的 `groupByTierData`，逐級人數）。不帶 region 時是北美，沒有「全部伺服器」參數，所以本站 7 個伺服器各抓一次自己加總（All，2026-11-11 約 1,165 萬人）。`npm run sync:rank-distribution` → `data/cache/rank-distribution.json`，每個伺服器一個請求、間隔 2 秒，失敗沿用上一筆並記錄各自的取得時間；被擋或人機驗證時不繞過。League of Graphs 仍回 403，不使用。沒有快取時退回 ADR-390 的 LoLValue 快照，用 NoteTip 標示。
+  - 原本的段位表（徽章＋比例條＋前 X%）由卡片與分布圖取代。版面：段位卡整列，下方兩欄兩列 Distribution｜Ladder、Apex Cutoffs｜Decay＋Season，左右小標切齊。
+- 驗證：`tsc`、eslint、vitest（新增 OP.GG 解析 3 個、分布彙總 4 個）通過；實際同步 7 個伺服器都成功；無頭瀏覽器 1440 與 390 寬：無錯誤提示、無橫向溢出；懸停金牌卡時卡框與金牌直條同時亮起；切到 KR 數字跟著改變；截圖確認。
+- 未做：段位分布同步尚未加進每日排程（這次修改排程被權限擋下，待使用者決定）。

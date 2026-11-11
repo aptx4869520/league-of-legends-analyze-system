@@ -6,6 +6,7 @@ import { RiftView, type RiftTab } from "@/features/rift/rift-view";
 import { PageShell } from "@/features/shell/page-shell";
 import { loadPerkData, loadRuneCatalog } from "@/server/services/catalog/rune-catalog";
 import { readApexCutoffs } from "@/server/services/rankings/apex-cutoffs-service";
+import { readRankDistribution } from "@/server/services/rankings/rank-distribution-service";
 
 export const metadata: Metadata = { title: "地圖 · LOL A.S" };
 
@@ -41,6 +42,7 @@ async function RiftContent({ searchParams }: Pick<PageProps<"/rift">, "searchPar
   const perks = tab === "runes" && version ? await loadPerkData(version) : null;
   const spells = tab === "spells" && version ? await riftSpells(version) : null;
   const cutoffs = tab === "rank" ? readApexCutoffs() : null;
+  const distribution = tab === "rank" ? readRankDistribution() : null;
   return (
     <div className="mt-3">
       <RiftView
@@ -56,6 +58,7 @@ async function RiftContent({ searchParams }: Pick<PageProps<"/rift">, "searchPar
         initialPage={typeof sp.p === "string" ? sp.p : ""}
         spells={spells}
         cutoffs={cutoffs}
+        distribution={distribution}
       />
     </div>
   );

@@ -1,30 +1,33 @@
+"use client";
+
 /**
- * 地圖頁的 Rank 分頁（使用者 2026-11-11，ADR-390）：段位與分布、晉降級、掉分、各伺服器頂尖段位門檻、本季賽制。
- * 依 UI_DESIGN：無卡片、細線分隔；區塊小標英文主標＋淡色中文副標；數字附比例條（漸層），
- * 只讓最多人的段位用暗黃色；來源與資料日期放 InfoTip，沒有官方原文或資料不足的用 NoteTip。
+ * 地圖頁的 Rank 分頁（使用者 2026-11-11，ADR-390／394）：段位卡（主視覺）、段位分布圖、晉降級、掉分、
+ * 各伺服器頂尖段位門檻、本季賽制。區塊小標英文主標＋淡色中文副標；來源與資料時間放 InfoTip，
+ * 沒有官方原文或資料不足的用 NoteTip。
  */
+import { useState } from "react";
 import { RankEmblem } from "@/features/rankings/rank-emblem";
 import { HighlightNumbers } from "@/features/common/highlight-numbers";
-import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
+import { InfoTip, NoteTip } from "@/features/common/tip";
 import { RIOT_PLATFORMS } from "@/lib/config/riot";
 import {
   APEX_NOTE,
   APEX_SEATS,
   DECAY_NOTE,
   DECAY_RULES,
-  DISTRIBUTION_SOURCE,
   LADDER_RULES,
   RULES_SOURCE,
   SEASON_NOTE,
   SEASON_RULES,
-  TIERS,
+  type RankedTier,
 } from "@/lib/ranked/ranked-rules";
 import type { ApexCutoffsFile, ApexLadder } from "@/server/services/rankings/apex-cutoffs-service";
+import type { RankDistributionFile } from "@/server/services/rankings/rank-distribution-service";
+import { DistributionChart, TierCards, useRankDistribution } from "./rank-visuals";
 
 /** Riot API 每區大師榜最多回 1 萬筆，剛好 1 萬代表實際更多。 */
 const MASTER_CAP = 10_000;
 
-const pct = (v: number) => (v >= 1 ? v.toFixed(1) : v >= 0.1 ? v.toFixed(2) : v.toFixed(3));
 const int = (v: number) => v.toLocaleString("en-US");
 /** 台北時間「11/11 12:20」；自己算，不用 toLocaleString（伺服器與瀏覽器的 ICU 輸出不同會 hydration 失敗）。 */
 const dateTime = (iso: string) => {
@@ -33,12 +36,26 @@ const dateTime = (iso: string) => {
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${hm}`;
 };
 
-function Heading({ title, sub, tip }: { title: string; sub: string; tip?: React.ReactNode }) {
+function Heading({
+  title,
+  sub,
+  tip,
+  extra,
+}: {
+  title: string;
+  sub: string;
+  tip?: React.ReactNode;
+  /** 標題列右側的控制項（例如伺服器切換）；有它時不畫淡出細線。 */
+  extra?: React.ReactNode;
+}) {
   return (
-    <h2 className="section-label mb-3 flex items-center gap-1.5 text-sm text-muted">
+    <h2
+      className={`mb-3 flex items-center gap-1.5 text-sm text-muted ${extra ? "" : "section-label"}`}
+    >
       {title}
       <span className="section-sub">{sub}</span>
       {tip}
+      {extra}
     </h2>
   );
 }
@@ -63,96 +80,63 @@ function RuleList({ rules }: { rules: ReadonlyArray<{ label: string; text: strin
   );
 }
 
-export function RankSection({ cutoffs }: { cutoffs: ApexCutoffsFile | null }) {
+export function RankSection({
+  cutoffs,
+  distribution,
+}: {
+  cutoffs: ApexCutoffsFile | null;
+  distribution: RankDistributionFile | null;
+}) {
   const rulesTip = `來源：${RULES_SOURCE.name}（${RULES_SOURCE.verifiedAt} 查證，個人非商用）`;
+  const { region, setRegion, summary } = useRankDistribution(distribution);
+  // 段位卡與分布直條共用懸停：指到其中一個，另一個對應的段位也亮起。
+  const [hovered, setHovered] = useState<RankedTier | null>(null);
   return (
-    // 兩欄兩列（緊湊不撐寬）：每列左右的區塊小標切齊（使用者 2026-11-11：「全部的 TITLE 都對齊」）。
-    // 第一列 Tiers｜Ladder＋Decay，第二列 Apex Cutoffs｜Season；手機改單欄、依原順序往下排。
-    <div className="grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="min-w-0">
-        <TierLadder />
-      </div>
-      <div className="min-w-0 space-y-10">
-        <section aria-label="晉降級">
+    <div className="space-y-10">
+      <section aria-label="段位">
+        <Heading
+          title="Tiers"
+          sub="段位"
+          tip={
+            <InfoTip label="懸停卡片外框會亮起，下方分布圖的同一段位也會跟著亮。Top 是該段位以上的累計比例。" />
+          }
+        />
+        <TierCards summary={summary} hovered={hovered} onHover={setHovered} />
+      </section>
+      {/* 兩欄兩列：每列左右的區塊小標切齊（ADR-393）。第一列 Distribution｜Ladder，第二列 Apex Cutoffs｜Decay＋Season。 */}
+      <div className="grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="min-w-0">
+          <DistributionChart
+            file={distribution}
+            region={region}
+            setRegion={setRegion}
+            summary={summary}
+            hovered={hovered}
+            onHover={setHovered}
+            heading={(tip, extra) => (
+              <Heading title="Distribution" sub="段位分布" tip={tip} extra={extra} />
+            )}
+          />
+        </div>
+        <section aria-label="晉降級" className="min-w-0">
           <Heading title="Ladder" sub="晉級與降級" tip={<InfoTip label={rulesTip} />} />
           <RuleList rules={LADDER_RULES} />
         </section>
-        <section aria-label="掉分">
-          <Heading title="Decay" sub="掉分" tip={<InfoTip label={DECAY_NOTE} />} />
-          <DecayTable />
-        </section>
+        <div className="min-w-0">
+          <ApexTable cutoffs={cutoffs} />
+        </div>
+        <div className="min-w-0 space-y-10">
+          <section aria-label="掉分">
+            <Heading title="Decay" sub="掉分" tip={<InfoTip label={DECAY_NOTE} />} />
+            <DecayTable />
+          </section>
+          <section aria-label="本季賽制">
+            <Heading title="Season 2026" sub="本季賽制" tip={<NoteTip label={SEASON_NOTE} />} />
+            <RuleList rules={SEASON_RULES} />
+          </section>
+        </div>
       </div>
-      <div className="min-w-0">
-        <ApexTable cutoffs={cutoffs} />
-      </div>
-      <section aria-label="本季賽制" className="min-w-0">
-        <Heading title="Season 2026" sub="本季賽制" tip={<NoteTip label={SEASON_NOTE} />} />
-        <RuleList rules={SEASON_RULES} />
-      </section>
     </div>
-  );
-}
-
-/** 段位由高到低，附分級與玩家占比（比例條以最多人的段位為滿）。 */
-function TierLadder() {
-  const top = Math.max(...TIERS.map((t) => t.share));
-  const tip = `來源：${DISTRIBUTION_SOURCE.name}，${DISTRIBUTION_SOURCE.asOf} 快照；${DISTRIBUTION_SOURCE.scope}。Riot 沒有公開段位分布，這是第三方從排位榜整理的數字，每天會變。`;
-  return (
-    <section aria-label="段位與分布">
-      <Heading title="Tiers" sub="段位與分布" tip={<InfoTip label={tip} />} />
-      <table className="data-table w-full text-sm">
-        <thead>
-          <tr>
-            <th className="text-left">
-              <TierHead emblemHeight={26} />
-            </th>
-            <th className="text-left">Players</th>
-            <th className="text-right">Top</th>
-          </tr>
-        </thead>
-        <tbody>
-          {[...TIERS].reverse().map((t) => {
-            const peak = t.share === top;
-            return (
-              <tr key={t.id}>
-                <td className="whitespace-nowrap">
-                  {/* 分級改放懸停（IV–I 或 LP 排名），表格不多一欄。外層 flex：Tip 是行內元素，
-                      直接放在格內會落在文字基線上，比同列的百分比高一點。 */}
-                  <span className="flex items-center">
-                    <Tip
-                      label={t.divisions ? "分 IV、III、II、I 四級" : "不分級，依 LP 排名"}
-                      mode="float"
-                    >
-                      <span className="flex items-center gap-2 font-semibold">
-                        <RankEmblem tier={t.id} height={26} />
-                        {t.name}
-                      </span>
-                    </Tip>
-                  </span>
-                </td>
-                <td className="w-1/2">
-                  <span className="flex items-center gap-2">
-                    <span className="h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-foreground/5">
-                      <span
-                        className={`block h-full rounded-full bg-linear-to-r ${peak ? "from-accent/30 to-accent" : "from-foreground/10 to-foreground/45"}`}
-                        style={{ width: `${Math.max((t.share / top) * 100, 1)}%` }}
-                      />
-                    </span>
-                    <span
-                      className={`w-14 text-right tabular-nums ${peak ? "font-semibold text-accent" : ""}`}
-                    >
-                      {t.estimated ? "≈" : ""}
-                      {pct(t.share)}%
-                    </span>
-                  </span>
-                </td>
-                <td className="text-right text-muted tabular-nums">{pct(t.topShare)}%</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </section>
   );
 }
 
