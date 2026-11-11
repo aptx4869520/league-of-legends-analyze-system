@@ -2,7 +2,7 @@
 
 /**
  * Rank 分頁的「舞台」（使用者 2026-11-11，ADR-396／397／399）：
- * - RankFrame：整個 Rank 內容區的底圖與外框。外框照用戶端段位卡框的樣式（上緣中央金屬翼飾、四邊粗細不一、
+ * - RankFrame：整個 Rank 內容區的底圖與外框。外框用遊戲載入畫面的官方段位卡框（TierFrame 九宮格，ADR-401）；舊說明：外框照用戶端段位卡框的樣式（上緣中央金屬翼飾、四邊粗細不一、
  *   下方兩角金屬楔形角飾），用 SVG 畫、依段位金屬色漸層；只在懸停（手機點按）某個段位時出現，
  *   沒有選定段位時不畫外框。10 層外框疊在一起交叉淡入。
  * - HeroBackdrop：段位卡後方中央播放官方升段動畫（tier-promotion-to-*.webm，帶透明度），換段位時重播。
@@ -14,6 +14,7 @@ import { useEffect, useRef } from "react";
 import { RIOT_PLATFORMS } from "@/lib/config/riot";
 import type { TierSummary } from "@/lib/ranked/distribution";
 import outlines from "@/lib/ranked/emblem-outlines.json";
+import rankFrames from "@/lib/ranked/rank-frames.json";
 import { TIER_COLORS, TIERS, tierFacts, type RankedTier } from "@/lib/ranked/ranked-rules";
 import { HighlightNumbers } from "@/features/common/highlight-numbers";
 import type { ApexCutoffsFile } from "@/server/services/rankings/apex-cutoffs-service";
@@ -28,92 +29,45 @@ const platformCode = (id: string) =>
 const EDGE_FADE =
   "linear-gradient(to bottom, transparent, black 18%, black 60%, transparent), linear-gradient(to right, transparent, black 12%, black 88%, transparent)";
 
-/* ---------------- 金屬外框 ---------------- */
+/* ---------------- 整頁外框：遊戲載入畫面的官方段位卡框 ---------------- */
 
-/** 上緣中央的翼飾（左右對稱的兩層刀翼＋中央菱形寶石），寬 300、高 44，y=22 對齊外框上緣。 */
-function TopOrnament({ id, light, dark }: { id: string; light: string; dark: string }) {
-  const wing = (
-    <>
-      <path d="M150,27 C118,27 74,19 14,12 C58,22 100,31 138,33 Z" />
-      <path d="M146,20 C124,15 102,9 74,3 C104,13 126,21 140,25 Z" />
-    </>
-  );
-  return (
-    <svg
-      viewBox="0 0 300 44"
-      aria-hidden="true"
-      className="absolute -top-[22px] left-1/2 h-11 w-[300px] max-w-[70%] -translate-x-1/2"
-      style={{ filter: `drop-shadow(0 0 6px ${light}88)` }}
-    >
-      <defs>
-        <linearGradient id={`${id}-v`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={light} />
-          <stop offset="0.55" stopColor={dark} />
-          <stop offset="1" stopColor={light} />
-        </linearGradient>
-      </defs>
-      <g fill={`url(#${id}-v)`} stroke={light} strokeWidth="0.6" strokeOpacity="0.7">
-        {wing}
-        <g transform="translate(300,0) scale(-1,1)">{wing}</g>
-        <path d="M150,4 L161,22 L150,40 L139,22 Z" />
-      </g>
-      <path d="M150,10 L155,22 L150,33 L145,22 Z" fill={light} opacity="0.8" />
-    </svg>
-  );
-}
+type FrameMeta = { w: number; h: number; band: { top: number; bottom: number; side: number } };
+const FRAMES = rankFrames as Record<string, FrameMeta>;
 
-/** 下方角的楔形金屬片：沿側邊往上變細、沿底邊往內變細。flip 為右下角。 */
-function CornerWedge({ id, flip }: { id: string; flip?: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 44 44"
-      aria-hidden="true"
-      className={`absolute -bottom-px size-11 ${flip ? "-right-px -scale-x-100" : "-left-px"}`}
-    >
-      <path d="M0,44 L0,4 L5,14 L6,36 L30,38 L44,44 Z" fill={`url(#${id}-v)`} />
-    </svg>
-  );
-}
-
-function MetalFrame({ tier, on }: { tier: RankedTier; on: boolean }) {
-  const [light, dark] = TIER_COLORS[tier];
-  const id = `rank-frame-${tier}`;
+/**
+ * 官方段位卡框（npm run sync:rank-frames 切成九塊，ADR-400）按原尺寸拼回：上帶＝左角｜延伸條｜中央翼飾｜延伸條｜右角，
+ * 下帶＝左角｜延伸條｜右角，左右為延伸條。翼飾與角飾維持原比例不變形，只有邊條延伸；1:1 顯示保持清晰。
+ */
+function TierFrame({ tier, on }: { tier: RankedTier; on: boolean }) {
+  const m = FRAMES[tier];
+  if (!m) return null;
+  const src = (part: string) => `/rank-frames/${tier}/${part}.png`;
+  const fill = (part: string): React.CSSProperties => ({
+    backgroundImage: `url(${src(part)})`,
+    backgroundSize: "100% 100%",
+  });
+  const { top, bottom, side } = m.band;
   return (
     <span
       aria-hidden="true"
       className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${on ? "opacity-100" : "opacity-0"}`}
     >
-      {/* 四邊：上下 1.5px、左右 2px，金屬色漸層（上下亮、中段暗）。 */}
-      <span
-        className="absolute inset-x-0 top-0 h-[1.5px]"
-        style={{ background: `linear-gradient(90deg, ${dark}, ${light} 50%, ${dark})` }}
-      />
-      <span
-        className="absolute inset-x-0 bottom-0 h-[1.5px]"
-        style={{
-          background: `linear-gradient(90deg, ${light}, ${dark} 20%, ${dark} 80%, ${light})`,
-        }}
-      />
-      {(["left-0", "right-0"] as const).map((side) => (
-        <span
-          key={side}
-          className={`absolute inset-y-0 ${side} w-[2px]`}
-          style={{
-            background: `linear-gradient(180deg, ${light}, ${dark} 35%, ${dark} 70%, ${light})`,
-          }}
-        />
-      ))}
-      {/* 上方兩角：短而粗的直角收邊。 */}
-      {(["left-0 border-l-[3px]", "right-0 border-r-[3px]"] as const).map((pos) => (
-        <span
-          key={pos}
-          className={`absolute top-0 h-5 w-3 border-t-[3px] ${pos}`}
-          style={{ borderColor: light }}
-        />
-      ))}
-      <TopOrnament id={id} light={light} dark={dark} />
-      <CornerWedge id={id} />
-      <CornerWedge id={id} flip />
+      {/* eslint-disable @next/next/no-img-element -- 本機的官方卡框切片 */}
+      <span className="absolute inset-x-0 top-0 flex" style={{ height: top }}>
+        <img src={src("tl")} alt="" className="h-full w-auto shrink-0" />
+        <span className="min-w-0 flex-1" style={fill("top-l")} />
+        <img src={src("orn")} alt="" className="h-full w-auto shrink-0" />
+        <span className="min-w-0 flex-1" style={fill("top-r")} />
+        <img src={src("tr")} alt="" className="h-full w-auto shrink-0" />
+      </span>
+      <span className="absolute left-0" style={{ top, bottom, width: side, ...fill("left") }} />
+      <span className="absolute right-0" style={{ top, bottom, width: side, ...fill("right") }} />
+      <span className="absolute inset-x-0 bottom-0 flex" style={{ height: bottom }}>
+        <img src={src("bl")} alt="" className="h-full w-auto shrink-0" />
+        <span className="min-w-0 flex-1" style={fill("bottom")} />
+        <img src={src("br")} alt="" className="h-full w-auto shrink-0" />
+      </span>
+      {/* eslint-enable @next/next/no-img-element */}
     </span>
   );
 }
@@ -127,7 +81,7 @@ export function RankFrame({
 }) {
   const light = tier ? TIER_COLORS[tier][0] : null;
   return (
-    <div className="relative isolate px-3 pt-10 pb-8 sm:px-6">
+    <div className="relative isolate px-4 pt-20 pb-14 sm:px-10">
       {/* 底圖：用戶端排位背景（深藍光暈），壓暗；選定段位時再疊段位色的頂部光暈。 */}
       <span
         aria-hidden="true"
@@ -150,7 +104,7 @@ export function RankFrame({
       />
       {/* 沒有選定段位時不畫外框（使用者 2026-11-11，ADR-399）。 */}
       {TIERS.map((t) => (
-        <MetalFrame key={t.id} tier={t.id} on={tier === t.id} />
+        <TierFrame key={t.id} tier={t.id} on={tier === t.id} />
       ))}
       {children}
     </div>
