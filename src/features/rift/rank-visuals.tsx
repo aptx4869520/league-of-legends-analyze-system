@@ -68,7 +68,7 @@ export function TierCards({
 }: {
   summary: { tiers: TierSummary[] };
   hovered: RankedTier | null;
-  /** 目前選中的段位（最後一次懸停或點按，ADR-396）：沒有懸停時這張卡維持亮起。 */
+  /** 手機點按選中的段位（ADR-397）：沒有懸停時這張卡維持亮起。 */
   active: RankedTier | null;
   onHover: (t: RankedTier | null) => void;
   onSelect: (t: RankedTier) => void;
@@ -82,10 +82,11 @@ export function TierCards({
         return (
           <li
             key={t.id}
-            onPointerEnter={() => onHover(t.id)}
-            onPointerLeave={() => onHover(null)}
-            // 手機沒有懸停：點按也會選中（外框、背景大徽章與詳情跟著換）。
-            onClick={() => onSelect(t.id)}
+            onPointerEnter={(e) => e.pointerType !== "touch" && onHover(t.id)}
+            onPointerLeave={(e) => e.pointerType !== "touch" && onHover(null)}
+            // 桌機只跟著懸停、移開就恢復（使用者 2026-11-11：取消停在最後選取的，ADR-397）。
+            // 手機沒有懸停：點按選中、再點一次取消。
+            onPointerUp={(e) => e.pointerType === "touch" && onSelect(t.id)}
             className="group relative flex min-w-0 cursor-pointer flex-col items-center px-1 pt-5 pb-3 sm:pt-7 sm:pb-4"
           >
             {/* 半透明深底：後方的發光大徽章與閃電透進來但不干擾文字（ADR-396）。 */}
@@ -101,39 +102,13 @@ export function TierCards({
                 background: `radial-gradient(ellipse 90% 55% at 50% 70%, ${dark}66, transparent 75%)`,
               }}
             />
-            {/* 外框：上下亮、中段暗的金屬漸層細線；平常半亮，懸停全亮並向內外透光。 */}
-            <span
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-0 transition duration-300 ${on ? "opacity-100" : "opacity-45"}`}
-              style={{
-                border: "1px solid transparent",
-                borderImage: `linear-gradient(180deg, ${light}, ${dark} 45%, ${dark} 65%, ${light}) 1`,
-                boxShadow: on ? `inset 0 0 22px -8px ${light}, 0 0 18px -8px ${light}` : "none",
-              }}
-            />
-            {/* 四角加粗的短線，像用戶端卡框的角飾。 */}
-            {(
-              [
-                "left-0 top-0 border-l border-t",
-                "right-0 top-0 border-r border-t",
-                "left-0 bottom-0 border-b border-l",
-                "right-0 bottom-0 border-r border-b",
-              ] as const
-            ).map((pos) => (
-              <span
-                key={pos}
-                aria-hidden="true"
-                className={`pointer-events-none absolute size-2.5 border-2 transition-opacity duration-300 ${pos} ${on ? "opacity-100" : "opacity-50"}`}
-                style={{ borderColor: light }}
-              />
-            ))}
-            {/* 頂端飾：官方小徽記壓在外框上緣。 */}
+            {/* 頂端飾：官方小徽記（卡片外框已移除，使用者 2026-11-11，ADR-397）。 */}
             {/* eslint-disable-next-line @next/next/no-img-element -- 本機的官方小段位徽記 SVG */}
             <img
               src={`/ranked-mini-crests/${t.id}.svg`}
               alt=""
               aria-hidden="true"
-              className={`absolute -top-2 left-1/2 h-4 w-auto -translate-x-1/2 bg-background px-1 transition duration-300 sm:h-5 ${on ? "brightness-125" : "opacity-80"}`}
+              className={`absolute -top-2 left-1/2 h-4 w-auto -translate-x-1/2 transition duration-300 sm:h-5 ${on ? "brightness-125" : "opacity-80"}`}
               style={on ? { filter: `drop-shadow(0 0 6px ${light})` } : undefined}
             />
             {/* eslint-disable-next-line @next/next/no-img-element -- 本機的官方段位徽章 */}

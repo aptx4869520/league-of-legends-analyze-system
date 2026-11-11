@@ -93,15 +93,13 @@ export function RankSection({
 }) {
   const rulesTip = `來源：${RULES_SOURCE.name}（${RULES_SOURCE.verifiedAt} 查證，個人非商用）`;
   const { region, setRegion, summary } = useRankDistribution(distribution);
-  // hovered：目前指著的段位（段位卡與分布直條連動）；active：最後一次懸停或點按的段位，
-  // 整頁外框、中央大徽章與詳情跟著它，移開後不跳回（ADR-396）。
-  const [hovered, setHoveredState] = useState<RankedTier | null>(null);
-  const [active, setActive] = useState<RankedTier | null>(null);
-  const setHovered = (t: RankedTier | null) => {
-    setHoveredState(t);
-    if (t) setActive(t);
-  };
-  // 詳情預設顯示最多人的段位；外框在選中前維持中性灰。
+  // hovered：目前指著的段位（段位卡與分布直條連動）；pinned：手機點按選中的段位（再點一次取消）。
+  // 整頁外框、中央大徽章與詳情跟著目前的段位，桌機移開就恢復預設，不停在最後一個（ADR-397）。
+  const [hovered, setHovered] = useState<RankedTier | null>(null);
+  const [pinned, setPinned] = useState<RankedTier | null>(null);
+  const active = hovered ?? pinned;
+  const togglePinned = (t: RankedTier) => setPinned((p) => (p === t ? null : t));
+  // 詳情預設顯示最多人的段位；沒有指著任何段位時外框是中性灰。
   const peak = summary.tiers.reduce<RankedTier>(
     (a, b) => (b.share > (summary.tiers.find((x) => x.tier === a)?.share ?? 0) ? b.tier : a),
     "gold",
@@ -116,15 +114,15 @@ export function RankSection({
             sub="段位"
             spacing="mb-7"
             tip={
-              <InfoTip label="懸停或點按段位卡：整頁外框、中央徽章與下方詳情換成該段位，分布圖的同一段位也會亮起。Top 是該段位以上的累計比例。" />
+              <InfoTip label="懸停段位卡（手機點按）：整頁外框、中央徽章與下方詳情換成該段位，分布圖的同一段位也會亮起。Top 是該段位以上的累計比例。" />
             }
           />
           <TierCards
             summary={summary}
             hovered={hovered}
-            active={active}
+            active={pinned}
             onHover={setHovered}
-            onSelect={setActive}
+            onSelect={togglePinned}
           />
           <div className="mt-10">
             <TierDetail tier={active ?? peak} summary={summary} cutoffs={cutoffs} />
