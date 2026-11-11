@@ -24,6 +24,10 @@ const int = (v: number) => v.toLocaleString("en-US");
 const platformCode = (id: string) =>
   RIOT_PLATFORMS.find((p) => p.id === id)?.label.match(/（(.+)）/)?.[1] ?? id;
 
+/** 背景圖四邊淡出的遮罩：上方淡入、下方淡出、左右兩側淡出。 */
+const EDGE_FADE =
+  "linear-gradient(to bottom, transparent, black 18%, black 60%, transparent), linear-gradient(to right, transparent, black 12%, black 88%, transparent)";
+
 /* ---------------- 金屬外框 ---------------- */
 
 /** 上緣中央的翼飾（左右對稱的兩層刀翼＋中央菱形寶石），寬 300、高 44，y=22 對齊外框上緣。 */
@@ -128,7 +132,14 @@ export function RankFrame({
       <span
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 bg-cover bg-top opacity-50"
-        style={{ backgroundImage: "url(/ranked-bg/split-start.webp)" }}
+        style={{
+          backgroundImage: "url(/ranked-bg/split-start.webp)",
+          // 四邊淡出到頁面黑底，看不到圖片的硬邊界（使用者 2026-11-11，ADR-400）：上下、左右兩道漸層取交集。
+          WebkitMaskImage: EDGE_FADE,
+          maskImage: EDGE_FADE,
+          WebkitMaskComposite: "source-in",
+          maskComposite: "intersect",
+        }}
       />
       <span
         aria-hidden="true"
