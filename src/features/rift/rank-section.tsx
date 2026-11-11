@@ -66,11 +66,11 @@ function RuleList({ rules }: { rules: ReadonlyArray<{ label: string; text: strin
 export function RankSection({ cutoffs }: { cutoffs: ApexCutoffsFile | null }) {
   const rulesTip = `來源：${RULES_SOURCE.name}（${RULES_SOURCE.verifiedAt} 查證，個人非商用）`;
   return (
-    // 兩欄（緊湊不撐寬）：左欄段位表與門檻表，右欄文字規則；手機改單欄。
+    // 兩欄兩列（緊湊不撐寬）：每列左右的區塊小標切齊（使用者 2026-11-11：「全部的 TITLE 都對齊」）。
+    // 第一列 Tiers｜Ladder＋Decay，第二列 Apex Cutoffs｜Season；手機改單欄、依原順序往下排。
     <div className="grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="min-w-0 space-y-10">
+      <div className="min-w-0">
         <TierLadder />
-        <ApexTable cutoffs={cutoffs} />
       </div>
       <div className="min-w-0 space-y-10">
         <section aria-label="晉降級">
@@ -81,11 +81,14 @@ export function RankSection({ cutoffs }: { cutoffs: ApexCutoffsFile | null }) {
           <Heading title="Decay" sub="掉分" tip={<InfoTip label={DECAY_NOTE} />} />
           <DecayTable />
         </section>
-        <section aria-label="本季賽制">
-          <Heading title="Season 2026" sub="本季賽制" tip={<NoteTip label={SEASON_NOTE} />} />
-          <RuleList rules={SEASON_RULES} />
-        </section>
       </div>
+      <div className="min-w-0">
+        <ApexTable cutoffs={cutoffs} />
+      </div>
+      <section aria-label="本季賽制" className="min-w-0">
+        <Heading title="Season 2026" sub="本季賽制" tip={<NoteTip label={SEASON_NOTE} />} />
+        <RuleList rules={SEASON_RULES} />
+      </section>
     </div>
   );
 }
