@@ -62,25 +62,37 @@ export function useRankDistribution(file: RankDistributionFile | null) {
 export function TierCards({
   summary,
   hovered,
+  active,
   onHover,
+  onSelect,
 }: {
   summary: { tiers: TierSummary[] };
   hovered: RankedTier | null;
+  /** 目前選中的段位（最後一次懸停或點按，ADR-396）：沒有懸停時這張卡維持亮起。 */
+  active: RankedTier | null;
   onHover: (t: RankedTier | null) => void;
+  onSelect: (t: RankedTier) => void;
 }) {
   return (
     <ul className="grid grid-cols-5 gap-2 lg:grid-cols-10 lg:gap-3">
       {TIERS.map((t) => {
         const [light, dark] = TIER_COLORS[t.id];
         const s = summary.tiers.find((x) => x.tier === t.id);
-        const on = hovered === t.id;
+        const on = hovered ? hovered === t.id : active === t.id;
         return (
           <li
             key={t.id}
             onPointerEnter={() => onHover(t.id)}
             onPointerLeave={() => onHover(null)}
-            className="group relative flex min-w-0 flex-col items-center px-1 pt-5 pb-3 sm:pt-7 sm:pb-4"
+            // 手機沒有懸停：點按也會選中（外框、背景大徽章與詳情跟著換）。
+            onClick={() => onSelect(t.id)}
+            className="group relative flex min-w-0 cursor-pointer flex-col items-center px-1 pt-5 pb-3 sm:pt-7 sm:pb-4"
           >
+            {/* 半透明深底：後方的發光大徽章與閃電透進來但不干擾文字（ADR-396）。 */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-background/55"
+            />
             {/* 底光：段位暗色的橢圓光暈，懸停時變亮。 */}
             <span
               aria-hidden="true"

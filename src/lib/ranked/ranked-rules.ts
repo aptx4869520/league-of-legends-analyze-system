@@ -169,3 +169,49 @@ export const TIER_COLORS: Record<RankedTier, readonly [string, string]> = {
   grandmaster: ["#ff6a4f", "#7a1610"],
   challenger: ["#f4d27a", "#2f6fa8"],
 };
+
+/**
+ * 段位詳情區的規則摘要（ADR-396）：只從上面已查證的規則組成，不另寫行銷式介紹。
+ * 頂尖段位的實際門檻由畫面另外帶入（各伺服器每天不同）。
+ */
+export function tierFacts(tier: RankedTier): string[] {
+  const order = TIERS.map((t) => t.id);
+  const i = order.indexOf(tier);
+  const next = TIERS[i + 1]?.name;
+  const prev = TIERS[i - 1]?.name;
+  const facts: string[] = [];
+  const info = TIERS[i];
+  if (info.divisions) {
+    facts.push(
+      next === "Master"
+        ? "分 IV、III、II、I 四級，每級 100 LP；Diamond I 滿 100 LP 升 Master。"
+        : `分 IV、III、II、I 四級，每級 100 LP；I 滿 100 LP 升 ${next} IV。`,
+    );
+    if (prev) facts.push(`IV 掉到 0 LP 以下會降到 ${prev} I，跨段位降級有保護，降下去落在 25／50／75 LP。`);
+    else facts.push("最低段位，IV 不會再往下降。");
+  }
+  if (tier === "emerald") facts.push("新年度重置時起始段位最高到 Emerald I。");
+  if (tier === "diamond") {
+    facts.push("定位賽最高只能定到 Diamond III。");
+    const d = DECAY_RULES[0];
+    facts.push(
+      `會掉分：每打一場存 ${d.daysPerGame} 天（上限 ${d.maxDays} 天），存的天數用完後每天扣 ${d.lpPerDay} LP。`,
+    );
+  }
+  if (tier === "master" || tier === "grandmaster" || tier === "challenger") {
+    const d = DECAY_RULES[1];
+    if (tier === "master") facts.push("不分級，依 LP 排名；剛升上的前 3 場有降級保護。");
+    if (tier === "grandmaster")
+      facts.push(
+        `至少 ${APEX_MIN_LP.grandmaster} LP，而且要比該區最後一名宗師高；名單每天當地午夜重算。`,
+      );
+    if (tier === "challenger")
+      facts.push(
+        `至少 ${APEX_MIN_LP.challenger} LP，而且要比該區最後一名菁英高；名額最少，名單每天當地午夜重算。`,
+      );
+    facts.push(
+      `會掉分：每打一場存 ${d.daysPerGame} 天（上限 ${d.maxDays} 天），用完後每天扣 ${d.lpPerDay} LP，掉出後回到 Diamond II。`,
+    );
+  }
+  return facts;
+}

@@ -24,6 +24,7 @@ import {
 import type { ApexCutoffsFile, ApexLadder } from "@/server/services/rankings/apex-cutoffs-service";
 import type { RankDistributionFile } from "@/server/services/rankings/rank-distribution-service";
 import { DistributionChart, TierCards, useRankDistribution } from "./rank-visuals";
+import { HeroBackdrop, RankFrame, TierDetail } from "./rank-stage";
 
 /** Riot API 每區大師榜最多回 1 萬筆，剛好 1 萬代表實際更多。 */
 const MASTER_CAP = 10_000;
@@ -41,16 +42,19 @@ function Heading({
   sub,
   tip,
   extra,
+  spacing = "mb-3",
 }: {
   title: string;
   sub: string;
   tip?: React.ReactNode;
   /** 標題列右側的控制項（例如伺服器切換）；有它時不畫淡出細線。 */
   extra?: React.ReactNode;
+  /** 與下方內容的間距；段位卡頂端的小徽記、分布圖頂端刻度會往上凸，要多留一點（ADR-396）。 */
+  spacing?: string;
 }) {
   return (
     <h2
-      className={`mb-3 flex items-center gap-1.5 text-sm text-muted ${extra ? "" : "section-label"}`}
+      className={`${spacing} flex items-center gap-1.5 text-sm text-muted ${extra ? "" : "section-label"}`}
     >
       {title}
       <span className="section-sub">{sub}</span>
@@ -89,54 +93,89 @@ export function RankSection({
 }) {
   const rulesTip = `來源：${RULES_SOURCE.name}（${RULES_SOURCE.verifiedAt} 查證，個人非商用）`;
   const { region, setRegion, summary } = useRankDistribution(distribution);
-  // 段位卡與分布直條共用懸停：指到其中一個，另一個對應的段位也亮起。
-  const [hovered, setHovered] = useState<RankedTier | null>(null);
+  // hovered：目前指著的段位（段位卡與分布直條連動）；active：最後一次懸停或點按的段位，
+  // 整頁外框、中央大徽章與詳情跟著它，移開後不跳回（ADR-396）。
+  const [hovered, setHoveredState] = useState<RankedTier | null>(null);
+  const [active, setActive] = useState<RankedTier | null>(null);
+  const setHovered = (t: RankedTier | null) => {
+    setHoveredState(t);
+    if (t) setActive(t);
+  };
+  // 詳情預設顯示最多人的段位；外框在選中前維持中性灰。
+  const peak = summary.tiers.reduce<RankedTier>(
+    (a, b) => (b.share > (summary.tiers.find((x) => x.tier === a)?.share ?? 0) ? b.tier : a),
+    "gold",
+  );
   return (
-    <div className="space-y-10">
-      <section aria-label="段位">
-        <Heading
-          title="Tiers"
-          sub="段位"
-          tip={
-            <InfoTip label="懸停卡片外框會亮起，下方分布圖的同一段位也會跟著亮。Top 是該段位以上的累計比例。" />
-          }
-        />
-        <TierCards summary={summary} hovered={hovered} onHover={setHovered} />
-      </section>
-      {/* 兩欄兩列：每列左右的區塊小標切齊（ADR-393）。第一列 Distribution｜Ladder，第二列 Apex Cutoffs｜Decay＋Season。 */}
-      <div className="grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="min-w-0">
-          <DistributionChart
-            file={distribution}
-            region={region}
-            setRegion={setRegion}
+    <RankFrame tier={active}>
+      <div className="space-y-10">
+        <section aria-label="段位" className="relative">
+          <HeroBackdrop tier={active} />
+          <Heading
+            title="Tiers"
+            sub="段位"
+            spacing="mb-7"
+            tip={
+              <InfoTip label="懸停或點按段位卡：整頁外框、中央徽章與下方詳情換成該段位，分布圖的同一段位也會亮起。Top 是該段位以上的累計比例。" />
+            }
+          />
+          <TierCards
             summary={summary}
             hovered={hovered}
+            active={active}
             onHover={setHovered}
-            heading={(tip, extra) => (
-              <Heading title="Distribution" sub="段位分布" tip={tip} extra={extra} />
-            )}
+            onSelect={setActive}
           />
-        </div>
-        <section aria-label="晉降級" className="min-w-0">
-          <Heading title="Ladder" sub="晉級與降級" tip={<InfoTip label={rulesTip} />} />
-          <RuleList rules={LADDER_RULES} />
+          <div className="mt-10">
+            <TierDetail tier={active ?? peak} summary={summary} cutoffs={cutoffs} />
+          </div>
         </section>
-        <div className="min-w-0">
-          <ApexTable cutoffs={cutoffs} />
-        </div>
-        <div className="min-w-0 space-y-10">
-          <section aria-label="掉分">
-            <Heading title="Decay" sub="掉分" tip={<InfoTip label={DECAY_NOTE} />} />
-            <DecayTable />
+        {/* 兩欄兩列：每列左右的區塊小標切齊（ADR-393）。第一列 Distribution｜Ladder，第二列 Apex Cutoffs｜Decay＋Season。 */}
+        <div className="grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="min-w-0">
+            <DistributionChart
+              file={distribution}
+              region={region}
+              setRegion={setRegion}
+              summary={summary}
+              hovered={hovered}
+              onHover={setHovered}
+              heading={(tip, extra) => (
+                <Heading
+                  title="Distribution"
+                  sub="段位分布"
+                  tip={tip}
+                  extra={extra}
+                  spacing="mb-7"
+                />
+              )}
+            />
+          </div>
+          <section aria-label="晉降級" className="min-w-0">
+            <Heading
+              title="Ladder"
+              sub="晉級與降級"
+              spacing="mb-7"
+              tip={<InfoTip label={rulesTip} />}
+            />
+            <RuleList rules={LADDER_RULES} />
           </section>
-          <section aria-label="本季賽制">
-            <Heading title="Season 2026" sub="本季賽制" tip={<NoteTip label={SEASON_NOTE} />} />
-            <RuleList rules={SEASON_RULES} />
-          </section>
+          <div className="min-w-0">
+            <ApexTable cutoffs={cutoffs} distribution={distribution} />
+          </div>
+          <div className="min-w-0 space-y-10">
+            <section aria-label="掉分">
+              <Heading title="Decay" sub="掉分" tip={<InfoTip label={DECAY_NOTE} />} />
+              <DecayTable />
+            </section>
+            <section aria-label="本季賽制">
+              <Heading title="Season 2026" sub="本季賽制" tip={<NoteTip label={SEASON_NOTE} />} />
+              <RuleList rules={SEASON_RULES} />
+            </section>
+          </div>
         </div>
       </div>
-    </div>
+    </RankFrame>
   );
 }
 
@@ -172,19 +211,53 @@ function DecayTable() {
   );
 }
 
-/** 各伺服器目前的菁英、宗師門檻（榜上最低 LP）與人數。 */
-function ApexTable({ cutoffs }: { cutoffs: ApexCutoffsFile | null }) {
-  const rows = cutoffs?.platforms ?? [];
+type ApexSortKey = "challenger" | "grandmaster" | "master" | "share";
+
+/**
+ * 各伺服器目前的菁英、宗師門檻（榜上最低 LP）與人數。預設依菁英門檻由高到低（使用者 2026-11-11，ADR-396）；
+ * 表頭可點擊換排序（同欄再點切換高低），寫法同站內排行表的 ↓↑。
+ * 「Chall %」＝菁英人數 ÷ 該伺服器有段位的單雙排人數（OP.GG 分布），比單看 LP 更能比較擠進菁英的難度。
+ */
+function ApexTable({
+  cutoffs,
+  distribution,
+}: {
+  cutoffs: ApexCutoffsFile | null;
+  distribution: RankDistributionFile | null;
+}) {
+  const [sort, setSort] = useState<{ key: ApexSortKey; desc: boolean }>({
+    key: "challenger",
+    desc: true,
+  });
+  const totals = new Map(
+    (distribution?.regions ?? []).map((r) => [
+      r.platform,
+      r.rows.reduce((n, x) => n + x.players, 0),
+    ]),
+  );
+  const rows = (cutoffs?.platforms ?? []).map((r) => {
+    const total = totals.get(r.platform);
+    return { ...r, share: total ? (r.challenger.players / total) * 100 : null };
+  });
   const label = (id: string) => RIOT_PLATFORMS.find((p) => p.id === id)?.label ?? id;
   const times = [...new Set(rows.map((r) => dateTime(r.fetchedAt)))];
-  const tip = `${APEX_NOTE}來源：Riot API league-v4（個人非商用），取得時間 ${times.join("、") || "–"}（台北）。門檻是榜上最低 LP；名額上限依 Riot 官方表，表上沒列的伺服器只顯示人數。`;
-  // 各欄門檻最高的伺服器用暗黃色（UI_DESIGN 第 16、40 條：只讓該注意的數字跳出來）。
-  const highest = (pick: (r: (typeof rows)[number]) => number | null) =>
-    Math.max(...rows.map((r) => pick(r) ?? -1));
-  const topC = highest((r) => r.challenger.minLp);
-  const topG = highest((r) => r.grandmaster.minLp);
+  const tip = `${APEX_NOTE}來源：Riot API league-v4（個人非商用），取得時間 ${times.join("、") || "–"}（台北）。門檻是榜上最低 LP；名額上限依 Riot 官方表，表上沒列的伺服器只顯示人數。Chall % 是菁英人數除以該伺服器有段位的單雙排人數（OP.GG），越小越難擠進菁英。點表頭可換排序。`;
+  const value = (r: (typeof rows)[number], key: ApexSortKey) =>
+    key === "share" ? r.share : key === "master" ? r.master.players : r[key].minLp;
+  const sorted = [...rows].sort((a, b) => {
+    const [x, y] = [value(a, sort.key) ?? -Infinity, value(b, sort.key) ?? -Infinity];
+    return sort.desc ? y - x : x - y;
+  });
+  // 各欄最該注意的值用暗黃色（UI_DESIGN 第 16、40 條）：門檻最高、占比最小（最難）。
+  const extreme = (key: ApexSortKey, pick: "max" | "min") => {
+    const vals = rows.map((r) => value(r, key)).filter((v): v is number => v !== null);
+    return vals.length ? (pick === "max" ? Math.max(...vals) : Math.min(...vals)) : null;
+  };
+  const topC = extreme("challenger", "max");
+  const topG = extreme("grandmaster", "max");
+  const minShare = extreme("share", "min");
   /** 門檻 LP 在上、人數（／名額上限）在下，一格一個段位。 */
-  const cell = (ladder: ApexLadder, seats: number | undefined, top: number) => (
+  const cell = (ladder: ApexLadder, seats: number | undefined, top: number | null) => (
     <td className="text-right tabular-nums">
       <span className="flex flex-col items-end gap-1 leading-none">
         <span className={`font-semibold ${ladder.minLp === top ? "text-accent" : ""}`}>
@@ -197,14 +270,37 @@ function ApexTable({ cutoffs }: { cutoffs: ApexCutoffsFile | null }) {
       </span>
     </td>
   );
-  const head = (tier: "challenger" | "grandmaster" | "master", name: string) => (
-    <th className="text-right">
-      <span className="inline-flex items-center gap-1">
-        <RankEmblem tier={tier} height={18} />
-        {/* 手機只留徽章（名稱放懸停的 aria-label 用不到，表頭徽章本身可辨識）。 */}
-        <span className="hidden sm:inline">{name}</span>
-      </span>
+  // 換欄時：LP 與人數預設高到低，占比預設低到高（最難的在上）。
+  const toggle = (key: ApexSortKey) =>
+    setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== "share" }));
+  const head = (key: ApexSortKey, content: React.ReactNode, title: string) => (
+    <th
+      className="text-right"
+      aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}
+    >
+      <button
+        type="button"
+        onClick={() => toggle(key)}
+        aria-label={`依 ${title} 排序`}
+        className={`group/sort relative inline-flex items-center gap-1 ${sort.key === key ? "glow-on" : "hover:text-foreground"}`}
+      >
+        {content}
+        {/* 目前排序的欄位顯示 ↓／↑；其他欄滑過時淡淡顯示 ↕。箭頭浮在右側、不佔寬度，表頭仍與數字對齊。 */}
+        <span
+          aria-hidden="true"
+          className={`absolute left-full ml-0.5 ${sort.key === key ? "" : "opacity-0 transition-opacity group-hover/sort:opacity-50"}`}
+        >
+          {sort.key === key ? (sort.desc ? "↓" : "↑") : "↕"}
+        </span>
+      </button>
     </th>
+  );
+  const tierHead = (tier: "challenger" | "grandmaster" | "master", name: string) => (
+    <>
+      <RankEmblem tier={tier} height={18} />
+      {/* 手機只留徽章。 */}
+      <span className="hidden sm:inline">{name}</span>
+    </>
   );
   return (
     <section aria-label="頂尖段位門檻">
@@ -216,27 +312,38 @@ function ApexTable({ cutoffs }: { cutoffs: ApexCutoffsFile | null }) {
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="data-table w-full min-w-[22rem] text-sm whitespace-nowrap">
+          {/* 最後一欄右側留箭頭空間（同站內可排序表格）。 */}
+          <table className="data-table w-full min-w-[26rem] text-sm whitespace-nowrap [&_tr>*:last-child]:pr-6">
             <thead>
               <tr>
                 <th className="text-left">Server</th>
-                {head("challenger", "Challenger")}
-                {head("grandmaster", "GM")}
-                {head("master", "Master")}
+                {head("challenger", tierHead("challenger", "Challenger"), "菁英門檻")}
+                {head("grandmaster", tierHead("grandmaster", "GM"), "宗師門檻")}
+                {head("master", tierHead("master", "Master"), "大師人數")}
+                {head("share", "Chall %", "菁英占比")}
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
+              {sorted.map((r) => {
                 const seats = APEX_SEATS[r.platform];
+                // 台灣（本站使用者所在伺服器）不固定在第一列，只把名稱加微光方便找到。
+                const home = r.platform === "tw2";
                 return (
                   <tr key={r.platform}>
-                    <td className="font-semibold">{label(r.platform)}</td>
+                    <td className={`font-semibold ${home ? "glow-on" : ""}`}>
+                      {label(r.platform)}
+                    </td>
                     {cell(r.challenger, seats?.challenger, topC)}
                     {cell(r.grandmaster, seats?.grandmaster, topG)}
                     <td className="text-right text-muted tabular-nums">
                       {r.master.players >= MASTER_CAP
                         ? `${int(MASTER_CAP)}+`
                         : int(r.master.players)}
+                    </td>
+                    <td
+                      className={`text-right tabular-nums ${r.share !== null && r.share === minShare ? "font-semibold text-accent" : ""}`}
+                    >
+                      {r.share === null ? "–" : `${r.share.toFixed(3)}%`}
                     </td>
                   </tr>
                 );
