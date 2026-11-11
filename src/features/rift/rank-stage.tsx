@@ -1,60 +1,115 @@
 "use client";
 
 /**
- * Rank 分頁的「舞台」（使用者 2026-11-11，ADR-396）：
- * - RankFrame：整個 Rank 內容區的外框與底圖。外框跟著目前段位換色（10 層各段位外框疊在一起交叉淡入，
- *   border-image 本身不能做漸變）；只跟著目前懸停（手機點按）的段位，其他時候中性灰（ADR-397）。底圖是用戶端排位背景
- *   （split-start-background）加上段位色的光暈。
- * - HeroBackdrop：段位卡後方正中央的半透明發光大徽章，加 SVG 閃電（換段位時連閃一陣，平常每幾秒閃一下；
- *   不在畫面內時停止）。
- * - TierDetail：目前段位的詳情（大徽章、占比、各分級、規則摘要、頂尖段位的各伺服器門檻範圍）。
+ * Rank 分頁的「舞台」（使用者 2026-11-11，ADR-396／397／399）：
+ * - RankFrame：整個 Rank 內容區的底圖與外框。外框照用戶端段位卡框的樣式（上緣中央金屬翼飾、四邊粗細不一、
+ *   下方兩角金屬楔形角飾），用 SVG 畫、依段位金屬色漸層；只在懸停（手機點按）某個段位時出現，
+ *   沒有選定段位時不畫外框。10 層外框疊在一起交叉淡入。
+ * - HeroBackdrop：段位卡後方中央播放官方升段動畫（tier-promotion-to-*.webm，帶透明度），換段位時重播。
+ * - LiveEmblem：段位詳情的徽章。後方循環官方翅膀能量光效（emblem-wings-magic-*.webm），表面有金屬反光掃過，
+ *   邊緣有沿輪廓竄動的電弧（輪廓點由 sync:rank-emblems 從原圖算出）。徽章不放大超過原圖（有效約 320px）。
+ * - TierDetail：目前段位的詳情（占比、各分級、規則摘要、頂尖段位的各伺服器門檻範圍）。
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { RIOT_PLATFORMS } from "@/lib/config/riot";
 import type { TierSummary } from "@/lib/ranked/distribution";
+import outlines from "@/lib/ranked/emblem-outlines.json";
 import { TIER_COLORS, TIERS, tierFacts, type RankedTier } from "@/lib/ranked/ranked-rules";
 import { HighlightNumbers } from "@/features/common/highlight-numbers";
 import type { ApexCutoffsFile } from "@/server/services/rankings/apex-cutoffs-service";
 
-const NEUTRAL: readonly [string, string] = ["#8a8f98", "#2a2d33"];
 const ROMAN = ["", "I", "II", "III", "IV"];
 const pct = (v: number) => (v >= 1 ? v.toFixed(1) : v >= 0.1 ? v.toFixed(2) : v.toFixed(3));
 const int = (v: number) => v.toLocaleString("en-US");
 const platformCode = (id: string) =>
   RIOT_PLATFORMS.find((p) => p.id === id)?.label.match(/（(.+)）/)?.[1] ?? id;
 
-/* ---------------- 外框與底圖 ---------------- */
+/* ---------------- 金屬外框 ---------------- */
 
-function FrameLayer({ colors, on }: { colors: readonly [string, string]; on: boolean }) {
-  const [light, dark] = colors;
+/** 上緣中央的翼飾（左右對稱的兩層刀翼＋中央菱形寶石），寬 300、高 44，y=22 對齊外框上緣。 */
+function TopOrnament({ id, light, dark }: { id: string; light: string; dark: string }) {
+  const wing = (
+    <>
+      <path d="M150,27 C118,27 74,19 14,12 C58,22 100,31 138,33 Z" />
+      <path d="M146,20 C124,15 102,9 74,3 C104,13 126,21 140,25 Z" />
+    </>
+  );
+  return (
+    <svg
+      viewBox="0 0 300 44"
+      aria-hidden="true"
+      className="absolute -top-[22px] left-1/2 h-11 w-[300px] max-w-[70%] -translate-x-1/2"
+      style={{ filter: `drop-shadow(0 0 6px ${light}88)` }}
+    >
+      <defs>
+        <linearGradient id={`${id}-v`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={light} />
+          <stop offset="0.55" stopColor={dark} />
+          <stop offset="1" stopColor={light} />
+        </linearGradient>
+      </defs>
+      <g fill={`url(#${id}-v)`} stroke={light} strokeWidth="0.6" strokeOpacity="0.7">
+        {wing}
+        <g transform="translate(300,0) scale(-1,1)">{wing}</g>
+        <path d="M150,4 L161,22 L150,40 L139,22 Z" />
+      </g>
+      <path d="M150,10 L155,22 L150,33 L145,22 Z" fill={light} opacity="0.8" />
+    </svg>
+  );
+}
+
+/** 下方角的楔形金屬片：沿側邊往上變細、沿底邊往內變細。flip 為右下角。 */
+function CornerWedge({ id, flip }: { id: string; flip?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 44 44"
+      aria-hidden="true"
+      className={`absolute -bottom-px size-11 ${flip ? "-right-px -scale-x-100" : "-left-px"}`}
+    >
+      <path d="M0,44 L0,4 L5,14 L6,36 L30,38 L44,44 Z" fill={`url(#${id}-v)`} />
+    </svg>
+  );
+}
+
+function MetalFrame({ tier, on }: { tier: RankedTier; on: boolean }) {
+  const [light, dark] = TIER_COLORS[tier];
+  const id = `rank-frame-${tier}`;
   return (
     <span
       aria-hidden="true"
       className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${on ? "opacity-100" : "opacity-0"}`}
     >
+      {/* 四邊：上下 1.5px、左右 2px，金屬色漸層（上下亮、中段暗）。 */}
       <span
-        className="absolute inset-0"
+        className="absolute inset-x-0 top-0 h-[1.5px]"
+        style={{ background: `linear-gradient(90deg, ${dark}, ${light} 50%, ${dark})` }}
+      />
+      <span
+        className="absolute inset-x-0 bottom-0 h-[1.5px]"
         style={{
-          border: "1px solid transparent",
-          borderImage: `linear-gradient(180deg, ${light}, ${dark} 30%, ${dark} 70%, ${light}) 1`,
-          boxShadow: `inset 0 0 60px -30px ${light}`,
+          background: `linear-gradient(90deg, ${light}, ${dark} 20%, ${dark} 80%, ${light})`,
         }}
       />
-      {(
-        [
-          "left-0 top-0 border-l-2 border-t-2",
-          "right-0 top-0 border-r-2 border-t-2",
-          "left-0 bottom-0 border-b-2 border-l-2",
-          "right-0 bottom-0 border-r-2 border-b-2",
-        ] as const
-      ).map((pos) => (
-        <span key={pos} className={`absolute size-4 ${pos}`} style={{ borderColor: light }} />
+      {(["left-0", "right-0"] as const).map((side) => (
+        <span
+          key={side}
+          className={`absolute inset-y-0 ${side} w-[2px]`}
+          style={{
+            background: `linear-gradient(180deg, ${light}, ${dark} 35%, ${dark} 70%, ${light})`,
+          }}
+        />
       ))}
-      {/* 上緣中央的短亮線，呼應用戶端卡框頂端的飾條。 */}
-      <span
-        className="absolute top-0 left-1/2 h-px w-40 -translate-x-1/2"
-        style={{ background: `linear-gradient(90deg, transparent, ${light}, transparent)` }}
-      />
+      {/* 上方兩角：短而粗的直角收邊。 */}
+      {(["left-0 border-l-[3px]", "right-0 border-r-[3px]"] as const).map((pos) => (
+        <span
+          key={pos}
+          className={`absolute top-0 h-5 w-3 border-t-[3px] ${pos}`}
+          style={{ borderColor: light }}
+        />
+      ))}
+      <TopOrnament id={id} light={light} dark={dark} />
+      <CornerWedge id={id} />
+      <CornerWedge id={id} flip />
     </span>
   );
 }
@@ -66,10 +121,10 @@ export function RankFrame({
   tier: RankedTier | null;
   children: React.ReactNode;
 }) {
-  const [light] = tier ? TIER_COLORS[tier] : NEUTRAL;
+  const light = tier ? TIER_COLORS[tier][0] : null;
   return (
-    <div className="relative isolate px-3 pt-8 pb-6 sm:px-6">
-      {/* 底圖：用戶端排位背景（深藍光暈），壓暗；上方再疊段位色的大光暈，換段位時漸變。 */}
+    <div className="relative isolate px-3 pt-10 pb-8 sm:px-6">
+      {/* 底圖：用戶端排位背景（深藍光暈），壓暗；選定段位時再疊段位色的頂部光暈。 */}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 bg-cover bg-top opacity-50"
@@ -79,156 +134,217 @@ export function RankFrame({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10 transition-[background] duration-700"
         style={{
-          background: `radial-gradient(ellipse 70% 40% at 50% 0%, ${light}22, transparent 70%), linear-gradient(180deg, transparent 40%, var(--background) 100%)`,
+          background: `${light ? `radial-gradient(ellipse 70% 40% at 50% 0%, ${light}22, transparent 70%), ` : ""}linear-gradient(180deg, transparent 40%, var(--background) 100%)`,
         }}
       />
-      <FrameLayer colors={NEUTRAL} on={!tier} />
+      {/* 沒有選定段位時不畫外框（使用者 2026-11-11，ADR-399）。 */}
       {TIERS.map((t) => (
-        <FrameLayer key={t.id} colors={TIER_COLORS[t.id]} on={tier === t.id} />
+        <MetalFrame key={t.id} tier={t.id} on={tier === t.id} />
       ))}
-      {/* 頂端飾：目前段位的小徽記壓在外框上緣。 */}
-      {tier && (
-        // eslint-disable-next-line @next/next/no-img-element -- 本機的官方小段位徽記 SVG
-        <img
-          key={tier}
-          src={`/ranked-mini-crests/${tier}.svg`}
-          alt=""
-          aria-hidden="true"
-          className="absolute -top-3 left-1/2 h-6 w-auto -translate-x-1/2 bg-background px-1.5"
-          style={{ filter: `drop-shadow(0 0 6px ${light})` }}
-        />
-      )}
       {children}
     </div>
   );
 }
 
-/* ---------------- 閃電 ---------------- */
+/* ---------------- 中央升段動畫 ---------------- */
 
-/** 從中心往外的鋸齒折線（座標 0–100）；每段隨機偏移，分叉一條短支線。 */
-function bolt(): string[] {
-  const angle = Math.random() * Math.PI * 2;
-  const len = 18 + Math.random() * 14;
-  const steps = 7;
-  let x = 50 + Math.cos(angle) * 12;
-  let y = 50 + Math.sin(angle) * 12;
-  const main = [`M${x.toFixed(1)},${y.toFixed(1)}`];
-  let branch = "";
-  for (let i = 1; i <= steps; i++) {
-    const d = (len / steps) * (0.8 + Math.random() * 0.4);
-    const a = angle + (Math.random() - 0.5) * 0.9;
-    x += Math.cos(a) * d;
-    y += Math.sin(a) * d;
-    main.push(`L${x.toFixed(1)},${y.toFixed(1)}`);
-    if (i === 3) {
-      const b = a + (Math.random() > 0.5 ? 0.8 : -0.8);
-      branch = `M${x.toFixed(1)},${y.toFixed(1)} L${(x + Math.cos(b) * 8).toFixed(1)},${(y + Math.sin(b) * 8).toFixed(1)} L${(x + Math.cos(b) * 14).toFixed(1)},${(y + Math.sin(b) * 13).toFixed(1)}`;
-    }
-  }
-  return [main.join(" "), branch];
+export function HeroBackdrop({ tier }: { tier: RankedTier | null }) {
+  if (!tier) return null;
+  return (
+    <div
+      aria-hidden="true"
+      // 放在段位詳情那一段的後方（不壓段位卡文字），手機不顯示（會疊在數字後面，詳情已有徽章）；放射狀遮罩讓動畫四周的光霧淡出，看不到影片的矩形邊界。
+      className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 mx-auto hidden aspect-[3/2] sm:block w-[min(36rem,100%)] translate-y-[12%]"
+      style={{
+        WebkitMaskImage: "radial-gradient(closest-side, black 55%, transparent)",
+        maskImage: "radial-gradient(closest-side, black 55%, transparent)",
+      }}
+    >
+      {/* 官方升段動畫（透明背景）；換段位時 key 改變會重播，播完停在最後一格。
+          screen 混合：不支援 WebM 透明度的瀏覽器（Safari）黑底也會消失。 */}
+      <video
+        key={tier}
+        src={`/ranked-video/${tier}-promo.webm`}
+        autoPlay
+        muted
+        playsInline
+        preload="auto"
+        className="size-full object-contain opacity-40 mix-blend-screen"
+      />
+    </div>
+  );
 }
 
-function Lightning({ color, burstKey }: { color: string; burstKey: string }) {
-  const [paths, setPaths] = useState<string[]>([]);
-  const ref = useRef<SVGSVGElement>(null);
+/* ---------------- 詳情徽章：翅膀光效、金屬反光、貼邊電弧 ---------------- */
+
+type Outline = { aspect: number; points: Array<[number, number]> };
+
+/** 兩點之間的鋸齒線（中點位移法），座標為畫布像素。 */
+function jagged(
+  a: [number, number],
+  b: [number, number],
+  spread: number,
+  depth = 4,
+): Array<[number, number]> {
+  if (depth === 0) return [a, b];
+  const mx = (a[0] + b[0]) / 2 + (Math.random() - 0.5) * spread;
+  const my = (a[1] + b[1]) / 2 + (Math.random() - 0.5) * spread;
+  const m: [number, number] = [mx, my];
+  return [
+    ...jagged(a, m, spread / 2, depth - 1).slice(0, -1),
+    ...jagged(m, b, spread / 2, depth - 1),
+  ];
+}
+
+function EdgeLightning({ tier, color }: { tier: RankedTier; color: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
+    const canvas = ref.current;
+    const ctx = canvas?.getContext("2d");
+    const outline = (outlines as unknown as Record<string, Outline>)[tier];
+    if (!canvas || !ctx || !outline || outline.points.length < 2) return;
+    const dpr = window.devicePixelRatio || 1;
+    const resize = () => {
+      canvas.width = canvas.clientWidth * dpr;
+      canvas.height = canvas.clientHeight * dpr;
+    };
+    resize();
     let visible = true;
-    const timers: number[] = [];
     const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
-    if (ref.current) io.observe(ref.current);
-    /** 一陣閃：連續幾格重畫 2–3 條閃電，最後清掉。 */
+    io.observe(canvas);
+    const timers: number[] = [];
+    const px = ([x, y]: [number, number]): [number, number] => [
+      x * canvas.width,
+      y * canvas.height,
+    ];
+    /** 一道電弧：從輪廓上一點，連到附近另一個輪廓點，沿著邊緣竄。 */
+    const arc = () => {
+      const pts = outline.points;
+      const a = pts[Math.floor(Math.random() * pts.length)];
+      const near = pts.filter((p) => {
+        const d = Math.hypot((p[0] - a[0]) * outline.aspect, p[1] - a[1]);
+        return d > 0.08 && d < 0.3;
+      });
+      const b = near[Math.floor(Math.random() * near.length)] ?? pts[0];
+      const [pa, pb] = [px(a), px(b)];
+      return jagged(pa, pb, Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) * 0.35);
+    };
+    const draw = (lines: Array<Array<[number, number]>>) => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      for (const line of lines) {
+        for (const [width, style, blur] of [
+          [3 * dpr, color, 12 * dpr],
+          [1 * dpr, "#ffffff", 4 * dpr],
+        ] as const) {
+          ctx.beginPath();
+          line.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+          ctx.strokeStyle = style;
+          ctx.lineWidth = width;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = blur;
+          ctx.stroke();
+        }
+      }
+    };
+    /** 一陣電：連續幾格各畫 1–2 道電弧，最後清掉。 */
     const burst = (frames: number) => {
       for (let f = 0; f < frames; f++)
         timers.push(
           window.setTimeout(() => {
             if (!visible) return;
-            const n = 2 + Math.floor(Math.random() * 2);
-            setPaths(Array.from({ length: n }, bolt).flat());
-          }, f * 70),
+            draw(Array.from({ length: 1 + Math.floor(Math.random() * 2) }, arc));
+          }, f * 60),
         );
-      timers.push(window.setTimeout(() => setPaths([]), frames * 70 + 60));
+      timers.push(
+        window.setTimeout(() => ctx.clearRect(0, 0, canvas.width, canvas.height), frames * 60 + 40),
+      );
     };
-    timers.push(window.setTimeout(() => burst(7), 0));
-    const loop = () => {
+    timers.push(window.setTimeout(() => burst(6), 200));
+    const loop = () =>
       timers.push(
         window.setTimeout(
           () => {
             burst(3 + Math.floor(Math.random() * 3));
             loop();
           },
-          2600 + Math.random() * 2400,
+          1200 + Math.random() * 1800,
         ),
       );
-    };
     loop();
+    window.addEventListener("resize", resize);
     return () => {
       timers.forEach((t) => clearTimeout(t));
       io.disconnect();
+      window.removeEventListener("resize", resize);
     };
-  }, [burstKey]);
+  }, [tier, color]);
   return (
-    <svg
+    <canvas
       ref={ref}
       aria-hidden="true"
-      viewBox="0 0 100 100"
-      // 等比例（不拉伸）：閃電只在大徽章周圍的正方形範圍內，不會橫掃到兩側的段位卡。
-      preserveAspectRatio="xMidYMid meet"
-      className="pointer-events-none absolute inset-0 size-full opacity-80"
-      style={{ filter: `drop-shadow(0 0 3px ${color}) drop-shadow(0 0 8px ${color})` }}
-    >
-      {paths.map((d, i) =>
-        d ? (
-          <path
-            key={i}
-            d={d}
-            fill="none"
-            stroke="#ffffff"
-            strokeWidth={i % 2 ? 0.25 : 0.45}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            vectorEffect="non-scaling-stroke"
-            opacity={i % 2 ? 0.7 : 1}
-          />
-        ) : null,
-      )}
-    </svg>
+      className="pointer-events-none absolute inset-0 size-full"
+    />
   );
 }
 
-/* ---------------- 中央發光大徽章 ---------------- */
-
-export function HeroBackdrop({ tier }: { tier: RankedTier | null }) {
-  const imgRef = useRef<HTMLImageElement>(null);
-  // 光暈呼吸：Web Animations API，不需要另加全域 CSS。
+function LiveEmblem({ tier }: { tier: RankedTier }) {
+  const [light] = TIER_COLORS[tier];
+  const sheenRef = useRef<HTMLSpanElement>(null);
+  const src = `/ranked-emblems/large/${tier}.webp`;
+  // 金屬反光：一道斜向亮帶每 4 秒從右掃到左（Web Animations API，不另加全域 CSS）。
   useEffect(() => {
-    const anim = imgRef.current?.animate(
+    const anim = sheenRef.current?.animate(
       [
-        { opacity: 0.16, transform: "scale(1)" },
-        { opacity: 0.28, transform: "scale(1.03)" },
-        { opacity: 0.16, transform: "scale(1)" },
+        { backgroundPosition: "160% 0" },
+        { backgroundPosition: "160% 0", offset: 0.6 },
+        { backgroundPosition: "-60% 0" },
       ],
-      { duration: 3600, iterations: Infinity, easing: "ease-in-out" },
+      { duration: 4000, iterations: Infinity, easing: "ease-in-out" },
     );
     return () => anim?.cancel();
   }, [tier]);
-  if (!tier) return null;
-  const [light] = TIER_COLORS[tier];
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 top-1/2 -z-10 mx-auto aspect-[1.6] w-[min(46rem,100%)] -translate-y-1/2"
-    >
+    <span key={tier} className="relative inline-block">
+      {/* 官方翅膀能量光效（Iron 沒有）：循環播放，screen 混合只留下發光部分。 */}
+      {tier !== "iron" && (
+        <video
+          src={`/ranked-video/${tier}-wings.webm`}
+          autoPlay
+          muted
+          loop
+          playsInline
+          aria-hidden="true"
+          className="pointer-events-none absolute top-[-18%] left-1/2 h-[150%] max-w-none -translate-x-1/2 mix-blend-screen"
+        />
+      )}
       {/* eslint-disable-next-line @next/next/no-img-element -- 本機的官方段位大徽章 */}
       <img
-        ref={imgRef}
-        key={tier}
-        src={`/ranked-emblems/large/${tier}.webp`}
+        src={src}
         alt=""
-        className="absolute inset-0 m-auto h-full w-auto object-contain"
-        style={{ filter: `drop-shadow(0 0 40px ${light}) blur(0.5px)` }}
+        aria-hidden="true"
+        className="relative block h-28 w-auto sm:h-36"
+        style={{ filter: `drop-shadow(0 6px 24px ${light}66)` }}
       />
-      <Lightning color={light} burstKey={tier} />
-    </div>
+      <span
+        ref={sheenRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 mix-blend-screen"
+        style={{
+          WebkitMaskImage: `url(${src})`,
+          maskImage: `url(${src})`,
+          WebkitMaskSize: "100% 100%",
+          maskSize: "100% 100%",
+          background:
+            "linear-gradient(105deg, transparent 40%, rgb(255 255 255 / 0.55) 50%, transparent 60%)",
+          backgroundSize: "300% 100%",
+          backgroundPosition: "160% 0",
+        }}
+      />
+      <EdgeLightning tier={tier} color={light} />
+    </span>
   );
 }
 
@@ -267,14 +383,7 @@ export function TierDetail({
       className="grid items-center gap-6 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] sm:gap-10"
     >
       <div className="flex flex-col items-center">
-        {/* eslint-disable-next-line @next/next/no-img-element -- 本機的官方段位大徽章 */}
-        <img
-          src={`/ranked-emblems/large/${tier}.webp`}
-          alt=""
-          aria-hidden="true"
-          className="h-28 w-auto sm:h-36"
-          style={{ filter: `drop-shadow(0 6px 24px ${light}66)` }}
-        />
+        <LiveEmblem tier={tier} />
         <h3 className="mt-3 text-xl font-semibold tracking-wide">{info.name}</h3>
         <p className="mt-1 text-xs text-muted">
           {info.divisions ? "IV · III · II · I" : "不分級，依 LP 排名"}

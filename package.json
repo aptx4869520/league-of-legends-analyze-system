@@ -32,6 +32,7 @@
     "sync:rank-emblems": "tsx scripts/sync-rank-emblems.mts",
     "sync:apex-cutoffs": "tsx scripts/sync-apex-cutoffs.mts",
     "sync:rank-distribution": "tsx scripts/sync-rank-distribution.mts",
+    "sync:rank-videos": "tsx scripts/sync-rank-videos.mts",
     "sync:markets": "tsx scripts/sync-markets.mts",
     "crawl:soloq": "tsx scripts/crawl-soloq.mts",
     "import:esports": "tsx scripts/import-esports.mts",

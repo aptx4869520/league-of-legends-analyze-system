@@ -207,6 +207,7 @@ Sheep 官方產品頁公開描述：
 
 - **規則**：Riot 官方支援頁（Placements／Apex Tiers／Ranked Years，2026-05 版）人工整理到 `src/lib/ranked/ranked-rules.ts`，查證日 2026-11-11；LoL Wiki 與媒體說法沒有官方原文的不採用。
 - **段位分布**：Riot 沒有公開。League of Graphs（`/rankings/rank-distribution`）回 403 擋自動讀取，不使用。主要來源改為 OP.GG 段位統計頁（ADR-394）：`op.gg/lol/statistics/tiers?region=tw|kr|jp|na|euw|vn|br`，頁面 RSC 字串內嵌 `groupByTierData`（逐級人數）；不帶 region 時為北美、沒有全部伺服器的參數，本站自行加總。`npm run sync:rank-distribution` → `data/cache/rank-distribution.json`，每伺服器一個請求、間隔 2 秒，併入每日排程 `lol-as-pro-soloq-daily`（門檻同步之後）。缺檔時退回 ExpCarry 整理的 LoLValue 快照（2026-10-27，15 個伺服器 16,886,712 名，大師以上為推估）。
+- **官方段位影片**（ADR-399）：CommunityDragon `rcp-fe-lol-static-assets/videos/ranked/tier-promotion-to-{tier}.webm`、`emblem-wings-magic-{tier}.webm`（Iron 沒有），`npm run sync:rank-videos` 用 ffmpeg 壓縮後存 `data/cache/ranked-video/`（不進版控），`/ranked-video/` 路由提供，缺檔導向原檔。很少變動，不排程。
 - **小段位徽記**：CommunityDragon `ranked-mini-crests/{tier}.svg`，`npm run sync:rank-emblems` 一併下載到 `public/ranked-mini-crests/`。
 - **頂尖段位門檻**：Riot league-v4 `{challenger,grandmaster,master}leagues/by-queue/RANKED_SOLO_5x5`，每個伺服器 3 個請求；`npm run sync:apex-cutoffs` → `data/cache/apex-cutoffs.json`（不進版控）。名單每天當地午夜重算，一天一次即可（併入每日排程 `lol-as-pro-soloq-daily`，單排同步之後執行）；大師榜每區最多回 1 萬筆。
 
