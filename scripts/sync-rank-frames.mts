@@ -115,7 +115,29 @@ function prepare(r: Raw) {
     top: [Math.round(r.w * 0.2), Math.round(r.w * 0.8)],
     bottom: [Math.round(r.w * 0.25), Math.round(r.w * 0.75)],
   };
-  return { w: r.w, h: r.h, band, cut };
+  // 上緣金屬條（平直段）的頂端與底端 y：頁面背景從這條線開始鋪，金屬條上方才不會露出背景色帶（ADR-402）
+  const barX = Math.round(r.w * 0.12);
+  let barTop = 0;
+  while (barTop < maxH && !metal(barX, barTop)) barTop++;
+  let barBottom = barTop;
+  while (barBottom < maxH && metal(barX, barBottom)) barBottom++;
+  // 下緣金屬條距離卡框底端的距離（各段位不同，外框要據此往外偏移，金屬線才會對齊容器邊緣）
+  let barBelow = 0;
+  while (barBelow < maxH && !metal(Math.round(r.w * 0.5), r.h - 1 - barBelow)) barBelow++;
+  // 側邊金屬條在延伸條裡的左右範圍（給光澤與斜面細節對位）
+  const sideY = Math.round(r.h / 2);
+  let s0 = 0;
+  while (s0 < maxW && !metal(s0, sideY)) s0++;
+  let s1 = s0;
+  while (s1 < maxW && metal(s1, sideY)) s1++;
+  return {
+    w: r.w,
+    h: r.h,
+    band,
+    cut,
+    bar: { top: barTop, bottom: barBottom, below: barBelow },
+    sideMetal: { x: s0, w: s1 - s0 },
+  };
 }
 
 mkdirSync(OUT, { recursive: true });

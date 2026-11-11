@@ -16,6 +16,15 @@
     104,
     311
    ]
+  },
+  "bar": {
+   "top": 12,
+   "bottom": 17,
+   "below": 6
+  },
+  "sideMetal": {
+   "x": 7,
+   "w": 5
   }
  },
  "bronze": {
@@ -35,6 +44,15 @@
     103,
     308
    ]
+  },
+  "bar": {
+   "top": 14,
+   "bottom": 19,
+   "below": 5
+  },
+  "sideMetal": {
+   "x": 5,
+   "w": 6
   }
  },
  "silver": {
@@ -54,6 +72,15 @@
     103,
     308
    ]
+  },
+  "bar": {
+   "top": 16,
+   "bottom": 21,
+   "below": 5
+  },
+  "sideMetal": {
+   "x": 5,
+   "w": 6
   }
  },
  "gold": {
@@ -73,6 +100,15 @@
     103,
     308
    ]
+  },
+  "bar": {
+   "top": 16,
+   "bottom": 21,
+   "below": 6
+  },
+  "sideMetal": {
+   "x": 5,
+   "w": 5
   }
  },
  "platinum": {
@@ -92,6 +128,15 @@
     106,
     318
    ]
+  },
+  "bar": {
+   "top": 18,
+   "bottom": 26,
+   "below": 5
+  },
+  "sideMetal": {
+   "x": 12,
+   "w": 6
   }
  },
  "emerald": {
@@ -111,6 +156,15 @@
     106,
     318
    ]
+  },
+  "bar": {
+   "top": 19,
+   "bottom": 20,
+   "below": 8
+  },
+  "sideMetal": {
+   "x": 13,
+   "w": 5
   }
  },
  "diamond": {
@@ -130,6 +184,15 @@
     107,
     321
    ]
+  },
+  "bar": {
+   "top": 19,
+   "bottom": 28,
+   "below": 6
+  },
+  "sideMetal": {
+   "x": 14,
+   "w": 6
   }
  },
  "master": {
@@ -149,6 +212,15 @@
     110,
     330
    ]
+  },
+  "bar": {
+   "top": 17,
+   "bottom": 20,
+   "below": 5
+  },
+  "sideMetal": {
+   "x": 20,
+   "w": 6
   }
  },
  "grandmaster": {
@@ -168,6 +240,15 @@
     110,
     330
    ]
+  },
+  "bar": {
+   "top": 16,
+   "bottom": 19,
+   "below": 6
+  },
+  "sideMetal": {
+   "x": 21,
+   "w": 4
   }
  },
  "challenger": {
@@ -187,6 +268,15 @@
     112,
     336
    ]
+  },
+  "bar": {
+   "top": 16,
+   "bottom": 29,
+   "below": 20
+  },
+  "sideMetal": {
+   "x": 25,
+   "w": 4
   }
  }
 }

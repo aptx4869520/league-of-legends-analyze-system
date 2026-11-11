@@ -31,7 +31,13 @@ const EDGE_FADE =
 
 /* ---------------- 整頁外框：遊戲載入畫面的官方段位卡框 ---------------- */
 
-type FrameMeta = { w: number; h: number; band: { top: number; bottom: number; side: number } };
+type FrameMeta = {
+  w: number;
+  h: number;
+  band: { top: number; bottom: number; side: number };
+  bar: { top: number; bottom: number; below: number };
+  sideMetal: { x: number; w: number };
+};
 const FRAMES = rankFrames as Record<string, FrameMeta>;
 
 /**
@@ -50,7 +56,10 @@ function TierFrame({ tier, on }: { tier: RankedTier; on: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${on ? "opacity-100" : "opacity-0"}`}
+      className={`pointer-events-none absolute transition-opacity duration-500 ${on ? "opacity-100" : "opacity-0"}`}
+      // 各段位卡框的金屬線在切片裡的位置不同（上 12–19、下 5–20、側 5–25px）：依自己的位置往外推，
+      // 讓每個段位的金屬線都剛好落在容器邊緣，換段位時框的大小一致（使用者 2026-11-11：「有的外展有的內縮」，ADR-402）。
+      style={{ top: -m.bar.top, bottom: -m.bar.below, left: -m.sideMetal.x, right: -m.sideMetal.x }}
     >
       {/* eslint-disable @next/next/no-img-element -- 本機的官方卡框切片 */}
       <span className="absolute inset-x-0 top-0 flex" style={{ height: top }}>
@@ -60,14 +69,162 @@ function TierFrame({ tier, on }: { tier: RankedTier; on: boolean }) {
         <span className="min-w-0 flex-1" style={fill("top-r")} />
         <img src={src("tr")} alt="" className="h-full w-auto shrink-0" />
       </span>
-      <span className="absolute left-0" style={{ top, bottom, width: side, ...fill("left") }} />
-      <span className="absolute right-0" style={{ top, bottom, width: side, ...fill("right") }} />
+      <SideRail
+        tier={tier}
+        side="left"
+        top={top}
+        bottom={bottom}
+        width={side}
+        metal={m.sideMetal}
+        on={on}
+      />
+      <SideRail
+        tier={tier}
+        side="right"
+        top={top}
+        bottom={bottom}
+        width={side}
+        metal={m.sideMetal}
+        on={on}
+      />
       <span className="absolute inset-x-0 bottom-0 flex" style={{ height: bottom }}>
         <img src={src("bl")} alt="" className="h-full w-auto shrink-0" />
         <span className="min-w-0 flex-1" style={fill("bottom")} />
         <img src={src("br")} alt="" className="h-full w-auto shrink-0" />
       </span>
       {/* eslint-enable @next/next/no-img-element */}
+    </span>
+  );
+}
+
+/**
+ * 側邊金屬線（使用者 2026-11-11：「左右的線條可以有更多細節、粗細、光澤變化」，ADR-402）。
+ * 官方卡框的側邊只是一條均勻的線，拉長後很平；在延伸條上疊：
+ * - 光澤：沿長度的明暗變化（兩端最亮、中段數處反光），以延伸條本身當遮罩，只作用在金屬上；
+ * - 粗細：金屬內側一道段位色斜面亮線，靠近四角粗亮、往中段漸細消失；
+ * - 流光：一道亮帶每幾秒沿側邊掃過（Web Animations API，不另加全域 CSS）；
+ * - 飾釘：正中央一顆小菱形寶石，呼應上方中央的寶石。
+ */
+function SideRail({
+  tier,
+  side,
+  top,
+  bottom,
+  width,
+  metal,
+  on,
+}: {
+  tier: RankedTier;
+  side: "left" | "right";
+  top: number;
+  bottom: number;
+  width: number;
+  metal: { x: number; w: number };
+  on: boolean;
+}) {
+  const [light, dark] = TIER_COLORS[tier];
+  const part = `/rank-frames/${tier}/${side}.png`;
+  const sheenRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!on) return;
+    const anim = sheenRef.current?.animate(
+      [
+        { transform: "translateY(-30%)", opacity: 0 },
+        { transform: "translateY(-10%)", opacity: 1, offset: 0.1 },
+        { transform: "translateY(110%)", opacity: 1, offset: 0.55 },
+        { transform: "translateY(130%)", opacity: 0, offset: 0.6 },
+        { transform: "translateY(130%)", opacity: 0 },
+      ],
+      {
+        duration: 6000,
+        iterations: Infinity,
+        delay: side === "left" ? 300 : 900,
+        easing: "ease-in-out",
+      },
+    );
+    return () => anim?.cancel();
+  }, [on, side]);
+  const mask: React.CSSProperties = {
+    WebkitMaskImage: `url(${part})`,
+    maskImage: `url(${part})`,
+    WebkitMaskSize: "100% 100%",
+    maskSize: "100% 100%",
+  };
+  // 延伸條在右側時是鏡像的：金屬線從右緣算起
+  const metalCenter = metal.x + metal.w / 2;
+  const inner = metal.x + metal.w; // 金屬內緣到外緣的距離
+  return (
+    <span
+      className={`absolute ${side === "left" ? "left-0" : "right-0"}`}
+      style={{ top, bottom, width }}
+    >
+      <span
+        className="absolute inset-0"
+        style={{
+          backgroundImage: `url(${part})`,
+          backgroundSize: "100% 100%",
+          // 延伸條外側的深色光暈在背景內縮後會疊在黑底上變成灰帶：裁掉金屬線外側
+          clipPath:
+            side === "left"
+              ? `inset(0 0 0 ${Math.max(0, metal.x - 1)}px)`
+              : `inset(0 ${Math.max(0, metal.x - 1)}px 0 0)`,
+        }}
+      />
+      <span
+        className="absolute inset-0 mix-blend-overlay"
+        style={{
+          ...mask,
+          background:
+            "linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 7%, rgba(255,255,255,0) 15%, rgba(255,255,255,0.25) 26%, rgba(255,255,255,0) 36%, rgba(255,255,255,0.35) 50%, rgba(255,255,255,0) 64%, rgba(255,255,255,0.22) 74%, rgba(255,255,255,0) 85%, rgba(255,255,255,0.45) 93%, rgba(255,255,255,0) 100%)",
+        }}
+      />
+      <span
+        className="absolute top-0 bottom-0"
+        style={{
+          [side === "left" ? "left" : "right"]: inner,
+          width: 3,
+          // 兩端從 0 淡入：和角塊接縫處亮度一致
+          background: `linear-gradient(180deg, ${light}00 0%, ${light} 7%, ${light}00 28%, ${light}00 72%, ${light} 93%, ${light}00 100%)`,
+          filter: "blur(0.6px)",
+          opacity: 0.75,
+        }}
+      />
+      <span className="absolute inset-0 overflow-hidden mix-blend-screen" style={mask}>
+        <span
+          ref={sheenRef}
+          className="absolute inset-x-0 top-0 block h-[18%] opacity-0"
+          style={{
+            background: `linear-gradient(180deg, transparent, ${light}cc 45%, #ffffff 50%, ${light}cc 55%, transparent)`,
+          }}
+        />
+      </span>
+      <svg
+        viewBox="0 0 16 28"
+        className="absolute top-1/2"
+        style={{
+          [side === "left" ? "left" : "right"]: metalCenter - 8,
+          width: 16,
+          height: 28,
+          transform: "translateY(-50%)",
+          filter: `drop-shadow(0 0 4px ${light}aa)`,
+        }}
+      >
+        <defs>
+          <linearGradient id={`stud-${tier}-${side}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={light} />
+            <stop offset="0.5" stopColor={dark} />
+            <stop offset="1" stopColor={light} />
+          </linearGradient>
+        </defs>
+        <path
+          d="M8 0 L16 14 L8 28 L0 14 Z"
+          fill={`url(#stud-${tier}-${side})`}
+          stroke={light}
+          strokeWidth="0.6"
+        />
+        <circle cx="8" cy="14" r="2.6" fill="#ffffff" opacity="0.9" />
+        <circle cx="8" cy="14" r="4.2" fill={light} opacity="0.45" />
+      </svg>
     </span>
   );
 }
@@ -82,26 +239,27 @@ export function RankFrame({
   const light = tier ? TIER_COLORS[tier][0] : null;
   return (
     <div className="relative isolate px-4 pt-20 pb-14 sm:px-10">
-      {/* 底圖：用戶端排位背景（深藍光暈），壓暗；選定段位時再疊段位色的頂部光暈。 */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 bg-cover bg-top opacity-50"
-        style={{
-          backgroundImage: "url(/ranked-bg/split-start.webp)",
-          // 四邊淡出到頁面黑底，看不到圖片的硬邊界（使用者 2026-11-11，ADR-400）：上下、左右兩道漸層取交集。
-          WebkitMaskImage: EDGE_FADE,
-          maskImage: EDGE_FADE,
-          WebkitMaskComposite: "source-in",
-          maskComposite: "intersect",
-        }}
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 transition-[background] duration-700"
-        style={{
-          background: `${light ? `radial-gradient(ellipse 70% 40% at 50% 0%, ${light}22, transparent 70%), ` : ""}linear-gradient(180deg, transparent 40%, var(--background) 100%)`,
-        }}
-      />
+      {/* 底圖：用戶端排位背景（深藍光暈），壓暗；選定段位時再疊段位色的頂部光暈。
+          各段位外框的金屬線都對齊容器邊緣（TierFrame 依自己的位置往外推），底圖鋪滿容器即不露在金屬線外（使用者 2026-11-11：「最上方沒有蓋好」，ADR-402）。 */}
+      <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+        <span
+          className="absolute inset-0 bg-cover bg-top opacity-50"
+          style={{
+            backgroundImage: "url(/ranked-bg/split-start.webp)",
+            // 四邊淡出到頁面黑底，看不到圖片的硬邊界（ADR-400）：上下、左右兩道漸層取交集。
+            WebkitMaskImage: EDGE_FADE,
+            maskImage: EDGE_FADE,
+            WebkitMaskComposite: "source-in",
+            maskComposite: "intersect",
+          }}
+        />
+        <span
+          className="absolute inset-0 transition-[background] duration-700"
+          style={{
+            background: `${light ? `radial-gradient(ellipse 70% 40% at 50% 0%, ${light}22, transparent 70%), ` : ""}linear-gradient(180deg, transparent 40%, var(--background) 100%)`,
+          }}
+        />
+      </span>
       {/* 沒有選定段位時不畫外框（使用者 2026-11-11，ADR-399）。 */}
       {TIERS.map((t) => (
         <TierFrame key={t.id} tier={t.id} on={tier === t.id} />
