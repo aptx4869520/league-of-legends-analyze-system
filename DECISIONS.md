@@ -3951,3 +3951,9 @@
 - 原因：手動模式選滿 10 手後的分析面板把 `rolesKnown` 寫死為 false，伺服器一律依英雄與名單自行推測每路是誰；手動面板的位置圖示卻固定照格子順序（第 1 格上路…），拖移換位後上方變了、下方 Lanes 不變。
 - 決策：bp-simulator 新增 `analysisDraft`／`analysisRolesKnown`：某方選滿 5 格時，選用依畫面顯示的位置排成上野中下輔並標為位置已知——手動面板照格子順序、轉播看板照 `rolesOf`（其顯示的推測位置）；未選滿時（格子仍是選角先後）維持伺服器推測。手動與轉播兩處分析面板都改用。
 - 驗證：tsc、eslint 通過；/bp 手動模式放入雙方 10 手，藍方第 1、3 格互換後，送出 rolesKnown true，伺服器 rows 由 top K'Sante／mid Ahri 變為 top Ahri／mid K'Sante，Lanes 圖片順序同步改變。
+
+## ADR-448：BP 提示列場數加 G、預測選中框變細並與比例條拉開
+- 日期：2026-11-12
+- 狀態：Accepted（使用者 2026-11-12：Signature「前面加一個 G」、Soloq 數字「也加上 G」、選中卡「外框調整細一點，且調整和下面線條的距離」）。
+- 決策：Signature Pocket 數字由「11·64%」改為「11G 64%」，Soloq Practice 由「2」改為「2G」（職業用語，UI_DESIGN 第 41 條）；預測候選被選走後的白框由 `ring-2 ring-white/80` 改 `ring-1 ring-white/70`（大小兩種版面），比例條加 `mt-1` 與圖示拉開。
+- 驗證：tsc、eslint 通過；/bp 實測 Signature 顯示「14G 79%」、Soloq 顯示「2G」、比例條間距加大。選中白框需尾選後才出現，未在畫面上重現。

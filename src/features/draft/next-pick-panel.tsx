@@ -438,7 +438,7 @@ function CandidateRow({
               alt=""
               width={28}
               height={28}
-              className={`size-7 rounded ${c.exclusive ? "pool-unique" : ""} ${chosen ? "ring-2 ring-white/80" : ""}`}
+              className={`size-7 rounded ${c.exclusive ? "pool-unique" : ""} ${chosen ? "ring-1 ring-white/70" : ""}`}
             />
           ) : (
             <span className="size-7 rounded bg-surface-raised" />
@@ -501,12 +501,13 @@ function CandidateItem({
           width={size}
           height={size}
           // 本賽事只有針對的這位選手用過：金框（使用者 2026-11-09，比照英雄池）。
-          className={`rounded ${big ? "size-11" : "size-10"} ${c.exclusive ? "pool-unique" : ""} ${chosen ? "ring-2 ring-white/80" : ""}`}
+          className={`rounded ${big ? "size-11" : "size-10"} ${c.exclusive ? "pool-unique" : ""} ${chosen ? "ring-1 ring-white/70" : ""}`}
         />
       ) : (
         <span className={`rounded bg-surface-raised ${big ? "size-11" : "size-10"}`} />
       )}
-      <span className="h-1 w-full rounded-full bg-surface-raised">
+      {/* 與圖示多留一點距離（使用者 2026-11-12：選中的白框貼到比例條）。 */}
+      <span className="mt-1 h-1 w-full rounded-full bg-surface-raised">
         <span
           className={`block h-1 rounded-full ${probabilityTier(c.probability).bar}`}
           style={{ width: `${Math.max(ratio * 100, 6)}%` }}
@@ -726,7 +727,7 @@ function PracticeHints({ hints, ...rest }: HintRowProps & { hints: readonly Prac
       championId: h.championId,
       // 金框優先；24px 圖示上 1px 實色框顯得粗，改 60% 透明（ADR-293）。
       frame: h.unseen ? "ring-1 ring-accent/60" : h.follow ? "ring-1 ring-win/60" : "",
-      value: String(h.games),
+      value: `${h.games}G`,
       handle: h.handle,
       tip: `${h.handle}（${role}）近 14 天本位置單排 ${h.games} 場，最後 ${monthDay(h.lastAt)}；近 3 年職業賽幾乎沒用過${follow}${h.unseen ? "；本屆賽事所有隊伍都沒用過，全新奇招" : ""}`,
     };
@@ -756,7 +757,7 @@ function SignatureHints({ hints, ...rest }: HintRowProps & { hints: readonly Sig
       key: `${h.playerId}-${h.championId}`,
       championId: h.championId,
       frame: "",
-      value: `${h.games}·${wr}%`,
+      value: `${h.games}G ${wr}%`,
       handle: h.handle,
       tip: `${h.handle}（${role}）近 3 年職業賽 ${h.games} 場、勝率 ${wr}%，佔他這個位置 ${Math.round(h.share * 100)}%；最近一次 ${event}${monthDay(h.last.at)}${result ? ` ${result}` : ""}；本屆${role}${h.othersInEvent === 0 ? "還沒人選過" : `只有別人選過 ${h.othersInEvent} 次`}${h.soloq > 0 ? `；近 14 天單排也練了 ${h.soloq} 場` : ""}`,
     };
