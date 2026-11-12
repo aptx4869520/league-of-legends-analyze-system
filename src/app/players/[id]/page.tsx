@@ -53,6 +53,7 @@ import {
   LayoutDashboard,
   Lightbulb,
   ChevronDown,
+  Gauge,
 } from "@/features/common/icons";
 import { getCompetitionService } from "@/server/services/esports/competition-service";
 import { NoteTip, Tip, InfoTip, SubTip } from "@/features/common/tip";
@@ -549,10 +550,15 @@ function RightColumn({ p, id, href }: { p: PlayerProfile; id: string; href: stri
         ) : (
           <div className="-m-4">
             <div className="flex justify-between px-4 pt-3 pb-1.5 text-xs text-muted">
-              <span>英雄</span>
+              <span>Champion</span>
+              {/* 場數、勝率欄置中（使用者 2026-11-12）：表頭與數字同寬同中線。 */}
               <span className="flex gap-3">
-                <span>場數</span>
-                <span className="w-12 text-right">勝率</span>
+                <span className="w-10 text-center">
+                  <Tip label="場數">Games</Tip>
+                </span>
+                <span className="w-12 text-center">
+                  <Tip label="勝率">WR</Tip>
+                </span>
               </span>
             </div>
             <ul className="bar-list">
@@ -578,8 +584,8 @@ function RightColumn({ p, id, href }: { p: PlayerProfile; id: string; href: stri
                         <span className="text-muted">英雄 #{c.championId}</span>
                       )}
                     </span>
-                    <span className="text-sm text-muted tabular-nums">{c.games}</span>
-                    <span className="w-12 text-right text-sm">
+                    <span className="w-10 text-center text-sm text-muted tabular-nums">{c.games}</span>
+                    <span className="w-12 text-center text-sm">
                       <RateValue rate={c.rate} games={c.games} />
                     </span>
                   </BarRow>
@@ -634,9 +640,11 @@ function UpcomingWide({
     <section aria-labelledby="upcoming-wide-heading" className="mt-6">
       <h2
         id="upcoming-wide-heading"
-        className="mb-2 text-xs font-medium tracking-[0.14em] text-muted uppercase"
+        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
       >
-        Upcoming Match
+        <CalendarClock size={14} aria-hidden="true" />
+        Next Match
+        <span className="section-sub">下一場</span>
       </h2>
       <Link
         href={`/series/${s.id}`}
@@ -1116,11 +1124,12 @@ function Participation({
 function Averages({ p }: { p: PlayerProfile }) {
   return (
     <section aria-labelledby="averages-heading" className="mt-6">
-      {/* 區塊標題改英文（使用者 2026-11-12，ADR-404）；說明收進副標懸停卡。 */}
+      {/* 區塊標題改英文（使用者 2026-11-12，ADR-404），比照 Career：英文主標＋淡色中文副標，說明收進副標懸停卡。 */}
       <h2
         id="averages-heading"
-        className="section-label mb-2 flex items-center gap-1.5 text-xs font-medium tracking-[0.14em] text-muted uppercase"
+        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
       >
+        <Gauge size={14} aria-hidden="true" />
         Per-Minute &amp; Laning
         <SubTip label="@15 為第 15 分鐘與對位選手相比；正值綠色、負值紅色。">分均與對線</SubTip>
       </h2>
@@ -1171,8 +1180,13 @@ function ChampionPool({ p }: { p: PlayerProfile }) {
   const maxGames = Math.max(1, ...p.champions.map((c) => c.games));
   return (
     <section aria-labelledby="pool-heading" className="mt-6">
-      <h2 id="pool-heading" className="mb-2 text-sm text-muted">
-        英雄池
+      {/* 英文主標＋淡色中文副標（使用者 2026-11-12，ADR-404）；底部說明收進副標懸停卡。 */}
+      <h2 id="pool-heading" className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+        <Crown size={14} aria-hidden="true" />
+        Champion Pool
+        <SubTip label="底色長度代表使用場數；KDA 只計入有賽後統計的局。單排資料待 Riot key（ADR-015）。">
+          英雄池
+        </SubTip>
       </h2>
       {p.champions.length === 0 ? (
         <div className="rounded-xl bg-surface p-6">
@@ -1181,11 +1195,15 @@ function ChampionPool({ p }: { p: PlayerProfile }) {
       ) : (
         <div className="overflow-hidden rounded-xl bg-surface text-sm">
           <div className="flex justify-between px-4 py-2 text-xs text-muted">
-            <span>英雄</span>
-            <span className="flex gap-6">
+            <span>Champion</span>
+            <span className="flex gap-3">
               <span className="w-16 text-right">KDA</span>
-              <span>場數</span>
-              <span className="w-14 text-right">勝率</span>
+              <span className="w-12 text-center">
+                <Tip label="場數">Games</Tip>
+              </span>
+              <span className="w-14 text-center">
+                <Tip label="勝率">WR</Tip>
+              </span>
             </span>
           </div>
           <ul className="bar-list border-t border-border">
@@ -1211,8 +1229,8 @@ function ChampionPool({ p }: { p: PlayerProfile }) {
                   <span className="w-16 text-right text-xs text-muted tabular-nums">
                     {c.kda.ratio !== null ? `${formatKda(c.kda.ratio)} KDA` : ""}
                   </span>
-                  <span className="text-muted tabular-nums">{c.games}</span>
-                  <span className="w-14 text-right">
+                  <span className="w-12 text-center text-muted tabular-nums">{c.games}</span>
+                  <span className="w-14 text-center">
                     <RateValue rate={c.rate} games={c.games} />
                   </span>
                 </BarRow>
@@ -1221,9 +1239,6 @@ function ChampionPool({ p }: { p: PlayerProfile }) {
           </ul>
         </div>
       )}
-      <p className="mt-2 text-xs text-muted">
-        底色長度代表使用場數；KDA 只計入有賽後統計的局。單排資料待 Riot key（ADR-015）。
-      </p>
     </section>
   );
 }
