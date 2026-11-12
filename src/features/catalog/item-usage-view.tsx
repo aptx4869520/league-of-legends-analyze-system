@@ -188,7 +188,8 @@ export function BuyerGrid({
   usage,
   champions,
   versionQuery,
-  limit = 12,
+  // 14 張以內全部顯示，超過才收成 +N more（使用者 2026-11-12：超過 14 個才 more；寬螢幕一排 7 張，剛好兩排）。
+  limit = 14,
 }: {
   usage: ItemUsage;
   champions: Map<string, Champion>;
