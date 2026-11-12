@@ -1,4 +1,7 @@
 import { CompareLink } from "@/features/compare/compare-select";
+import { CollapsingHero } from "@/features/player/collapsing-hero";
+import { rateTone } from "@/features/common/viz";
+import { pct } from "@/lib/stats/rates";
 import { ChampionBackdrop } from "@/features/catalog/champion-backdrop";
 import { skinNumsFor } from "@/server/services/media/skin-tiles";
 import Link from "next/link";
@@ -51,7 +54,7 @@ import { PageShell, Panel } from "@/features/shell/page-shell";
 import { championImageUrl, passiveImageUrl, spellImageUrl } from "@/lib/catalog/images";
 import { CHAMPION_TAG_LABELS } from "@/lib/catalog/labels";
 import { abilityConsistent, patchAdGrowth } from "@/lib/catalog/champion-wiki";
-import { Gauge, Info } from "@/features/common/icons";
+import { Ban, ClipboardList, Gauge, Info, Percent, Pointer } from "@/features/common/icons";
 import { ChampionStatsPanel } from "@/features/catalog/champion-stats-panel";
 import { AbilityLeveling, ChampionInfoPanel } from "@/features/catalog/champion-wiki-info";
 import { loadWikiChampions } from "@/server/services/catalog/wiki-champions";
@@ -233,33 +236,75 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
           <CompareLink href={`/compare/champions?a=${encodeURIComponent(champion.slug)}`} />
         </div>
       </div>
-      <header className="relative isolate mt-4 flex flex-wrap items-center gap-x-6 gap-y-5 rounded-2xl p-6">
-        <div className="flex items-center gap-4">
-          {/* 英雄頭像發光並緩慢呼吸，圖片本身有立體光感（LitImage＋portrait-glow，使用者 2026-11-06）。 */}
-          <LitImage
-            src={championImageUrl(v, champion.image)}
-            label={champion.name}
-            size={80}
-            className="portrait-glow"
-          />
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">
+      {/* 往下捲時大標頭收起、導覽列下方滑出精簡標頭（與選手頁相同的 CollapsingHero，使用者 2026-11-12，ADR-429）。 */}
+      <CollapsingHero
+        hero={
+          <header className="relative isolate mt-4 flex flex-wrap items-center gap-x-6 gap-y-5 rounded-2xl p-6">
+            <div className="flex items-center gap-4">
+              {/* 英雄頭像發光並緩慢呼吸，圖片本身有立體光感（LitImage＋portrait-glow，使用者 2026-11-06）。 */}
+              <LitImage
+                src={championImageUrl(v, champion.image)}
+                label={champion.name}
+                size={80}
+                className="portrait-glow"
+              />
+              <div>
+                <h1 className="text-2xl font-bold tracking-tight">
+                  {champion.fullName ?? champion.name}
+                </h1>
+                <p className="text-muted">
+                  {champion.title} · <span lang="en">{champion.slug}</span>
+                </p>
+                <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                  {champion.tags.map((t) => CHAMPION_TAG_LABELS[t] ?? t).join("・")}
+                  <TierBadge tier={tier} />
+                </p>
+              </div>
+            </div>
+            {w?.ratings && <RatingPentagon ratings={w.ratings} />}
+            <div className="min-w-0 flex-1 basis-72">
+              <ProStatTiles stat={stat} result={result} trend={trend} />
+            </div>
+          </header>
+        }
+        compact={
+          <div className="flex items-center gap-3 py-2.5">
+            <LitImage src={championImageUrl(v, champion.image)} label={champion.name} size={28} />
+            <span className="min-w-0 truncate font-semibold">
               {champion.fullName ?? champion.name}
-            </h1>
-            <p className="text-muted">
-              {champion.title} · <span lang="en">{champion.slug}</span>
-            </p>
-            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
-              {champion.tags.map((t) => CHAMPION_TAG_LABELS[t] ?? t).join("・")}
-              <TierBadge tier={tier} />
-            </p>
+            </span>
+            <TierBadge tier={tier} />
+            <span className="ml-auto flex shrink-0 items-center gap-4 text-sm tabular-nums">
+              <Tip label="Win Rate" mode="float">
+                <span className="inline-flex items-center gap-1">
+                  <Percent size={13} aria-hidden="true" className="text-muted" />
+                  <span className={rateTone(stat?.winRate.rate ?? null, stat?.picks ?? 0)}>
+                    {stat?.winRate.rate == null ? "—" : pct(stat.winRate.rate)}
+                  </span>
+                </span>
+              </Tip>
+              <Tip label="Pick Rate" mode="float">
+                <span className="inline-flex items-center gap-1">
+                  <Pointer size={13} aria-hidden="true" className="text-muted" />
+                  {pct(stat?.pickRate ?? 0)}
+                </span>
+              </Tip>
+              <Tip label="Ban Rate" mode="float">
+                <span className="inline-flex items-center gap-1">
+                  <Ban size={13} aria-hidden="true" className="text-muted" />
+                  {pct(stat?.banRate ?? 0)}
+                </span>
+              </Tip>
+              <Tip label="BP%" mode="float">
+                <span className="inline-flex items-center gap-1">
+                  <ClipboardList size={13} aria-hidden="true" className="text-muted" />
+                  {pct(stat?.presence ?? 0)}
+                </span>
+              </Tip>
+            </span>
           </div>
-        </div>
-        {w?.ratings && <RatingPentagon ratings={w.ratings} />}
-        <div className="min-w-0 flex-1 basis-72">
-          <ProStatTiles stat={stat} result={result} trend={trend} />
-        </div>
-      </header>
+        }
+      />
       <section aria-labelledby="pro-heading" className="mt-6">
         <div className="space-y-5 rounded-xl bg-surface p-4">
           <InsightChips insights={insights} />
