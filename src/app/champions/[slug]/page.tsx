@@ -275,7 +275,8 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
           </header>
         }
         compact={
-          <div className="flex items-center gap-3 py-2.5">
+          // xl 以上往右延伸過右側欄（18rem＋欄距 1.5rem），篩選列圖示貼齊最右邊（使用者 2026-11-12）。
+          <div className="flex items-center gap-3 py-2.5 xl:-mr-[19.5rem]">
             <LitImage src={championImageUrl(v, champion.image)} label={champion.name} size={28} />
             <span className="min-w-0 truncate font-semibold">
               {champion.fullName ?? champion.name}
@@ -309,8 +310,12 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
                 </span>
               </Tip>
             </span>
-            <span aria-hidden="true" className="v-rule" />
-            <div className="flex shrink-0 items-center gap-x-3">{filters}</div>
+            {/* 數據與篩選圖示是兩區（使用者 2026-11-12：數據不屬於 ICON 區，應該分開）：
+                xl 以上篩選列佔右側欄那段寬度、靠右，與數據隔一段空白；沒有右側欄時才用分隔線。 */}
+            <span aria-hidden="true" className="v-rule xl:hidden" />
+            <div className="flex shrink-0 items-center justify-end gap-x-3 xl:ml-12 xl:min-w-[18rem]">
+              {filters}
+            </div>
           </div>
         }
       />

@@ -128,10 +128,11 @@ export function CollapsingHero({
         {/*
           滿版直角（使用者 2026-11-06）：不透明底色與下緣細線用 box-shadow 往左右延伸到視窗外，
           clip-path 只留左右與下緣 1px。box-shadow 不佔捲動範圍，不會產生橫向捲軸；內容仍對齊主欄。
+          高度動畫只需要裁上下（overflow-y: clip），左右不裁：英雄頁的篩選列要延伸到右側欄上方（使用者 2026-11-12）。
         */}
         <div
           ref={compactRef}
-          className="min-h-0 overflow-hidden bg-background [box-shadow:0_0_0_100vmax_var(--background),0_1px_0_100vmax_var(--border)] [clip-path:inset(0_-100vmax_-1px)]"
+          className="min-h-0 [overflow-x:visible] [overflow-y:clip] bg-background [box-shadow:0_0_0_100vmax_var(--background),0_1px_0_100vmax_var(--border)] [clip-path:inset(0_-100vmax_-1px)]"
         >
           {compact}
         </div>
