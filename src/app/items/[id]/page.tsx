@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ItemChanges } from "@/features/catalog/item-changes";
 import { TierBadge } from "@/features/catalog/champion-insights-view";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import { ordinal } from "@/lib/format";
@@ -46,6 +47,8 @@ import {
   ITEM_TIER_LABELS,
   itemTier,
   riftShopMaps,
+  ITEM_TIER_TONE,
+  ITEM_STAT_EN,
 } from "@/lib/catalog/item-groups";
 import { parseItemText } from "@/lib/catalog/item-text";
 import { competitionLabel, resolveCompetitionFilter } from "@/lib/config/competitions";
@@ -101,6 +104,8 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
   // 「可合成」只列峽谷商店裝備（排除 ARAM 等其他模式的物品）。
   const maps = riftShopMaps(allItems);
   const into = lookup(item.into).filter((i) => isRiftItem(i, maps));
+  /** 標頭「Builds Into」最多顯示幾個圖示，其餘收成 +N。 */
+  const INTO_SHOWN = 6;
   const text = parseItemText(item.description);
   // 合成樹、性價比（每點價格由峽谷商店的單一屬性基礎裝備推算）、類似裝備。
   const shopItems = allItems.filter((i) => isRiftItem(i, maps));
@@ -229,9 +234,10 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
                 size={80}
                 className="portrait-glow"
               />
-              <div className="min-w-0">
-                <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
-                  {ITEM_TIER_LABELS[myTier]}
+              {/* 文字區與 80px 圖片等高、上下切齊（使用者 2026-11-12：名稱與註解大小對齊圖片）。 */}
+              <div className="flex h-20 min-w-0 flex-col justify-between">
+                <p className="flex flex-wrap items-center gap-2 text-sm leading-5 text-muted">
+                  <span className={ITEM_TIER_TONE[myTier]}>{ITEM_TIER_LABELS[myTier]}</span>
                   <TierBadge
                     tier={tierInfo}
                     tip={
@@ -241,8 +247,10 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
                     }
                   />
                 </p>
-                <h1 className="mt-1 text-4xl font-bold tracking-tight">{item.name}</h1>
-                {item.plaintext && <p className="mt-1 text-sm text-muted">{item.plaintext}</p>}
+                <h1 className="text-3xl leading-none font-bold tracking-tight">{item.name}</h1>
+                {item.plaintext && (
+                  <p className="truncate text-xs leading-4 text-muted">{item.plaintext}</p>
+                )}
               </div>
             </div>
             {/* 價格（原本的右欄併入，2026-11-03）：總價、合成費用、賣出，名稱懸停才出現。 */}
@@ -284,7 +292,13 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
                           <span className="stat-pop-num text-base font-semibold text-win tabular-nums">
                             +{m[1].replace(/^\+/, "")}
                           </span>{" "}
-                          {m[2]}
+                          {ITEM_STAT_EN[m[2].trim()] ? (
+                            <Tip label={m[2]} mode="float">
+                              {ITEM_STAT_EN[m[2].trim()]}
+                            </Tip>
+                          ) : (
+                            m[2]
+                          )}
                         </>
                       ) : (
                         line
@@ -297,7 +311,9 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-muted">
               {from.length > 0 && (
                 <span className="inline-flex items-center gap-2">
-                  合成材料
+                  <Tip label="合成材料" mode="float">
+                    Recipe
+                  </Tip>
                   {from.map((f, i) => (
                     <Link
                       key={`${f.id}-${i}`}
@@ -320,9 +336,12 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
                 </span>
               )}
               {into.length > 0 && (
-                <span className="inline-flex items-center gap-2">
-                  可合成
-                  {into.map((t) => (
+                // 只列前 6 個，其餘收成 +N（懸停列名稱、點了捲到下方完整清單）；標籤不換行（使用者 2026-11-12：長劍可合成 20 多件，跑版）。
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  <Tip label="可合成" mode="float">
+                    <span className="whitespace-nowrap">Builds Into</span>
+                  </Tip>
+                  {into.slice(0, INTO_SHOWN).map((t) => (
                     <Link
                       key={t.id}
                       href={`/items/${t.id}${versionQuery}`}
@@ -338,6 +357,23 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
                       </ItemHover>
                     </Link>
                   ))}
+                  {into.length > INTO_SHOWN && (
+                    <Tip
+                      label={into
+                        .slice(INTO_SHOWN)
+                        .map((t) => t.name)
+                        .join("、")}
+                      mode="float"
+                      focusable
+                    >
+                      <a
+                        href="#into-heading"
+                        className="rounded-md bg-surface-raised px-2 py-1 text-xs text-muted tabular-nums hover:text-foreground"
+                      >
+                        +{into.length - INTO_SHOWN}
+                      </a>
+                    </Tip>
+                  )}
                 </span>
               )}
               {categories.length > 0 && (
@@ -513,6 +549,8 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
         </h2>
         <BuyerGrid usage={usage} champions={champions} versionQuery={versionQuery} />
       </section>
+      {/* 常用英雄下方比照英雄頁加改版差異（使用者 2026-11-12）。 */}
+      <ItemChanges version={version} changes={service.itemChanges(item.id, version)} />
     </PageShell>
   );
 }

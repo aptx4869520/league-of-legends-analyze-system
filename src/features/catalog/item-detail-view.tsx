@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ITEM_STAT_EN } from "@/lib/catalog/item-groups";
 import { useId } from "react";
 import { itemImageUrl } from "@/lib/catalog/images";
 import {
@@ -33,9 +34,9 @@ export function DurationChart({ usage }: { usage: ItemUsage }) {
         WR by Game Length<span className="section-sub">時長勝率</span>
       </figcaption>
       <svg
-        // 上方留 14 給 100% 附近的數字標籤，避免被切掉。
+        // 上方留 14 給 100% 附近的數字標籤，避免被切掉。靠欄位右側（使用者 2026-11-12：整體可以靠右）。
         viewBox={`0 -14 ${W} ${H + 44}`}
-        className="my-auto h-auto w-full max-w-[20rem]"
+        className="my-auto ml-auto h-auto w-full max-w-[20rem]"
         role="img"
       >
         <title>{`遊戲時長勝率：${usage.byDuration
@@ -249,25 +250,50 @@ function ValueDonut({ value }: { value: GoldValue }) {
   // 預先算好每段起點（render 中不重新賦值變數）。
   const lens = priced.map((l) => (l.value! / value.total) * C);
   const starts = lens.map((_, i) => lens.slice(0, i).reduce((a, b) => a + b, 0));
-  return (
-    <svg viewBox="0 0 100 100" className="h-28 w-28 shrink-0 -rotate-90" role="img">
-      <title>{`屬性價值占比：${priced.map((l) => `${l.label} ${pct(l.value! / value.total)}`).join("、")}`}</title>
-      <circle cx={50} cy={50} r={R} fill="none" stroke="var(--surface-raised)" strokeWidth={12} />
-      {priced.map((l, i) => (
-        <circle
-          key={l.label}
-          cx={50}
-          cy={50}
-          r={R}
-          fill="none"
-          stroke={CATEGORY_COLOR[categoryOf(l.label) ?? "physical"]}
-          strokeOpacity={categoryOf(l.label) ? 0.85 : 0.4}
-          strokeWidth={12}
-          strokeDasharray={`${Math.max(0, lens[i] - 1.5)} ${C}`}
-          strokeDashoffset={-starts[i]}
-        />
+  // 懸停卡：英文縮寫＋中文全名、價值、佔比（使用者 2026-11-12：換算表改英文，中文放圓環圖懸停）。
+  const card = (
+    <span className="block space-y-1 text-xs tabular-nums">
+      {priced.map((l) => (
+        <span key={l.label} className="flex items-center gap-2 whitespace-nowrap">
+          <span
+            aria-hidden
+            className="inline-block size-2 rounded-full"
+            style={{ background: CATEGORY_COLOR[categoryOf(l.label) ?? "physical"] }}
+          />
+          <span className="text-foreground">{ITEM_STAT_EN[l.label] ?? l.label}</span>
+          <span className="text-muted">{l.label}</span>
+          <span className="ml-auto pl-3 text-kw-gold">{Math.round(l.value!)}</span>
+          <span className="w-12 text-right text-muted">{pct(l.value! / value.total)}</span>
+        </span>
       ))}
-    </svg>
+    </span>
+  );
+  return (
+    <Tip
+      mode="float"
+      focusable
+      label={`屬性價值占比：${priced.map((l) => `${l.label} ${pct(l.value! / value.total)}`).join("、")}`}
+      card={card}
+    >
+      <svg viewBox="0 0 100 100" className="h-28 w-28 shrink-0 -rotate-90" role="img">
+        <title>{`屬性價值占比：${priced.map((l) => `${l.label} ${pct(l.value! / value.total)}`).join("、")}`}</title>
+        <circle cx={50} cy={50} r={R} fill="none" stroke="var(--surface-raised)" strokeWidth={12} />
+        {priced.map((l, i) => (
+          <circle
+            key={l.label}
+            cx={50}
+            cy={50}
+            r={R}
+            fill="none"
+            stroke={CATEGORY_COLOR[categoryOf(l.label) ?? "physical"]}
+            strokeOpacity={categoryOf(l.label) ? 0.85 : 0.4}
+            strokeWidth={12}
+            strokeDasharray={`${Math.max(0, lens[i] - 1.5)} ${C}`}
+            strokeDashoffset={-starts[i]}
+          />
+        ))}
+      </svg>
+    </Tip>
   );
 }
 
@@ -400,7 +426,7 @@ export function CostAnalysis({
                         }}
                         aria-hidden
                       />
-                      {l.label}
+                      {ITEM_STAT_EN[l.label] ?? l.label}
                     </td>
                     <td className="py-1.5 pl-2 text-right">
                       {l.amount}

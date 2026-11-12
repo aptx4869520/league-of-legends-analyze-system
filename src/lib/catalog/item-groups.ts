@@ -77,6 +77,20 @@ export const ITEM_TIER_LABELS: Record<ItemTier, string> = {
   trinket: "飾品",
 };
 
+/**
+ * 裝備等級的分級顏色（使用者 2026-11-12）：沿用站內關鍵字色，接近遊戲稀有度配色——
+ * 傳說金、史詩紫、基礎灰；鞋子跑速色、起始治療綠、消耗品魔力藍、飾品關鍵字色。
+ */
+export const ITEM_TIER_TONE: Record<ItemTier, string> = {
+  legendary: "text-kw-gold",
+  epic: "text-kw-magic",
+  basic: "text-muted",
+  boots: "text-kw-speed",
+  starter: "text-kw-heal",
+  consumable: "text-kw-mana",
+  trinket: "text-kw-keyword",
+};
+
 /** 篩選列等級小標的英文標籤（官方 Wiki 與 Riot 改版說明的等級用語，使用者 2026-11-06）；物品頁標頭等閱讀內容仍用 ITEM_TIER_LABELS。 */
 export const ITEM_TIER_LABELS_EN: Record<ItemTier, string> = {
   starter: "Starter",
@@ -133,3 +147,30 @@ export function inCategory(item: Item, key: ItemCategoryKey): boolean {
   const category = ITEM_CATEGORIES.find((c) => c.key === key);
   return !!category && category.tags.some((t) => item.tags.includes(t));
 }
+
+/**
+ * 裝備屬性名稱（Data Dragon 中文說明解析出的名稱）→ 英文職業用語（使用者 2026-11-12：改成英文；UI_DESIGN 第 41 條）。
+ * 中文全名放懸停；沒收錄的名稱維持中文。
+ */
+export const ITEM_STAT_EN: Record<string, string> = {
+  物理攻擊: "AD",
+  魔法攻擊: "AP",
+  技能加速: "AH",
+  攻擊速度: "AS",
+  生命: "HP",
+  物理防禦: "Armor",
+  魔法防禦: "MR",
+  跑速: "MS",
+  物理致命: "Lethality",
+  物理穿透: "Armor Pen",
+  魔法穿透: "Magic Pen",
+  韌性: "Tenacity",
+  暴擊率: "Crit",
+  暴擊傷害: "Crit Dmg",
+  魔力: "Mana",
+  基礎魔力回復: "Base Mana Regen",
+  基礎生命回復: "Base HP Regen",
+  治療及護盾強度: "Heal & Shield Power",
+  普攻吸血: "Life Steal",
+  全能吸血: "Omnivamp",
+};

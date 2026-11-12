@@ -35,10 +35,11 @@ export function WinRateTrendMark({ trend }: { trend: WinRateTrend | null }) {
   );
 }
 
+// 常見 Tier 表配色：S 金、A 綠、B 藍、C 灰、D 紅（使用者 2026-11-12：Tier B 也要有顏色分級，英雄與裝備共用）。
 const TIER_TONE: Record<TierInfo["tier"], string> = {
   S: "text-accent",
   A: "text-win",
-  B: "text-foreground",
+  B: "text-kw-mana",
   C: "text-muted",
   D: "text-loss",
 };

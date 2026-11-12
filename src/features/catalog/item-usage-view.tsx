@@ -162,7 +162,7 @@ function BuyerCard({
           <span className="block truncate text-sm font-medium">{c?.name ?? b.championId}</span>
           <span className="flex items-center gap-1 text-[0.6875rem] whitespace-nowrap text-muted tabular-nums">
             {b.role && <RoleBadge role={b.role} size={12} />}
-            {b.role ? roleName(b.role, "en") : ""} · {b.games} games
+            {b.role ? roleName(b.role, "en") : ""} · {b.games} G
           </span>
         </span>
         <span className="flex flex-col items-end gap-0.5 text-xs tabular-nums">

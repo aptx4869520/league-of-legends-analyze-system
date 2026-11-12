@@ -236,7 +236,10 @@ async function ChampionList({ searchParams }: Pick<PageProps<"/champions">, "sea
         view === v ? "glow-on" : "text-muted hover:text-foreground"
       }`}
     >
-      <Tip label={VIEW_LABELS[v]}>{icon}</Tip>
+      {/* 浮出說明：展開模式會把文字插在圖示旁、推動右邊按鈕，游標落空後收回再碰到，手勢來回跳（使用者 2026-11-12）。 */}
+      <Tip label={VIEW_LABELS[v]} mode="float">
+        {icon}
+      </Tip>
     </Link>
   );
   // 檢視切換：規格與職業篩選相同（高 32、內距 8、間距 4），放在第二列最右側（使用者 2026-11-05）。

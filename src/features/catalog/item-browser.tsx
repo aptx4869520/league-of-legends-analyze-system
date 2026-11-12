@@ -18,6 +18,7 @@ import {
   inCategory,
   itemTier,
   type ItemCategoryKey,
+  ITEM_TIER_TONE,
 } from "@/lib/catalog/item-groups";
 import { itemImageUrl } from "@/lib/catalog/images";
 import type { Item, WikiItem } from "@/lib/domain/catalog";
@@ -139,7 +140,7 @@ export function ItemBrowser({
                 <Tip
                   label={ITEM_TIER_LABELS_EN[g.tier]}
                   focusable
-                  className="hover:text-foreground"
+                  className={`hover:brightness-125 ${ITEM_TIER_TONE[g.tier]}`}
                 >
                   <TierIcon size={14} />
                 </Tip>

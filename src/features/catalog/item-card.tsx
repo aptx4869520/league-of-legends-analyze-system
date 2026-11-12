@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GoldStackIcon, SellCoinsIcon } from "@/features/common/currency-icons";
-import { ITEM_TIER_LABELS, itemTier } from "@/lib/catalog/item-groups";
+import { ITEM_TIER_LABELS, itemTier, ITEM_TIER_TONE } from "@/lib/catalog/item-groups";
 import { itemImageUrl } from "@/lib/catalog/images";
 import type { Item, WikiItem } from "@/lib/domain/catalog";
 import { GameImage } from "./game-image";
@@ -67,7 +67,9 @@ export function ItemCard({
         />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{item.name}</p>
-          <p className="text-xs text-muted">{ITEM_TIER_LABELS[itemTier(item)]}</p>
+          <p className={`text-xs ${ITEM_TIER_TONE[itemTier(item)]}`}>
+            {ITEM_TIER_LABELS[itemTier(item)]}
+          </p>
         </div>
         <span className="flex flex-col items-end gap-0.5 tabular-nums">
           <span className="inline-flex items-center gap-1 text-kw-gold">

@@ -26,7 +26,8 @@ function Tabs({
             }`}
           >
             {t.icon ? (
-              <Tip label={t.text}>
+              // 浮出說明：展開模式會推動旁邊的圖示，游標來回跳（使用者 2026-11-12）。
+              <Tip label={t.text} mode="float">
                 <t.icon size={15} aria-hidden="true" />
               </Tip>
             ) : (
