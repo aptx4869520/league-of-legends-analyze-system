@@ -18,11 +18,14 @@ export const SOLOQ_WINDOW_LABELS: Record<SoloqWindow, string> = {
   "3d": "3 天",
   "7d": "7 天",
 };
-/** 選單按鈕的英文標籤（UI_DESIGN 第 36 條，使用者 2026-11-06）；句子裡的範圍說明仍用中文。 */
+/**
+ * 選單按鈕的英文標籤（UI_DESIGN 第 36 條，使用者 2026-11-06）；句子裡的範圍說明仍用中文。
+ * 改簡寫 1D／3D／7D（使用者 2026-11-12）；1D 仍是台北時間前一個日曆日（windowRange）。
+ */
 export const SOLOQ_WINDOW_LABELS_EN: Record<SoloqWindow, string> = {
-  yesterday: "Yesterday",
-  "3d": "3 Days",
-  "7d": "7 Days",
+  yesterday: "1D",
+  "3d": "3D",
+  "7d": "7D",
 };
 
 const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000;

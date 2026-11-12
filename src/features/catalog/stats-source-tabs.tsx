@@ -40,7 +40,7 @@ function Tabs({
 
 /**
  * 英雄頁數據來源：職業賽（Leaguepedia 匯入）或單排（Riot API 爬取，ADR-026）；
- * 單排時另列時間範圍。
+ * 單排時另列時間範圍。按鈕文字用英文 Pro／SoloQ（使用者 2026-11-12）。
  */
 export function StatsSourceTabs({
   basePath,
@@ -64,10 +64,10 @@ export function StatsSourceTabs({
       <Tabs
         label="數據來源"
         items={[
-          { key: "pro", text: "職業賽", href: href({}), current: source === "pro", icon: Gamepad2 },
+          { key: "pro", text: "Pro", href: href({}), current: source === "pro", icon: Gamepad2 },
           {
             key: "soloq",
-            text: "單排",
+            text: "SoloQ",
             href: href({ src: "soloq" }),
             current: source === "soloq",
             icon: User,
