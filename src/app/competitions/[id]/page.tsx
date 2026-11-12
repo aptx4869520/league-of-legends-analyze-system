@@ -6,7 +6,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { GameImage } from "@/features/catalog/game-image";
 import { ChampionHover } from "@/features/catalog/champion-icon";
-import { RoleIcon, formatPct, RateValue, RoleBadge, rateTone } from "@/features/common/viz";
+import { RoleIcon, formatPct, RateValue, RoleBadge, rateTone, roleName } from "@/features/common/viz";
 import { FilterMenu } from "@/features/common/filter-menu";
 import { LogoGlow } from "@/features/common/logo-glow";
 import { EventHost } from "@/features/schedule/event-host";
@@ -786,27 +786,28 @@ function Stats({
         </div>
         <span className="ml-auto flex items-center gap-1">
           {q.view !== "teams" && (
-            <div role="group" aria-label="路線" className="flex">
-              <Link
-                href={href({ role: null })}
-                aria-current={q.role === null ? "page" : undefined}
-                className={`flex items-center px-2.5 py-1.5 ${q.role === null ? "glow-on" : "text-muted hover:text-foreground"}`}
-              >
-                <Tip label="All Roles">
-                  <RoleIcon role="all" size={16} />
-                </Tip>
-              </Link>
-              {ROLES.map((r) => (
-                <Link
-                  key={r}
-                  href={href({ role: r })}
-                  aria-current={q.role === r ? "page" : undefined}
-                  className={`flex items-center px-2.5 py-1.5 ${q.role === r ? "glow-on" : "text-muted hover:text-foreground"}`}
-                >
-                  <RoleBadge role={r} className="" mode="expand" />
-                </Link>
-              ))}
-            </div>
+            /* 路線收成單一圖示下拉選單（使用者 2026-11-12，比照排名頁；ADR-403）。 */
+            <FilterMenu
+              label="Role"
+              icon={<RoleIcon role="all" size={16} />}
+              align="right"
+              items={[
+                {
+                  key: "all",
+                  label: "All Roles",
+                  href: href({ role: null }),
+                  active: q.role === null,
+                  icon: <RoleIcon role="all" size={16} />,
+                },
+                ...ROLES.map((r) => ({
+                  key: r,
+                  label: roleName(r, "en"),
+                  href: href({ role: r }),
+                  active: q.role === r,
+                  icon: <RoleIcon role={r} size={16} />,
+                })),
+              ]}
+            />
           )}
           {/* 搜尋放篩選列最右側（使用者 2026-11-08：各分類都要能搜尋）；換分類或路線時重設。 */}
           <TeamSearch
