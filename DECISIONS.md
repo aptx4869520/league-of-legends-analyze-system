@@ -3834,3 +3834,9 @@
 - 原因：三張卡片從自身到 body 每層樣式完全相同（含 webkit 遮罩、contain、transform 等檢查），模糊都有作用。差別來自後方原畫：Aphelios 頁 Base Stats 後方原畫亮度 23.1，與 55% 灰底幾乎同亮，卡片近乎隱形、原畫像直接露出；Champion Info 與數據區後方 17.6／15.5，灰底疊上去分別變亮 3.5／4.8，成為一塊灰霧。
 - 決策：新增 `champion-glass`（只掛在英雄頁 PageShell），深色模式下 `.bg-surface` 底色 rgb(22 22 25 / 0.28)、backdrop-filter blur(1px)，保留由上往下的淡光澤當邊界；淺色模式（含系統淺色）維持原本 70% 底色與 6px 模糊。其他使用 `backdrop-glass` 的頁面（版本頁）不受影響。
 - 驗證：變亮幅度 Champion Info 3.5 → 2.3、數據區 4.8 → 3.1、Base Stats 0.7；截圖確認捲動後各卡片都透出原畫、文字清楚。globals.css 未熱更新，已刪 `.next` 重啟（朋友帳號 2 天以上未上線）。
+
+## ADR-434：Champion Info 欄位與值改英文，中文懸停
+- 日期：2026-11-12
+- 狀態：Accepted（使用者 2026-11-12：「這區也改成英文」）。
+- 決策：英雄頁 Champion Info 的欄位名改 Class／Position／Resource／Attack Type／Adaptive／Release／Price，評分改 Damage／Toughness／Control／Mobility／Utility／Difficulty；值（子職業、資源、攻擊類型、適性傷害）直接用 Meraki 英文代碼轉首字大寫（BATTLEMAGE → Battlemage、BLOOD_WELL → Blood Well、PHYSICAL_DAMAGE → Physical）。欄位名與值的中文都放懸停（UI_DESIGN 第 36、41 條），中文對照表保留給英雄列表等其他地方使用。
+- 驗證：`tsc`、eslint 通過；Ahri 頁截圖確認（Assassin · Burst · Mage、Mana、Ranged、Magic）。
