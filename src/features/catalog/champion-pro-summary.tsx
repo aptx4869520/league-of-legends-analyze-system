@@ -50,7 +50,7 @@ function Tile({
       </p>
       <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
       {bar && <div className="mt-1">{bar}</div>}
-      <p className="mt-0.5 text-[0.6875rem] text-muted tabular-nums">{sub}</p>
+      <p className="mt-0.5 text-[0.6875rem] whitespace-nowrap text-muted tabular-nums">{sub}</p>
     </div>
   );
 }
@@ -69,64 +69,67 @@ export function ProStatTiles({
   const picks = stat?.picks ?? 0;
   const rate = stat?.winRate.rate ?? null;
   return (
-    <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-      <Tile
-        icon={Percent}
-        label="勝率"
-        value={
-          <>
-            <span className={rateTone(rate, picks)}>{rate === null ? "—" : pct(rate)}</span>
-            <WinRateTrendMark trend={trend} />
-          </>
-        }
-        // 與右邊三格一樣附比例線條（使用者 2026-11-12），50% 以上綠、以下紅。
-        bar={
-          <MiniBar
-            ratio={rate}
-            className={rate !== null && rate >= 0.5 ? "fade-win" : "fade-loss"}
-            width="w-full"
-          />
-        }
-        sub={`${stat?.wins ?? 0} W / ${gamesLabel(picks)}`}
-      />
-      <Tile
-        icon={Pointer}
-        label="選用率"
-        value={pct(stat?.pickRate ?? 0)}
-        bar={<MiniBar ratio={stat?.pickRate ?? 0} className="bg-series-1" width="w-full" />}
-        sub={`${picks} / ${gamesLabel(result.games)}`}
-      />
-      <Tile
-        icon={Ban}
-        label="禁用率"
-        value={result.gamesWithBans === 0 ? "—" : pct(stat?.banRate ?? 0)}
-        bar={<MiniBar ratio={stat?.banRate ?? 0} className="fade-loss" width="w-full" />}
-        sub={
-          result.gamesWithBans === 0
-            ? "No Bans"
-            : `${stat?.bans ?? 0} / ${gamesLabel(result.gamesWithBans)}`
-        }
-      />
-      <Tile
-        icon={ClipboardList}
-        label="BP%（Fearless：被選、被禁，或被同系列前面的局選走而鎖定）"
-        value={pct(stat?.presence ?? 0)}
-        bar={<MiniBar ratio={stat?.presence ?? 0} className="bg-accent" width="w-full" />}
-        sub={
-          stat?.roles.length ? (
-            <span className="inline-flex flex-wrap gap-2">
-              {stat.roles.map((r) => (
-                <span key={r.role} className="inline-flex items-center gap-1">
-                  <RoleBadge role={r.role} size={12} />
-                  {r.picks}
-                </span>
-              ))}
-            </span>
-          ) : (
-            "未出場"
-          )
-        }
-      />
+    // 依數據區自身寬度切換：不足 28rem 兩欄兩列，夠寬才四欄一排，副行不換行也不擠到隔壁格（使用者 2026-11-12）。
+    <div className="@container">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-3 @md:grid-cols-4">
+        <Tile
+          icon={Percent}
+          label="勝率"
+          value={
+            <>
+              <span className={rateTone(rate, picks)}>{rate === null ? "—" : pct(rate)}</span>
+              <WinRateTrendMark trend={trend} />
+            </>
+          }
+          // 與右邊三格一樣附比例線條（使用者 2026-11-12），50% 以上綠、以下紅。
+          bar={
+            <MiniBar
+              ratio={rate}
+              className={rate !== null && rate >= 0.5 ? "fade-win" : "fade-loss"}
+              width="w-full"
+            />
+          }
+          sub={`${stat?.wins ?? 0} W / ${gamesLabel(picks)}`}
+        />
+        <Tile
+          icon={Pointer}
+          label="選用率"
+          value={pct(stat?.pickRate ?? 0)}
+          bar={<MiniBar ratio={stat?.pickRate ?? 0} className="bg-series-1" width="w-full" />}
+          sub={`${picks} / ${gamesLabel(result.games)}`}
+        />
+        <Tile
+          icon={Ban}
+          label="禁用率"
+          value={result.gamesWithBans === 0 ? "—" : pct(stat?.banRate ?? 0)}
+          bar={<MiniBar ratio={stat?.banRate ?? 0} className="fade-loss" width="w-full" />}
+          sub={
+            result.gamesWithBans === 0
+              ? "No Bans"
+              : `${stat?.bans ?? 0} / ${gamesLabel(result.gamesWithBans)}`
+          }
+        />
+        <Tile
+          icon={ClipboardList}
+          label="BP%（Fearless：被選、被禁，或被同系列前面的局選走而鎖定）"
+          value={pct(stat?.presence ?? 0)}
+          bar={<MiniBar ratio={stat?.presence ?? 0} className="bg-accent" width="w-full" />}
+          sub={
+            stat?.roles.length ? (
+              <span className="inline-flex flex-wrap gap-2">
+                {stat.roles.map((r) => (
+                  <span key={r.role} className="inline-flex items-center gap-1">
+                    <RoleBadge role={r.role} size={12} />
+                    {r.picks}
+                  </span>
+                ))}
+              </span>
+            ) : (
+              "未出場"
+            )
+          }
+        />
+      </div>
     </div>
   );
 }
@@ -161,7 +164,8 @@ export function RatingPentagon({ ratings }: { ratings: NonNullable<WikiChampion[
       size={120}
       pad={30}
       padX={80}
-      className="h-auto w-60 shrink-0"
+      // SVG 左側留白較多，往左拉 24px 讓數據格有空間（使用者 2026-11-12：Games 擠到第二行）。
+      className="-ml-6 h-auto w-60 shrink-0"
       medianLabel={false}
       subject="官方評分"
       values={false}

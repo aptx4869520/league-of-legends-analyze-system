@@ -1,5 +1,5 @@
 import { Equal } from "@/features/common/icons";
-import { SubTip } from "@/features/common/tip";
+import { SubTip, Tip } from "@/features/common/tip";
 import { isEmptyDiff, type ChampionDiff } from "@/lib/catalog/diff";
 
 /**
@@ -38,11 +38,11 @@ export function ChampionChanges({
           <span>
             {changes.fromVersion} → <span className="text-foreground">{version}</span>
           </span>
+          {/* 沒差異只放 = 符號，說明在懸停卡（使用者 2026-11-12）。 */}
           {empty && (
-            <span className="inline-flex items-center gap-1">
-              <Equal size={14} className="text-win/80" aria-hidden="true" />
-              數值與技能沒有差異
-            </span>
+            <Tip label="數值與技能沒有差異" mode="float" focusable>
+              <Equal size={14} className="text-win/80" aria-label="數值與技能沒有差異" />
+            </Tip>
           )}
         </p>
       ) : (

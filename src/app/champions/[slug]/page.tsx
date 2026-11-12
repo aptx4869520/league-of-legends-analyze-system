@@ -298,9 +298,13 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
               <TopPlayers players={allPlayers.slice(0, 5)} baseline={playerBaseline(allPlayers)} />
             </div>
           )}
-          <InfoTip
-            label={`${source === "soloq" ? "單排來自 Riot API 爬取的韓服菁英對局（npm run crawl:soloq）。" : "只計已匯入且已結束的對局。"}對位為同一路線的對方英雄，數字為對位勝率減本英雄整體勝率（百分點），至少 3 場才列入克制／被克制；英雄與裝備勝率少於 10 場以灰色顯示。Tier 只比較同位置且至少 10 場的英雄。`}
-          />
+          {/* 說明圖示放區塊右下角（使用者 2026-11-12：改在副標旁邊或區塊右下角）。 */}
+          <div className="flex justify-end">
+            <InfoTip
+              align="right"
+              label={`${source === "soloq" ? "單排來自 Riot API 爬取的韓服菁英對局（npm run crawl:soloq）。" : "只計已匯入且已結束的對局。"}對位為同一路線的對方英雄，數字為對位勝率減本英雄整體勝率（百分點），至少 3 場才列入克制／被克制；英雄與裝備勝率少於 10 場以灰色顯示。Tier 只比較同位置且至少 10 場的英雄。`}
+            />
+          </div>
         </div>
       </section>
       {/* 版本切換移到頁首篩選列（使用者 2026-11-05：單獨放在技能上方很怪）；這裡只留同步失敗／版本退回的提示。 */}
