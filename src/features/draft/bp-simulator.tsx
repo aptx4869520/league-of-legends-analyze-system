@@ -524,6 +524,28 @@ function Simulator({
     blue: confirmed.blue ? [...ROLES] : inferPickRoles(picksOf("blue"), positionsOf),
     red: confirmed.red ? [...ROLES] : inferPickRoles(picksOf("red"), positionsOf),
   };
+  // 下方分析（Lanes、對位表）的位置跟上方顯示一致（使用者 2026-11-12：手動 BP 拖移位置後下方對位沒有跟著變）：
+  // 某方選滿 5 格時，選用依畫面顯示的位置排成 上野中下輔 並標為位置已知，伺服器就不再自己推測。
+  // 手動面板的位置圖示固定照格子順序（POSITIONS），拖到第 1 格就是上路；轉播看板則顯示 rolesOf 推測的位置。
+  // 未選滿時格子是依選角先後填入、還不代表位置，伺服器仍自行推測（它只在 5 隻都確定時接受指定位置）。
+  const analysisDraft = (() => {
+    const base = draftOf(slots, first);
+    const ordered = (side: "blue" | "red") => {
+      const picks = picksOf(side);
+      if (!picks.every(Boolean)) return base[side].picks;
+      if (!live) return picks as string[];
+      return ROLES.map((r) => picks[rolesOf[side].indexOf(r)]!).filter(Boolean);
+    };
+    return {
+      ...base,
+      blue: { ...base.blue, picks: ordered("blue") },
+      red: { ...base.red, picks: ordered("red") },
+    };
+  })();
+  const analysisRolesKnown = {
+    blue: confirmed.blue || picksOf("blue").every(Boolean),
+    red: confirmed.red || picksOf("red").every(Boolean),
+  };
   // 讀轉播時黃光照轉播走（ADR-118）：亮起的格子，或輪到那方下一個空格；沒看過計時條才依數量推算。
   const broadcastTarget = (() => {
     if (!reading || !turnSeen || !turn) return null;
@@ -1277,11 +1299,11 @@ function Simulator({
           />
           <div data-exit="down">
             <DraftAnalysisPanel
-              draft={draftOf(slots, first)}
+              draft={analysisDraft}
               teams={{ blue: teamIdOf(teams, names.blue), red: teamIdOf(teams, names.red) }}
               names={names}
               byId={byId}
-              rolesKnown={confirmed}
+              rolesKnown={analysisRolesKnown}
               lastPicks={lastPicks.last}
               unavailable={fearless}
               log={live?.eventId ? { eventId: live.eventId, game } : null}
@@ -1449,12 +1471,14 @@ function Simulator({
         picksOf("blue").filter(Boolean).length === SLOT_COUNT &&
         picksOf("red").filter(Boolean).length === SLOT_COUNT && (
           <div data-exit="down">
+            {/* 位置照手動面板的格子順序（原本寫死 rolesKnown false，伺服器自行推測位置，
+                拖移換位後下方對位不會變，使用者 2026-11-12）。 */}
             <DraftAnalysisPanel
-              draft={draftOf(slots, first)}
+              draft={analysisDraft}
               teams={{ blue: teamIdOf(teams, names.blue), red: teamIdOf(teams, names.red) }}
               names={names}
               byId={byId}
-              rolesKnown={{ blue: false, red: false }}
+              rolesKnown={analysisRolesKnown}
               unavailable={fearless}
             />
           </div>
