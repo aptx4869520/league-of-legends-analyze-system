@@ -326,7 +326,7 @@ function Total({ name, value, lead }: { name: string; value: number | null; lead
       label={
         value === null
           ? `${name} 還沒有選用`
-          : `${name} Score ${scoreText(value, 1)}，高於歷史 ${scoreText(value, 1)} 的同手數陣容，不是勝率`
+          : `${name} Score ${scoreValue(value, 1)}，表現贏過歷史上 ${scoreText(value, 1)} 的同手數陣容（百分位，不是勝率）`
       }
       mode="float"
     >
@@ -715,7 +715,7 @@ function LatestPickItem({
                 note={
                   pick.score === null
                     ? "沒有資料"
-                    : `${who}：Score ${scoreText(pick.score)}，高於歷史 ${scoreText(pick.score)} 的選手＋英雄組合，不是勝率`
+                    : `${who}：Score ${scoreValue(pick.score)}，表現贏過歷史上 ${scoreText(pick.score)} 的選手＋英雄組合（百分位，不是勝率）`
                 }
                 tone={scoreTone(pick.score)}
               />
@@ -1014,7 +1014,7 @@ function QuickSlot({
             note={
               slot.score === null
                 ? "沒有資料"
-                : `${who}：Score ${scoreText(slot.score)}，高於歷史 ${scoreText(slot.score)} 的選手＋英雄組合，不是勝率`
+                : `${who}：Score ${scoreValue(slot.score)}，表現贏過歷史上 ${scoreText(slot.score)} 的選手＋英雄組合（百分位，不是勝率）`
             }
             tone={`${scoreTone(slot.score)} ${lead ? "font-semibold" : ""}`}
           />
@@ -1333,7 +1333,7 @@ function Slot({
           className={align}
           note={
             slot?.score != null
-              ? `${who}：Score ${scoreText(slot.score)}，高於歷史 ${scoreText(slot.score)} 的選手＋英雄組合，不是勝率`
+              ? `${who}：Score ${scoreValue(slot.score)}，表現贏過歷史上 ${scoreText(slot.score)} 的選手＋英雄組合（百分位，不是勝率）`
               : EMPTY_NOTE
           }
           value={scoreValue(slot?.score)}
