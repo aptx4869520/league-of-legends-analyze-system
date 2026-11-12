@@ -201,7 +201,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
 
   return (
     <PageShell
-      className="backdrop-glass"
+      className="backdrop-glass champion-glass"
       right={
         <div className="space-y-6">
           <Panel label="Base Stats" sub="基礎數值" id="stats-heading" icon={Gauge}>
