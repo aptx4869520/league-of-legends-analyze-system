@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useId } from "react";
 import { itemImageUrl } from "@/lib/catalog/images";
 import {
   STAT_CATEGORIES,
@@ -12,13 +13,15 @@ import type { Item } from "@/lib/domain/catalog";
 import type { ItemUsage } from "@/lib/stats/item-usage";
 import { pct } from "@/lib/stats/rates";
 import { GoldStackIcon } from "@/features/common/currency-icons";
-import { NoteTip, Tip } from "@/features/common/tip";
+import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
 import { MiniBar, rateTone, RoleBadge, roleName } from "@/features/common/viz";
 import { GameImage } from "./game-image";
 import { ItemHover } from "./item-icon";
 
 /** 持有者的遊戲時長勝率（直條，50% 虛線為基準；樣本不足灰色）。 */
 export function DurationChart({ usage }: { usage: ItemUsage }) {
+  // useId 含冒號等符號，放進 SVG url(#…) 前去掉。
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const W = 220;
   const H = 96;
   const barW = 32;
@@ -26,7 +29,7 @@ export function DurationChart({ usage }: { usage: ItemUsage }) {
   const y = (rate: number) => H - rate * H;
   return (
     <figure className="flex h-full min-w-0 flex-col">
-      <figcaption className="mb-1 text-xs text-muted">遊戲時長勝率</figcaption>
+      <figcaption className="mb-1 text-xs text-muted">WR by Game Length</figcaption>
       <svg
         // 上方留 14 給 100% 附近的數字標籤，避免被切掉。
         viewBox={`0 -14 ${W} ${H + 44}`}
@@ -51,6 +54,13 @@ export function DurationChart({ usage }: { usage: ItemUsage }) {
               : "var(--muted)";
           return (
             <g key={d.label}>
+              {/* 由下往上漸層（UI_DESIGN 第 38 條）：勝率過半綠、未過半紅，樣本不足灰（使用者 2026-11-12）。 */}
+              <defs>
+                <linearGradient id={`${uid}-dur-${i}`} x1="0" y1="1" x2="0" y2="0">
+                  <stop offset="0%" stopColor={fill} stopOpacity={0.12} />
+                  <stop offset="100%" stopColor={fill} stopOpacity={0.85} />
+                </linearGradient>
+              </defs>
               {rate !== null && (
                 <rect
                   x={x}
@@ -58,8 +68,7 @@ export function DurationChart({ usage }: { usage: ItemUsage }) {
                   width={barW}
                   height={H - y(rate)}
                   rx={3}
-                  fill={fill}
-                  fillOpacity={0.55}
+                  fill={`url(#${uid}-dur-${i})`}
                 />
               )}
               <text
@@ -87,7 +96,7 @@ export function DurationChart({ usage }: { usage: ItemUsage }) {
                 fontSize={8}
                 fill="var(--muted)"
               >
-                {d.games} 場
+                {d.games} G
               </text>
             </g>
           );
@@ -102,7 +111,7 @@ export function RoleShare({ usage }: { usage: ItemUsage }) {
   if (usage.roles.length === 0) return null;
   return (
     <div className="flex h-full min-w-0 flex-col">
-      <p className="mb-1.5 text-xs text-muted">購買位置</p>
+      <p className="mb-1.5 text-xs text-muted">Role Share</p>
       {/* 與並排的時長勝率等高時，清單在剩餘高度垂直置中，兩張圖形落在同一水平帶。 */}
       <ul className="flex flex-1 flex-col justify-center gap-2.5">
         {usage.roles.slice(0, 5).map((r) => (
@@ -120,6 +129,16 @@ export function RoleShare({ usage }: { usage: ItemUsage }) {
 }
 
 /** 屬性分類的關鍵字色（與裝備說明文字的上色一致）。 */
+/** 屬性分類英文標籤（使用者 2026-11-12：改英文）；中文在 title 與 STAT_CATEGORIES。 */
+const STAT_CATEGORY_EN: Record<StatCategoryKey, string> = {
+  physical: "Physical",
+  magic: "Magic",
+  tank: "Tank",
+  attackSpeed: "AS & Crit",
+  haste: "Haste & MS",
+  sustain: "Sustain",
+};
+
 const CATEGORY_COLOR: Record<StatCategoryKey, string> = {
   physical: "var(--kw-physical)",
   magic: "var(--kw-magic)",
@@ -140,21 +159,24 @@ export function StatRadar({ value }: { value: GoldValue }) {
   const share = statCategoryShare(value);
   const max = Math.max(...share.map((c) => c.share));
   if (max === 0) return null;
-  const size = 150;
-  const c = size / 2;
-  const r = 44;
+  // 畫布加寬、標籤往外推並依左右朝外對齊，不再貼著頂點（使用者 2026-11-12：字和圖表太近）。
+  const W = 210;
+  const H = 168;
+  const cx = W / 2;
+  const cy = H / 2;
+  const r = 46;
   const at = (i: number, ratio: number) => {
     const angle = -Math.PI / 2 + (i / share.length) * Math.PI * 2;
-    return [c + Math.cos(angle) * r * ratio, c + Math.sin(angle) * r * ratio] as const;
+    return [cx + Math.cos(angle) * r * ratio, cy + Math.sin(angle) * r * ratio] as const;
   };
   const ring = (ratio: number) => share.map((_, i) => at(i, ratio).join(",")).join(" ");
   const shape = share.map((s, i) => at(i, s.share / max).join(",")).join(" ");
   return (
     <figure className="flex h-full min-w-0 flex-col">
-      <figcaption className="mb-1 text-xs text-muted">屬性占比</figcaption>
+      <figcaption className="mb-1 text-xs text-muted">Stat Share</figcaption>
       <svg
-        viewBox={`0 0 ${size} ${size}`}
-        className="mx-auto my-auto h-auto w-full max-w-[11rem]"
+        viewBox={`0 0 ${W} ${H}`}
+        className="mx-auto my-auto h-auto w-full max-w-[17rem]"
         role="img"
       >
         <title>{`屬性占比（依金幣價值）：${share.map((s) => `${s.label} ${pct(s.share)}`).join("、")}`}</title>
@@ -170,7 +192,7 @@ export function StatRadar({ value }: { value: GoldValue }) {
         {share.map((_, i) => {
           const [x, y] = at(i, 1);
           return (
-            <line key={i} x1={c} y1={c} x2={x} y2={y} stroke="var(--border)" strokeWidth={1} />
+            <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="var(--border)" strokeWidth={1} />
           );
         })}
         <polygon
@@ -181,19 +203,25 @@ export function StatRadar({ value }: { value: GoldValue }) {
           strokeWidth={1}
         />
         {share.map((s, i) => {
-          const [x, y] = at(i, 1.42);
+          const angle = -Math.PI / 2 + (i / share.length) * Math.PI * 2;
+          const cos = Math.cos(angle);
+          const sin = Math.sin(angle);
+          // 左右兩側朝外對齊並離頂點 10，上下置中、離頂點 12（兩行字往外疊）。
+          const side = Math.abs(cos) > 0.2;
+          const anchor = !side ? "middle" : cos > 0 ? "start" : "end";
+          const x = cx + cos * (r + (side ? 10 : 0));
+          const y0 = cy + sin * (r + (side ? 4 : 14));
+          const y = sin < -0.2 ? y0 - 8 : sin > 0.2 && !side ? y0 + 2 : y0 - 4;
           return (
             <text
               key={s.key}
               x={x}
               y={y}
-              textAnchor="middle"
+              textAnchor={anchor}
               fontSize={9}
               fill={s.share > 0 ? CATEGORY_COLOR[s.key] : "var(--muted)"}
             >
-              <tspan x={x} dy="-0.2em">
-                {s.label}
-              </tspan>
+              <tspan x={x}>{STAT_CATEGORY_EN[s.key]}</tspan>
               <tspan x={x} dy="1.15em" fill="var(--muted)" fontSize={8}>
                 {s.share > 0 ? `${Math.round(s.share * 100)}%` : "—"}
               </tspan>
@@ -325,7 +353,7 @@ export function CostAnalysis({
           {eff === null ? "—" : pct(eff)}
         </span>
         <span className="text-xs text-muted tabular-nums">
-          屬性價值 {Math.round(value.total)} ／ 售價 {item.gold.total}
+          Stat Value {Math.round(value.total)} / Price {item.gold.total}
         </span>
       </div>
       {/* 左：圓環在上、屬性換算表在下（限寬）；右：同類裝備性價比比較。 */}
@@ -382,10 +410,14 @@ export function CostAnalysis({
         </div>
         <PeerEfficiencyList current={item} peers={peers} versionQuery={versionQuery} />
       </div>
+      {/* 未計價說明收成右下角圖示（使用者 2026-11-12）。 */}
       {value.unpriced.length > 0 && (
-        <p className="text-[0.6875rem] text-muted">
-          {value.unpriced.join("、")} 沒有單一屬性的基礎裝備可參考，未計入性價比。
-        </p>
+        <div className="flex justify-end">
+          <InfoTip
+            align="right"
+            label={`${value.unpriced.join("、")} 沒有單一屬性的基礎裝備可參考，未計入性價比。`}
+          />
+        </div>
       )}
     </div>
   );
@@ -405,7 +437,11 @@ function PeerEfficiencyList({
   const max = Math.max(1, ...peers.map((p) => p.efficiency)) * 1.05;
   return (
     <div className="min-w-0">
-      <p className="mb-1.5 text-xs text-muted">同類裝備性價比（同等級、屬性相近）</p>
+      <p className="mb-1.5 text-xs text-muted">
+        <Tip label="同等級、屬性相近的裝備性價比（屬性價值 ÷ 售價）" mode="float">
+          Gold Efficiency vs Similar
+        </Tip>
+      </p>
       <ul className="space-y-0.5">
         {peers.map((p) => {
           const self = p.item.id === current.id;

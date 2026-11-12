@@ -32,7 +32,7 @@ import { loadCatalog } from "@/features/catalog/load";
 import { StatsSourceTabs } from "@/features/catalog/stats-source-tabs";
 import { Info, ITEM_CATEGORY_ICONS } from "@/features/common/icons";
 import { GoldStackIcon, SellCoinsIcon } from "@/features/common/currency-icons";
-import { Tip, InfoTip } from "@/features/common/tip";
+import { InfoTip, SubTip, Tip } from "@/features/common/tip";
 import { PageShell } from "@/features/shell/page-shell";
 import { CompetitionTabs } from "@/features/stats/competition-tabs";
 import { YearTabs } from "@/features/stats/year-tabs";
@@ -438,8 +438,9 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
               id="similar-heading"
               className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
             >
-              Similar Items<span className="section-sub">類似裝備</span>
-              <span className="ml-2 text-xs font-normal text-muted">同等級、屬性種類相近</span>
+              Similar Items
+              {/* 說明收進副標懸停（使用者 2026-11-12）。 */}
+              <SubTip label="同等級、屬性種類相近的裝備。">類似裝備</SubTip>
             </h2>
             <div className="rounded-2xl bg-surface p-5">
               <ItemCardList items={similar} versionQuery={versionQuery} />

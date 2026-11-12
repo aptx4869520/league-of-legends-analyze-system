@@ -54,20 +54,20 @@ export function UsageTiles({ usage }: { usage: ItemUsage }) {
   return (
     <ul className="flex h-full flex-col justify-center gap-1.5">
       <StatRow
-        title="持有率"
+        title="Build Rate"
         value={usage.total > 0 ? pct(usage.games / usage.total) : "—"}
         bar={<MiniBar ratio={usage.total > 0 ? usage.games / usage.total : null} width="w-10" />}
-        sub={`${usage.games} / ${usage.total} 人次`}
+        sub={`${usage.games} / ${usage.total}`}
       />
       <StatRow
-        title="持有勝率"
+        title="WR"
         value={
           <span className={rateTone(rate, usage.games)}>{rate === null ? "—" : pct(rate)}</span>
         }
-        sub={`${usage.wins} 勝`}
+        sub={`${usage.wins} W`}
       />
       <StatRow
-        title="勝率影響"
+        title="WR Impact"
         value={
           <span
             className={usage.impact === null ? "text-muted" : deltaTone(usage.impact, usage.games)}
@@ -75,15 +75,15 @@ export function UsageTiles({ usage }: { usage: ItemUsage }) {
             {usage.impact === null ? "—" : signed(usage.impact)}
           </span>
         }
-        sub="對比各英雄自身勝率"
+        sub="vs Champ Avg"
       />
       {/* 後 3 項需要時間軸，只有單排有；職業賽時直接隱藏。 */}
       {s && (
         <>
           <StatRow
-            title="通常購買順序"
+            title="Typical Slot"
             {...{
-              value: `第 ${s.typicalSlot} 件`,
+              value: `Slot ${s.typicalSlot}`,
               bar: (
                 <span className="flex h-1 w-10 overflow-hidden rounded-full bg-surface-raised">
                   {s.distribution.map((d) => (
@@ -99,14 +99,14 @@ export function UsageTiles({ usage }: { usage: ItemUsage }) {
                 .slice()
                 .sort((a, b) => b.share - a.share)
                 .slice(0, 2)
-                .map((d) => `第 ${d.slot} 件 ${pct(d.share)}`)
+                .map((d) => `Slot ${d.slot} ${pct(d.share)}`)
                 .join("・"),
             }}
           />
           <StatRow
-            title="完成時間"
+            title="Completion"
             {...{
-              value: `${minutes(s.medianSec)} 分鐘`,
+              value: `${minutes(s.medianSec)} min`,
               bar: (
                 <span className="relative block h-1 w-10 rounded-full bg-surface-raised">
                   <span
@@ -118,11 +118,11 @@ export function UsageTiles({ usage }: { usage: ItemUsage }) {
                   />
                 </span>
               ),
-              sub: `多數 ${minutes(s.q1Sec)}–${minutes(s.q3Sec)} 分`,
+              sub: `Most ${minutes(s.q1Sec)}–${minutes(s.q3Sec)} min`,
             }}
           />
           <StatRow
-            title={`第 ${s.typicalSlot} 件表現`}
+            title={`Slot ${s.typicalSlot}`}
             {...{
               value: (
                 <>
@@ -132,7 +132,7 @@ export function UsageTiles({ usage }: { usage: ItemUsage }) {
                   </span>
                 </>
               ),
-              sub: "選擇率・勝率差",
+              sub: "Pick · WR Δ",
             }}
           />
         </>
@@ -291,7 +291,7 @@ export function SlotAlternatives({
           item={items.get(a.itemId)}
           bar={a.pickRate / max}
           value={pct(a.pickRate)}
-          sub={<span className={deltaTone(a.delta, a.games)}>{signed(a.delta)} 勝率</span>}
+          sub={<span className={deltaTone(a.delta, a.games)}>{signed(a.delta)} WR</span>}
           label={`${items.get(a.itemId)?.name ?? a.itemId}：第 ${s.typicalSlot} 件選擇率 ${pct(a.pickRate)}、勝率差 ${signed(a.delta)}（${a.games} 場）`}
           versionQuery={versionQuery}
         />
@@ -321,9 +321,7 @@ export function TogetherList({
           bar={t.share / max}
           value={pct(t.share)}
           sub={
-            <span className={rateTone(t.wins / t.games, t.games)}>
-              {pct(t.wins / t.games)} 勝率
-            </span>
+            <span className={rateTone(t.wins / t.games, t.games)}>{pct(t.wins / t.games)} WR</span>
           }
           label={`${items.get(t.itemId)?.name ?? t.itemId}：持有本裝備時 ${pct(t.share)} 同時出；兩件都有時勝率 ${pct(t.wins / t.games)}（${t.wins} 勝 / ${t.games} 場）`}
           versionQuery={versionQuery}

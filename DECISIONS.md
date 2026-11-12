@@ -3874,3 +3874,13 @@
   - 轉會頁「去哪」欄的確定加入與傳言隊名改用 `FitText`，fallback 為隊伍代碼（新增 `teamCodesByName()`，隊名與別名對應代碼）；傳言的人名也用 `FitText`。
   - 列欄寬由 1.25rem／1fr／0.75rem／1.3fr 改為 0.9fr：1.6fr，左欄選手名短、右欄去向長。
 - 驗證：`tsc`、eslint 通過；三種寬度兩種檢視皆無元素超出卡片、無橫向捲軸：1440 寬 Nongshim RedForce 縮成 12.5px 完整顯示，1280／1600 寬改顯示 NS；「進來」檢視與左欄選手名不受影響；截圖確認。
+
+## ADR-439：裝備頁圖表與文字調整（六角圖標籤外推、時長長條紅綠漸層、全面英文、說明收進懸停）
+- 日期：2026-11-12
+- 狀態：Accepted（使用者 2026-11-12：「字和圖表太近」「是否需要顏色分布？」「都改成英文，全能吸血…未計入性價比改成右下角 ICON 說明」「同等級、屬性種類相近改成旁邊副標懸停說明」）。
+- 決策：
+  - 屬性六角圖（StatRadar）：畫布 150 → 210×168，左右兩側標籤朝外對齊、離頂點 10，上下置中、離頂點 14；標籤改英文 Physical／Magic／Tank／AS & Crit／Haste & MS／Sustain（中文留在 title）；顯示寬度上限 17rem。
+  - 時長勝率長條：原本已依勝率上紅綠（樣本不足灰），改成由下往上漸層（UI_DESIGN 第 38 條）；漸層 id 用 `useId` 去掉特殊符號，避免同頁多張衝突。圖說 WR by Game Length，局數「場」→「G」。
+  - 英文化：Stat Share、Role Share、Stat Value／Price、Gold Efficiency vs Similar（說明懸停）、使用統計 Build Rate／WR／WR Impact（vs Champ Avg）／Typical Slot／Completion／Slot N（Pick · WR Δ）、搭配與替代列的「勝率」→ WR。
+  - 未計價屬性說明（例如全能吸血）改為性價比區右下角 `InfoTip`；Similar Items 的「同等級、屬性種類相近」收進副標「類似裝備」的 `SubTip`。
+- 驗證：`tsc`、eslint 通過；Riftmaker（4633）截圖確認六角圖、紅綠漸層長條、英文標籤；吸血鬼權杖（1053）截圖確認右下角說明圖示與六角圖標籤間距。
