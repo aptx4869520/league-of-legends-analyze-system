@@ -1,6 +1,7 @@
 /**
  * 預先下載 Data Dragon 圖片到本機（ADR-071）：目前版本的英雄、技能、被動、道具、召喚師技能圖示，
  * 符文圖示與英雄原畫（splash、置中版 centered）。存 data/cache/media/ddragon/，網站經 /ddragon/cdn/ 提供。
+ * 英雄頁背景輪替用的全部造型原畫也一起下載（ADR-425，約 2,200 張；造型清單來自 npm run sync:skins 的頭像索引）。
  *   npm run sync:images
  * 已在本機的略過；沒預先下載的圖片第一次被看到時也會自動存到本機。
  * 同時確認 public/ddragon/cdn 連到 data/cache/media/ddragon（Next.js 以靜態檔案提供，比路由快約 4 倍）。
@@ -10,6 +11,7 @@ import path from "node:path";
 import { getCatalogService } from "@/server/services/catalog/catalog-service";
 import { loadRuneCatalog } from "@/server/services/catalog/rune-catalog";
 import { prefetchDdragonImages } from "@/server/services/media/ddragon-images";
+import { skinNumsFor } from "@/server/services/media/skin-tiles";
 
 const catalog = getCatalogService();
 const version = catalog.resolveVersion().version;
@@ -25,6 +27,9 @@ for (const c of catalog.champions(version)) {
     `img/champion/splash/${c.slug}_0.jpg`,
     `img/champion/centered/${c.slug}_0.jpg`,
   );
+  // 其他造型原畫（背景輪替，使用者 2026-11-12：下載到本機）。Data Dragon 尚無原畫的新造型會記為失敗。
+  for (const n of skinNumsFor(c.id))
+    if (n !== 0) paths.push(`img/champion/splash/${c.slug}_${n}.jpg`);
   for (const a of c.abilities)
     paths.push(`${version}/img/${a.key === "P" ? "passive" : "spell"}/${a.image}`);
 }

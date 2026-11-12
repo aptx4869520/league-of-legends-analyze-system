@@ -3770,3 +3770,11 @@
   - 新增用戶端元件 `ChampionBackdrop`：先顯示預設造型，之後以洗牌順序每 15 秒換一款；下一張在背景載入完成才交叉淡入（1.6 秒），載入失敗（Data Dragon 尚無原畫的新造型）就跳過；分頁隱藏時暫停。保留原本的透明度 0.16、降飽和、遮罩與捲動淡出。
   - 原畫來源：本機 `/ddragon/cdn/img/champion/splash/` 只有預設造型（173 張、28MB）；其他造型由既有路由 302 轉址到 Data Dragon。全部造型約 2,200 張、估計 330MB，英雄頁不是即時分析頁、且一律背景預先載入，暫不全部下載到本機（AGENTS 第 11 條：加速明顯時才增加本機同步）。
 - 驗證：`tsc`、eslint 通過；Ahri 頁實測約 25 秒（開發模式含編譯與水合）由 Ahri_0 交叉淡入 Ahri_27，舊圖 opacity 0、新圖 0.16，Ahri_27 經本機路由 302 轉 Data Dragon 取得；截圖確認。globals.css 未熱更新，已刪 `.next` 重啟（朋友帳號 2 天以上未上線）。
+
+## ADR-425：全部造型原畫下載到本機，每月排程補新造型
+- 日期：2026-11-12
+- 狀態：Accepted（使用者 2026-11-12：「下載到本機且每一個月自動跑一次排程抓新造型圖」）。補充 ADR-424。
+- 決策：
+  - `npm run sync:images` 加入每隻英雄全部造型的原畫（`img/champion/splash/<英雄>_<編號>.jpg`），造型清單用 `skinNumsFor`（頭像索引 tiles.json）；已在本機的略過，沿用既有 8 條並行下載。
+  - 新增排程 `lol-as-skin-splashes-monthly`（每月 1 日 14:00）：先 `npm run sync:skins` 更新造型清單，再 `npm run sync:images` 下載新造型原畫；只跑這兩個指令、不改程式不提交。
+- 驗證：實際執行 `npm run sync:images` 結束代碼 0：共 4,308 張，新下載 1,956、已在本機 2,348、失敗 4（皆為 Fiddlesticks，含原本就失敗的置中版 `_0`，推測 Data Dragon 檔名大小寫不同，既有問題）；本機原畫 2,134 張、377MB。`tsc`、eslint 通過。排程尚未實際執行過（第一次 2026-12-01）。
