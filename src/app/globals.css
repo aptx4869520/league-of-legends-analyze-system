@@ -1579,10 +1579,10 @@ html:not([data-hero-collapsed]) .hero-overflow > * {
   pointer-events: none;
   overflow: hidden;
   -webkit-mask-image:
-    linear-gradient(to bottom, transparent 3.5rem, black 8rem, black 60%, rgb(0 0 0 / 0.35)),
+    linear-gradient(to bottom, transparent 3.5rem, black 8rem, black 85%, rgb(0 0 0 / 0.7)),
     linear-gradient(to left, black 40%, rgb(0 0 0 / 0.35));
   mask-image:
-    linear-gradient(to bottom, transparent 3.5rem, black 8rem, black 60%, rgb(0 0 0 / 0.35)),
+    linear-gradient(to bottom, transparent 3.5rem, black 8rem, black 85%, rgb(0 0 0 / 0.7)),
     linear-gradient(to left, black 40%, rgb(0 0 0 / 0.35));
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
@@ -1608,7 +1608,7 @@ html:not([data-hero-collapsed]) .hero-overflow > * {
 }
 @keyframes backdrop-fade {
   to {
-    opacity: 0.55;
+    opacity: 0.75;
   }
 }
 @supports not (animation-timeline: scroll()) {
