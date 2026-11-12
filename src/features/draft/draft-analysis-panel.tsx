@@ -337,16 +337,21 @@ function Total({ name, value, lead }: { name: string; value: number | null; lead
   );
 }
 
+/**
+ * 分項比較：藍方數字藍、紅方數字紅（使用者 2026-11-12：數字改為紅藍）；
+ * 領先方加粗、完整顏色，落後方較淡，一眼看出哪邊佔優。缺值灰色。
+ */
 function Compare({ a, b }: { a: number | null; b: number | null }) {
+  const blueLead = (a ?? 0) >= (b ?? 0);
+  const tone = (v: number | null, side: "blue" | "red", lead: boolean) =>
+    v === null
+      ? "text-muted"
+      : `${side === "blue" ? "text-blue-side" : "text-red-side"} ${lead ? "font-semibold" : "opacity-70"}`;
   return (
     <>
-      <span className={`${scoreTone(a)} ${(a ?? 0) >= (b ?? 0) ? "font-semibold" : ""}`}>
-        {scoreValue(a)}
-      </span>
+      <span className={tone(a, "blue", blueLead)}>{scoreValue(a)}</span>
       <span aria-hidden="true"> / </span>
-      <span className={`${scoreTone(b)} ${(b ?? 0) > (a ?? 0) ? "font-semibold" : ""}`}>
-        {scoreValue(b)}
-      </span>
+      <span className={tone(b, "red", !blueLead)}>{scoreValue(b)}</span>
     </>
   );
 }
