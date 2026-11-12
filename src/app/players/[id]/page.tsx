@@ -1116,8 +1116,13 @@ function Participation({
 function Averages({ p }: { p: PlayerProfile }) {
   return (
     <section aria-labelledby="averages-heading" className="mt-6">
-      <h2 id="averages-heading" className="mb-2 text-sm text-muted">
-        分均與對線數據
+      {/* 區塊標題改英文（使用者 2026-11-12，ADR-404）；說明收進副標懸停卡。 */}
+      <h2
+        id="averages-heading"
+        className="section-label mb-2 flex items-center gap-1.5 text-xs font-medium tracking-[0.14em] text-muted uppercase"
+      >
+        Per-Minute &amp; Laning
+        <SubTip label="@15 為第 15 分鐘與對位選手相比；正值綠色、負值紅色。">分均與對線</SubTip>
       </h2>
       {p.averages.csPerMin.games === 0 && p.averages.goldDiff15.games === 0 ? (
         <p className="rounded-xl bg-surface p-6 text-sm text-muted">
@@ -1127,25 +1132,27 @@ function Averages({ p }: { p: PlayerProfile }) {
         <ul className="divide-y divide-border rounded-xl bg-surface text-sm">
           {(
             [
-              ["分均補刀", p.averages.csPerMin, (v: number) => v.toFixed(1)],
-              ["分均經濟", p.averages.goldPerMin, (v: number) => Math.round(v).toString()],
-              ["分均傷害", p.averages.damagePerMin, (v: number) => Math.round(v).toString()],
-              ["視野分數", p.averages.visionScore, (v: number) => v.toFixed(1)],
-              ["15 分經濟差", p.averages.goldDiff15, (v: number) => formatSigned(v)],
-              ["15 分補刀差", p.averages.csDiff15, (v: number) => formatSigned(v, 1)],
-              ["15 分經驗差", p.averages.xpDiff15, (v: number) => formatSigned(v)],
+              ["CS/M", "分均補刀", false, p.averages.csPerMin, (v: number) => v.toFixed(1)],
+              ["GPM", "分均經濟", false, p.averages.goldPerMin, (v: number) => Math.round(v).toString()],
+              ["DPM", "分均傷害", false, p.averages.damagePerMin, (v: number) => Math.round(v).toString()],
+              ["VS", "視野分數", false, p.averages.visionScore, (v: number) => v.toFixed(1)],
+              ["GD@15", "15 分鐘經濟差（與對位選手相比）", true, p.averages.goldDiff15, (v: number) => formatSigned(v)],
+              ["CSD@15", "15 分鐘補刀差（與對位選手相比）", true, p.averages.csDiff15, (v: number) => formatSigned(v, 1)],
+              ["XPD@15", "15 分鐘經驗差（與對位選手相比）", true, p.averages.xpDiff15, (v: number) => formatSigned(v)],
             ] as const
-          ).map(([label, avg, fmt]) => (
+          ).map(([label, hint, diff, avg, fmt]) => (
             <li key={label} className="flex items-center gap-3 px-4 py-2.5">
-              <span className="flex-1">{label}</span>
+              <span className="flex-1">
+                <Tip label={hint}>{label}</Tip>
+              </span>
               <span className="text-xs text-muted tabular-nums">{gamesLabel(avg.games)}</span>
               <span
                 className={`w-16 text-right font-semibold tabular-nums ${
                   avg.value === null
                     ? "text-muted"
-                    : label.startsWith("15") && avg.value > 0
+                    : diff && avg.value > 0
                       ? "text-win"
-                      : label.startsWith("15") && avg.value < 0
+                      : diff && avg.value < 0
                         ? "text-loss"
                         : ""
                 }`}
@@ -1156,7 +1163,6 @@ function Averages({ p }: { p: PlayerProfile }) {
           ))}
         </ul>
       )}
-      <p className="mt-2 text-xs text-muted">15 分鐘差距為與對位選手相比；正值綠色、負值紅色。</p>
     </section>
   );
 }
