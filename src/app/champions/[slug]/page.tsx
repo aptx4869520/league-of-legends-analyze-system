@@ -1,6 +1,5 @@
 import { CompareLink } from "@/features/compare/compare-select";
 import Link from "next/link";
-import { gamesLabel } from "@/features/common/viz";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import { HighlightNumbers } from "@/features/common/highlight-numbers";
 import { notFound } from "next/navigation";
@@ -209,9 +208,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
               extra={{ ...tabExtra, ...(comp ? { comp } : {}) }}
             />
           )}
-          <span aria-hidden="true" className="text-xs text-muted tabular-nums">
-            {gamesLabel(result.games)}
-          </span>
+          {/* 樣本數不放篩選列（使用者 2026-11-12：改掉 1450 Games）：Pick 率小卡已寫「n / 總場數」，螢幕閱讀器看 sr-only 標題。 */}
           {/* 遊戲資料版本（技能、數值的版本），和上面的數據範圍分開，放在列尾。 */}
           {status.patches.length > 1 && (
             <>

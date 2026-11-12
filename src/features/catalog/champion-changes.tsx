@@ -17,10 +17,13 @@ export function ChampionChanges({
   const empty = changes ? isEmptyDiff(changes.diff) : true;
   return (
     <section aria-labelledby="changes-heading" className="mt-6">
-      <h2 id="changes-heading" className="mb-2 flex items-center gap-2 text-sm text-muted">
-        版本變更
+      <h2
+        id="changes-heading"
+        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+      >
+        Patch Changes<span className="section-sub">改版差異</span>
         {changes && (
-          <span className="text-xs tabular-nums">
+          <span className="ml-1 text-xs tabular-nums">
             {changes.fromVersion} → {version}
           </span>
         )}

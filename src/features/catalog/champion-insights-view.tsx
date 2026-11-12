@@ -80,14 +80,18 @@ function Chip({
 }) {
   return (
     <Tip mode="float" focusable label={label} className="inline-flex items-center gap-1.5">
-      {/* 固定高度、圖示外層也置中（使用者 2026-11-12：沒對齊；行內 svg 會落在基線上，比數字高 1–2px）。 */}
-      <span className="inline-flex h-6 items-center gap-1.5 rounded-md bg-surface-raised px-2 text-xs leading-none">
+      {/* 固定高度、圖示外層也置中（使用者 2026-11-12：沒對齊；行內 svg 會落在基線上，比數字高 1–2px）。
+          不用底色卡片（使用者 2026-11-12）：圖示與數字緊貼成一組，組與組之間拉開、類別間用細直線分隔。 */}
+      <span className="inline-flex h-6 items-center gap-1 text-xs leading-none">
         <span className="inline-flex items-center text-muted">{icon}</span>
         <span className={`tabular-nums ${tone}`}>{value}</span>
       </span>
     </Tip>
   );
 }
+
+/** 數據組之間的細直線（與篩選列的分組線相同）。 */
+const ChipDivider = () => <span aria-hidden="true" className="h-3.5 w-px bg-border" />;
 
 const SideDot = ({ side }: { side: "blue" | "red" }) => (
   <span
@@ -115,7 +119,7 @@ export function InsightChips({ insights }: { insights: ChampionInsights }) {
   const wr = (label: string, r: ChampionInsights["blue"]) =>
     `${label}：${r.rate === null ? "無資料" : pct(r.rate)}（${r.successes} 勝 / ${r.n} 場）`;
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
       {(["blue", "red"] as const).map((side) => {
         const r = insights[side];
         return (
@@ -128,9 +132,11 @@ export function InsightChips({ insights }: { insights: ChampionInsights }) {
           />
         );
       })}
+      <ChipDivider />
       {shareChip(Users, "參團率", insights.killParticipation)}
       {shareChip(Flame, "傷害佔比", insights.damageShare)}
       {shareChip(Coins, "經濟佔比", insights.goldShare)}
+      <ChipDivider />
       {insights.duration.map((d) => (
         <Chip
           key={d.key}
@@ -147,6 +153,7 @@ export function InsightChips({ insights }: { insights: ChampionInsights }) {
           tone={rateTone(d.winRate.rate, d.winRate.n)}
         />
       ))}
+      {insights.roles.length > 0 && <ChipDivider />}
       {insights.roles.slice(0, 3).map((r) => (
         <Chip
           key={r.role}

@@ -509,7 +509,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                 id="games-heading"
                 className="section-label mb-1 flex items-center gap-1.5 text-sm text-muted"
               >
-                Games
+                Games<span className="section-sub">各局</span>
               </h2>
               {games.length === 0 ? (
                 <p className="py-4 text-center text-sm text-muted">Not started</p>

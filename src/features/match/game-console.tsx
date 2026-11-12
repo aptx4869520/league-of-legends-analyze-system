@@ -24,7 +24,7 @@ import { formatDateTime } from "@/lib/format";
 import type { GameState } from "@/server/services/match/match-service";
 import type { ReplayEvent } from "@/server/services/match/replay";
 import { ScoreboardView } from "./scoreboard-view";
-import { NoteTip } from "@/features/common/tip";
+import { NoteTip, SubTip } from "@/features/common/tip";
 
 type Mode = "manual" | "replay";
 type Fetch = { at: number; error: string | null };
@@ -238,8 +238,8 @@ function ManualConsole({
 
       <section aria-labelledby="input-heading" className="rounded-xl bg-surface p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="input-heading" className="text-sm text-muted">
-            記錄事件
+          <h2 id="input-heading" className="flex items-center gap-1.5 text-sm text-muted">
+            Log Event<span className="section-sub">記錄事件</span>
           </h2>
           <div className="flex flex-wrap items-end gap-3 text-sm">
             <label className="flex flex-col gap-1">
@@ -532,8 +532,12 @@ function Timeline({
   const ordered = [...events].reverse();
   return (
     <section aria-labelledby="timeline-heading">
-      <h2 id="timeline-heading" className="mb-2 text-sm text-muted">
-        事件時間線（最新在上）
+      <h2
+        id="timeline-heading"
+        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+      >
+        Timeline
+        <SubTip label="最新的事件在最上面。">事件時間線</SubTip>
       </h2>
       {ordered.length === 0 ? (
         <div className="rounded-xl bg-surface p-4">

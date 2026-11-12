@@ -458,7 +458,7 @@ function Calibration({ bins }: { bins: Card["backtest"]["calibration"] }) {
   return (
     <div>
       <h3 className="mb-1 flex items-center gap-1.5 text-xs text-muted">
-        Calibration
+        Calibration<span className="section-sub">校準</span>
         <InfoTip label="校準（單局）：點落在虛線上代表預測機率與實際勝率一致；點越大局數越多。" />
       </h3>
       <CalibrationChart bins={bins} />

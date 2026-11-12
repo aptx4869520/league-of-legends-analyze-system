@@ -177,7 +177,7 @@ function ProgressBlock({ progress }: { progress: SelfEvalReport["progress"] }) {
   return (
     <div>
       <h3 className="mb-1 flex items-center gap-1.5 text-xs text-muted">
-        Progress
+        Progress<span className="section-sub">進步趨勢</span>
         <InfoTip label="每個模型版本一筆 Skill vs Meta（每天回測時更新目前版本，模型重新訓練換版後多一筆）。往上代表系統越來越準。跟只看版本熱門比，所以不同時期的測試比賽也能比較；只有一筆時還看不出趨勢。" />
       </h3>
       {progress.length === 0 ? (
@@ -217,7 +217,7 @@ function LiveBlock({ live }: { live: SelfEvalReport["live"] }) {
   return (
     <div>
       <h3 className="mb-1 flex items-center gap-1.5 text-xs text-muted">
-        Live
+        Live<span className="section-sub">實戰自評</span>
         <InfoTip label="實際分享轉播時，選完角存下的自評（data/captures 的 summary.json）。資料模式：手動（畫面辨識），讀錯的格子也會算進來，所以和回測不完全能比。" />
       </h3>
       {games.length === 0 ? (
@@ -258,7 +258,7 @@ function FitTable({ fits }: { fits: SelfEvalReport["fits"] }) {
   return (
     <div>
       <h3 className="mb-1 flex items-center gap-1.5 text-xs text-muted">
-        Model Updates
+        Model Updates<span className="section-sub">模型更新</span>
         <InfoTip label="每次重新訓練時，新舊權重在同一批測試比賽的 Top-5 命中率與 Log Loss（機率誤差，越低越好）。只有新權重比較好才替換，否則標 Kept。不同列的測試比賽不同，只能比同一列的新舊。" />
       </h3>
       {fits.length === 0 ? (

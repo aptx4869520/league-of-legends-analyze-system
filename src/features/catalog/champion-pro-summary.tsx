@@ -79,7 +79,7 @@ export function ProStatTiles({
             <WinRateTrendMark trend={trend} />
           </>
         }
-        sub={`${stat?.wins ?? 0} 勝 / ${picks} 場`}
+        sub={`${stat?.wins ?? 0} W / ${gamesLabel(picks)}`}
       />
       <Tile
         icon={Pointer}
@@ -95,7 +95,7 @@ export function ProStatTiles({
         bar={<MiniBar ratio={stat?.banRate ?? 0} className="fade-loss" width="w-full" />}
         sub={
           result.gamesWithBans === 0
-            ? "無禁用紀錄"
+            ? "No Bans"
             : `${stat?.bans ?? 0} / ${gamesLabel(result.gamesWithBans)}`
         }
       />
@@ -124,11 +124,12 @@ export function ProStatTiles({
 }
 
 const RATING_AXES: Array<[keyof NonNullable<WikiChampion["ratings"]>, string]> = [
-  ["damage", "傷害"],
-  ["toughness", "坦度"],
-  ["control", "控制"],
-  ["mobility", "機動"],
-  ["utility", "輔助"],
+  // 軸名用遊戲用戶端的英文（使用者 2026-11-12：改成英文），中文寫在資訊卡的主體列。
+  ["damage", "Damage"],
+  ["toughness", "Toughness"],
+  ["control", "Control"],
+  ["mobility", "Mobility"],
+  ["utility", "Utility"],
 ];
 
 /**
@@ -151,8 +152,8 @@ export function RatingPentagon({ ratings }: { ratings: NonNullable<WikiChampion[
       axes={axes}
       size={120}
       pad={30}
-      padX={36}
-      className="h-auto w-44 shrink-0"
+      padX={80}
+      className="h-auto w-60 shrink-0"
       medianLabel={false}
       subject="官方評分"
       values={false}
@@ -307,7 +308,8 @@ export function Matchups({
     .sort((a, b) => b.winRate.rate! - a.winRate.rate! || b.games - a.games);
   const common = [...matchups].sort((a, b) => b.games - a.games);
   const props = { champions, versionQuery, baseline: base };
-  const SHOW = 8;
+  // 一排放得下就不收成「+N」（使用者 2026-11-12：還有空間不需要變成 +1）。
+  const SHOW = 16;
   return (
     <div className="space-y-4">
       <MatchupList

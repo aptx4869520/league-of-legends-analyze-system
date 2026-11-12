@@ -843,7 +843,9 @@ function RosterGroups({
       )}
       {coaches.length > 0 && (
         <div>
-          <h3 className="mb-1.5 text-xs text-muted">Coaches</h3>
+          <h3 className="mb-1.5 flex items-center gap-1.5 text-xs text-muted">
+            Coaches<span className="section-sub">教練</span>
+          </h3>
           <ul className="flex flex-wrap gap-2">
             {coaches.map((r) => (
               <li key={`${r.playerId}-${r.startDate}`}>
