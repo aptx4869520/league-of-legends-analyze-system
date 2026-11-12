@@ -3625,3 +3625,10 @@
 - 原因：這兩個標題用了另一種樣式（12px、全大寫、加寬字距）。`.section-sub` 往下推 0.14em 是對齊一般大小寫英文的基線；全大寫沒有下緣，主標視覺偏高，中文副標就顯得往下掉。
 - 決策：兩個標題改回全站標準 `section-label mb-2 flex items-center gap-1.5 text-sm text-muted`（大小寫混排、14px）；不另外調整 `.section-sub`，避免影響其他 100 多個已對齊的標題。
 - 驗證：以 Playwright 掃 37 頁、126 個帶副標的標題，量副標與主標文字底部差：14px 標題一律 −0.3px，隊伍頁 12px 小標（Objectives、Economy）＋0.2px；唯一離群的虎撲評分是腳本誤抓前方圖示的懸停文字，直接量主標為 −0.3px。`tsc`、eslint 通過，截圖確認 Teammates 與副標同一水平。
+
+## ADR-408：中文副標下移量 0.14em → 0.05em（以字形實測對齊）
+- 日期：2026-11-12
+- 狀態：Accepted（使用者 2026-11-12：ADR-407 後截圖「看起來還是一樣」）。部分取代 ADR-407 的量測結論。
+- 原因：ADR-407 量的是文字範圍的行框底部，不是實際字形。改以 4 倍解析度截圖逐像素量字形：0.14em 讓「合約」字形底部比「Current Contract」基線低 1.25px、字形中心低 1.5px，所以看起來往下掉；全站共用 `.section-sub`，所有標題都一樣。
+- 決策：`.section-sub` 的 `translateY` 由 0.14em 改為 0.05em（11px 時約 0.55px）。BP 頁 `.bp-heading .section-sub` 原本就設 `transform: none`，不受影響。
+- 驗證：同一方法重量，字形底部差 +0.25px、中心差 +0.5px；截圖確認在同一水平。開發伺服器 Turbopack 未熱更新 globals.css，已刪 `.next` 重啟（朋友帳號 2 天以上未上線）。
