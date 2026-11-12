@@ -143,7 +143,7 @@ export function InsightChips({ insights }: { insights: ChampionInsights }) {
           icon={
             <span className="inline-flex items-center gap-0.5">
               <Timer size={12} />
-              <span className="text-[0.625rem] leading-none">
+              <span className="text-xs leading-none">
                 {d.key === "early" ? "<25" : d.key === "mid" ? "25–35" : "35+"}
               </span>
             </span>

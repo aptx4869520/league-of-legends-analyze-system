@@ -203,13 +203,14 @@ export function MiniBar({
       aria-hidden="true"
       className={`relative inline-block h-0.5 rounded-full bg-surface-raised ${width}`}
     >
-      <BarTicks full={full} fullClass={fullTick} />
       {ratio !== null && (
         <span
           className={`motion-grow-x block h-0.5 rounded-full ${className}`}
           style={{ width: `${Math.max(0, Math.min(1, ratio)) * 100}%` }}
         />
       )}
+      {/* 刻度畫在長條之後（上層）：原本長條的圓頭蓋住頭端刻度中段，只剩上下兩截（使用者 2026-11-12：圖示修好）。 */}
+      <BarTicks full={full} fullClass={fullTick} />
     </span>
   );
 }

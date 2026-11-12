@@ -79,6 +79,14 @@ export function ProStatTiles({
             <WinRateTrendMark trend={trend} />
           </>
         }
+        // 與右邊三格一樣附比例線條（使用者 2026-11-12），50% 以上綠、以下紅。
+        bar={
+          <MiniBar
+            ratio={rate}
+            className={rate !== null && rate >= 0.5 ? "fade-win" : "fade-loss"}
+            width="w-full"
+          />
+        }
         sub={`${stat?.wins ?? 0} W / ${gamesLabel(picks)}`}
       />
       <Tile

@@ -1,5 +1,5 @@
 import { Equal } from "@/features/common/icons";
-import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
+import { SubTip } from "@/features/common/tip";
 import { isEmptyDiff, type ChampionDiff } from "@/lib/catalog/diff";
 
 /**
@@ -17,31 +17,39 @@ export function ChampionChanges({
   const empty = changes ? isEmptyDiff(changes.diff) : true;
   return (
     <section aria-labelledby="changes-heading" className="mt-6">
+      {/* 標題只放英文主標＋副標，比對範圍說明收進副標懸停；版本與比對結果是內容（使用者 2026-11-12）。 */}
       <h2
         id="changes-heading"
         className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
       >
-        Patch Changes<span className="section-sub">改版差異</span>
-        {changes && (
-          <span className="ml-1 text-xs tabular-nums">
-            {changes.fromVersion} → {version}
-          </span>
-        )}
-        {!changes ? (
-          <NoteTip label="需要先同步前一個版本才能比較（例如 npm run sync:catalog -- --version 前一版）。" />
-        ) : (
-          <>
-            {empty && (
-              <Tip label="這兩個版本的數值與技能資料沒有差異" mode="float">
-                <Equal size={14} className="text-win/80" aria-hidden="true" />
-              </Tip>
-            )}
-            <InfoTip label="Data Dragon 比對；官方 patch notes 文字不在比對範圍。" />
-          </>
-        )}
+        Patch Changes
+        <SubTip
+          label={
+            changes
+              ? "Data Dragon 數值與技能資料比對；官方 patch notes 文字不在比對範圍。"
+              : "需要先同步前一個版本才能比較（例如 npm run sync:catalog -- --version 前一版）。"
+          }
+        >
+          改版差異
+        </SubTip>
       </h2>
+      {changes ? (
+        <p className="flex items-center gap-2 text-sm text-muted tabular-nums">
+          <span>
+            {changes.fromVersion} → <span className="text-foreground">{version}</span>
+          </span>
+          {empty && (
+            <span className="inline-flex items-center gap-1">
+              <Equal size={14} className="text-win/80" aria-hidden="true" />
+              數值與技能沒有差異
+            </span>
+          )}
+        </p>
+      ) : (
+        <p className="text-sm text-muted">尚無前一版本可比對</p>
+      )}
       {changes && !empty && (
-        <div className="rounded-xl bg-surface p-4 text-sm">
+        <div className="mt-2 text-sm">
           <ul className="space-y-1">
             {changes.diff.stats.map((s) => (
               <li key={s.key} className="tabular-nums">
