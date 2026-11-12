@@ -6,7 +6,10 @@ import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } f
 import {
   ChevronDown,
   ChevronUp,
+  CircleCheck,
   Download,
+  Hand,
+  LoaderCircle,
   ListOrdered,
   Pencil,
   Plus,
@@ -264,7 +267,7 @@ export function TierEditor({
             active: l.id === list.id,
           }))}
         />
-        {/* 表名：平常是文字，點了才跑出輸入框；Enter 或點別處儲存、Esc 取消。 */}
+        {/* 表名：平常只有文字，點了才跑出鉛筆與輸入框；Enter 或點別處儲存、Esc 取消。 */}
         {editingName === null ? (
           <Tip label="Rename" mode="float">
             <button
@@ -272,13 +275,14 @@ export function TierEditor({
               onClick={() => setEditingName(list.name)}
               className="flex h-8 items-center gap-1.5 text-sm hover-glow"
             >
-              <Pencil size={13} aria-hidden="true" className="shrink-0 text-muted" />
               <span className="max-w-64 truncate">{list.name}</span>
               <span className="sr-only">（重新命名）</span>
             </button>
           </Tip>
         ) : (
-          <label className="flex items-center">
+          // 鉛筆圖示只在修改時出現（使用者 2026-11-12：點擊才跳出修改 ICON）。
+          <label className="flex items-center gap-1.5">
+            <Pencil size={13} aria-hidden="true" className="shrink-0 text-muted" />
             <span className="sr-only">Tier 表名稱</span>
             <input
               ref={nameInput}
@@ -300,13 +304,26 @@ export function TierEditor({
           </label>
         )}
         <span className="ml-auto flex items-center gap-2 text-xs text-muted">
-          <span role="status" className="tabular-nums">
-            {save.kind === "saving" && "Saving…"}
-            {save.kind === "saved" && `Saved ${formatDateTime(save.at)}`}
+          {/* 儲存狀態與資料模式改成圖示、懸停說明（使用者 2026-11-12）；失敗仍顯示紅字，要立刻看到。
+              資料模式圖示一直可見（AGENTS 第 4 條），文字細節收進懸停。 */}
+          <span role="status" className="flex items-center tabular-nums">
+            {save.kind === "saving" && (
+              <Tip label="Saving…" mode="float" align="right">
+                <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+                <span className="sr-only">Saving…</span>
+              </Tip>
+            )}
+            {save.kind === "saved" && (
+              <Tip label={`Saved ${formatDateTime(save.at)}`} mode="float" align="right" focusable>
+                <CircleCheck size={14} className="text-win/80" aria-hidden="true" />
+              </Tip>
+            )}
             {save.kind === "error" && <span className="text-loss">儲存失敗：{save.message}</span>}
           </span>
           <span aria-hidden="true" className="h-3.5 v-rule" />
-          <span>{meta}</span>
+          <Tip label={meta} mode="float" align="right" focusable>
+            <Hand size={14} aria-hidden="true" />
+          </Tip>
           <InfoTip label={keyHelp} align="right" />
           <span aria-hidden="true" className="h-3.5 v-rule" />
           <span className="-mr-1 flex items-center">
