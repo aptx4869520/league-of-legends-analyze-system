@@ -379,15 +379,20 @@ export function SoloqBuilds({
           </h3>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {slots.map((s) => (
-              <div key={s.slot}>
+              // 四欄並排時，第 2～4 欄左側一條細線，線兩側各 16px（使用者 2026-11-12：中間細線區隔）。
+              <div
+                key={s.slot}
+                className="@container lg:border-l lg:border-border lg:pl-4 lg:first:border-l-0 lg:first:pl-0"
+              >
                 <p className="mb-1.5 text-[0.6875rem] text-muted tabular-nums">
                   第 {s.slot} 件 · {s.games} 場
                 </p>
-                <ul className="flex flex-wrap gap-2">
+                {/* 格子 ≥ 212px（13.25rem）一行六個，不夠時三個一排上下兩排（使用者 2026-11-12：六個一行，空間不理想就 3＋3）。 */}
+                <ul className="grid grid-cols-3 gap-1 @[13.25rem]:grid-cols-6">
                   {s.options.map((o) => {
                     const item = items.get(o.itemId);
                     return (
-                      <li key={o.itemId} className="flex w-10 flex-col items-center gap-0.5">
+                      <li key={o.itemId} className="flex min-w-0 flex-col items-center gap-0.5">
                         <ItemIcon
                           item={item}
                           size={32}

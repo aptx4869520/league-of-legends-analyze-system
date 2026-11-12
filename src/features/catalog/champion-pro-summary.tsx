@@ -320,7 +320,8 @@ export function Matchups({
     .sort((a, b) => b.winRate.rate! - a.winRate.rate! || b.games - a.games);
   const common = [...matchups].sort((a, b) => b.games - a.games);
   const props = { champions, versionQuery, baseline: base };
-  // 一排放得下就不收成「+N」（使用者 2026-11-12：還有空間不需要變成 +1）。
+  // 被克制／克制全部列出（使用者 2026-11-12：還有空間可以全部列出），已有最低場次門檻，數量有限。
+  // 常見對手依場次排，可能列出幾十隻，維持最多 16 個。
   const SHOW = 16;
   return (
     <div className="space-y-4">
@@ -329,16 +330,16 @@ export function Matchups({
         title="Weak Against"
         sub="被克制"
         tone="text-loss"
-        rows={hard.slice(0, SHOW)}
-        more={hard.length - SHOW}
+        rows={hard}
+        more={0}
         {...props}
       />
       <MatchupList
         title="Strong Against"
         sub="克制"
         tone="text-win"
-        rows={easy.slice(0, SHOW)}
-        more={easy.length - SHOW}
+        rows={easy}
+        more={0}
         {...props}
       />
       <MatchupList
