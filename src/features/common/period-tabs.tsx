@@ -31,7 +31,8 @@ export function PeriodTabs({
       tabIndex={0}
       className={`group/period flex items-center rounded-full text-xs text-muted focus-visible:outline-none ${className}`}
     >
-      <span className="mr-1 ml-2 inline-flex">{icon}</span>
+      {/* 圖示與目前期間靠近（使用者 2026-11-12：距離可以近一點）：-mr-0.5＋連結 px-2 ≈ 6px。 */}
+      <span className="-mr-0.5 ml-2 inline-flex">{icon}</span>
       {items.map((d) => (
         <Link
           key={d.key}

@@ -28,9 +28,10 @@ function StatRow({
   return (
     <li className="grid grid-cols-[4.75rem_minmax(0,1fr)] items-center gap-x-2 border-b border-border/40 px-2.5 py-1.5 last:border-0">
       <span className="truncate text-xs text-muted">{title}</span>
-      <span className="flex min-w-0 items-baseline gap-2">
+      {/* 數值、比例條、說明垂直置中（使用者 2026-11-12：置中）；原本對齊基線，比例條看起來偏上。 */}
+      <span className="flex min-w-0 items-center gap-2">
         <span className="shrink-0 text-base font-bold tabular-nums">{value}</span>
-        {bar && <span className="self-center">{bar}</span>}
+        {bar && <span className="flex">{bar}</span>}
         <span
           className="truncate text-[0.6875rem] text-muted tabular-nums"
           title={typeof sub === "string" ? sub : undefined}

@@ -32,7 +32,7 @@ import {
 } from "@/features/catalog/item-usage-view";
 import { loadCatalog } from "@/features/catalog/load";
 import { StatsSourceTabs } from "@/features/catalog/stats-source-tabs";
-import { Info, ITEM_CATEGORY_ICONS } from "@/features/common/icons";
+import { Info, ITEM_CATEGORY_ICONS, Users } from "@/features/common/icons";
 import { GoldStackIcon, SellCoinsIcon } from "@/features/common/currency-icons";
 import { InfoTip, SubTip, Tip } from "@/features/common/tip";
 import { PageShell } from "@/features/shell/page-shell";
@@ -204,9 +204,13 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
               extra={{ ...tabExtra, ...(filter.key ? { comp: filter.key } : {}) }}
             />
           )}
-          <span aria-hidden="true" className="text-xs text-muted tabular-nums">
-            {usage.total} 人次
-          </span>
+          {/* 樣本數改成圖示＋數字（使用者 2026-11-12），說明浮出、不推動旁邊按鈕。 */}
+          <Tip label={`樣本：${usage.total} 人次（每位選手出場一次算一次）`} mode="float">
+            <span className="inline-flex items-center gap-1 text-xs text-muted tabular-nums">
+              <Users size={13} aria-hidden="true" />
+              {usage.total}
+            </span>
+          </Tip>
           {/* 遊戲資料版本（技能、數值的版本），和上面的數據範圍分開，放在列尾。 */}
           {status.patches.length > 1 && (
             <>
