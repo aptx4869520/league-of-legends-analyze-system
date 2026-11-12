@@ -1197,7 +1197,7 @@ function ChampionPool({ p }: { p: PlayerProfile }) {
           <div className="flex justify-between px-4 py-2 text-xs text-muted">
             <span>Champion</span>
             <span className="flex gap-3">
-              <span className="w-16 text-right">KDA</span>
+              <span className="w-20 text-right">KDA</span>
               <span className="w-12 text-center">
                 <Tip label="場數">Games</Tip>
               </span>
@@ -1226,8 +1226,22 @@ function ChampionPool({ p }: { p: PlayerProfile }) {
                       <span className="text-muted">英雄 #{c.championId}</span>
                     )}
                   </span>
-                  <span className="w-16 text-right text-xs text-muted tabular-nums">
-                    {c.kda.ratio !== null ? `${formatKda(c.kda.ratio)} KDA` : ""}
+                  {/* KDA 懸停顯示 K/D/A 總計；零死亡顯示 Perfect 並說明原因（使用者 2026-11-12，ADR-406）。不換行。 */}
+                  <span className="w-20 text-right text-xs whitespace-nowrap text-muted tabular-nums">
+                    {c.kda.ratio !== null ? (
+                      <Tip
+                        mode="float"
+                        label={`${c.kda.games} 局有賽後統計：擊殺 ${c.kda.kills}／死亡 ${c.kda.deaths}／助攻 ${c.kda.assists}${
+                          c.kda.ratio === "perfect"
+                            ? "。這些局全部零死亡，KDA＝（擊殺＋助攻）÷ 死亡無法計算，圈內稱 Perfect KDA。"
+                            : ""
+                        }`}
+                      >
+                        {formatKda(c.kda.ratio)} KDA
+                      </Tip>
+                    ) : (
+                      ""
+                    )}
                   </span>
                   <span className="w-12 text-center text-muted tabular-nums">{c.games}</span>
                   <span className="w-14 text-center">
