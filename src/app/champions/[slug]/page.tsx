@@ -433,7 +433,16 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
           ))}
         </ol>
       </section>
-      <ChampionChanges version={v} changes={service.championChanges(champion.slug, v)} />
+      <ChampionChanges
+        version={v}
+        changes={service.championChanges(champion.slug, v)}
+        abilityImages={Object.fromEntries(
+          champion.abilities.map((a) => [
+            a.key,
+            a.key === "P" ? passiveImageUrl(v, a.image) : spellImageUrl(v, a.image),
+          ]),
+        )}
+      />
     </PageShell>
   );
 }

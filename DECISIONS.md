@@ -3846,3 +3846,14 @@
 - 狀態：Accepted（使用者 2026-11-12：「CLASS 維持一行」「改成取最主要的前 2，其他變成 +1 +2 懸停出現」「維持一行或是兩個名稱各一行」）。補充 ADR-434。
 - 決策：子職業依主次排序，先放與 Data Dragon 官方標籤（依主次排列）相符者，照官方順序，其餘（Meraki 依字母排列的細分職業）接後；只顯示前兩個，其餘收成 +N，懸停卡每個職業一行（英文＋中文、不折斷）。`ChampionInfoPanel` 新增 `tags` 參數。曾試過整串截斷加省略號，改為此做法。
 - 驗證：`tsc`、eslint 通過；Ambessa「Fighter · Assassin +2」（Diver、Skirmisher）、Sylas「Mage · Assassin +2」、Ahri「Mage · Assassin +1」、Jinx「Marksman」，皆一行、不超出卡片；截圖確認懸停卡一行一個。
+
+## ADR-436：改版差異套用技能文字配色、卡片框、圖示
+- 日期：2026-11-12
+- 狀態：Accepted（使用者 2026-11-12：「改版差異記得要採取英雄技能文字變色原則」「也用和上面技能介紹一樣的方式框起來」「要標示圖片」）。
+- 決策：
+  - 配色：欄位名與舊值灰色、新值亮黃（`text-kw-gold`，整串含斜線，與技能分級數值相同）；數值改動的 ▲▼ 維持紅綠；技能按鍵暗黃、技能名白色。
+  - 版本列與明細放進與技能介紹相同的卡片（`rounded-xl bg-surface p-4`）。
+  - 圖示：數值改動前放 Base Stats 同款圖示（新增 `stat-icons.ts`，數值代碼與每級成長共用），技能改動前放該技能 24px 圖（英雄頁傳 `abilityImages`）。
+- 踩到的坑：一開始把 `statIcon()` 放在 `champion-stats-panel.tsx`（`"use client"`），伺服器端的 `ChampionChanges` 呼叫它會拋錯，整個區塊不渲染；改成獨立、不帶 `"use client"` 的 `stat-icons.ts`。
+- 驗證：`tsc`、eslint 通過；Locke 頁（16.20.1 → 16.21.1：每級魔力 70 → 60、W 燃魂回元消耗 50/55/60/65/70 → 60/65/70/75/80）截圖確認圖示、配色、卡片；伺服器紀錄無新錯誤。
+- 另：Locke 沒有 Champion Info 面板，是 Meraki 資料尚未收錄（`data/cache/meraki/champions.json` 共 171 隻，無 Locke），不是程式錯誤。
