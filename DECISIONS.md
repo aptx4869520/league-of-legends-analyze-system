@@ -3761,3 +3761,12 @@
 - 狀態：Accepted（使用者 2026-11-12：「背景圖片透明度可以高一點」）。
 - 決策：`.champion-backdrop img` 的 opacity 由 0.09 改 0.16，保留降飽和（saturate 0.5）、遮罩與捲動淡出。
 - 驗證：開發伺服器未熱更新 globals.css，已刪 `.next` 重啟（朋友帳號 2 天以上未上線）；Ahri 頁量測 computed opacity 0.16，截圖確認原畫較明顯、文字與數據仍清楚。
+
+## ADR-424：英雄頁背景原畫輪替不同造型
+- 日期：2026-11-12
+- 狀態：Accepted（使用者 2026-11-12：「背景圖是否可以改成一段時間輪替不同的美術造型圖」）。
+- 決策：
+  - 造型清單沿用 BP 畫面辨識的頭像索引 `data/cache/media/skins/tiles.json`（造型 ID ＝ 英雄 key × 1000 ＋ 編號），新增 `skinNumsFor(championId)`；索引不存在時只有預設造型。
+  - 新增用戶端元件 `ChampionBackdrop`：先顯示預設造型，之後以洗牌順序每 15 秒換一款；下一張在背景載入完成才交叉淡入（1.6 秒），載入失敗（Data Dragon 尚無原畫的新造型）就跳過；分頁隱藏時暫停。保留原本的透明度 0.16、降飽和、遮罩與捲動淡出。
+  - 原畫來源：本機 `/ddragon/cdn/img/champion/splash/` 只有預設造型（173 張、28MB）；其他造型由既有路由 302 轉址到 Data Dragon。全部造型約 2,200 張、估計 330MB，英雄頁不是即時分析頁、且一律背景預先載入，暫不全部下載到本機（AGENTS 第 11 條：加速明顯時才增加本機同步）。
+- 驗證：`tsc`、eslint 通過；Ahri 頁實測約 25 秒（開發模式含編譯與水合）由 Ahri_0 交叉淡入 Ahri_27，舊圖 opacity 0、新圖 0.16，Ahri_27 經本機路由 302 轉 Data Dragon 取得；截圖確認。globals.css 未熱更新，已刪 `.next` 重啟（朋友帳號 2 天以上未上線）。

@@ -1,4 +1,6 @@
 import { CompareLink } from "@/features/compare/compare-select";
+import { ChampionBackdrop } from "@/features/catalog/champion-backdrop";
+import { skinNumsFor } from "@/server/services/media/skin-tiles";
 import Link from "next/link";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import { HighlightNumbers } from "@/features/common/highlight-numbers";
@@ -166,10 +168,8 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
       }
     >
       {/* 整頁很淡的原畫背景，捲動淡出（globals.css .champion-backdrop，使用者 2026-11-05）。 */}
-      <div aria-hidden="true" className="champion-backdrop">
-        {/* eslint-disable-next-line @next/next/no-img-element -- 本機 Data Dragon 原畫，只當背景 */}
-        <img src={`/ddragon/cdn/img/champion/splash/${champion.slug}_0.jpg`} alt="" />
-      </div>
+      {/* 2026-11-12 起每 15 秒輪替不同造型原畫（ChampionBackdrop）。 */}
+      <ChampionBackdrop slug={champion.slug} nums={skinNumsFor(champion.id)} />
       {/* 返回連結在左；右邊一條無底色的篩選列：資料來源（圖示）｜賽事｜年份，組間細分隔線，樣本數灰字放最後
           （使用者 2026-11-05：原本四個膠囊各有底色太雜，範圍說明與切換重複，改成只給螢幕閱讀器）。 */}
       <div className="flex flex-wrap items-center justify-between gap-2">

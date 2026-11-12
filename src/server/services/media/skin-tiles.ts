@@ -127,3 +127,15 @@ export async function syncSkinTiles(options: {
   renameSync(path.join(out, "tiles.json.tmp"), path.join(out, "tiles.json"));
   return { skins: kept.length, downloaded, reused: kept.length - downloaded, failed };
 }
+
+/**
+ * 英雄的造型編號（Data Dragon splash 檔名的 _N），由頭像索引推出：造型 ID ＝ 英雄 key × 1000 ＋ N。
+ * 英雄頁背景輪替用（使用者 2026-11-12）；索引不存在時只回預設造型 0。
+ */
+export function skinNumsFor(championId: string, base?: string): number[] {
+  const index = readSkinTileIndex(base);
+  const nums = (index?.skins ?? [])
+    .filter((s) => s.championId === championId)
+    .map((s) => s.skinId % 1000);
+  return [...new Set([0, ...nums])].sort((a, b) => a - b);
+}
