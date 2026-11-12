@@ -743,7 +743,7 @@ function ContractCard({
       {/* 英文小標：全大寫、字距拉開（參考 Sheep Esports 的 CURRENT CONTRACT）。 */}
       <h2
         id="contract-heading"
-        className="section-label mb-2 flex items-center gap-1.5 text-xs font-medium tracking-[0.14em] text-muted uppercase"
+        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
       >
         <FileSignature size={14} aria-hidden="true" />
         Current Contract
@@ -806,7 +806,7 @@ function Teammates({
     <section aria-labelledby="teammates-heading">
       <h2
         id="teammates-heading"
-        className="section-label mb-2 flex items-center gap-1.5 text-xs font-medium tracking-[0.14em] text-muted uppercase"
+        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
       >
         {team ? <TeamMark team={team} size={16} /> : <Users size={14} aria-hidden="true" />}
         Teammates
