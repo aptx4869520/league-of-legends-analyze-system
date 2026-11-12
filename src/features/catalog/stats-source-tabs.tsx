@@ -26,10 +26,18 @@ function Tabs({
             }`}
           >
             {t.icon ? (
-              // 浮出說明：展開模式會推動旁邊的圖示，游標來回跳（使用者 2026-11-12）。
-              <Tip label={t.text} mode="float">
-                <t.icon size={15} aria-hidden="true" />
-              </Tip>
+              // 目前選中的固定顯示文字（使用者 2026-11-12：改成 expand）；其他只放圖示、浮出說明。
+              // 文字固定不隨懸停出現，不會推動旁邊的按鈕（懸停才展開會讓游標來回跳）。
+              t.current ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <t.icon size={15} aria-hidden="true" />
+                  {t.text}
+                </span>
+              ) : (
+                <Tip label={t.text} mode="float">
+                  <t.icon size={15} aria-hidden="true" />
+                </Tip>
+              )
             ) : (
               t.text
             )}
