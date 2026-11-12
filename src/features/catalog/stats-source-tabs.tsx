@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Tip } from "@/features/common/tip";
 import { type LucideIcon, CalendarRange, Gamepad2, User } from "@/features/common/icons";
-import { FilterMenu } from "@/features/common/filter-menu";
+import { PeriodTabs } from "@/features/common/period-tabs";
 
 /**
  * 分頁連結（文字微光標示目前選項，UI_DESIGN 原則 11）。不畫底色（使用者 2026-11-05：篩選列整理成一條無底色的控制列）；
@@ -61,7 +61,7 @@ export function StatsSourceTabs({
     return q ? `${basePath}?${q}` : basePath;
   };
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <Tabs
         label="數據來源"
         items={[
@@ -75,10 +75,11 @@ export function StatsSourceTabs({
           },
         ]}
       />
+      {/* 與職業賽視圖相同，來源和期間之間用細直線分隔、間距 12px（使用者 2026-11-12：統一區隔方式）。 */}
+      {source === "soloq" && <span aria-hidden="true" className="h-4 w-px bg-border" />}
       {source === "soloq" && (
-        // 時間範圍收成一個圖示下拉（使用者 2026-11-12），與 Tier 頁的 Period 選單相同。
-        <FilterMenu
-          label="Period"
+        // 時間範圍：日曆圖示＋目前期間，滑過才橫向展開其他期間（使用者 2026-11-12，與排行頁每日戰況相同）。
+        <PeriodTabs
           icon={<CalendarRange size={14} aria-hidden="true" />}
           items={windows.map((w) => ({
             key: w.key,

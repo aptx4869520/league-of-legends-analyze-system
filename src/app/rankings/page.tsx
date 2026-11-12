@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PeriodTabs } from "@/features/common/period-tabs";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -385,28 +386,16 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
             {view === "daily" && (
               <>
                 {/* 期間：收成橫向展開（使用者 2026-11-08）。平常只顯示目前的期間，滑過或鍵盤移入時其他期間往橫向展開。 */}
-                <span
-                  role="group"
-                  aria-label="Period"
-                  tabIndex={0}
-                  className="group/period mr-1 flex items-center rounded-full text-xs text-muted focus-visible:outline-none"
-                >
-                  <CalendarDays size={13} aria-hidden="true" className="mr-1 ml-2" />
-                  {DAILY_PERIODS.map((d) => (
-                    <Link
-                      key={d}
-                      href={href({ days: d })}
-                      aria-current={days === d ? "page" : undefined}
-                      className={`inline-flex h-8 items-center overflow-hidden rounded-full tabular-nums whitespace-nowrap transition-all duration-200 ${
-                        days === d
-                          ? "glow-on px-2"
-                          : "max-w-0 px-0 opacity-0 group-focus-within/period:max-w-12 group-focus-within/period:px-2 group-focus-within/period:opacity-100 group-hover/period:max-w-12 group-hover/period:px-2 group-hover/period:opacity-100 hover:text-foreground"
-                      }`}
-                    >
-                      {`${d}D`}
-                    </Link>
-                  ))}
-                </span>
+                <PeriodTabs
+                  className="mr-1"
+                  icon={<CalendarDays size={13} aria-hidden="true" />}
+                  items={DAILY_PERIODS.map((d) => ({
+                    key: String(d),
+                    label: `${d}D`,
+                    href: href({ days: d }),
+                    active: days === d,
+                  }))}
+                />
                 <FilterMenu
                   label="Role"
                   icon={<RoleIcon role="all" size={16} />}

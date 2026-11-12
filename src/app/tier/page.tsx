@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PeriodTabs } from "@/features/common/period-tabs";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -188,8 +189,7 @@ function SystemTier({
     result = autoTiers({ kind: "soloq", window: win });
     scope = `單排（KR）· ${SOLOQ_WINDOW_LABELS[win]}`;
     refine = (
-      <FilterMenu
-        label="Period"
+      <PeriodTabs
         icon={<CalendarRange size={14} aria-hidden="true" />}
         items={SOLOQ_WINDOWS.map((w) => ({
           key: w,
