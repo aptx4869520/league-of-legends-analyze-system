@@ -246,6 +246,19 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
                         : undefined
                     }
                   />
+                  {/* 類型圖示移到等級列（使用者 2026-11-12：類型 ICON 換個位置），與等級、Tier 一起描述這件裝備。 */}
+                  {categories.length > 0 && (
+                    <span className="ml-1 inline-flex items-center gap-2">
+                      {categories.map((c) => {
+                        const Icon = ITEM_CATEGORY_ICONS[c.key];
+                        return (
+                          <Tip key={c.key} label={c.label} mode="float" focusable>
+                            <Icon size={14} />
+                          </Tip>
+                        );
+                      })}
+                    </span>
+                  )}
                 </p>
                 <h1 className="text-3xl leading-none font-bold tracking-tight">{item.name}</h1>
                 {item.plaintext && (
@@ -374,18 +387,6 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
                       </a>
                     </Tip>
                   )}
-                </span>
-              )}
-              {categories.length > 0 && (
-                <span className="inline-flex items-center gap-2">
-                  {categories.map((c) => {
-                    const Icon = ITEM_CATEGORY_ICONS[c.key];
-                    return (
-                      <Tip key={c.key} label={c.label} mode="float" focusable>
-                        <Icon size={16} />
-                      </Tip>
-                    );
-                  })}
                 </span>
               )}
             </div>
