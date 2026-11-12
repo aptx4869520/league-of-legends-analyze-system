@@ -22,6 +22,7 @@ import { ItemIcon } from "./item-icon";
 import { teamLogoSrc } from "@/server/services/media/media-service";
 import { formatKda, kdaRatio } from "@/lib/stats/kda";
 import { GameImage } from "./game-image";
+import { FitText } from "@/features/common/fit-text";
 import { RadarChart } from "@/features/common/radar-chart";
 import type { RadarAxis } from "@/lib/stats/radar";
 
@@ -436,12 +437,13 @@ export function TopPlayers({
                 <PlayerPhoto playerId={p.playerId} size={32} cutout />
               </Link>
               <span className="min-w-0 flex-1">
+                {/* 名字放不下時自動縮小字級，最小 11px 才截斷（使用者 2026-11-12：自適應調整）。 */}
                 <Link
                   href={`/players/${p.playerId}`}
-                  className="block truncate text-sm font-medium hover:text-accent"
+                  className="block min-w-0 font-medium hover:text-accent"
                   title={p.handle}
                 >
-                  {p.handle}
+                  <FitText>{p.handle}</FitText>
                 </Link>
                 <span className="flex items-center gap-1 text-[0.6875rem] whitespace-nowrap text-muted tabular-nums">
                   {p.team && (

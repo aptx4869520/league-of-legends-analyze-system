@@ -3857,3 +3857,9 @@
 - 踩到的坑：一開始把 `statIcon()` 放在 `champion-stats-panel.tsx`（`"use client"`），伺服器端的 `ChampionChanges` 呼叫它會拋錯，整個區塊不渲染；改成獨立、不帶 `"use client"` 的 `stat-icons.ts`。
 - 驗證：`tsc`、eslint 通過；Locke 頁（16.20.1 → 16.21.1：每級魔力 70 → 60、W 燃魂回元消耗 50/55/60/65/70 → 60/65/70/75/80）截圖確認圖示、配色、卡片；伺服器紀錄無新錯誤。
 - 另：Locke 沒有 Champion Info 面板，是 Meraki 資料尚未收錄（`data/cache/meraki/champions.json` 共 171 隻，無 Locke），不是程式錯誤。
+
+## ADR-437：共用 FitText，名字放不下時自動縮小字級
+- 日期：2026-11-12
+- 狀態：Accepted（使用者 2026-11-12：「只差一點點字但還是變成…」，選「自適應調整」）。
+- 決策：新增共用用戶端元件 `FitText`（features/common/fit-text.tsx）：單行文字放得下維持原字級（預設 14px），放不下每次縮 0.5px、最小 11px，仍放不下才截斷成「…」；以 ResizeObserver 在容器寬度改變時重算。先用在英雄頁 Top Players 的選手名，其他名字欄位日後可沿用。
+- 驗證：`tsc`、eslint 通過；Akali 頁一般寬度五名選手皆 14px；強制卡寬 200px 時 Tangyuan 縮成 12.5px 完整顯示、其他名字維持 14px；185px 以下縮到 11px 仍放不下才截斷。
