@@ -8,11 +8,11 @@ import {
   ChevronUp,
   CircleCheck,
   Download,
-  Hand,
   LoaderCircle,
   ListOrdered,
   Pencil,
   Plus,
+  Tag,
   Trash2,
   Upload,
   X,
@@ -322,7 +322,8 @@ export function TierEditor({
           </span>
           <span aria-hidden="true" className="h-3.5 v-rule" />
           <Tip label={meta} mode="float" align="right" focusable>
-            <Hand size={14} aria-hidden="true" />
+            {/* 版本資訊用標籤圖示，與全站版本切換相同（使用者 2026-11-12：換一個 ICON）。 */}
+            <Tag size={14} aria-hidden="true" />
           </Tip>
           <InfoTip label={keyHelp} align="right" />
           <span aria-hidden="true" className="h-3.5 v-rule" />
