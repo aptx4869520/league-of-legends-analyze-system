@@ -366,10 +366,13 @@ export function RadarChart({
                     </p>
                   );
                 })()}
-              <p className="mt-1 flex items-center justify-between gap-4">
-                <span className="text-muted">中位數</span>
-                <span className="text-muted tabular-nums">{card.a.median ?? "–"}</span>
-              </p>
+              {/* 沒有母體可比（例如英雄頁的官方 1–3 分評分）時不顯示中位數列。 */}
+              {(medianLabel || card.a.median !== null) && (
+                <p className="mt-1 flex items-center justify-between gap-4">
+                  <span className="text-muted">中位數</span>
+                  <span className="text-muted tabular-nums">{card.a.median ?? "–"}</span>
+                </p>
+              )}
             </div>
           </div>,
           document.body,

@@ -20,7 +20,7 @@ const RATINGS: Array<[keyof NonNullable<WikiChampion["ratings"]>, string]> = [
   ["toughness", "坦度"],
   ["control", "控制"],
   ["mobility", "機動"],
-  ["utility", "Support"],
+  ["utility", "輔助"],
   ["difficulty", "難度"],
 ];
 

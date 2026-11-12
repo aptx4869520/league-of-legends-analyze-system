@@ -22,6 +22,8 @@ import { ItemIcon } from "./item-icon";
 import { teamLogoSrc } from "@/server/services/media/media-service";
 import { formatKda, kdaRatio } from "@/lib/stats/kda";
 import { GameImage } from "./game-image";
+import { RadarChart } from "@/features/common/radar-chart";
+import type { RadarAxis } from "@/lib/stats/radar";
 
 /** 剋星／克制至少要有的對位場次（職業賽樣本少，避免 1 場就排名）。 */
 export const MIN_MATCHUP_GAMES = 3;
@@ -126,61 +128,36 @@ const RATING_AXES: Array<[keyof NonNullable<WikiChampion["ratings"]>, string]> =
   ["toughness", "坦度"],
   ["control", "控制"],
   ["mobility", "機動"],
-  ["utility", "Support"],
+  ["utility", "輔助"],
 ];
 
-/** 五角能力圖（參考遊戲用戶端）：Riot 官方 1–3 分，三圈代表 1、2、3。 */
+/**
+ * 五角能力圖（參考遊戲用戶端）：Riot 官方 1–3 分，三圈代表 1、2、3。
+ * 用全站共用的 RadarChart（使用者 2026-11-12）：頂點圓點、懸停吸附最近的軸並以資訊卡顯示分數。
+ */
 export function RatingPentagon({ ratings }: { ratings: NonNullable<WikiChampion["ratings"]> }) {
-  const size = 120;
-  const c = size / 2;
-  const r = 40;
-  const at = (i: number, ratio: number) => {
-    const angle = -Math.PI / 2 + (i / RATING_AXES.length) * Math.PI * 2;
-    return [c + Math.cos(angle) * r * ratio, c + Math.sin(angle) * r * ratio] as const;
-  };
-  const ring = (ratio: number) => RATING_AXES.map((_, i) => at(i, ratio).join(",")).join(" ");
-  const shape = RATING_AXES.map(([k], i) => at(i, ratings[k] / 3).join(",")).join(" ");
-  const label = RATING_AXES.map(([k, l]) => `${l} ${ratings[k]}`).join("、");
+  const axes: RadarAxis[] = RATING_AXES.map(([k, label]) => ({
+    key: k,
+    label,
+    value: ratings[k],
+    display: `${ratings[k]}／3`,
+    percentile: ratings[k] / 3,
+    rank: null,
+    total: 0,
+    median: null,
+  }));
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="h-28 w-28 shrink-0" role="img">
-      <title>{`能力評分（滿分 3）：${label}`}</title>
-      {[1 / 3, 2 / 3, 1].map((ratio) => (
-        <polygon
-          key={ratio}
-          points={ring(ratio)}
-          fill="none"
-          stroke="var(--border)"
-          strokeWidth={1}
-        />
-      ))}
-      {RATING_AXES.map((_, i) => {
-        const [x, y] = at(i, 1);
-        return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke="var(--border)" strokeWidth={1} />;
-      })}
-      <polygon
-        points={shape}
-        className="motion-pop"
-        fill="color-mix(in srgb, var(--accent) 28%, transparent)"
-        stroke="var(--accent)"
-        strokeWidth={1}
-      />
-      {RATING_AXES.map(([, l], i) => {
-        const [x, y] = at(i, 1.32);
-        return (
-          <text
-            key={l}
-            x={x}
-            y={y}
-            textAnchor="middle"
-            dominantBaseline="middle"
-            fontSize={9}
-            fill="var(--muted)"
-          >
-            {l}
-          </text>
-        );
-      })}
-    </svg>
+    <RadarChart
+      axes={axes}
+      size={120}
+      pad={30}
+      padX={36}
+      className="h-auto w-44 shrink-0"
+      medianLabel={false}
+      subject="官方評分"
+      values={false}
+      labelSize={11}
+    />
   );
 }
 
