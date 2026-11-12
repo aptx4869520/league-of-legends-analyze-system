@@ -13,7 +13,7 @@ import type { Item } from "@/lib/domain/catalog";
 import type { ItemUsage } from "@/lib/stats/item-usage";
 import { pct } from "@/lib/stats/rates";
 import { GoldStackIcon } from "@/features/common/currency-icons";
-import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
+import { InfoTip, NoteTip, SubTip, Tip } from "@/features/common/tip";
 import { MiniBar, rateTone, RoleBadge, roleName } from "@/features/common/viz";
 import { GameImage } from "./game-image";
 import { ItemHover } from "./item-icon";
@@ -29,7 +29,9 @@ export function DurationChart({ usage }: { usage: ItemUsage }) {
   const y = (rate: number) => H - rate * H;
   return (
     <figure className="flex h-full min-w-0 flex-col">
-      <figcaption className="mb-1 text-xs text-muted">WR by Game Length</figcaption>
+      <figcaption className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+        WR by Game Length<span className="section-sub">時長勝率</span>
+      </figcaption>
       <svg
         // 上方留 14 給 100% 附近的數字標籤，避免被切掉。
         viewBox={`0 -14 ${W} ${H + 44}`}
@@ -111,7 +113,9 @@ export function RoleShare({ usage }: { usage: ItemUsage }) {
   if (usage.roles.length === 0) return null;
   return (
     <div className="flex h-full min-w-0 flex-col">
-      <p className="mb-1.5 text-xs text-muted">Role Share</p>
+      <p className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+        Role Share<span className="section-sub">位置分布</span>
+      </p>
       {/* 與並排的時長勝率等高時，清單在剩餘高度垂直置中，兩張圖形落在同一水平帶。 */}
       <ul className="flex flex-1 flex-col justify-center gap-2.5">
         {usage.roles.slice(0, 5).map((r) => (
@@ -159,12 +163,13 @@ export function StatRadar({ value }: { value: GoldValue }) {
   const share = statCategoryShare(value);
   const max = Math.max(...share.map((c) => c.share));
   if (max === 0) return null;
-  // 畫布加寬、標籤往外推並依左右朝外對齊，不再貼著頂點（使用者 2026-11-12：字和圖表太近）。
-  const W = 210;
-  const H = 168;
+  // 圖形維持原尺寸（使用者 2026-11-12：改太小了，改回來）；標籤往外推並依左右朝外對齊，
+  // 用 overflow-visible 畫到畫布外，不加寬畫布（字和圖表太近）。
+  const W = 150;
+  const H = 150;
   const cx = W / 2;
   const cy = H / 2;
-  const r = 46;
+  const r = 44;
   const at = (i: number, ratio: number) => {
     const angle = -Math.PI / 2 + (i / share.length) * Math.PI * 2;
     return [cx + Math.cos(angle) * r * ratio, cy + Math.sin(angle) * r * ratio] as const;
@@ -173,10 +178,12 @@ export function StatRadar({ value }: { value: GoldValue }) {
   const shape = share.map((s, i) => at(i, s.share / max).join(",")).join(" ");
   return (
     <figure className="flex h-full min-w-0 flex-col">
-      <figcaption className="mb-1 text-xs text-muted">Stat Share</figcaption>
+      <figcaption className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+        Stat Share<span className="section-sub">屬性占比</span>
+      </figcaption>
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="mx-auto my-auto h-auto w-full max-w-[17rem]"
+        className="mx-auto my-auto h-auto w-full max-w-[11rem] overflow-visible"
         role="img"
       >
         <title>{`屬性占比（依金幣價值）：${share.map((s) => `${s.label} ${pct(s.share)}`).join("、")}`}</title>
@@ -353,8 +360,23 @@ export function CostAnalysis({
           {eff === null ? "—" : pct(eff)}
         </span>
         <span className="text-xs text-muted tabular-nums">
-          Stat Value {Math.round(value.total)} / Price {item.gold.total}
+          Stat Value{" "}
+          <span className={value.total > item.gold.total ? "font-semibold text-win" : ""}>
+            {Math.round(value.total)}
+          </span>{" "}
+          / Price {item.gold.total}
         </span>
+        {/* 屬性價值高於售價（物超所值）時加顯眼標示（使用者 2026-11-12）。 */}
+        {value.total > item.gold.total && (
+          <Tip
+            label="屬性價值高於售價：用同等屬性的基礎裝備價格換算，這件裝備比較划算。"
+            mode="float"
+          >
+            <span className="rounded-md bg-win/15 px-2 py-0.5 text-xs font-semibold text-win tabular-nums">
+              ▲ +{Math.round(value.total - item.gold.total)} Gold
+            </span>
+          </Tip>
+        )}
       </div>
       {/* 左：圓環在上、屬性換算表在下（限寬）；右：同類裝備性價比比較。 */}
       <div className="grid items-center gap-x-8 gap-y-5 xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
@@ -437,10 +459,9 @@ function PeerEfficiencyList({
   const max = Math.max(1, ...peers.map((p) => p.efficiency)) * 1.05;
   return (
     <div className="min-w-0">
-      <p className="mb-1.5 text-xs text-muted">
-        <Tip label="同等級、屬性相近的裝備性價比（屬性價值 ÷ 售價）" mode="float">
-          Gold Efficiency vs Similar
-        </Tip>
+      <p className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+        Gold Efficiency vs Similar
+        <SubTip label="同等級、屬性相近的裝備性價比（屬性價值 ÷ 售價）。">同類性價比</SubTip>
       </p>
       <ul className="space-y-0.5">
         {peers.map((p) => {

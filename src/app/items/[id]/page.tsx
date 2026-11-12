@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TierBadge } from "@/features/catalog/champion-insights-view";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import { ordinal } from "@/lib/format";
 import { notFound } from "next/navigation";
@@ -49,7 +50,7 @@ import {
 import { parseItemText } from "@/lib/catalog/item-text";
 import { competitionLabel, resolveCompetitionFilter } from "@/lib/config/competitions";
 import type { Item } from "@/lib/domain/catalog";
-import { itemUsage } from "@/lib/stats/item-usage";
+import { itemTierRank, itemUsage } from "@/lib/stats/item-usage";
 import { consistentWikiItems } from "@/server/services/catalog/wiki-items";
 import {
   SOLOQ_WINDOW_LABELS,
@@ -139,6 +140,12 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
     return t === "legendary" || (t === "boots" && i.from.length > 0);
   };
   const usage = itemUsage(item.id, rows, isCompleted);
+  // 同等級裝備（例如都是傳說）裡的 Tier 與名次（使用者 2026-11-12：比照英雄頁）。
+  const myTier = itemTier(item);
+  const tierInfo = itemTierRank(item.id, rows, (id) => {
+    const i = itemCatalog.get(id);
+    return !!i && itemTier(i) === myTier;
+  });
   const champions = new Map(service.champions(version).map((c) => [c.id, c]));
   const tabExtra: Record<string, string> = {
     ...(versionQuery ? { version } : {}),
@@ -223,7 +230,17 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
                 className="portrait-glow"
               />
               <div className="min-w-0">
-                <p className="text-sm text-muted">{ITEM_TIER_LABELS[itemTier(item)]}</p>
+                <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                  {ITEM_TIER_LABELS[myTier]}
+                  <TierBadge
+                    tier={tierInfo}
+                    tip={
+                      tierInfo
+                        ? `Tier 分數：調整後勝率與出裝率在同等級裝備的百分位平均（${tierInfo.of} 件，至少 10 場）`
+                        : undefined
+                    }
+                  />
+                </p>
                 <h1 className="mt-1 text-4xl font-bold tracking-tight">{item.name}</h1>
                 {item.plaintext && <p className="mt-1 text-sm text-muted">{item.plaintext}</p>}
               </div>
@@ -337,7 +354,8 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
               )}
             </div>
           </div>
-          <div className="hidden w-44 shrink-0 flex-col p-3.5 sm:flex">
+          {/* w-44 → w-56、左內距 2rem：六角圖往右，外推的左側標籤留在欄內，小標後的細線也有空間（使用者 2026-11-12：整體可以靠右）。 */}
+          <div className="hidden w-56 shrink-0 flex-col p-3.5 pl-8 sm:flex">
             <StatRadar value={value} />
           </div>
         </div>
@@ -351,6 +369,10 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
           </div>
         </div>
         <div className="min-w-0 min-[768px]:col-span-2 min-[1280px]:col-span-1">
+          {/* 標題＋副標（使用者 2026-11-12：也需要一個副標）。 */}
+          <p className="section-label mb-2 flex items-center gap-1.5 px-2.5 pt-3.5 text-sm text-muted">
+            Usage<span className="section-sub">使用統計</span>
+          </p>
           <UsageTiles usage={usage} />
         </div>
       </header>

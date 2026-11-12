@@ -3884,3 +3884,14 @@
   - 英文化：Stat Share、Role Share、Stat Value／Price、Gold Efficiency vs Similar（說明懸停）、使用統計 Build Rate／WR／WR Impact（vs Champ Avg）／Typical Slot／Completion／Slot N（Pick · WR Δ）、搭配與替代列的「勝率」→ WR。
   - 未計價屬性說明（例如全能吸血）改為性價比區右下角 `InfoTip`；Similar Items 的「同等級、屬性種類相近」收進副標「類似裝備」的 `SubTip`。
 - 驗證：`tsc`、eslint 通過；Riftmaker（4633）截圖確認六角圖、紅綠漸層長條、英文標籤；吸血鬼權杖（1053）截圖確認右下角說明圖示與六角圖標籤間距。
+
+## ADR-440：裝備頁 Tier 分級、標題副標線條、物超所值標示、六角圖尺寸還原
+- 日期：2026-11-12
+- 狀態：Accepted（使用者 2026-11-12：「Stat Share 雷達圖改的太小了改回來」「Build Rate 旁邊不需要圖示」「Stat Share／Role Share／WR by Game Length／Gold Efficiency vs Similar 都要有副標線條」「實際價值大於物品價值要有顯眼標示」「整體可以靠右」「也需要一個副標」「道具區塊也需要和英雄頁面一樣的 Tier 分級」）。部分取代 ADR-439 的六角圖畫布設定。
+- 決策：
+  - 六角圖畫布回到 150、半徑 44、顯示寬 11rem；標籤仍外推、朝外對齊，改用 SVG `overflow-visible` 畫到畫布外。所在欄 w-44 → w-56、左內距 2rem，左側標籤完整落在欄內。
+  - Build Rate 列拿掉比例條。
+  - 四個圖表標題與右側使用統計改用標準 `section-label`（英文主標＋淡色中文副標＋細線）：Stat Share／屬性占比、Role Share／位置分布、WR by Game Length／時長勝率、Gold Efficiency vs Similar／同類性價比（說明在副標懸停）、Usage／使用統計。
+  - 屬性價值高於售價時，Stat Value 數字綠色加粗，並加綠色「▲ +N Gold」標籤（懸停說明）。
+  - 新增 `itemTierRank`（lib/stats/item-usage.ts）：同等級裝備、持有 ≥ 10 場者比較，分數＝調整後勝率（(勝＋5)／(場＋10)）與出裝率百分位平均，分級門檻同英雄頁。`TierBadge` 加 `tip` 參數、role 為空時不顯示位置圖示；裝備頁在等級標籤旁顯示「Tier X · 分數 #名次」。
+- 驗證：`tsc`、eslint 通過；`item-tier.test.ts` 4 項通過；考菲爾德的戰槌（3133）確認「▲ +150 Gold」與 Tier B · 65（史詩 38 件）；海妖殺手（6672）截圖確認 Tier B · 53 #50、四個副標線條、Usage 標題、六角圖標籤在欄內（左緣 534 ≥ 欄位 528）。

@@ -4,6 +4,7 @@
  * 勝率差一律以英雄自己的勝率為基準，避免「強勢英雄本來就常買」造成的偏差。
  */
 import { completedOrder } from "./champion-builds";
+import type { TierInfo } from "./champion-insights";
 
 export interface ItemUseRow {
   championId: string;
@@ -208,5 +209,48 @@ function slotUsage(
       }))
       .sort((a, b) => b.games - a.games)
       .slice(0, 8),
+  };
+}
+
+/**
+ * 裝備 Tier 與名次（使用者 2026-11-12：道具也要和英雄頁一樣的 Tier 分級）：
+ * 只比較同等級（sameTier 為真）且持有場次達 minGames 的裝備，分數＝調整後勝率（向 50% 收斂：
+ * (勝 + 5)／(場 + 10)）與出裝率各自的百分位平均；分級門檻與英雄頁 championTier 相同
+ * （S ≥ 90、A ≥ 70、B ≥ 40、C ≥ 15，其餘 D）。裝備沒有位置，role 為空字串。
+ */
+export function itemTierRank(
+  itemId: string,
+  rows: readonly ItemUseRow[],
+  sameTier: (id: string) => boolean,
+  minGames = 10,
+): TierInfo | null {
+  const stats = new Map<string, { games: number; wins: number }>();
+  for (const r of rows) {
+    for (const id of new Set(r.items)) {
+      if (!sameTier(id)) continue;
+      const s = stats.get(id) ?? { games: 0, wins: 0 };
+      s.games++;
+      if (r.win) s.wins++;
+      stats.set(id, s);
+    }
+  }
+  const peers = [...stats].filter(([, s]) => s.games >= minGames);
+  if (!peers.some(([id]) => id === itemId)) return null;
+  const adj = (s: { games: number; wins: number }) => (s.wins + 5) / (s.games + 10);
+  const percentile = (value: number, all: number[]) =>
+    all.length <= 1 ? 1 : all.filter((v) => v < value).length / (all.length - 1);
+  const adjs = peers.map(([, s]) => adj(s));
+  const builds = peers.map(([, s]) => s.games);
+  const scores = peers
+    .map(([id, s]) => ({ id, score: (percentile(adj(s), adjs) + percentile(s.games, builds)) / 2 }))
+    .sort((a, b) => b.score - a.score);
+  const score = Math.round(scores.find((s) => s.id === itemId)!.score * 100);
+  const tier = score >= 90 ? "S" : score >= 70 ? "A" : score >= 40 ? "B" : score >= 15 ? "C" : "D";
+  return {
+    tier,
+    score,
+    rank: scores.findIndex((s) => s.id === itemId) + 1,
+    of: scores.length,
+    role: "",
   };
 }

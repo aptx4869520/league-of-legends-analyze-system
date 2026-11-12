@@ -44,14 +44,21 @@ const TIER_TONE: Record<TierInfo["tier"], string> = {
 };
 
 /** Tier 評級與位置排名（例如「Tier B · 63 · #12 中路」）。 */
-export function TierBadge({ tier }: { tier: TierInfo | null }) {
+export function TierBadge({
+  tier,
+  tip,
+}: {
+  tier: TierInfo | null;
+  /** 懸停說明；裝備頁改寫成同等級裝備的版本。 */
+  tip?: string;
+}) {
   if (!tier) return null;
   return (
     <span className="inline-flex items-center gap-2 text-xs">
       <Tip
         mode="float"
         focusable
-        label={`Tier 分數：調整後勝率與 BP%在同位置的百分位平均（${tier.of} 隻英雄）`}
+        label={tip ?? `Tier 分數：調整後勝率與 BP%在同位置的百分位平均（${tier.of} 隻英雄）`}
         className="rounded-md bg-surface-raised px-2 py-1 font-semibold tabular-nums"
       >
         <span>
@@ -61,7 +68,8 @@ export function TierBadge({ tier }: { tier: TierInfo | null }) {
       </Tip>
       <span className="inline-flex items-center gap-1 text-muted tabular-nums">
         #{tier.rank}
-        <RoleBadge role={tier.role} size={12} />
+        {/* 裝備沒有位置（role 為空），只顯示名次。 */}
+        {tier.role && <RoleBadge role={tier.role} size={12} />}
       </span>
     </span>
   );

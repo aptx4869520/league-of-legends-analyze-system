@@ -56,7 +56,6 @@ export function UsageTiles({ usage }: { usage: ItemUsage }) {
       <StatRow
         title="Build Rate"
         value={usage.total > 0 ? pct(usage.games / usage.total) : "—"}
-        bar={<MiniBar ratio={usage.total > 0 ? usage.games / usage.total : null} width="w-10" />}
         sub={`${usage.games} / ${usage.total}`}
       />
       <StatRow
