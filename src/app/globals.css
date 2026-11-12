@@ -3875,6 +3875,8 @@ thead th {
 @utility v-rule {
   flex-shrink: 0;
   width: 2px;
+  /* 原本 h-3～h-4（12–16px）配 2px 寬太短胖（使用者 2026-11-12：拉長一點），至少 22px。 */
+  min-height: 1.375rem;
   background: linear-gradient(
     to bottom,
     transparent,
