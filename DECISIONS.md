@@ -3840,3 +3840,9 @@
 - 狀態：Accepted（使用者 2026-11-12：「這區也改成英文」）。
 - 決策：英雄頁 Champion Info 的欄位名改 Class／Position／Resource／Attack Type／Adaptive／Release／Price，評分改 Damage／Toughness／Control／Mobility／Utility／Difficulty；值（子職業、資源、攻擊類型、適性傷害）直接用 Meraki 英文代碼轉首字大寫（BATTLEMAGE → Battlemage、BLOOD_WELL → Blood Well、PHYSICAL_DAMAGE → Physical）。欄位名與值的中文都放懸停（UI_DESIGN 第 36、41 條），中文對照表保留給英雄列表等其他地方使用。
 - 驗證：`tsc`、eslint 通過；Ahri 頁截圖確認（Assassin · Burst · Mage、Mana、Ranged、Magic）。
+
+## ADR-435：Champion Info 的 Class 只列主要兩個，其餘收成 +N
+- 日期：2026-11-12
+- 狀態：Accepted（使用者 2026-11-12：「CLASS 維持一行」「改成取最主要的前 2，其他變成 +1 +2 懸停出現」「維持一行或是兩個名稱各一行」）。補充 ADR-434。
+- 決策：子職業依主次排序，先放與 Data Dragon 官方標籤（依主次排列）相符者，照官方順序，其餘（Meraki 依字母排列的細分職業）接後；只顯示前兩個，其餘收成 +N，懸停卡每個職業一行（英文＋中文、不折斷）。`ChampionInfoPanel` 新增 `tags` 參數。曾試過整串截斷加省略號，改為此做法。
+- 驗證：`tsc`、eslint 通過；Ambessa「Fighter · Assassin +2」（Diver、Skirmisher）、Sylas「Mage · Assassin +2」、Ahri「Mage · Assassin +1」、Jinx「Marksman」，皆一行、不超出卡片；截圖確認懸停卡一行一個。

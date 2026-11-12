@@ -215,7 +215,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
               id="info-heading"
               icon={Info}
             >
-              <ChampionInfoPanel wiki={w} />
+              <ChampionInfoPanel wiki={w} tags={champion.tags} />
             </Panel>
           )}
         </div>

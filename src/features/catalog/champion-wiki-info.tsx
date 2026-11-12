@@ -60,20 +60,60 @@ function RatingBar({ value }: { value: number }) {
 }
 
 /** 英雄資訊（參考 LoL Wiki 資訊框）：子職業、定位、資源、攻擊類型、上市日期、價格、能力評分。 */
-export function ChampionInfoPanel({ wiki }: { wiki: WikiChampion }) {
+/**
+ * 子職業依主次排序：先放與 Data Dragon 官方標籤（依主次排列，例如 Ahri 的 Mage、Assassin）相符的，
+ * 照官方順序；其餘（Meraki 依字母排列的細分職業）接在後面。只顯示前兩個，其餘收成 +N。
+ */
+function ClassList({ roles, tags }: { roles: string[]; tags: string[] }) {
+  const rank = (r: string) => {
+    const i = tags.findIndex((t) => t.toUpperCase() === r);
+    return i === -1 ? tags.length + roles.indexOf(r) : i;
+  };
+  const ordered = [...roles].sort((a, b) => rank(a) - rank(b));
+  const shown = ordered.slice(0, 2);
+  const rest = ordered.slice(2);
+  const zh = (r: string) => CHAMPION_ROLE_LABELS[r] ?? r;
+  return (
+    <span className="inline-flex items-center justify-end gap-x-1 whitespace-nowrap">
+      {shown.map((r, i) => (
+        <span key={r}>
+          <En code={r} zh={zh(r)} />
+          {i < shown.length - 1 ? " ·" : ""}
+        </span>
+      ))}
+      {rest.length > 0 && (
+        <Tip
+          mode="float"
+          focusable
+          label={rest.map((r) => `${english(r)}（${zh(r)}）`).join("、")}
+          // 每個職業一行、名稱不折斷（使用者 2026-11-12）。
+          card={
+            <span className="block space-y-0.5">
+              {rest.map((r) => (
+                <span key={r} className="block whitespace-nowrap">
+                  {english(r)}
+                  <span className="ml-1.5 text-muted">{zh(r)}</span>
+                </span>
+              ))}
+            </span>
+          }
+          className="ml-1 rounded bg-surface-raised px-1.5 text-xs text-muted tabular-nums"
+        >
+          +{rest.length}
+        </Tip>
+      )}
+    </span>
+  );
+}
+
+export function ChampionInfoPanel({ wiki, tags }: { wiki: WikiChampion; tags: string[] }) {
   // [英文標籤, 中文（懸停）, 值]
   const rows: Array<[string, string, React.ReactNode]> = [
     [
       "Class",
       "子職業",
-      <span key="class" className="inline-flex flex-wrap justify-end gap-x-1">
-        {wiki.roles.map((r, i) => (
-          <span key={r}>
-            <En code={r} zh={CHAMPION_ROLE_LABELS[r]} />
-            {i < wiki.roles.length - 1 ? " ·" : ""}
-          </span>
-        ))}
-      </span>,
+      // 只列最主要的前兩個，其餘收成 +N、懸停才出現（使用者 2026-11-12：維持一行）。
+      <ClassList key="class" roles={wiki.roles} tags={tags} />,
     ],
     [
       "Position",
