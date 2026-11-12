@@ -10,13 +10,15 @@ import { RiotApiClient, RiotApiError, type RiotTier } from "@/server/providers/r
 import { ProvenanceRepository } from "@/server/repositories/provenance-repository";
 import { SoloqRepository } from "@/server/repositories/soloq-repository";
 
-export const SOLOQ_WINDOWS = ["yesterday", "3d", "7d"] as const;
+// 14d 由使用者 2026-11-12 要求加入（背景爬 14 天、頁面補 14D）。
+export const SOLOQ_WINDOWS = ["yesterday", "3d", "7d", "14d"] as const;
 export type SoloqWindow = (typeof SOLOQ_WINDOWS)[number];
 
 export const SOLOQ_WINDOW_LABELS: Record<SoloqWindow, string> = {
   yesterday: "昨天",
   "3d": "3 天",
   "7d": "7 天",
+  "14d": "14 天",
 };
 /**
  * 選單按鈕的英文標籤（UI_DESIGN 第 36 條，使用者 2026-11-06）；句子裡的範圍說明仍用中文。
@@ -26,6 +28,7 @@ export const SOLOQ_WINDOW_LABELS_EN: Record<SoloqWindow, string> = {
   yesterday: "1D",
   "3d": "3D",
   "7d": "7D",
+  "14d": "14D",
 };
 
 const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -38,7 +41,7 @@ export function windowRange(window: SoloqWindow, now: Date): { start: Date; end:
       Math.floor((now.getTime() + TAIPEI_OFFSET_MS) / DAY_MS) * DAY_MS - TAIPEI_OFFSET_MS;
     return { start: new Date(taipeiMidnight - DAY_MS), end: new Date(taipeiMidnight) };
   }
-  const days = window === "3d" ? 3 : 7;
+  const days = window === "3d" ? 3 : window === "7d" ? 7 : 14;
   return { start: new Date(now.getTime() - days * DAY_MS), end: now };
 }
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Tip } from "@/features/common/tip";
-import { type LucideIcon, Gamepad2, User } from "@/features/common/icons";
+import { type LucideIcon, CalendarRange, Gamepad2, User } from "@/features/common/icons";
+import { FilterMenu } from "@/features/common/filter-menu";
 
 /**
  * 分頁連結（文字微光標示目前選項，UI_DESIGN 原則 11）。不畫底色（使用者 2026-11-05：篩選列整理成一條無底色的控制列）；
@@ -75,13 +76,15 @@ export function StatsSourceTabs({
         ]}
       />
       {source === "soloq" && (
-        <Tabs
-          label="時間範圍"
+        // 時間範圍收成一個圖示下拉（使用者 2026-11-12），與 Tier 頁的 Period 選單相同。
+        <FilterMenu
+          label="Period"
+          icon={<CalendarRange size={14} aria-hidden="true" />}
           items={windows.map((w) => ({
             key: w.key,
-            text: w.label,
+            label: w.label,
             href: href({ src: "soloq", win: w.key }),
-            current: window === w.key,
+            active: window === w.key,
           }))}
         />
       )}
