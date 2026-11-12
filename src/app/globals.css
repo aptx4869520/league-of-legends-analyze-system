@@ -1591,7 +1591,8 @@ html:not([data-hero-collapsed]) .hero-overflow > * {
   height: 100%;
   object-fit: cover;
   object-position: right 20%;
-  opacity: 0.09;
+  /* 0.09 → 0.16（使用者 2026-11-12：背景圖片透明度可以高一點）。 */
+  opacity: 0.16;
   filter: saturate(0.5);
 }
 @keyframes backdrop-fade {
