@@ -18,6 +18,7 @@
 - 2026-11-12 ADR-419：被克制／克制全部列出；Item Slots 六個一行（不足 3＋3）、欄間細線。
 - 2026-11-12 ADR-420：直式分隔線全站改共用 v-rule／v-rule-left／divide-v-rule（中間粗兩端細）。ADR-421：英雄頁數據格不換行、預留五路位置，出裝四塊大螢幕一行。
 - 2026-11-12 ADR-423／424：英雄頁背景原畫 opacity 0.16，每 15 秒輪替不同造型；全部造型原畫已存本機（ADR-425，2,134 張、377MB），排程 `lol-as-skin-splashes-monthly` 每月 1 日補新造型。
+- 2026-11-12 ADR-427～431：原畫覆蓋整窗、下方少淡；每張飽和度 0.5→0.85 漸增；英雄頁標頭捲動收合（CollapsingHero），精簡標頭右側含篩選列。
 - 2026-11-12 ADR-403（已驗證）：賽事 Stats 分頁路線篩選改用 `FilterMenu` 單一圖示下拉。
 - 2026-11-11 ADR-390、401（已驗證）：地圖頁 Rank 分頁（整頁外框改用遊戲載入畫面官方段位卡框，`npm run sync:rank-frames`） `/rift?tab=rank`——段位規則（Riot 官方支援頁）、段位卡主視覺與段位色分布圖、金屬整頁外框（只在選定段位時）＋官方升段動畫與翅膀光效（`npm run sync:rank-videos` → `data/cache/ranked-video/`，ADR-399）＋段位詳情、門檻表可排序含菁英占比（ADR-394、396；OP.GG 逐級分布 `npm run sync:rank-distribution` → `data/cache/rank-distribution.json`，併入每日排程 `lol-as-pro-soloq-daily`（ADR-395），缺檔時退回 LoLValue 快照）、各伺服器頂尖段位門檻（`npm run sync:apex-cutoffs` → `data/cache/apex-cutoffs.json`，併入每日排程 `lol-as-pro-soloq-daily`，ADR-391）、本季賽制。
 - 比對頁（同分支，未提交，ADR-188，2026-11-08，已驗證）：`/compare/teams`、`/compare/players`，入口在排行頁每列天平按鈕＋底部比對列、隊伍頁／選手頁範圍列右側 Compare；排行頁搜尋找不到時提示其他分類。注意：dev server 熱更新後若出現 `service.playerVersus is not a function`，是舊的 TeamService 單例，重啟 dev server 即可。

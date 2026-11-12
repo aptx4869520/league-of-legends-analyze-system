@@ -148,6 +148,57 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
     ...(year !== null && !isDefaultYear(year, statYears, new Date()) ? { year: String(year) } : {}),
   };
 
+  // 篩選列：頁頂一份，收合時精簡標頭最右側再放一份，捲下去也能切換（使用者 2026-11-12：收合時 ICON 可以至右）。
+  const filters = (
+    <>
+      <StatsSourceTabs
+        basePath={`/champions/${champion.slug}`}
+        source={source}
+        window={win}
+        windows={SOLOQ_WINDOWS.map((k) => ({ key: k, label: SOLOQ_WINDOW_LABELS_EN[k] }))}
+        extra={tabExtra}
+      />
+      {source === "pro" && (
+        <>
+          <span aria-hidden="true" className="h-4 v-rule" />
+          <CompetitionTabs
+            basePath={`/champions/${champion.slug}`}
+            current={comp}
+            extra={tabExtra}
+          />
+          <span aria-hidden="true" className="h-4 v-rule" />
+        </>
+      )}
+      {source === "pro" && (
+        <YearTabs
+          plain
+          basePath={`/champions/${champion.slug}`}
+          years={statYears}
+          current={year}
+          defaultYear={defaultYear}
+          extra={{ ...tabExtra, ...(comp ? { comp } : {}) }}
+        />
+      )}
+      {/* 樣本數不放篩選列（使用者 2026-11-12：改掉 1450 Games）：Pick 率小卡已寫「n / 總場數」，螢幕閱讀器看 sr-only 標題。 */}
+      {/* 遊戲資料版本（技能、數值的版本），和上面的數據範圍分開，放在列尾。 */}
+      {status.patches.length > 1 && (
+        <>
+          <span aria-hidden="true" className="h-4 v-rule" />
+          <CatalogVersionSwitch
+            plain
+            align="right"
+            status={status}
+            resolution={resolution}
+            basePath={`/champions/${champion.slug}`}
+          />
+        </>
+      )}
+      {/* 列尾的比對入口（ADR-200）：本英雄放左邊，右邊在比對頁挑。 */}
+      <span aria-hidden="true" className="h-4 v-rule" />
+      <CompareLink href={`/compare/champions?a=${encodeURIComponent(champion.slug)}`} />
+    </>
+  );
+
   return (
     <PageShell
       className="backdrop-glass"
@@ -189,51 +240,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
               : `職業賽 · ${year ?? ""} ${competitionLabel(comp)}`}
             ，{result.games} 局
           </h2>
-          <StatsSourceTabs
-            basePath={`/champions/${champion.slug}`}
-            source={source}
-            window={win}
-            windows={SOLOQ_WINDOWS.map((k) => ({ key: k, label: SOLOQ_WINDOW_LABELS_EN[k] }))}
-            extra={tabExtra}
-          />
-          {source === "pro" && (
-            <>
-              <span aria-hidden="true" className="h-4 v-rule" />
-              <CompetitionTabs
-                basePath={`/champions/${champion.slug}`}
-                current={comp}
-                extra={tabExtra}
-              />
-              <span aria-hidden="true" className="h-4 v-rule" />
-            </>
-          )}
-          {source === "pro" && (
-            <YearTabs
-              plain
-              basePath={`/champions/${champion.slug}`}
-              years={statYears}
-              current={year}
-              defaultYear={defaultYear}
-              extra={{ ...tabExtra, ...(comp ? { comp } : {}) }}
-            />
-          )}
-          {/* 樣本數不放篩選列（使用者 2026-11-12：改掉 1450 Games）：Pick 率小卡已寫「n / 總場數」，螢幕閱讀器看 sr-only 標題。 */}
-          {/* 遊戲資料版本（技能、數值的版本），和上面的數據範圍分開，放在列尾。 */}
-          {status.patches.length > 1 && (
-            <>
-              <span aria-hidden="true" className="h-4 v-rule" />
-              <CatalogVersionSwitch
-                plain
-                align="right"
-                status={status}
-                resolution={resolution}
-                basePath={`/champions/${champion.slug}`}
-              />
-            </>
-          )}
-          {/* 列尾的比對入口（ADR-200）：本英雄放左邊，右邊在比對頁挑。 */}
-          <span aria-hidden="true" className="h-4 v-rule" />
-          <CompareLink href={`/compare/champions?a=${encodeURIComponent(champion.slug)}`} />
+          {filters}
         </div>
       </div>
       {/* 往下捲時大標頭收起、導覽列下方滑出精簡標頭（與選手頁相同的 CollapsingHero，使用者 2026-11-12，ADR-429）。 */}
@@ -302,6 +309,8 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
                 </span>
               </Tip>
             </span>
+            <span aria-hidden="true" className="v-rule" />
+            <div className="flex shrink-0 items-center gap-x-3">{filters}</div>
           </div>
         }
       />

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 const LOCAL = (slug: string, n: number) => `/ddragon/cdn/img/champion/splash/${slug}_${n}.jpg`;
 const CDN = (slug: string, n: number) =>
   `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${slug}_${n}.jpg`;
-/** 每張停留時間；換圖時兩張交叉淡化（globals.css .champion-backdrop img 的 transition）。 */
+/** 每張停留時間；換圖時兩張交叉淡化（globals.css .champion-backdrop img 的 transition）。飽和度漸增動畫 backdrop-saturate 也是 15s，改這裡要一起改。 */
 const INTERVAL_MS = 15_000;
 
 /** 先試本機（sync-images 下載的），沒有再試 Data Dragon；都失敗回 null。 */

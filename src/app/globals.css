@@ -1606,6 +1606,21 @@ html:not([data-hero-collapsed]) .hero-overflow > * {
 .champion-backdrop img[data-off] {
   opacity: 0;
 }
+/*
+ * 顯示中的那張在 15 秒（與 ChampionBackdrop 換圖間隔相同）內飽和度由 0.5 緩慢升到 0.85，
+ * 換到下一張時重新從 0.5 開始（使用者 2026-11-12，ADR-430）。
+ */
+.champion-backdrop img:not([data-off]) {
+  animation: backdrop-saturate 15s linear forwards;
+}
+@keyframes backdrop-saturate {
+  from {
+    filter: saturate(0.5);
+  }
+  to {
+    filter: saturate(0.85);
+  }
+}
 @keyframes backdrop-fade {
   to {
     opacity: 0.75;
