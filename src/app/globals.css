@@ -2507,6 +2507,14 @@ li:hover > .bp-card-tone {
   inset: 0;
   z-index: -1;
   pointer-events: none;
+  /*
+   * 邊界消融（使用者 2026-11-12：召喚師技能、地圖物件的背景邊界要模糊消融）：原本光暈鋪到視窗邊緣，
+   * 被不透明的導覽列與視窗四邊硬切出一條線；上緣從導覽列下方慢慢浮現、四邊往外淡出。
+   */
+  mask-image:
+    linear-gradient(to bottom, transparent 3.5rem, #000 calc(3.5rem + 28vh), #000 72%, transparent),
+    linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+  mask-composite: intersect;
   /* 緩動漸層，理由同 .team-layer-tint。 */
   background:
     radial-gradient(
