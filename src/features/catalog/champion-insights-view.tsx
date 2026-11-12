@@ -264,9 +264,10 @@ export function SoloqBuilds({
   const page = runes.items[0];
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
+      {/* 每塊至少 16rem 並分攤剩餘寬度，小標後的細線才長得出來；塊間距拉開（使用者 2026-11-12：少了副標細線、再拉開一點）。 */}
+      <div className="flex flex-wrap items-start gap-x-12 gap-y-5">
         {core.items[0] && (
-          <div>
+          <div className="min-w-64 flex-1">
             <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
               Core Build<span className="section-sub">核心出裝順序</span>
             </h3>
@@ -298,7 +299,7 @@ export function SoloqBuilds({
           </div>
         )}
         {page && (
-          <div>
+          <div className="min-w-64 flex-1">
             <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
               Runes<span className="section-sub">符文</span>
             </h3>
@@ -324,7 +325,7 @@ export function SoloqBuilds({
           </div>
         )}
         {spells.items[0] && (
-          <div>
+          <div className="min-w-64 flex-1">
             <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
               Summoner Spells<span className="section-sub">召喚師技能</span>
             </h3>
@@ -345,7 +346,7 @@ export function SoloqBuilds({
           </div>
         )}
         {skills.items[0] && (
-          <div>
+          <div className="min-w-64 flex-1">
             <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
               Skill Order<span className="section-sub">技能主升</span>
             </h3>

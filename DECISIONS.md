@@ -3714,3 +3714,10 @@
   - 排行頁每日戰況原本內嵌的期間選擇抽成共用 `PeriodTabs`（features/common/period-tabs.tsx）：平常只顯示日曆圖示＋目前期間，滑過或鍵盤移入時其他期間橫向展開，選中的文字微光。排行頁、英雄頁、裝備頁、Tier 頁的單排期間都改用它。只用在選項少、字短的時間範圍；選項多仍用 `FilterMenu`。
   - 英雄頁／裝備頁單排視圖：來源切換與期間之間加與職業賽視圖相同的細直線，間距由 8px 改 12px，兩種視圖的分隔線左右一律 12px。
 - 驗證：`tsc`、eslint 通過；英雄頁、Tier 頁、排行頁量測平常只顯示 7D，懸停顯示 1D／3D／7D／14D；英雄頁 Pro 與 SoloQ 視圖每條分隔線左右間距皆 12px。
+
+## ADR-418：單排出裝四塊小標補細線、拉開間距
+- 日期：2026-11-12
+- 狀態：Accepted（使用者 2026-11-12：「少了副標細線，且可以再拉開一點間隔」）。
+- 原因：Core Build、Runes、Summoner Spells、Skill Order 放在 flex-wrap 列裡，每塊只撐到內容寬，`section-label::after`（flex: 1）沒有剩餘空間，細線長度為 0。
+- 決策：四塊各設 `min-w-64 flex-1`（至少 16rem 並分攤剩餘寬度），列間距 gap-x 由 8 改 12（32px → 48px）、gap-y 由 4 改 5。
+- 驗證：`tsc`、eslint 通過；Kai'Sa 14D 單排視圖量測四個小標細線 75–181px，截圖確認四塊與下方 Item Slots 四欄大致對齊。
