@@ -234,8 +234,10 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
                 size={80}
                 className="portrait-glow"
               />
-              {/* 文字區與 80px 圖片等高、上下切齊（使用者 2026-11-12：名稱與註解大小對齊圖片）。 */}
-              <div className="flex h-20 min-w-0 flex-col justify-between">
+              {/* 文字區與 80px 圖片等高、上下切齊；沒有說明時兩行置中，不讓名稱沉到底（使用者 2026-11-12）。 */}
+              <div
+                className={`flex h-20 min-w-0 flex-col ${item.plaintext || categories.length > 0 ? "justify-between" : "justify-center gap-2"}`}
+              >
                 <p className="flex flex-wrap items-center gap-2 text-sm leading-5 text-muted">
                   <span className={ITEM_TIER_TONE[myTier]}>{ITEM_TIER_LABELS[myTier]}</span>
                   <TierBadge
@@ -246,23 +248,25 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
                         : undefined
                     }
                   />
-                  {/* 類型圖示移到等級列（使用者 2026-11-12：類型 ICON 換個位置），與等級、Tier 一起描述這件裝備。 */}
-                  {categories.length > 0 && (
-                    <span className="ml-1 inline-flex items-center gap-2">
-                      {categories.map((c) => {
-                        const Icon = ITEM_CATEGORY_ICONS[c.key];
-                        return (
-                          <Tip key={c.key} label={c.label} mode="float" focusable>
-                            <Icon size={14} />
-                          </Tip>
-                        );
-                      })}
-                    </span>
-                  )}
                 </p>
                 <h1 className="text-3xl leading-none font-bold tracking-tight">{item.name}</h1>
-                {item.plaintext && (
-                  <p className="truncate text-xs leading-4 text-muted">{item.plaintext}</p>
+                {/* 第三行：說明＋類型圖示（使用者 2026-11-12：ICON 改在副標右邊）；兩者都沒有才是兩行置中。 */}
+                {(item.plaintext || categories.length > 0) && (
+                  <p className="flex min-w-0 items-center gap-2 text-xs leading-4 text-muted">
+                    {item.plaintext && <span className="min-w-0 truncate">{item.plaintext}</span>}
+                    {categories.length > 0 && (
+                      <span className="inline-flex shrink-0 items-center gap-1.5">
+                        {categories.map((c) => {
+                          const Icon = ITEM_CATEGORY_ICONS[c.key];
+                          return (
+                            <Tip key={c.key} label={c.label} mode="float" focusable>
+                              <Icon size={13} />
+                            </Tip>
+                          );
+                        })}
+                      </span>
+                    )}
+                  </p>
                 )}
               </div>
             </div>
