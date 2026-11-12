@@ -3639,3 +3639,12 @@
 - 原因：第五軸標籤在先前批次改英文時變成「Support」，比其他兩字中文寬，超出 120 寬的 SVG 左邊界被裁掉，也和其他中文軸不一致；而且這張圖是獨立手刻的，沒有頂點圓點與懸停卡。
 - 決策：`RatingPentagon`（champion-pro-summary.tsx）改用共用 `RadarChart`，每軸數值顯示「n／3」、百分位用 n÷3，資訊卡主體列名稱為「官方評分」；`utility` 軸標籤改回「輔助」（資訊面板的評分條同步）。共用元件的資訊卡在 `medianLabel` 關閉且軸沒有中位數時不顯示中位數列，其他頁面行為不變。
 - 驗證：`tsc`、eslint 通過；Ahri 頁截圖確認五軸標籤完整、頂點圓點顯示，懸停「機動」浮出資訊卡「官方評分 3／3」。
+
+## ADR-410：英雄頁區塊標題改英文主標＋中文副標、數據小卡與右欄標題對齊
+- 日期：2026-11-12
+- 狀態：Accepted（使用者 2026-11-12：「常用裝備、最常使用的選手這些等等都改成英文線條副標」「圖 3 感覺沒對齊」「沒對齊」）。
+- 決策：
+  - 英雄頁卡片內小標改用全站標準 `section-label …text-sm text-muted`（英文主標、淡色中文副標、後接細線）：Common Items／常用裝備、Weak Against／被克制、Strong Against／克制、Common Matchups／常見對手、Top Players／最常使用的選手；單排的 Builds／出裝・符文、Core Build、Runes、Summoner Spells、Skill Order、Item Slots（說明收進 `SubTip`）。被克制、克制保留紅綠主標色。
+  - 數據小卡（InsightChips）固定 h-6、圖示外層 inline-flex 置中：原本行內 svg 落在基線上，圖示比數字高 1–2px，時長卡還高 0.7px。
+  - 三欄第一行切齊（ADR-196）的 CSS 補上側欄「div > section > h2」多一層的情況：英雄頁右欄 Base Stats 原本 20px 高、沒套到 36px，與左側返回連結中線差 8px。
+- 驗證：`tsc`、eslint 通過；量測右欄標題與返回連結中線同為 98px，九張小卡高度一致、圖示中心差 0；截圖確認職業賽視圖標題。單排出裝標題因本機無單排出裝資料，只確認空狀態標題。開發伺服器未熱更新 globals.css，已刪 `.next` 重啟（朋友帳號 2 天以上未上線）。

@@ -8,7 +8,7 @@ import type { RuneCatalog } from "@/server/services/catalog/rune-catalog";
 import { SummonerSpellIcon } from "./summoner-spell-icon";
 import type { SoloqRunes } from "@/lib/domain/soloq";
 import { Coins, Flame, Users, type LucideIcon, Timer } from "@/features/common/icons";
-import { NoteTip, Tip } from "@/features/common/tip";
+import { NoteTip, SubTip, Tip } from "@/features/common/tip";
 import { rateTone, RoleBadge, roleName } from "@/features/common/viz";
 import { GameImage } from "./game-image";
 
@@ -80,8 +80,9 @@ function Chip({
 }) {
   return (
     <Tip mode="float" focusable label={label} className="inline-flex items-center gap-1.5">
-      <span className="inline-flex items-center gap-1.5 rounded-md bg-surface-raised px-2 py-1 text-xs">
-        <span className="text-muted">{icon}</span>
+      {/* 固定高度、圖示外層也置中（使用者 2026-11-12：沒對齊；行內 svg 會落在基線上，比數字高 1–2px）。 */}
+      <span className="inline-flex h-6 items-center gap-1.5 rounded-md bg-surface-raised px-2 text-xs leading-none">
+        <span className="inline-flex items-center text-muted">{icon}</span>
         <span className={`tabular-nums ${tone}`}>{value}</span>
       </span>
     </Tip>
@@ -136,7 +137,7 @@ export function InsightChips({ insights }: { insights: ChampionInsights }) {
           icon={
             <span className="inline-flex items-center gap-0.5">
               <Timer size={12} />
-              <span className="text-[0.625rem]">
+              <span className="text-[0.625rem] leading-none">
                 {d.key === "early" ? "<25" : d.key === "mid" ? "25–35" : "35+"}
               </span>
             </span>
@@ -248,8 +249,8 @@ export function SoloqBuilds({
 }) {
   if (core.total === 0 && runes.total === 0)
     return (
-      <p className="flex items-center gap-1.5 text-xs text-muted">
-        出裝・符文
+      <p className="section-label flex items-center gap-1.5 text-sm text-muted">
+        Builds<span className="section-sub">出裝・符文</span>
         <NoteTip label="此範圍尚無含時間軸的單排對局（執行 npm run crawl:soloq）。" />
       </p>
     );
@@ -259,7 +260,9 @@ export function SoloqBuilds({
       <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
         {core.items[0] && (
           <div>
-            <h3 className="mb-2 text-xs text-muted">核心出裝順序</h3>
+            <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+              Core Build<span className="section-sub">核心出裝順序</span>
+            </h3>
             <div className="flex items-center gap-1.5">
               {core.items[0].value.map((id, i) => (
                 <span key={id} className="inline-flex items-center gap-1.5">
@@ -289,7 +292,9 @@ export function SoloqBuilds({
         )}
         {page && (
           <div>
-            <h3 className="mb-2 text-xs text-muted">符文</h3>
+            <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+              Runes<span className="section-sub">符文</span>
+            </h3>
             <div className="flex items-center gap-1.5">
               <RuneIcon id={page.value.keystone} catalog={runeCatalog} size={36} />
               {page.value.primary.map((id) => (
@@ -313,7 +318,9 @@ export function SoloqBuilds({
         )}
         {spells.items[0] && (
           <div>
-            <h3 className="mb-2 text-xs text-muted">召喚師技能</h3>
+            <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+              Summoner Spells<span className="section-sub">召喚師技能</span>
+            </h3>
             <div className="flex items-center gap-1.5">
               {spells.items[0].value.map((id) => {
                 const s = runeCatalog?.spells[id];
@@ -332,7 +339,9 @@ export function SoloqBuilds({
         )}
         {skills.items[0] && (
           <div>
-            <h3 className="mb-2 text-xs text-muted">技能主升</h3>
+            <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+              Skill Order<span className="section-sub">技能主升</span>
+            </h3>
             <Tip
               mode="float"
               focusable
@@ -354,7 +363,12 @@ export function SoloqBuilds({
       </div>
       {slots.some((s) => s.options.length > 0) && (
         <div>
-          <h3 className="mb-2 text-xs text-muted">第 N 件裝備（勝率差＝該選項勝率減同位置平均）</h3>
+          <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+            Item Slots
+            <SubTip label="每格是第 N 件完成的裝備；勝率差＝該選項勝率減同位置平均。">
+              第 N 件裝備
+            </SubTip>
+          </h3>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {slots.map((s) => (
               <div key={s.slot}>

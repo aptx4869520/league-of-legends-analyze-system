@@ -274,8 +274,8 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
             />
           )}
           <div>
-            <h3 className="mb-2 flex items-center gap-1.5 text-xs text-muted">
-              常用裝備
+            <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+              Common Items<span className="section-sub">常用裝備</span>
               <InfoTip label="上方數字：出現比例 · 下方數字：勝率" />
             </h3>
             <CommonItems result={itemUsage} catalog={itemCatalog} />
@@ -289,7 +289,9 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
           {/* 選手排行只有職業賽有（單排不保存玩家名稱，ADR-026），切到單排時整塊隱藏。 */}
           {source === "pro" && (
             <div>
-              <h3 className="mb-2 text-xs text-muted">最常使用的選手</h3>
+              <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+                Top Players<span className="section-sub">最常使用的選手</span>
+              </h3>
               <TopPlayers players={allPlayers.slice(0, 5)} baseline={playerBaseline(allPlayers)} />
             </div>
           )}

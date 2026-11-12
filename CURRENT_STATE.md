@@ -7,6 +7,7 @@
 ## 目前狀態
 - 2026-11-12 ADR-404～407（已驗證）：選手頁歷史分頁與英雄池標題改英文主標＋中文副標（說明收進副標懸停）、分均項目用 CS/M、GPM、GD@15 等縮寫、英雄池 Games／WR 置中、KDA 懸停顯示 K/D/A 總計與 Perfect 說明；Current Contract／Teammates 改回標準標題樣式，全站副標已量測對齊；ADR-408 依字形實測把中文副標下移量 0.14em 改 0.05em，字形底部與英文基線差 0.25px。
 - 2026-11-12 ADR-409（已驗證）：英雄頁能力五角圖改用共用 RadarChart（圓點＋懸停卡），「Support」軸改回「輔助」。
+- 2026-11-12 ADR-410（已驗證，單排出裝標題未實測）：英雄頁小標全改英文主標＋中文副標，數據小卡與右欄 Base Stats 對齊。
 - 2026-11-12 ADR-403（已驗證）：賽事 Stats 分頁路線篩選改用 `FilterMenu` 單一圖示下拉。
 - 2026-11-11 ADR-390、401（已驗證）：地圖頁 Rank 分頁（整頁外框改用遊戲載入畫面官方段位卡框，`npm run sync:rank-frames`） `/rift?tab=rank`——段位規則（Riot 官方支援頁）、段位卡主視覺與段位色分布圖、金屬整頁外框（只在選定段位時）＋官方升段動畫與翅膀光效（`npm run sync:rank-videos` → `data/cache/ranked-video/`，ADR-399）＋段位詳情、門檻表可排序含菁英占比（ADR-394、396；OP.GG 逐級分布 `npm run sync:rank-distribution` → `data/cache/rank-distribution.json`，併入每日排程 `lol-as-pro-soloq-daily`（ADR-395），缺檔時退回 LoLValue 快照）、各伺服器頂尖段位門檻（`npm run sync:apex-cutoffs` → `data/cache/apex-cutoffs.json`，併入每日排程 `lol-as-pro-soloq-daily`，ADR-391）、本季賽制。
 - 比對頁（同分支，未提交，ADR-188，2026-11-08，已驗證）：`/compare/teams`、`/compare/players`，入口在排行頁每列天平按鈕＋底部比對列、隊伍頁／選手頁範圍列右側 Compare；排行頁搜尋找不到時提示其他分類。注意：dev server 熱更新後若出現 `service.playerVersus is not a function`，是舊的 TeamService 單例，重啟 dev server 即可。

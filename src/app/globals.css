@@ -3737,7 +3737,9 @@ body:has(details.team-details[open]) .team-layer-cutouts {
  * 三欄第一行切齊（AGENTS 第 9 條，使用者 2026-11-08：很多頁面沒對齊，一次解決，ADR-196）：
  * 側欄第一個標題固定 36px 高、內容垂直置中；主欄第一行（篩選列、返回連結）一律 h-9，
  * 三欄第一行的中心因此落在同一條線。標題本身已是 flex items-center。
+ * 側欄是「div.space-y-6 > Panel(section) > h2」時多包一層（英雄頁，使用者 2026-11-12：沒對齊），也要涵蓋。
  */
+[data-shell-side] > :first-child > :first-child > .section-label:first-child,
 [data-shell-side] > :first-child > .section-label:first-child,
 [data-shell-side] > .section-label:first-child {
   min-height: 2.25rem;

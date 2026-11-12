@@ -199,6 +199,7 @@ export function CommonItems({
 
 function MatchupList({
   title,
+  sub,
   tone,
   rows,
   more,
@@ -207,6 +208,8 @@ function MatchupList({
   versionQuery,
 }: {
   title: string;
+  /** 淡色中文副標（第 36 條）。 */
+  sub: string;
   tone: string;
   rows: MatchupStat[];
   more: number;
@@ -216,8 +219,9 @@ function MatchupList({
 }) {
   return (
     <div className="min-w-0">
-      <h3 className={`mb-2 flex items-center gap-1.5 text-xs ${tone}`}>
+      <h3 className={`section-label mb-2 flex items-center gap-1.5 text-sm ${tone}`}>
         {title}
+        <span className="section-sub">{sub}</span>
         {rows.length === 0 && <NoteTip label="樣本不足：沒有對位達到最低場次" />}
       </h3>
       {rows.length === 0 ? null : (
@@ -308,21 +312,24 @@ export function Matchups({
     <div className="space-y-4">
       <MatchupList
         // 對上這些英雄時勝率低於本英雄平均＝被克制；高於平均＝克制（使用者 2026-11-05 改名，原「難打／好打」）。
-        title="被克制"
+        title="Weak Against"
+        sub="被克制"
         tone="text-loss"
         rows={hard.slice(0, SHOW)}
         more={hard.length - SHOW}
         {...props}
       />
       <MatchupList
-        title="克制"
+        title="Strong Against"
+        sub="克制"
         tone="text-win"
         rows={easy.slice(0, SHOW)}
         more={easy.length - SHOW}
         {...props}
       />
       <MatchupList
-        title="常見對手"
+        title="Common Matchups"
+        sub="常見對手"
         tone="text-muted"
         rows={common.slice(0, SHOW)}
         more={0}
