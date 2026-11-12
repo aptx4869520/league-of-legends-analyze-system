@@ -1572,16 +1572,18 @@ html:not([data-hero-collapsed]) .hero-overflow > * {
 .champion-backdrop {
   position: fixed;
   inset: 0 0 auto 0;
-  height: 85vh;
+  /* 整個視窗高、左側保留約三分之一強度、捲動只淡到 55%：讓下方與左側的半透明卡片也透出原畫
+     （使用者 2026-11-12：Champion Info、數據區卡片要和 Base Stats 一樣半透明，ADR-427）。 */
+  height: 100vh;
   z-index: -10;
   pointer-events: none;
   overflow: hidden;
   -webkit-mask-image:
-    linear-gradient(to bottom, transparent 3.5rem, black 8rem, black 25%, transparent 75%),
-    linear-gradient(to left, black 35%, transparent 90%);
+    linear-gradient(to bottom, transparent 3.5rem, black 8rem, black 60%, rgb(0 0 0 / 0.35)),
+    linear-gradient(to left, black 40%, rgb(0 0 0 / 0.35));
   mask-image:
-    linear-gradient(to bottom, transparent 3.5rem, black 8rem, black 25%, transparent 75%),
-    linear-gradient(to left, black 35%, transparent 90%);
+    linear-gradient(to bottom, transparent 3.5rem, black 8rem, black 60%, rgb(0 0 0 / 0.35)),
+    linear-gradient(to left, black 40%, rgb(0 0 0 / 0.35));
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
   animation: backdrop-fade linear both;
@@ -1606,7 +1608,7 @@ html:not([data-hero-collapsed]) .hero-overflow > * {
 }
 @keyframes backdrop-fade {
   to {
-    opacity: 0;
+    opacity: 0.55;
   }
 }
 @supports not (animation-timeline: scroll()) {
