@@ -413,8 +413,8 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
             <DurationChart usage={usage} />
           </div>
         </div>
-        <div className="min-w-0 min-[768px]:col-span-2 min-[1280px]:col-span-1">
-          {/* 標題＋副標（使用者 2026-11-12：也需要一個副標）。 */}
+        <div className="min-w-0 pb-3.5 min-[768px]:col-span-2 min-[1280px]:col-span-1">
+          {/* 標題＋副標（使用者 2026-11-12：也需要一個副標）；下方留 14px 與上方對稱（最下方保有一點空間）。 */}
           <p className="section-label mb-2 flex items-center gap-1.5 px-2.5 pt-3.5 text-sm text-muted">
             Usage<span className="section-sub">使用統計</span>
           </p>
