@@ -341,6 +341,17 @@ function Total({ name, value, lead }: { name: string; value: number | null; lead
  * 分項比較：藍方數字藍、紅方數字紅（使用者 2026-11-12：數字改為紅藍）；
  * 領先方加粗、完整顏色，落後方較淡，一眼看出哪邊佔優。缺值灰色。
  */
+/**
+ * 選手卡的 WR、Lane：100% 黃色、0% 紅色（使用者 2026-11-12：100% 可以是黃色），即使樣本少也標出極端值；
+ * 其他照原規則，3 場以上才上紅綠、不足灰色。
+ */
+function rateToneWithExtremes(rate: number | null, games: number): string {
+  if (rate === null || games === 0) return "text-muted";
+  if (rate >= 1) return "text-kw-gold";
+  if (rate <= 0) return "text-loss";
+  return games >= 3 ? probabilityTone(rate) : "text-muted";
+}
+
 function Compare({ a, b }: { a: number | null; b: number | null }) {
   const blueLead = (a ?? 0) >= (b ?? 0);
   const tone = (v: number | null, side: "blue" | "red", lead: boolean) =>
@@ -712,7 +723,7 @@ function LatestPickItem({
                     ? `${who}：近一年沒有職業賽紀錄`
                     : `${who}：${pick.wins} 勝 ${pick.games - pick.wins} 敗，勝率 ${pct(wr)}`
                 }
-                tone={wr !== null && pick.games >= 3 ? probabilityTone(wr) : "text-muted"}
+                tone={rateToneWithExtremes(wr, pick.games)}
               />
               <Labeled
                 label="Score"
@@ -999,7 +1010,7 @@ function QuickSlot({
                 ? `${who}：近一年沒有職業賽紀錄`
                 : `${who}：${slot.wins} 勝 ${slot.games - slot.wins} 敗，勝率 ${pct(wr)}`
             }
-            tone={wr !== null && slot.games >= 3 ? probabilityTone(wr) : "text-muted"}
+            tone={rateToneWithExtremes(wr, slot.games)}
           />
         </p>
         <p className="flex flex-wrap gap-x-2">
@@ -1011,7 +1022,7 @@ function QuickSlot({
                 ? `${who}：沒有 15 分鐘金差資料`
                 : `${who}：15 分鐘金差領先 ${slot.laneWins}／${slot.laneGames} 局，贏線 ${pct(lane)}`
             }
-            tone={lane !== null && slot.laneGames >= 3 ? probabilityTone(lane) : "text-muted"}
+            tone={rateToneWithExtremes(lane, slot.laneGames)}
           />
           <Labeled
             label="Score"
