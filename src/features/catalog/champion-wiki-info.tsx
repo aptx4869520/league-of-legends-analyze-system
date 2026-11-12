@@ -10,7 +10,7 @@ import {
 } from "@/lib/catalog/champion-wiki";
 import type { Ability, WikiAbility, WikiChampion } from "@/lib/domain/catalog";
 import { BlueEssenceIcon, RiotPointsIcon } from "@/features/common/currency-icons";
-import { NoteTip, Tip } from "@/features/common/tip";
+import { Tip } from "@/features/common/tip";
 import { RoleBadge } from "@/features/common/viz";
 import { formatDateSlash } from "@/lib/format";
 import { Runs } from "./item-text-view";
@@ -39,13 +39,7 @@ function RatingBar({ value }: { value: number }) {
 }
 
 /** 英雄資訊（參考 LoL Wiki 資訊框）：子職業、定位、資源、攻擊類型、上市日期、價格、能力評分。 */
-export function ChampionInfoPanel({
-  wiki,
-  wikiDate,
-}: {
-  wiki: WikiChampion;
-  wikiDate: string | null;
-}) {
+export function ChampionInfoPanel({ wiki }: { wiki: WikiChampion }) {
   const rows: Array<[string, React.ReactNode]> = [
     ["子職業", wiki.roles.map((r) => CHAMPION_ROLE_LABELS[r] ?? r).join("・")],
     [
@@ -110,10 +104,6 @@ export function ChampionInfoPanel({
           ))}
         </dl>
       )}
-      <NoteTip
-        align="right"
-        label={`來源：LoL Wiki（Meraki${wikiDate ? ` · ${wikiDate}` : ""}），價格與定位可能已變動`}
-      />
     </div>
   );
 }
@@ -123,9 +113,8 @@ export function ChampionInfoPanel({
  */
 export function AbilityLeveling({ ability, wiki }: { ability: Ability; wiki?: WikiAbility }) {
   if (!wiki || ability.key === "P") return null;
-  if (!abilityConsistent(ability, wiki)) {
-    return <NoteTip className="mt-1" label="Wiki 數值與目前版本的冷卻／消耗不同，未顯示" />;
-  }
+  // 不一致時不顯示，說明改在技能名稱的懸停（使用者 2026-11-12：註解改到技能懸停、刪圖示）。
+  if (!abilityConsistent(ability, wiki)) return null;
   if (wiki.leveling.length === 0) return null;
   return (
     <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">

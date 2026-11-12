@@ -48,12 +48,12 @@ import { loadCatalog } from "@/features/catalog/load";
 import { PageShell, Panel } from "@/features/shell/page-shell";
 import { championImageUrl, passiveImageUrl, spellImageUrl } from "@/lib/catalog/images";
 import { CHAMPION_TAG_LABELS } from "@/lib/catalog/labels";
-import { patchAdGrowth } from "@/lib/catalog/champion-wiki";
+import { abilityConsistent, patchAdGrowth } from "@/lib/catalog/champion-wiki";
 import { Gauge, Info } from "@/features/common/icons";
 import { ChampionStatsPanel } from "@/features/catalog/champion-stats-panel";
 import { AbilityLeveling, ChampionInfoPanel } from "@/features/catalog/champion-wiki-info";
 import { loadWikiChampions } from "@/server/services/catalog/wiki-champions";
-import { NoteTip, InfoTip } from "@/features/common/tip";
+import { InfoTip, SubTip, Tip } from "@/features/common/tip";
 
 export default function ChampionPage(props: PageProps<"/champions/[slug]">) {
   return (
@@ -152,8 +152,14 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
             <ChampionStatsPanel stats={own.stats} peers={peers} wikiAdGrowth={own.patched} />
           </Panel>
           {w && (
-            <Panel label="Champion Info" sub="英雄資訊" id="info-heading" icon={Info}>
-              <ChampionInfoPanel wiki={w} wikiDate={wikiDate} />
+            <Panel
+              label="Champion Info"
+              sub="英雄資訊"
+              subTip={`來源：LoL Wiki（Meraki${wikiDate ? ` · ${wikiDate}` : ""}），價格與定位可能已變動。`}
+              id="info-heading"
+              icon={Info}
+            >
+              <ChampionInfoPanel wiki={w} />
             </Panel>
           )}
         </div>
@@ -306,7 +312,16 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
           id="abilities-heading"
           className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
         >
-          Abilities<span className="section-sub">技能</span>
+          Abilities
+          {w ? (
+            <SubTip
+              label={`技能數值：LoL Wiki（Meraki${wikiDate ? ` · ${wikiDate}` : ""}），只顯示冷卻與消耗和目前版本相同的技能；只調整傷害的改動無法偵測。`}
+            >
+              技能
+            </SubTip>
+          ) : (
+            <span className="section-sub">技能</span>
+          )}
         </h2>
         {/* 懸停聚焦（使用者 2026-11-05：幫助閱讀）：滑過某個技能時，其他技能淡出，該技能的圖示微放大發光、按鍵字母發光。 */}
         <ol className="group/skills space-y-3">
@@ -328,7 +343,16 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
                   <span className="mr-2 inline-block w-5 text-center text-accent transition-[text-shadow] group-hover/skill:[text-shadow:0_0_8px_var(--accent)]">
                     {a.key}
                   </span>
-                  {a.name}
+                  {/* Wiki 數值與目前版本不一致時，說明放在技能名稱的懸停（不另放圖示）。 */}
+                  {w?.abilities[a.key] &&
+                  a.key !== "P" &&
+                  !abilityConsistent(a, w.abilities[a.key]!) ? (
+                    <Tip mode="float" label="Wiki 數值與目前版本的冷卻／消耗不同，未顯示分級數值。">
+                      {a.name}
+                    </Tip>
+                  ) : (
+                    a.name
+                  )}
                 </p>
                 <p className="mt-1 whitespace-pre-line text-sm text-muted">
                   <HighlightNumbers text={a.description} />
@@ -345,12 +369,6 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
             </li>
           ))}
         </ol>
-        {w && (
-          <NoteTip
-            className="mt-2"
-            label={`技能數值：LoL Wiki（Meraki${wikiDate ? ` · ${wikiDate}` : ""}），只顯示冷卻與消耗和目前版本相同的技能；只調整傷害的改動無法偵測。`}
-          />
-        )}
       </section>
       <ChampionChanges version={v} changes={service.championChanges(champion.slug, v)} />
     </PageShell>

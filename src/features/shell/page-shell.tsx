@@ -1,4 +1,5 @@
 import type { LucideIcon } from "@/features/common/icons";
+import { SubTip } from "@/features/common/tip";
 
 /**
  * 一般頁面三欄式版面（UI_DESIGN.md §4.1，參考 Sheep）。
@@ -65,12 +66,15 @@ export function Panel({
   id,
   icon: Icon,
   sub,
+  subTip,
   children,
   className = "",
 }: {
   label: string;
   /** 淡色中文副標（英文主標＋中文副標，使用者 2026-11-05 試做）。 */
   sub?: string;
+  /** 副標的懸停說明（資料來源、限制等），取代區塊底部的註解圖示（使用者 2026-11-12）。 */
+  subTip?: string;
   id: string;
   icon?: LucideIcon;
   children: React.ReactNode;
@@ -81,7 +85,12 @@ export function Panel({
       <h2 id={id} className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
         {Icon && <Icon size={14} aria-hidden="true" className="shrink-0" />}
         {label}
-        {sub && <span className="section-sub">{sub}</span>}
+        {sub &&
+          (subTip ? (
+            <SubTip label={subTip}>{sub}</SubTip>
+          ) : (
+            <span className="section-sub">{sub}</span>
+          ))}
       </h2>
       <div className="rounded-xl bg-surface p-4">{children}</div>
     </section>
