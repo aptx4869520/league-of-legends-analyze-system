@@ -126,7 +126,8 @@ export function Tip({
       className={`tip-root group/tip relative inline-flex cursor-default items-center [a_&]:cursor-pointer [button_&]:cursor-pointer [label_&]:cursor-pointer ${className}`}
       tabIndex={focusable ? 0 : undefined}
     >
-      <span aria-hidden="true" className="inline-flex">
+      {/* max-w-full＋min-w-0：外層限寬時內容可以截斷或縮小（轉會頁傳言隊名衝出卡片，使用者 2026-11-12）；不限寬時沒有影響。 */}
+      <span aria-hidden="true" className="inline-flex max-w-full min-w-0">
         {children}
       </span>
       <span className="sr-only">{label}</span>

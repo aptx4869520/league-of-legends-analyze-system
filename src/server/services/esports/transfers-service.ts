@@ -302,3 +302,27 @@ export class TransfersService {
 export function getTransfersService(): TransfersService {
   return new TransfersService(getDatabase());
 }
+
+/**
+ * 隊名（含別名）→ 隊伍代碼（例如 Nongshim RedForce → NS）。轉會卡去向欄的長隊名縮到最小字級仍放不下時，
+ * 改顯示代碼（使用者 2026-11-12：Nongshim RedForce 放不下）。
+ */
+export function teamCodesByName(db: Database.Database = getDatabase()): Record<string, string> {
+  const out: Record<string, string> = {};
+  const rows = db
+    .prepare("SELECT name, code, aliases_json FROM team WHERE code IS NOT NULL AND code <> ''")
+    .all() as Array<{
+    name: string;
+    code: string;
+    aliases_json: string | null;
+  }>;
+  for (const r of rows) {
+    out[r.name] = r.code;
+    try {
+      for (const a of JSON.parse(r.aliases_json ?? "[]") as string[]) out[a] ??= r.code;
+    } catch {
+      // 別名格式錯誤時只用正式名稱。
+    }
+  }
+  return out;
+}

@@ -3863,3 +3863,14 @@
 - 狀態：Accepted（使用者 2026-11-12：「只差一點點字但還是變成…」，選「自適應調整」）。
 - 決策：新增共用用戶端元件 `FitText`（features/common/fit-text.tsx）：單行文字放得下維持原字級（預設 14px），放不下每次縮 0.5px、最小 11px，仍放不下才截斷成「…」；以 ResizeObserver 在容器寬度改變時重算。先用在英雄頁 Top Players 的選手名，其他名字欄位日後可沿用。
 - 驗證：`tsc`、eslint 通過；Akali 頁一般寬度五名選手皆 14px；強制卡寬 200px 時 Tangyuan 縮成 12.5px 完整顯示、其他名字維持 14px；185px 以下縮到 11px 仍放不下才截斷。
+
+## ADR-438：轉會卡去向欄不再衝出卡片：Tip 可限寬、FitText 縮小或改顯示隊伍代碼
+- 日期：2026-11-12
+- 狀態：Accepted（使用者 2026-11-12：轉會頁「跑版了」，Nongshim RedForce 衝出 Kiwoom DRX 卡片）。
+- 原因：傳言格包在 `Tip` 裡，`Tip` 內層是沒有寬度上限的 `inline-flex`，裡面的 `truncate` 失效，長隊名直接超出卡片。
+- 決策：
+  - 共用 `Tip` 內層加 `max-w-full min-w-0`：外層限寬時內容可截斷或縮小，不限寬時無影響。
+  - `FitText` 新增 `fallback`：縮到最小字級（11px）仍放不下時改顯示短文字，不再截斷；以隱形量測元素判斷，不直接改 DOM 文字。
+  - 轉會頁「去哪」欄的確定加入與傳言隊名改用 `FitText`，fallback 為隊伍代碼（新增 `teamCodesByName()`，隊名與別名對應代碼）；傳言的人名也用 `FitText`。
+  - 列欄寬由 1.25rem／1fr／0.75rem／1.3fr 改為 0.9fr：1.6fr，左欄選手名短、右欄去向長。
+- 驗證：`tsc`、eslint 通過；三種寬度兩種檢視皆無元素超出卡片、無橫向捲軸：1440 寬 Nongshim RedForce 縮成 12.5px 完整顯示，1280／1600 寬改顯示 NS；「進來」檢視與左欄選手名不受影響；截圖確認。
