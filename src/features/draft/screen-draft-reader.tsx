@@ -287,7 +287,7 @@ function ReadProgress({ bans, picks, splashOnly }: ReadProgressValue) {
       </span>
       <span aria-hidden="true" className="flex items-center gap-3">
         {group("Bans", bans)}
-        <span className="h-3 w-px bg-border" />
+        <span className="h-3 v-rule" />
         {group("Picks", picks)}
         {splashOnly && <span className="text-muted">Default skins only (npm run sync:skins)</span>}
       </span>

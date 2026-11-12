@@ -58,7 +58,7 @@ export function TransferViews({
             </span>
           </Link>
         ))}
-        <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+        <span aria-hidden="true" className="mx-1 h-4 v-rule" />
         {/* 單一切換按鈕（使用者 2026-11-06）：顯示目前檢視，點一下換到另一種。 */}
         <Tip
           label={

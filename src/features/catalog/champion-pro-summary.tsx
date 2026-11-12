@@ -48,7 +48,7 @@ function Tile({
           <Icon size={14} />
         </Tip>
       </p>
-      <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
+      <p className="mt-1 text-xl font-semibold whitespace-nowrap tabular-nums">{value}</p>
       {bar && <div className="mt-1">{bar}</div>}
       <p className="mt-0.5 text-[0.6875rem] whitespace-nowrap text-muted tabular-nums">{sub}</p>
     </div>
@@ -69,9 +69,10 @@ export function ProStatTiles({
   const picks = stat?.picks ?? 0;
   const rate = stat?.winRate.rate ?? null;
   return (
-    // 依數據區自身寬度切換：不足 28rem 兩欄兩列，夠寬才四欄一排，副行不換行也不擠到隔壁格（使用者 2026-11-12）。
+    // 依數據區自身寬度切換：不足 36rem 兩欄兩列，夠寬才四欄一排，副行不換行也不擠到隔壁格（使用者 2026-11-12）。
+    // 最後一欄（BP% 的位置統計）至少等於內容寬，預留五個位置都出現的空間；前面幾欄平分剩餘寬度。
     <div className="@container">
-      <div className="grid grid-cols-2 gap-x-6 gap-y-3 @md:grid-cols-4">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(max-content,1fr)] gap-x-5 gap-y-3 @[36rem]:grid-cols-[repeat(3,minmax(0,1fr))_minmax(max-content,1.25fr)]">
         <Tile
           icon={Percent}
           label="勝率"
@@ -116,7 +117,8 @@ export function ProStatTiles({
           bar={<MiniBar ratio={stat?.presence ?? 0} className="bg-accent" width="w-full" />}
           sub={
             stat?.roles.length ? (
-              <span className="inline-flex flex-wrap gap-2">
+              // 位置統計不換行，最小寬度預留五個位置（使用者 2026-11-12：跑版了，對齊且維持一行；預留五路圖示和數字）。
+              <span className="inline-flex min-w-[10.75rem] flex-nowrap gap-1.5">
                 {stat.roles.map((r) => (
                   <span key={r.role} className="inline-flex items-center gap-1">
                     <RoleBadge role={r.role} size={12} />
@@ -125,7 +127,7 @@ export function ProStatTiles({
                 ))}
               </span>
             ) : (
-              "未出場"
+              "No Picks"
             )
           }
         />

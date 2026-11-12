@@ -3865,3 +3865,65 @@ thead th {
     transform: translateY(3px);
   }
 }
+
+/*
+ * 直式分隔線（使用者 2026-11-12：隔開的樣式改成中間粗兩端細的共通樣式，整個網站套用，ADR-420）：
+ * 中間 2px、往上下兩端收細（橢圓，中段圓潤，使用者 2026-11-12），顏色由中間往兩端淡出。
+ * v-rule：獨立的分隔元素（篩選列、數據列的 | ）；v-rule-left：在區塊左緣畫一條（欄與欄之間）。
+ * 用 @utility 定義，才能加 lg:、first: 等前綴。
+ */
+@utility v-rule {
+  flex-shrink: 0;
+  width: 2px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in oklab, var(--foreground) 28%, transparent) 50%,
+    transparent
+  );
+  clip-path: ellipse(50% 50% at 50% 50%);
+}
+@utility v-rule-left {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 2px;
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      color-mix(in oklab, var(--foreground) 28%, transparent) 50%,
+      transparent
+    );
+    clip-path: ellipse(50% 50% at 50% 50%);
+  }
+}
+@utility v-rule-none {
+  &::before {
+    content: none;
+  }
+}
+/* 子元素之間的直式分隔（取代 divide-x）：第 2 個起左緣畫一條 v-rule。 */
+@utility divide-v-rule {
+  & > :not(:first-child) {
+    position: relative;
+  }
+  & > :not(:first-child)::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 2px;
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      color-mix(in oklab, var(--foreground) 28%, transparent) 50%,
+      transparent
+    );
+    clip-path: ellipse(50% 50% at 50% 50%);
+  }
+}

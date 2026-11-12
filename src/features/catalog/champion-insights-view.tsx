@@ -91,7 +91,7 @@ function Chip({
 }
 
 /** 數據組之間的細直線（與篩選列的分組線相同）。 */
-const ChipDivider = () => <span aria-hidden="true" className="h-3.5 w-px bg-border" />;
+const ChipDivider = () => <span aria-hidden="true" className="h-3.5 v-rule" />;
 
 const SideDot = ({ side }: { side: "blue" | "red" }) => (
   <span
@@ -264,10 +264,10 @@ export function SoloqBuilds({
   const page = runes.items[0];
   return (
     <div className="space-y-5">
-      {/* 每塊至少 16rem 並分攤剩餘寬度，小標後的細線才長得出來；塊間距拉開（使用者 2026-11-12：少了副標細線、再拉開一點）。 */}
-      <div className="flex flex-wrap items-start gap-x-12 gap-y-5">
+      {/* 每塊以內容寬為基準再分攤剩餘寬度（flex-auto），小標後的細線才長得出來，四塊盡量同一行（使用者 2026-11-12：少了副標細線、維持同一行，技能主升浪費空間）。 */}
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-5 lg:flex-nowrap [&_h3]:whitespace-nowrap">
         {core.items[0] && (
-          <div className="min-w-64 flex-1">
+          <div className="flex-auto">
             <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
               Core Build<span className="section-sub">核心出裝順序</span>
             </h3>
@@ -299,7 +299,7 @@ export function SoloqBuilds({
           </div>
         )}
         {page && (
-          <div className="min-w-64 flex-1">
+          <div className="flex-auto">
             <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
               Runes<span className="section-sub">符文</span>
             </h3>
@@ -308,11 +308,11 @@ export function SoloqBuilds({
               {page.value.primary.map((id) => (
                 <RuneIcon key={id} id={id} catalog={runeCatalog} size={22} />
               ))}
-              <span className="mx-1 h-5 w-px bg-border" />
+              <span className="mx-1 h-5 v-rule" />
               {page.value.sub.map((id) => (
                 <RuneIcon key={id} id={id} catalog={runeCatalog} size={22} />
               ))}
-              <span className="mx-1 h-5 w-px bg-border" />
+              <span className="mx-1 h-5 v-rule" />
               {page.value.shards.map((id, i) => (
                 <RuneIcon key={`${id}-${i}`} id={id} catalog={runeCatalog} size={16} />
               ))}
@@ -325,7 +325,7 @@ export function SoloqBuilds({
           </div>
         )}
         {spells.items[0] && (
-          <div className="min-w-64 flex-1">
+          <div className="flex-auto">
             <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
               Summoner Spells<span className="section-sub">召喚師技能</span>
             </h3>
@@ -346,7 +346,7 @@ export function SoloqBuilds({
           </div>
         )}
         {skills.items[0] && (
-          <div className="min-w-64 flex-1">
+          <div className="flex-auto">
             <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
               Skill Order<span className="section-sub">技能主升</span>
             </h3>
@@ -382,7 +382,7 @@ export function SoloqBuilds({
               // 四欄並排時，第 2～4 欄左側一條細線，線兩側各 16px（使用者 2026-11-12：中間細線區隔）。
               <div
                 key={s.slot}
-                className="@container lg:border-l lg:border-border lg:pl-4 lg:first:border-l-0 lg:first:pl-0"
+                className="@container lg:v-rule-left lg:pl-4 lg:first:v-rule-none lg:first:pl-0"
               >
                 <p className="mb-1.5 text-[0.6875rem] text-muted tabular-nums">
                   第 {s.slot} 件 · {s.games} 場

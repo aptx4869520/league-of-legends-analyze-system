@@ -380,7 +380,7 @@ function Metrics({
   const logLossGain = gain(bt.logLoss, bt.baseline.logLoss);
   const brierGain = gain(bt.brier, bt.baseline.brier);
   return (
-    <dl className="grid grid-cols-2 gap-x-8 gap-y-5 lg:grid-cols-5 lg:gap-x-0 lg:divide-x lg:divide-border">
+    <dl className="grid grid-cols-2 gap-x-8 gap-y-5 lg:grid-cols-5 lg:gap-x-0 lg:divide-v-rule">
       <Metric label="Series Accuracy" note="系列賽命中率：模型看好的一方實際勝出的比例">
         <span className="text-2xl font-bold tabular-nums">{pctText(seriesOverall.accuracy)}</span>
         <span className="flex items-center gap-2 text-xs text-muted tabular-nums">

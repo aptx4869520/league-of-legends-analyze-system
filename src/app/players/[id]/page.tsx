@@ -980,7 +980,7 @@ function Highlights({ p }: { p: PlayerProfile }) {
         <span className="section-sub">亮點</span>
       </h2>
       {/* 參考 Sheep Esports Highlights：英文小標在上（全大寫、字距拉開），大數字在下、說明最下方。 */}
-      <dl className="grid grid-cols-1 divide-y divide-border/70 rounded-xl bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <dl className="grid grid-cols-1 divide-y divide-border/70 rounded-xl bg-surface sm:grid-cols-3 sm:divide-y-0 sm:divide-v-rule">
         <HighlightTile
           label="Games Played"
           value={p.record.games}

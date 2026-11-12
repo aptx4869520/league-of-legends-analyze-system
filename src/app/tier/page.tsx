@@ -272,11 +272,11 @@ function SystemTier({
        */}
       <div className="flex flex-wrap items-center gap-3">
         {tabs}
-        <span aria-hidden="true" className="h-4 w-px bg-border" />
+        <span aria-hidden="true" className="h-4 v-rule" />
         {sourceTabs}
         {filters && (
           <>
-            <span aria-hidden="true" className="h-4 w-px bg-border" />
+            <span aria-hidden="true" className="h-4 v-rule" />
             {filters}
           </>
         )}

@@ -173,13 +173,13 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
           />
           {source === "pro" && (
             <>
-              <span aria-hidden="true" className="h-4 w-px bg-border" />
+              <span aria-hidden="true" className="h-4 v-rule" />
               <CompetitionTabs
                 basePath={`/items/${item.id}`}
                 current={filter.key}
                 extra={tabExtra}
               />
-              <span aria-hidden="true" className="h-4 w-px bg-border" />
+              <span aria-hidden="true" className="h-4 v-rule" />
             </>
           )}
           {source === "pro" && (
@@ -198,7 +198,7 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
           {/* 遊戲資料版本（技能、數值的版本），和上面的數據範圍分開，放在列尾。 */}
           {status.patches.length > 1 && (
             <>
-              <span aria-hidden="true" className="h-4 w-px bg-border" />
+              <span aria-hidden="true" className="h-4 v-rule" />
               <CatalogVersionSwitch
                 plain
                 align="right"
@@ -253,7 +253,7 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
             {text.stats.length > 0 && (
               // 屬性不用氣泡（使用者 2026-11-05）：依序由下往上浮現，數字出現時亮一下（stat-pop）。
               // 項目之間細的直線分隔（使用者 2026-11-05：拿掉氣泡後有點散）。
-              <ul className="flex flex-wrap items-center gap-y-1.5 divide-x divide-border">
+              <ul className="flex flex-wrap items-center gap-y-1.5 divide-v-rule">
                 {text.stats.map((line, i) => {
                   const m = line.match(/^([+-]?\d+(?:\.\d+)?%?)\s*(.*)$/);
                   return (

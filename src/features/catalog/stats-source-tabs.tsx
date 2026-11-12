@@ -76,7 +76,7 @@ export function StatsSourceTabs({
         ]}
       />
       {/* 與職業賽視圖相同，來源和期間之間用細直線分隔、間距 12px（使用者 2026-11-12：統一區隔方式）。 */}
-      {source === "soloq" && <span aria-hidden="true" className="h-4 w-px bg-border" />}
+      {source === "soloq" && <span aria-hidden="true" className="h-4 v-rule" />}
       {source === "soloq" && (
         // 時間範圍：日曆圖示＋目前期間，滑過才橫向展開其他期間（使用者 2026-11-12，與排行頁每日戰況相同）。
         <PeriodTabs

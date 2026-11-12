@@ -472,7 +472,7 @@ function GameBody({
               <span className="text-[0.625rem] tracking-[0.18em] uppercase">
                 Game {view.gameNumber}
               </span>
-              <span aria-hidden="true" className="h-3 w-px bg-border" />
+              <span aria-hidden="true" className="h-3 v-rule" />
               <span
                 className={`flex items-center gap-2 text-[0.625rem] font-semibold tracking-[0.18em] uppercase ${
                   view.state === "in_game"

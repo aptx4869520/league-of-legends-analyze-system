@@ -1025,7 +1025,7 @@ function Simulator({
           {/* LIVE 頁一直在讀轉播，不需要開關。 */}
           {!live && (
             <>
-              <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+              <span aria-hidden="true" className="mx-1 h-4 v-rule" />
               <Tip label="Read">
                 <button
                   type="button"
@@ -1041,7 +1041,7 @@ function Simulator({
           )}
           {/* 編輯：手動模式與 LIVE 都有（辨識錯誤時修正）；BP 頁轉播模式保留 Swap（藍紅方可能相反）與 Clear。 */}
           <span className="flex items-center gap-1">
-            <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+            <span aria-hidden="true" className="mx-1 h-4 v-rule" />
             {(!reading || live) && (
               <Tip label="Undo">
                 <button
@@ -1126,7 +1126,7 @@ function Simulator({
           {/* 局數由直播決定，LIVE 不需要下一局按鈕。 */}
           {!live && (
             <>
-              <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+              <span aria-hidden="true" className="mx-1 h-4 v-rule" />
               <Tip
                 mode="float"
                 align="right"

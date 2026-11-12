@@ -252,7 +252,7 @@ export function TierEditor({
     <div className="grid gap-x-6 gap-y-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex flex-wrap items-center gap-3 xl:col-start-1 xl:row-start-1">
         {tabs}
-        {tabs && <span aria-hidden="true" className="h-4 w-px bg-border" />}
+        {tabs && <span aria-hidden="true" className="h-4 v-rule" />}
         <FilterMenu
           label="Tier list"
           icon={<ListOrdered size={14} aria-hidden="true" />}
@@ -305,10 +305,10 @@ export function TierEditor({
             {save.kind === "saved" && `Saved ${formatDateTime(save.at)}`}
             {save.kind === "error" && <span className="text-loss">儲存失敗：{save.message}</span>}
           </span>
-          <span aria-hidden="true" className="h-3.5 w-px bg-border" />
+          <span aria-hidden="true" className="h-3.5 v-rule" />
           <span>{meta}</span>
           <InfoTip label={keyHelp} align="right" />
-          <span aria-hidden="true" className="h-3.5 w-px bg-border" />
+          <span aria-hidden="true" className="h-3.5 v-rule" />
           <span className="-mr-1 flex items-center">
             <Action label="New list" onClick={createList}>
               <Plus size={16} />

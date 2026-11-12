@@ -195,13 +195,13 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
           />
           {source === "pro" && (
             <>
-              <span aria-hidden="true" className="h-4 w-px bg-border" />
+              <span aria-hidden="true" className="h-4 v-rule" />
               <CompetitionTabs
                 basePath={`/champions/${champion.slug}`}
                 current={comp}
                 extra={tabExtra}
               />
-              <span aria-hidden="true" className="h-4 w-px bg-border" />
+              <span aria-hidden="true" className="h-4 v-rule" />
             </>
           )}
           {source === "pro" && (
@@ -218,7 +218,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
           {/* 遊戲資料版本（技能、數值的版本），和上面的數據範圍分開，放在列尾。 */}
           {status.patches.length > 1 && (
             <>
-              <span aria-hidden="true" className="h-4 w-px bg-border" />
+              <span aria-hidden="true" className="h-4 v-rule" />
               <CatalogVersionSwitch
                 plain
                 align="right"
@@ -229,11 +229,11 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
             </>
           )}
           {/* 列尾的比對入口（ADR-200）：本英雄放左邊，右邊在比對頁挑。 */}
-          <span aria-hidden="true" className="h-4 w-px bg-border" />
+          <span aria-hidden="true" className="h-4 v-rule" />
           <CompareLink href={`/compare/champions?a=${encodeURIComponent(champion.slug)}`} />
         </div>
       </div>
-      <header className="relative isolate mt-4 flex flex-wrap items-center gap-x-8 gap-y-5 rounded-2xl p-6">
+      <header className="relative isolate mt-4 flex flex-wrap items-center gap-x-6 gap-y-5 rounded-2xl p-6">
         <div className="flex items-center gap-4">
           {/* 英雄頭像發光並緩慢呼吸，圖片本身有立體光感（LitImage＋portrait-glow，使用者 2026-11-06）。 */}
           <LitImage
