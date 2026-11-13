@@ -26,6 +26,7 @@
 
 ## 文件索引
 
+- [功能介紹](docs/INTRO.md)
 - [產品需求](docs/PRD.md)
 - [系統架構](docs/ARCHITECTURE.md)
 - [資料來源](docs/DATA_SOURCES.md)
