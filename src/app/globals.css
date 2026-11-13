@@ -2645,6 +2645,16 @@ li:hover > .bp-card-tone {
   inset: 0;
   z-index: -1;
   pointer-events: none;
+  /* 上緣消融（使用者 2026-11-13，ADR-450）：照片填滿高度時上緣被導覽列（3.5rem）切出硬邊；
+     整層從導覽列下緣起由極淡漸增，像是從上方很淡地蔓延下來（同地圖頁 page-glow 的上緣）。 */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 3.5rem,
+    rgb(0 0 0 / 0.1) calc(3.5rem + 4vh),
+    rgb(0 0 0 / 0.35) calc(3.5rem + 11vh),
+    rgb(0 0 0 / 0.7) calc(3.5rem + 19vh),
+    #000 calc(3.5rem + 28vh)
+  );
   animation: team-layer-in 520ms ease-out both;
 }
 .team-layer.is-leaving {
@@ -2733,21 +2743,40 @@ body:has(details.team-details[open]) .team-layer-cutouts {
   opacity: 0.16;
   filter: saturate(0.85);
   mask-image:
-    linear-gradient(to bottom, transparent 0%, #000 15%, #000 50%, transparent 100%),
+    linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgb(0 0 0 / 0.08) 4%,
+      rgb(0 0 0 / 0.3) 10%,
+      rgb(0 0 0 / 0.65) 18%,
+      #000 28%,
+      #000 50%,
+      transparent 100%
+    ),
     linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
   mask-composite: intersect;
 }
 /* 選手去背照並排：放大到橫跨整個畫面（使用者 2026-11-06：圖太小不能滿版），每張平均分寬、互相略為重疊。 */
 .team-layer-cutouts {
   position: absolute;
-  inset: 4vh -4vw auto;
+  inset: 0 -4vw auto;
   display: flex;
-  height: 92vh;
+  height: 96vh;
   align-items: flex-end;
   justify-content: center;
   opacity: 0.18;
   filter: saturate(0.85);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 45%, transparent 92%);
+  /* 上緣也消融（使用者 2026-11-13，ADR-450）：原本 0% 就全不透明，頭頂貼著導覽列切出一條硬邊。 */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgb(0 0 0 / 0.08) 4%,
+    rgb(0 0 0 / 0.3) 10%,
+    rgb(0 0 0 / 0.65) 18%,
+    #000 28%,
+    #000 45%,
+    transparent 92%
+  );
 }
 .team-layer-cutouts img {
   flex: 1 1 0;
@@ -2765,7 +2794,16 @@ body:has(details.team-details[open]) .team-layer-cutouts {
 .team-layer-side .team-layer-cutouts {
   mask-image:
     linear-gradient(to right, transparent 0%, #000 45%),
-    linear-gradient(to bottom, transparent 0%, #000 12%, #000 55%, transparent 100%);
+    linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgb(0 0 0 / 0.08) 4%,
+      rgb(0 0 0 / 0.3) 10%,
+      rgb(0 0 0 / 0.65) 18%,
+      #000 28%,
+      #000 55%,
+      transparent 100%
+    );
   mask-composite: intersect;
 }
 .team-layer-side .team-layer-photo {
