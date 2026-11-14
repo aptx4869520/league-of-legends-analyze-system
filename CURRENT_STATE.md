@@ -5,6 +5,7 @@
 建立個人自用《英雄聯盟（League of Legends）觀賽分析系統》的可查證文件基線；先確認資料、授權與限制，再進入正式應用程式開發。
 
 ## 目前狀態
+- 2026-11-14 ADR-461（已驗證）：Records 摘要撐滿並加 Top Picks／Top Bans、表格分三塊拉開、Order 置中、數字標 G／%。
 - 2026-11-14 ADR-460（已驗證）：Records 表格緊湊（1012px）並整塊置中、摘要分五格、兩隊選用之間加中線、切換時用骨架掃光取代提示。
 - 2026-11-14 ADR-459（已驗證）：BP 頁新增 Records 分頁（`/bp?tab=records&team=`），依系列賽列出選定隊伍每局的禁用、依路線選用（金色數字＝選角順位 1–7）、藍紅方、先後選，對手鏡像；選邊權為推算（前一局敗方）。服務 `src/server/services/draft/bp-records.ts`，畫面 `src/features/draft/bp-records-view.tsx`。
 - 2026-11-12 ADR-404～407（已驗證）：選手頁歷史分頁與英雄池標題改英文主標＋中文副標（說明收進副標懸停）、分均項目用 CS/M、GPM、GD@15 等縮寫、英雄池 Games／WR 置中、KDA 懸停顯示 K/D/A 總計與 Perfect 說明；Current Contract／Teammates 改回標準標題樣式，全站副標已量測對齊；ADR-408 依字形實測把中文副標下移量 0.14em 改 0.05em，字形底部與英文基線差 0.25px。
