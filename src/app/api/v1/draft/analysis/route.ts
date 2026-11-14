@@ -6,7 +6,7 @@ const ids = (v: unknown, max = 5): string[] =>
 
 /**
  * BP 分析（ADR-109）。POST
- * { blueTeamId?, redTeamId?, blue: { bans, picks }, red: { bans, picks }, first?, rolesKnown?, lastPicks?, unavailable?, gameId?, log? }。
+ * { blueTeamId?, redTeamId?, blue: { bans, picks }, red: { bans, picks }, first?, rolesKnown?, lastPicks?, unavailable?, gameId?, log?, pickOrder? }。
  * 勝率、評分都是本機模型估計；`log` 為 { eventId, game } 時，10 手選完會存下預測供賽後比對。
  */
 export async function POST(request: Request) {
@@ -22,6 +22,12 @@ export async function POST(request: Request) {
   const log = (body.log ?? null) as { eventId?: unknown; game?: unknown } | null;
   const gameId = text(body.gameId);
   const last = (body.lastPicks ?? null) as Record<string, unknown> | null;
+  // 選角先後（ADR-472）：雙方都要是陣列才採用。
+  const order = (body.pickOrder ?? null) as Record<string, unknown> | null;
+  const pickOrder =
+    order && Array.isArray(order.blue) && Array.isArray(order.red)
+      ? { blue: ids(order.blue), red: ids(order.red) }
+      : null;
   const data = analyzeDraft({
     blue: side(body.blue),
     red: side(body.red),
@@ -31,6 +37,7 @@ export async function POST(request: Request) {
     rolesKnown: { blue: known.blue === true, red: known.red === true },
     lastPicks: last ? { blue: text(last.blue), red: text(last.red) } : null,
     unavailable: ids(body.unavailable, 40),
+    pickOrder,
     gameId,
     log:
       log && typeof log.eventId === "string" && typeof log.game === "number"

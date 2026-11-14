@@ -4164,3 +4164,12 @@
 - 原因：BroadcastBoard 中間兩塊（Series Ban、對戰資訊）的 className 固定帶 `bp-enter`；倒數後 `StageSection` 另外加 `bp-rise`，CSS 中 `.bp-rise` 在後面所以播 bp-rise。進場結束只拿掉 `bp-rise` 時，動畫名稱退回 `bp-enter`，瀏覽器從透明重播一次（加上 `--i: 3` 的 135ms 延遲期間完全透明）。
 - 決策：逐塊進場結束時 `bp-rise` 與 `bp-enter` 一起移除（`draft-stage.tsx` 的 `finish`）。不採「保留 bp-rise 只清延遲」：`.bp-rise[data-exit="left"]` 與 `.bp-stage-exit [data-exit="left"]` 權重相同且寫在後面，會蓋掉左右退場。className 是固定字串，React 重新渲染不會加回 bp-enter；退場仍由 `.bp-stage-exit` 接手。
 - 驗證：`tsc`、eslint、prettier 通過；在載入 globals.css 的頁面重現交接（無頭瀏覽器）：修正前移除後動畫名稱為 bp-enter、透明度降到 0.32，修正後為 none、透明度維持 1。目前沒有快開賽的比賽，完整倒數流程待實際比賽確認。
+
+## ADR-472：BP 選滿後猜中數改用另外送的選角先後計算
+
+- 日期：2026-11-15
+- 狀態：Accepted（使用者 2026-11-15：「這場 BP 結束沒有跳預測分數」）。修正 ADR-447 造成的回歸。
+- 原因：ADR-447 讓某方選滿 5 格時依畫面位置把 picks 排成上野中下輔並標 `rolesKnown`；伺服器在 `rolesKnown` 時不算猜中數（順序已經不是選角先後）。BP 結束時雙方都選滿，`hits` 一律為 null；分析面板只沿用同一階段的舊結果，最後一手讓階段 9→10，所以選完角的系統自評（ADR-138）不出現，也沒有存 `summary.json`。2026-11-12 ADR-447 之後的場次都沒有 summary，之前的直播場次都有。
+- 決策：分析 API 新增 `pickOrder`（雙方選用的選角先後）。雙方都還沒真正換位確認時，前端送格子目前的順序；伺服器有 `pickOrder` 就用它算猜中數，不受 `rolesKnown` 影響。真正換位確認後順序未知，不送，維持原本行為（沿用換位前的結果）。Lanes 依位置排序的 ADR-447 行為不變。
+- 驗證：tsc、eslint、prettier 通過，`src/server/services/draft`、`src/lib/draft` 262 項測試通過；以 GEN vs BLG G1 實際陣容打 API：未確認 藍 Pick 3/5、Ban 3/5、紅 Pick 2/5、Ban 0/5，已確認＋pickOrder 結果相同，已確認不帶 pickOrder 仍為 null；無頭瀏覽器在 /bp 手動模式放入同一組 20 格，請求帶 rolesKnown true 與 pickOrder，回應有 hits。讀轉播的實際結束流程待下一場確認。
+- 另記：這場換位階段的計時條是淡米色（約 250,215,175），會被 `readTimerBar` 當成紅方的條（只認青色為換位條）；這次不影響結束判斷（亮格判定為無），未修改。

@@ -138,6 +138,11 @@ export interface AnalysisInput {
   gameId?: string | null;
   /** 直播中的賽事：10 手選完時存下預測，賽後比對。 */
   log?: { eventId: string; game: number } | null;
+  /**
+   * 雙方選用的選角先後（ADR-472）：選滿後前端依畫面位置把 picks 排成上野中下輔並標 rolesKnown（ADR-447），
+   * 原本的選角順序就不見了，猜中數另外用這份算。真正換位確認後順序未知，前端不送。
+   */
+  pickOrder?: Record<DraftSide, readonly string[]> | null;
 }
 
 const model = modelFile as unknown as WinModel;
@@ -446,10 +451,16 @@ export function analyzeDraft(
           },
         );
       }
-    } else if (!input.rolesKnown.blue && !input.rolesKnown.red) {
+    } else if (input.pickOrder || (!input.rolesKnown.blue && !input.rolesKnown.red)) {
+      const order = input.pickOrder;
       hits = replayHits(
         predictor,
-        { blue: input.blue, red: input.red },
+        order
+          ? {
+              blue: { bans: input.blue.bans, picks: order.blue },
+              red: { bans: input.red.bans, picks: order.red },
+            }
+          : { blue: input.blue, red: input.red },
         { first, teams, players, before, unavailable: input.unavailable },
       );
     }

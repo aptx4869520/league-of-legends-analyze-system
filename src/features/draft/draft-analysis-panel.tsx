@@ -64,6 +64,7 @@ export function DraftAnalysisPanel({
   unavailable,
   gameId = null,
   log = null,
+  pickOrder = null,
   prediction = null,
   score = null,
   below = null,
@@ -87,6 +88,8 @@ export function DraftAnalysisPanel({
   gameId?: string | null;
   /** 直播中的賽事：10 手選完時存下預測，賽後比對。 */
   log?: { eventId: string; game: number } | null;
+  /** 雙方選用的選角先後：選滿後 draft 依位置排序時，猜中數改用這份算（ADR-472）。 */
+  pickOrder?: Record<DraftSide, readonly string[]> | null;
   /** 下一手預測：和雙方最近一手排同一列（藍方｜預測｜紅方）。 */
   prediction?: React.ReactNode;
   /** 選完角的系統自評：取代中間的下一手預測，兩側退場後仍留到 BP 區退場（ADR-135、138）。 */
@@ -106,7 +109,16 @@ export function DraftAnalysisPanel({
     mode: DataMode;
   } | null>(null);
   const [failed, setFailed] = useState(false);
-  const key = JSON.stringify({ draft, teams, rolesKnown, lastPicks, unavailable, gameId, log });
+  const key = JSON.stringify({
+    draft,
+    teams,
+    rolesKnown,
+    lastPicks,
+    unavailable,
+    gameId,
+    log,
+    pickOrder,
+  });
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -119,6 +131,7 @@ export function DraftAnalysisPanel({
         unavailable?: string[];
         gameId: string | null;
         log: typeof log;
+        pickOrder: typeof pickOrder;
       };
       fetch("/api/v1/draft/analysis", {
         method: "POST",
@@ -132,6 +145,7 @@ export function DraftAnalysisPanel({
           unavailable: b.unavailable,
           gameId: b.gameId,
           log: b.log,
+          pickOrder: b.pickOrder,
         }),
         signal: ctrl.signal,
       })

@@ -546,6 +546,12 @@ function Simulator({
     blue: confirmed.blue || picksOf("blue").every(Boolean),
     red: confirmed.red || picksOf("red").every(Boolean),
   };
+  // 猜中數要用選角先後（使用者 2026-11-15：BP 結束沒有跳預測分數，ADR-472）：上面選滿後依位置重排並標 rolesKnown，
+  // 伺服器就不算猜中數。雙方都還沒真正換位確認時，格子仍是選角先後，另外送這份順序給伺服器算。
+  const analysisPickOrder =
+    !confirmed.blue && !confirmed.red
+      ? { blue: draftOf(slots, first).blue.picks, red: draftOf(slots, first).red.picks }
+      : null;
   // 讀轉播時黃光照轉播走（ADR-118）：亮起的格子，或輪到那方下一個空格；沒看過計時條才依數量推算。
   const broadcastTarget = (() => {
     if (!reading || !turnSeen || !turn) return null;
@@ -1304,6 +1310,7 @@ function Simulator({
               names={names}
               byId={byId}
               rolesKnown={analysisRolesKnown}
+              pickOrder={analysisPickOrder}
               lastPicks={lastPicks.last}
               unavailable={fearless}
               log={live?.eventId ? { eventId: live.eventId, game } : null}
@@ -1479,6 +1486,7 @@ function Simulator({
               names={names}
               byId={byId}
               rolesKnown={analysisRolesKnown}
+              pickOrder={analysisPickOrder}
               unavailable={fearless}
             />
           </div>
