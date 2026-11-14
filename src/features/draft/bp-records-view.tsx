@@ -477,7 +477,7 @@ function RecordsTable({
             <th className={head}>
               <span className="bp-label">Time</span>
             </th>
-            <th className={head}>
+            <th className={`${head} pr-6 pl-2`}>
               <span className="bp-label">W/L</span>
             </th>
             <th className={head}>
@@ -617,7 +617,7 @@ function GameRow({
       </td>
       <td className={`${cell} text-muted`}>{mmss(g.durationS)}</td>
       {/* 該隊這局的勝負（使用者 2026-11-14：用 W／L，紅綠字）：W 綠、L 紅；原則 37 的使用者指定例外（ADR-466）。 */}
-      <td className={`${cell} px-2`}>
+      <td className={`${cell} pr-6 pl-2`}>
         {g.winnerId === null ? (
           <span className="text-muted">–</span>
         ) : g.winnerId === g.us.teamId ? (
