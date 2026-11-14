@@ -4,7 +4,7 @@
  *   npm run sync:transfers                       # 預設抓最近 12 個月，只查支援聯賽的現役隊伍
  *   npm run sync:transfers -- --since 2026-08-01
  * 選項：--no-cache（不使用本機快取，取得最新異動）。
- *   --auto（每日排程用，ADR-451）：轉會期（11/1～1/31）距上次同步滿約一天、其他時間滿 30 天才查詢，
+ *   --auto（每日排程用，ADR-451、452）：休賽季轉會期（11/1～1/31）距上次同步滿約一天、年中轉會期（6～7 月）滿約一週、其他時間滿 30 天才查詢，
  *   否則直接結束；查詢時不使用也不寫入本機快取。
  */
 import { parseArgs } from "node:util";
@@ -21,7 +21,7 @@ import { getTeamService } from "@/server/services/esports/team-service";
 import { getDatabase } from "@/server/db/client";
 import { EsportsRepository } from "@/server/repositories/esports-repository";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
-import { transferSyncDecision } from "@/lib/esports/transfer-window";
+import { TRANSFER_PERIOD_LABEL, transferSyncDecision } from "@/lib/esports/transfer-window";
 
 const { values } = parseArgs({
   options: {
@@ -33,7 +33,7 @@ const { values } = parseArgs({
 if (values.auto) {
   const last = readRosterChanges()?.fetchedAt;
   const d = transferSyncDecision(last, new Date());
-  const period = d.inWindow ? "轉會期（每天同步）" : "非轉會期（每 30 天同步）";
+  const period = TRANSFER_PERIOD_LABEL[d.period];
   if (!d.due) {
     console.log(
       `略過：${period}，上次同步 ${last}，下次 ${d.nextAt?.toISOString()} 之後的第一次排程才會同步`,
