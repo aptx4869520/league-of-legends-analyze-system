@@ -469,7 +469,7 @@ function RecordsTable({
       <table className="w-max border-separate [border-spacing:0_4px] text-xs tabular-nums">
         <thead>
           <tr className="text-muted">
-            <th className={`${head} rounded-l-md pl-2 text-left`}>
+            <th className={`${head} rounded-l-md pl-5 text-left`}>
               <span className="bp-label">Game</span>
             </th>
             <th className={head}>
@@ -496,7 +496,7 @@ function RecordsTable({
             <th className={head}>
               <span className="bp-label">Order</span>
             </th>
-            <th className={`${head} rounded-r-md pr-2`}>
+            <th className={`${head} rounded-r-md pr-5`}>
               <span className="bp-label">Opponent</span>
             </th>
           </tr>
@@ -537,7 +537,7 @@ function SeriesBlock({
   return (
     <tbody>
       <tr>
-        <td colSpan={COLUMNS} className="pt-4 pb-1.5 pl-2">
+        <td colSpan={COLUMNS} className="pt-4 pb-1.5 pl-5">
           <div className="flex items-center gap-3 text-xs">
             <span className="font-semibold text-foreground">{date}</span>
             {s.patch && <span className="text-muted">{s.patch}</span>}
@@ -613,7 +613,7 @@ function GameRow({
   return (
     // 每局一個區塊（使用者 2026-11-14：更好閱讀）：整列淡底色、頭尾圓角，列與列之間留 4px，取代分隔細線。
     <tr className="group">
-      <td className={`${cell} rounded-l-lg pl-3 text-left text-muted`}>
+      <td className={`${cell} rounded-l-lg pl-5 text-left text-muted`}>
         <Link href={`/series/${seriesId}?tab=bp`} className="hover:text-foreground">
           G{g.ordinal}
         </Link>
@@ -655,7 +655,7 @@ function GameRow({
       ))}
       {bans(g.them, true)}
       <OrderCell side={g.them} />
-      <TeamCell side={g.them} won={g.winnerId === g.them.teamId} className="rounded-r-lg pr-3" />
+      <TeamCell side={g.them} won={g.winnerId === g.them.teamId} className="rounded-r-lg pr-5" />
     </tr>
   );
 }
@@ -766,10 +766,11 @@ function Pick({
         className="rounded"
         lit
       />
+      {/* 順位數字收在圖示右上角內，加深色底襯（使用者 2026-11-14：凸出圖示看起來像爆版）。 */}
       {pick.turn !== null && (
         <span
           aria-label={`第 ${pick.turn} 順位`}
-          className="pointer-events-none absolute -top-1 -right-1 text-[10px] leading-none font-bold text-kw-gold [text-shadow:0_1px_2px_rgb(0_0_0/0.9)]"
+          className="pointer-events-none absolute top-0 right-0 rounded-tr rounded-bl bg-black/65 px-[3px] py-px text-[9px] leading-none font-bold text-kw-gold"
         >
           {pick.turn}
         </span>
