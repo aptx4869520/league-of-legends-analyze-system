@@ -466,7 +466,7 @@ function RecordsTable({
   return (
     // 緊湊、不撐寬（UI_DESIGN 原則 15）；比這個寬度還窄時才在區塊內橫向捲動。
     <div className="mt-4 max-w-full overflow-x-auto pb-2">
-      <table className="w-max border-separate border-spacing-0 text-xs tabular-nums">
+      <table className="w-max border-separate [border-spacing:0_4px] text-xs tabular-nums">
         <thead>
           <tr className="text-muted">
             <th className={`${head} rounded-l-md pl-2 text-left`}>
@@ -593,8 +593,10 @@ function GameRow({
 }) {
   const winner = g.winnerId === g.us.teamId ? g.us : g.winnerId === g.them.teamId ? g.them : null;
   const winnerLogo = winner ? logos.get(winner.teamId) : null;
-  const cell = "border-t border-border/30 px-1 py-1 text-center align-middle";
-  const pickCell = "border-t border-border/30 px-0.5 py-1 text-center align-middle";
+  const cell =
+    "bg-foreground/[0.035] transition-colors group-hover:bg-foreground/[0.07] px-1 py-1 text-center align-middle";
+  const pickCell =
+    "bg-foreground/[0.035] transition-colors group-hover:bg-foreground/[0.07] px-0.5 py-1 text-center align-middle";
   const bans = (side: RecordSide, reverse: boolean) => {
     const list = side.bans.slice(0, 5);
     // 表格分三塊（使用者 2026-11-14）：基本資訊｜我方禁選｜對手禁選，塊與塊之間留白。
@@ -609,8 +611,9 @@ function GameRow({
     );
   };
   return (
-    <tr className="hover-glow">
-      <td className={`${cell} pl-2 text-left text-muted`}>
+    // 每局一個區塊（使用者 2026-11-14：更好閱讀）：整列淡底色、頭尾圓角，列與列之間留 4px，取代分隔細線。
+    <tr className="group">
+      <td className={`${cell} rounded-l-lg pl-3 text-left text-muted`}>
         <Link href={`/series/${seriesId}?tab=bp`} className="hover:text-foreground">
           G{g.ordinal}
         </Link>
@@ -639,7 +642,10 @@ function GameRow({
         </td>
       ))}
       {/* 兩隊選用之間的中線（使用者 2026-11-14：分割明顯一點）：留白＋中間粗兩端細的直線。 */}
-      <td aria-hidden="true" className="border-t border-border/30 px-6 align-middle">
+      <td
+        aria-hidden="true"
+        className="bg-foreground/[0.035] transition-colors group-hover:bg-foreground/[0.07] px-6 align-middle"
+      >
         <span className="mx-auto block h-8 v-rule" />
       </td>
       {ROLES_RTL.map((r) => (
@@ -649,7 +655,7 @@ function GameRow({
       ))}
       {bans(g.them, true)}
       <OrderCell side={g.them} />
-      <TeamCell side={g.them} won={g.winnerId === g.them.teamId} className="pr-2" />
+      <TeamCell side={g.them} won={g.winnerId === g.them.teamId} className="rounded-r-lg pr-3" />
     </tr>
   );
 }
@@ -667,7 +673,9 @@ function TeamCell({
   const tone =
     side.side === "blue" ? "bg-blue-side/12 text-blue-side" : "bg-red-side/12 text-red-side";
   return (
-    <td className={`border-t border-border/30 px-1 py-1 text-center align-middle ${className}`}>
+    <td
+      className={`bg-foreground/[0.035] transition-colors group-hover:bg-foreground/[0.07] px-1 py-1 text-center align-middle ${className}`}
+    >
       <Tip
         label={`${side.side === "blue" ? "藍方" : "紅方"}${won ? "・勝" : ""}`}
         mode="float"
@@ -689,7 +697,7 @@ function OrderCell({ side }: { side: RecordSide }) {
   const label =
     side.firstPick === null ? "沒有 BP 順序資料" : side.firstPick ? "先選（第一手選用）" : "後選";
   return (
-    <td className="border-t border-border/30 px-4 py-1 text-center align-middle">
+    <td className="bg-foreground/[0.035] transition-colors group-hover:bg-foreground/[0.07] px-4 py-1 text-center align-middle">
       {/* 文字固定置中，皇冠浮在右側不佔寬（使用者 2026-11-14：1st／2nd 要對齊）。 */}
       <span className="relative inline-block">
         <Tip label={label} mode="float" nowrap>
