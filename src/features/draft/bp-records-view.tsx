@@ -655,7 +655,7 @@ function GameRow({
         </td>
       ))}
       {bans(g.them, true)}
-      <OrderCell side={g.them} />
+      <OrderCell side={g.them} mirrored />
       <TeamCell
         side={g.them}
         won={g.winnerId === g.them.teamId}
@@ -714,7 +714,7 @@ function TeamCell({
 }
 
 /** 先選／後選（職業圈用語 1st／2nd），推算有選邊權的一方加皇冠。 */
-function OrderCell({ side }: { side: RecordSide }) {
+function OrderCell({ side, mirrored = false }: { side: RecordSide; mirrored?: boolean }) {
   const label =
     side.firstPick === null ? "沒有 BP 順序資料" : side.firstPick ? "先選（第一手選用）" : "後選";
   return (
@@ -727,7 +727,10 @@ function OrderCell({ side }: { side: RecordSide }) {
           </span>
         </Tip>
         {side.priority && (
-          <span className="absolute top-1/2 left-full ml-1 flex -translate-y-1/2">
+          // 皇冠朝中線（使用者 2026-11-14：鏡像）：該隊在文字右邊、對手在文字左邊。
+          <span
+            className={`absolute top-1/2 flex -translate-y-1/2 ${mirrored ? "right-full mr-1" : "left-full ml-1"}`}
+          >
             <Tip label={`選邊權（推算：前一局敗方）`} mode="float" nowrap>
               <Crown size={11} className="text-muted" aria-hidden="true" />
             </Tip>
