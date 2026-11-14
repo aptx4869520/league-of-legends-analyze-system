@@ -208,10 +208,13 @@ function Stat({
   );
 }
 
+/** 摘要比例條長度（使用者 2026-11-14：拉長）：寬螢幕 96px；窄版要放下七格，維持 48px。 */
+const BAR_W = "w-12 min-[1320px]:w-24";
+
 /** 藍紅方比例條：藍由左、紅由右，中間留縫（陣營色，不是好壞）。 */
 function SideSplit({ blue, red }: { blue: number; red: number }) {
   return (
-    <span className="w-12">
+    <span className={BAR_W}>
       <SplitBar
         left={blue}
         right={red}
@@ -261,7 +264,7 @@ function Summary({
         <MiniBar
           ratio={wr}
           className={wr !== null && wr < 0.5 ? "fade-loss" : "fade-win"}
-          width="w-12"
+          width={BAR_W}
         />
         <span>
           {s.wins}W {s.games - s.wins}L
@@ -284,7 +287,7 @@ function Summary({
         tip={`${code} 拿到第一手選用的比例（有完整 BP 順序的場次）。`}
         value={pct(first)}
       >
-        <MiniBar ratio={first} className="bg-foreground/60" width="w-12" />
+        <MiniBar ratio={first} className="bg-foreground/60" width={BAR_W} />
         <span>
           {s.firstPick} / {s.orderKnown}
         </span>
