@@ -84,8 +84,10 @@ const clock = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 const k = (n: number) => `${(n / 1000).toFixed(1)}k`;
-const signedK = (n: number) =>
-  `${n > 0 ? "+" : n < 0 ? "−" : ""}${(Math.abs(n) / 1000).toFixed(1)}k`;
+/**
+ * 經濟領先：一律寫 +，哪一方領先由藍、紅色表示（使用者 2026-11-15：紅方領先顯示成 − 不對，ADR-473）。
+ */
+const signedK = (n: number) => `${n !== 0 ? "+" : ""}${(Math.abs(n) / 1000).toFixed(1)}k`;
 const ROLE_ICON: Record<string, string> = { bottom: "bot" };
 /** 遠古龍也在小龍清單裡（`elder`），另外計數。 */
 const elders = (t: { dragons: string[] }) => t.dragons.filter((d) => d === "elder").length;
@@ -550,7 +552,7 @@ function GameBody({
             <LeadBar left={blue.gold} right={red.gold} />
             {/* 只顯示數字；「經濟差」說明懸停才出現（原則 11）。 */}
             <p className="mt-2 text-center text-xs tabular-nums">
-              <Tip label="經濟差（藍方 − 紅方）" mode="float">
+              <Tip label="經濟領先，藍色＝藍方領先、紅色＝紅方領先" mode="float">
                 <span
                   className={
                     diff > 0 ? "text-blue-side" : diff < 0 ? "text-red-side" : "text-muted"

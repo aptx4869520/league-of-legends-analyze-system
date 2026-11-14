@@ -822,8 +822,12 @@ export function isSideTint(c: { r: number; g: number; b: number }, side: "blue" 
 /**
  * 換位階段（選完後換位置、換符文）的計時條是青色（實測 0,233,250），藍方的條是 0,125,224：
  * 綠色很高就是換位條，不算藍方（使用者 2026-11-09：最後一手沒鎖定卻被當成已選）。
+ * 2026 Worlds 決賽改成淡米色（實測 248–252,212–214,167–182，使用者 2026-11-15，ADR-473），原本會被當成紅方的條。
+ * 紅方的條綠色都很低（存檔畫面全部 ≤120），所以「紅、綠都高、紅明顯多於藍」就是米色換位條；
+ * 紅多於藍才算，轉場的白色字卡不會被當成換位條。
  */
-const isSwapBar = (r: number, g: number, b: number) => g > 190 && b > 200 && r < 90;
+const isSwapBar = (r: number, g: number, b: number) =>
+  (g > 190 && b > 200 && r < 90) || (r > 200 && g > 180 && b > 120 && r - b > 40 && r - g < 60);
 
 /** 計時條這一點的顏色：陣營色或換位階段的青色；都不是時為 null。 */
 function barSideAt(px: Pixels, x: number, y: number): TimerBarReading["side"] | null {

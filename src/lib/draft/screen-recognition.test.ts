@@ -642,6 +642,14 @@ describe("readTimerBar（計時條由兩端往中線縮）", () => {
     expect(detectBroadcastTurn(px, bluePick, redPick)).toBeNull();
   });
 
+  it("淡米色的換位條也讀成 swap，紅方的條與白色不受影響（使用者 2026-11-15，ADR-473）", () => {
+    const px = frame(100, 900, [250, 214, 176]);
+    expect(readTimerBar(px, bluePick, redPick)?.side).toBe("swap");
+    expect(detectBroadcastTurn(px, bluePick, redPick)).toBeNull();
+    expect(readTimerBar(frame(100, 900, [198, 58, 38]), bluePick, redPick)?.side).toBe("red");
+    expect(readTimerBar(frame(100, 900, [245, 245, 245]), bluePick, redPick)).toBeNull();
+  });
+
   it("左右不對稱或太短的色塊不算計時條", () => {
     expect(readTimerBar(frame(300, 900, RED), bluePick, redPick)).toBeNull();
     expect(readTimerBar(frame(498, 502, RED), bluePick, redPick)).toBeNull();

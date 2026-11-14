@@ -72,7 +72,7 @@
 - BP 勝率與對位表（同分支，未提交，ADR-109，2026-11-06）：`enrich:drafts` 補 19,113 局真實 BP 順序；`fit:draft-win` 擬合各階段勝率模型（`lib/draft/win-model.ts`、`win-model.json`）；`/api/v1/draft/analysis`（`draft-analysis.ts`）回傳勝率、評分、五路對位、猜中手數；面板 `DraftAnalysisPanel` 放在 LIVE、`/bp`（手動模式選完才顯示）與系列賽 BP 分頁；Analysis 頁新增 Draft Model。第 6 手起才顯示模型勝率。LIVE 存預測（`draft_prediction`，migration 10），`settle:draft` 賽後結算；`sync:oracles` 每日串接。實際直播尚未跑過，線上表現目前 0 局。
 - Analysis 頁改版（同分支，未提交，ADR-108，2026-11-06）：`/predictions` 改為指標列 → Elo 排行＋走勢（年份、賽區篩選，`EloBoard`、`lib/predict/elo-board.ts`）→ 回測（校準、依賽事／年份，Series／Game 切換）→ 賽區評分與模型說明；移除 `LineChart`。
 
-- BP 選完角的系統自評（猜中數）恢復顯示（ADR-472，2026-11-15）：ADR-447 後選滿就標 rolesKnown，伺服器不算 hits；改送 `pickOrder` 給分析 API。讀轉播實際流程待下一場確認；換位計時條淡米色會被當成紅方條（未修）。
+- BP 選完角的系統自評（猜中數）恢復顯示（ADR-472，2026-11-15）：ADR-447 後選滿就標 rolesKnown，伺服器不算 hits；改送 `pickOrder` 給分析 API。讀轉播實際流程待下一場確認。淡米色換位條已改讀成 swap、局內經濟領先一律寫 +（ADR-473）。
 - LIVE 頁倒數結束、BP 逐塊進場後中間對戰資訊不再消失重播（ADR-471，2026-11-15）：結束時一併移除 `bp-enter`；完整倒數流程待實際比賽確認。
 - 系列賽頁前瞻新增 Champion Pools 角色池對比（ADR-453～458，2026-11-14）：放在 Games 上方，每路先發分成 Unique／Shared／Unique，Shared 上方的字樣輪流切換本賽事、近半年、比賽伺服器 14 天單排，切換時各路由中線往兩側展開、各範圍共用欄寬所以標頭不跳動（ADR-456～458）（算到開賽前，`features/match/series-pool-compare.tsx`、`lib/draft/lane-pool-compare.ts`），手機改名字一行、英雄一行。
 - 系列賽頁總覽（同分支，未提交，2026-11-06）：`features/match/series-overview.tsx`。交手紀錄與近期戰績拿掉卡片、改英文標題；近期戰績改兩隊各自一份鏡像清單（同一列本來就是不同比賽）；各局預設收合成 `Game N` 一列（擊殺比、時長、版本、狀態，Console／BP Board 為圖示連結），進行中的局預設展開；單局數據拿掉卡片底色、固定欄寬、同隊最高暗黃、物件 0 調暗。收合精簡列改為分頁在左、比分置中、局數 `G1 G2 G3`（`series-game-jump.tsx`）與狀態在右：總覽分頁捲到並展開該局，BP 分頁切換該局（`SeriesGameContext.picked`）。`CollapsingHero` 精簡列（系列賽、隊伍、選手頁）改滿版直角、不透明、貼齊導覽列：底色與細線用 box-shadow 延伸（不產生橫向捲軸），內容仍對齊主欄；暗角改固定在視窗上並滿版。BP 看板（`broadcast-board.tsx`）：選用與禁用懸停才淡入立體光感（`.bp-lit`）、名稱改站內浮出卡（Pick 在下、Ban 在上）；Series Ban 圖示略帶原色、放大臉部，懸停全彩加資訊卡。
