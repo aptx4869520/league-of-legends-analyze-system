@@ -81,13 +81,19 @@ export function SeriesPoolCompare({
           {team1.code}
         </span>
         <span className="max-md:order-3">
-          <Tip mode="float" label="只有左邊這位選手用過">Unique</Tip>
+          <Tip mode="float" label="只有左邊這位選手用過">
+            Unique
+          </Tip>
         </span>
         <span className="text-center max-md:order-4">
-          <Tip mode="float" label="兩位選手都用過">Shared</Tip>
+          <Tip mode="float" label="兩位選手都用過">
+            Shared
+          </Tip>
         </span>
         <span className="text-right max-md:order-5">
-          <Tip mode="float" label="只有右邊這位選手用過">Unique</Tip>
+          <Tip mode="float" label="只有右邊這位選手用過">
+            Unique
+          </Tip>
         </span>
         <span className="flex items-center justify-end gap-1.5 font-semibold text-foreground max-md:order-2">
           {team2.code}
