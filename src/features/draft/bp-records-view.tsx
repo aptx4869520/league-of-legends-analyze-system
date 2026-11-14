@@ -9,8 +9,8 @@ import { AdaptiveLogo } from "@/features/common/adaptive-logo";
 import { StatusBadge } from "@/features/common/data-mode-badge";
 import { FilterMenu, type FilterMenuItem } from "@/features/common/filter-menu";
 import { CalendarDays, Crown, ListOrdered, Tag, Trophy } from "@/features/common/icons";
-import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
-import { MiniBar, RoleIcon, formatPct, probabilityTone } from "@/features/common/viz";
+import { SubTip, Tip } from "@/features/common/tip";
+import { MiniBar, RoleIcon, SplitBar, formatPct, probabilityTone } from "@/features/common/viz";
 import { ChampionIcon } from "@/features/catalog/champion-icon";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import type {
@@ -23,7 +23,7 @@ import type {
 import { RECORD_ROLES } from "@/server/services/draft/bp-records";
 import {
   RecordsDateRange,
-  RecordsDefaultTeam,
+  RecordsNoTeam,
   RecordsTeamPicker,
   type RecordTeamOption,
 } from "./bp-records-controls";
@@ -92,8 +92,7 @@ export function BpRecordsView({
     }));
 
   return (
-    <section aria-label="BP 紀錄" className="mt-3">
-      {!query.team && <RecordsDefaultTeam teams={teams} />}
+    <section aria-label="BP 紀錄" className="mx-auto mt-3 w-fit max-w-full">
       {/* 篩選列：隊伍、賽事、賽季、版本、日期、場數（UI_DESIGN 原則 18：次要篩選用下拉圖示）。 */}
       <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
         <RecordsTeamPicker teams={teams} current={team} />
@@ -150,7 +149,7 @@ export function BpRecordsView({
       </div>
 
       {!team ? (
-        <p className="mt-6 text-sm text-muted">搜尋並選擇一支隊伍，查看近期對局的 BP。</p>
+        <RecordsNoTeam teams={teams} checkSaved={!query.team} />
       ) : !data || data.series.length === 0 ? (
         <p className="mt-6 text-sm text-muted">這些條件下沒有已完成的對局。</p>
       ) : (
@@ -169,14 +168,49 @@ export function BpRecordsView({
   );
 }
 
-/** 一個摘要數字：英文標籤＋數字＋比例條；說明懸停才出現。 */
-function Stat({ label, tip, children }: { label: string; tip?: string; children: ReactNode }) {
+/**
+ * 摘要的一格（使用者 2026-11-14：一長串數字太亂）：上方英文標籤＋淡色中文副標（說明收進副標懸停），
+ * 中間一個主要數字，下方一行比例條＋次要數字。格與格之間細直線分隔。
+ */
+function Stat({
+  label,
+  sub,
+  tip,
+  value,
+  children,
+}: {
+  label: string;
+  sub: string;
+  tip?: string;
+  value: ReactNode;
+  children?: ReactNode;
+}) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="bp-label">{label}</span>
-      {children}
-      {tip && <InfoTip label={tip} />}
+    <div className="flex min-w-[7.5rem] flex-col gap-1 px-4 first:pl-0">
+      <span className="flex items-center gap-1.5">
+        <span className="bp-label">{label}</span>
+        {tip ? <SubTip label={tip}>{sub}</SubTip> : <span className="section-sub">{sub}</span>}
+      </span>
+      <span className="text-lg leading-tight font-semibold">{value}</span>
+      <span className="flex h-4 items-center gap-2 text-[11px] whitespace-nowrap text-muted">
+        {children}
+      </span>
     </div>
+  );
+}
+
+/** 藍紅方比例條：藍由左、紅由右，中間留縫（陣營色，不是好壞）。 */
+function SideSplit({ blue, red }: { blue: number; red: number }) {
+  return (
+    <span className="w-16">
+      <SplitBar
+        left={blue}
+        right={red}
+        leftClass="bg-blue-side/75"
+        rightClass="bg-red-side/75"
+        height="h-0.5"
+      />
+    </span>
   );
 }
 
@@ -188,81 +222,77 @@ function Summary({ summary: s, code }: { summary: RecordSummary; code: string })
   const pBlue = p.games > 0 ? p.blue / p.games : null;
   const pFirstN = p.first + p.second;
   const pFirst = pFirstN > 0 ? p.first / pFirstN : null;
+  const pct = (v: number | null) => (v === null ? "–" : formatPct(v, 0));
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm tabular-nums">
-      <Stat label="Games">
-        <span className="font-semibold">{s.games}</span>
+    <div className="mt-4 flex flex-wrap items-start gap-y-3 divide-v-rule tabular-nums">
+      <Stat
+        label="Games"
+        sub="場數"
+        tip="開始到結束的時間；開始時間不可靠的局不計入平均。"
+        value={s.games}
+      >
+        <span>Avg {mmss(s.avgDurationS)}</span>
       </Stat>
-      <Stat label="Avg Time" tip="開始到結束的時間；開始時間不可靠的局不計入。">
-        <span>{mmss(s.avgDurationS)}</span>
-      </Stat>
-      <Stat label="WR">
-        <span className={`font-semibold ${wr === null ? "" : probabilityTone(wr)}`}>
-          {wr === null ? "–" : formatPct(wr, 0)}
-        </span>
+      <Stat
+        label="WR"
+        sub="勝率"
+        value={<span className={wr === null ? "" : probabilityTone(wr)}>{pct(wr)}</span>}
+      >
         <MiniBar
           ratio={wr}
           className={wr !== null && wr < 0.5 ? "fade-loss" : "fade-win"}
-          width="w-12"
+          width="w-16"
         />
-        <span className="text-xs text-muted">
+        <span>
           {s.wins}W {s.games - s.wins}L
         </span>
       </Stat>
-      <Stat label="Blue" tip={`${code} 在藍方的場次比例（所有場次）。`}>
-        <span>{blue === null ? "–" : formatPct(blue, 0)}</span>
-        <MiniBar ratio={blue} className="bg-blue-side/75" width="w-12" />
-        <span className="text-xs text-muted">
-          {s.blue}/{s.games}
+      <Stat
+        label="Blue Side"
+        sub="藍方"
+        tip={`${code} 在藍方的場次比例（所有場次）。`}
+        value={pct(blue)}
+      >
+        <SideSplit blue={s.blue} red={s.games - s.blue} />
+        <span>
+          {s.blue} / {s.games - s.blue}
         </span>
       </Stat>
-      <Stat label="1st Pick" tip={`${code} 拿到第一手選用的比例（有完整 BP 順序的場次）。`}>
-        <span>{first === null ? "–" : formatPct(first, 0)}</span>
-        <MiniBar ratio={first} className="bg-foreground/60" width="w-12" />
-        <span className="text-xs text-muted">
-          {s.firstPick}/{s.orderKnown}
+      <Stat
+        label="1st Pick"
+        sub="先選"
+        tip={`${code} 拿到第一手選用的比例（有完整 BP 順序的場次）。`}
+        value={pct(first)}
+      >
+        <MiniBar ratio={first} className="bg-foreground/60" width="w-16" />
+        <span>
+          {s.firstPick} / {s.orderKnown}
         </span>
       </Stat>
-      <div className="flex items-center gap-2">
-        <span className="bp-label">Priority</span>
-        <NoteTip label={PRIORITY_NOTE} />
-        {p.games === 0 ? (
-          <span className="text-xs text-muted">–</span>
-        ) : (
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs whitespace-nowrap text-muted">
-            <span>
-              <span className="font-semibold text-foreground">{p.games}</span> Games
-            </span>
-            <Tip
-              label={`有選邊權時最後在藍方：${p.blue} 場、紅方：${p.red} 場`}
-              mode="float"
-              nowrap
-            >
+      <Stat
+        label="Priority"
+        sub="選邊權"
+        tip={PRIORITY_NOTE}
+        value={p.games > 0 ? `${p.games} G` : "–"}
+      >
+        {p.games > 0 && (
+          <>
+            <Tip label={`有選邊權時最後在藍方 ${p.blue} 場、紅方 ${p.red} 場`} mode="float" nowrap>
               <span className="flex items-center gap-1.5">
-                <span className="text-blue-side">
-                  Blue {pBlue === null ? "–" : formatPct(pBlue, 0)}
-                </span>
-                <span className="text-muted/60">/</span>
-                <span className="text-red-side">
-                  Red {pBlue === null ? "–" : formatPct(1 - pBlue, 0)}
-                </span>
+                <SideSplit blue={p.blue} red={p.red} />
+                <span>Blue {pct(pBlue)}</span>
               </span>
             </Tip>
             <Tip
-              label={`有選邊權時最後先選：${p.first} 場、後選：${p.second} 場`}
+              label={`有選邊權時最後先選 ${p.first} 場、後選 ${p.second} 場`}
               mode="float"
               nowrap
             >
-              <span className="flex items-center gap-1.5">
-                <span className="text-foreground">
-                  1st {pFirst === null ? "–" : formatPct(pFirst, 0)}
-                </span>
-                <MiniBar ratio={pFirst} className="bg-foreground/60" width="w-10" />
-              </span>
+              <span>1st {pct(pFirst)}</span>
             </Tip>
-          </span>
+          </>
         )}
-      </div>
+      </Stat>
     </div>
   );
 }
@@ -270,6 +300,9 @@ function Summary({ summary: s, code }: { summary: RecordSummary; code: string })
 /** 依路線的選用欄（右側鏡像時反向）。 */
 const ROLES_LTR = [...RECORD_ROLES];
 const ROLES_RTL = [...RECORD_ROLES].reverse();
+
+/** 表格欄數（系列賽標題列跨欄用）：局、時長、勝、隊、Order、禁用、5 選、中線、5 選、禁用、Order、隊。 */
+const COLUMNS = 18;
 
 function RecordsTable({
   teamId,
@@ -284,14 +317,22 @@ function RecordsTable({
   version: string;
   logos: Map<string, string | null>;
 }) {
-  const head = "px-1 pb-2 text-center font-normal";
+  // 表頭文字與圖示垂直置中，頭尾圓角（全站 thead 有底色）。
+  const head = "px-1 py-1.5 text-center align-middle font-normal whitespace-nowrap";
+  const roleHead = (r: string, key: string) => (
+    <th key={key} className={head}>
+      <span className="inline-flex justify-center align-middle">
+        <RoleIcon role={r} size={14} />
+      </span>
+    </th>
+  );
   return (
-    // 寬度不夠時表格橫向捲動，不擠壓圖示。
-    <div className="mt-4 overflow-x-auto pb-2">
-      <table className="w-full min-w-[1120px] border-collapse text-xs tabular-nums">
+    // 緊湊、不撐寬（UI_DESIGN 原則 15）；比這個寬度還窄時才在區塊內橫向捲動。
+    <div className="mt-4 max-w-full overflow-x-auto pb-2">
+      <table className="w-max border-separate border-spacing-0 text-xs tabular-nums">
         <thead>
-          <tr className="border-b border-border/60 text-muted">
-            <th className={`${head} text-left`}>
+          <tr className="text-muted">
+            <th className={`${head} rounded-l-md pl-2 text-left`}>
               <span className="bp-label">Game</span>
             </th>
             <th className={head}>
@@ -306,30 +347,19 @@ function RecordsTable({
             <th className={head}>
               <span className="bp-label">Order</span>
             </th>
-            <th className={head} colSpan={5}>
+            <th className={head}>
               <span className="bp-label">Bans</span>
             </th>
-            {ROLES_LTR.map((r) => (
-              <th key={r} className={head}>
-                <span className="inline-flex justify-center">
-                  <RoleIcon role={r} size={14} />
-                </span>
-              </th>
-            ))}
-            {ROLES_RTL.map((r) => (
-              <th key={`o-${r}`} className={head}>
-                <span className="inline-flex justify-center">
-                  <RoleIcon role={r} size={14} />
-                </span>
-              </th>
-            ))}
-            <th className={head} colSpan={5}>
+            {ROLES_LTR.map((r) => roleHead(r, r))}
+            <th className={head} aria-hidden="true" />
+            {ROLES_RTL.map((r) => roleHead(r, `o-${r}`))}
+            <th className={head}>
               <span className="bp-label">Bans</span>
             </th>
             <th className={head}>
               <span className="bp-label">Order</span>
             </th>
-            <th className={head}>
+            <th className={`${head} rounded-r-md pr-2`}>
               <span className="bp-label">Opponent</span>
             </th>
           </tr>
@@ -370,7 +400,7 @@ function SeriesBlock({
   return (
     <tbody>
       <tr>
-        <td colSpan={27} className="pt-4 pb-1.5">
+        <td colSpan={COLUMNS} className="pt-4 pb-1.5 pl-2">
           <div className="flex items-center gap-3 text-xs">
             <span className="font-semibold text-foreground">{date}</span>
             {s.patch && <span className="text-muted">{s.patch}</span>}
@@ -426,10 +456,23 @@ function GameRow({
 }) {
   const winner = g.winnerId === g.us.teamId ? g.us : g.winnerId === g.them.teamId ? g.them : null;
   const winnerLogo = winner ? logos.get(winner.teamId) : null;
-  const cell = "px-1 py-1 text-center";
+  const cell = "border-t border-border/30 px-1 py-1 text-center align-middle";
+  const pickCell = "border-t border-border/30 px-0.5 py-1 text-center align-middle";
+  const bans = (side: RecordSide, reverse: boolean) => {
+    const list = side.bans.slice(0, 5);
+    return (
+      <td className={cell}>
+        <span className="flex gap-0.5">
+          {(reverse ? [...list].reverse() : list).map((c, i) => (
+            <Ban key={i} id={c} champions={champions} version={version} />
+          ))}
+        </span>
+      </td>
+    );
+  };
   return (
-    <tr className="border-t border-border/30 hover-glow">
-      <td className={`${cell} text-left text-muted`}>
+    <tr className="hover-glow">
+      <td className={`${cell} pl-2 text-left text-muted`}>
         <Link href={`/series/${seriesId}?tab=bp`} className="hover:text-foreground">
           G{g.ordinal}
         </Link>
@@ -437,7 +480,7 @@ function GameRow({
       <td className={`${cell} text-muted`}>{mmss(g.durationS)}</td>
       <td className={cell}>
         {winner ? (
-          <span className="inline-flex items-center justify-center">
+          <span className="inline-flex items-center justify-center align-middle">
             <span className="sr-only">勝方 {winner.code}</span>
             {winnerLogo ? (
               <AdaptiveLogo src={winnerLogo} size={18} />
@@ -451,41 +494,42 @@ function GameRow({
       </td>
       <TeamCell side={g.us} won={g.winnerId === g.us.teamId} />
       <OrderCell side={g.us} />
-      {g.us.bans.slice(0, 5).map((c, i) => (
-        <td key={`ub${i}`} className={cell}>
-          <Ban id={c} champions={champions} version={version} />
-        </td>
-      ))}
+      {bans(g.us, false)}
       {ROLES_LTR.map((r) => (
-        <td key={`up-${r}`} className={cell}>
+        <td key={`up-${r}`} className={pickCell}>
           <Pick pick={g.us.picks[r]} champions={champions} version={version} />
         </td>
       ))}
+      {/* 兩隊選用之間的中線（使用者 2026-11-14：分割明顯一點）：留白＋中間粗兩端細的直線。 */}
+      <td aria-hidden="true" className="border-t border-border/30 px-2 align-middle">
+        <span className="mx-auto block h-8 v-rule" />
+      </td>
       {ROLES_RTL.map((r) => (
-        <td
-          key={`tp-${r}`}
-          className={`${cell} ${r === "support" ? "border-l border-border/50" : ""}`}
-        >
+        <td key={`tp-${r}`} className={pickCell}>
           <Pick pick={g.them.picks[r]} champions={champions} version={version} />
         </td>
       ))}
-      {[...g.them.bans.slice(0, 5)].reverse().map((c, i) => (
-        <td key={`tb${i}`} className={cell}>
-          <Ban id={c} champions={champions} version={version} />
-        </td>
-      ))}
+      {bans(g.them, true)}
       <OrderCell side={g.them} />
-      <TeamCell side={g.them} won={g.winnerId === g.them.teamId} />
+      <TeamCell side={g.them} won={g.winnerId === g.them.teamId} className="pr-2" />
     </tr>
   );
 }
 
 /** 隊伍代碼：藍紅方用淡底色＋陣營色文字；勝方加粗。 */
-function TeamCell({ side, won }: { side: RecordSide; won: boolean }) {
+function TeamCell({
+  side,
+  won,
+  className = "",
+}: {
+  side: RecordSide;
+  won: boolean;
+  className?: string;
+}) {
   const tone =
     side.side === "blue" ? "bg-blue-side/12 text-blue-side" : "bg-red-side/12 text-red-side";
   return (
-    <td className="px-1 py-1 text-center">
+    <td className={`border-t border-border/30 px-1 py-1 text-center align-middle ${className}`}>
       <Tip
         label={`${side.side === "blue" ? "藍方" : "紅方"}${won ? "・勝" : ""}`}
         mode="float"
@@ -493,7 +537,7 @@ function TeamCell({ side, won }: { side: RecordSide; won: boolean }) {
       >
         <Link
           href={`/teams/${side.teamId}`}
-          className={`inline-flex min-w-12 justify-center rounded-md px-2 py-1 ${tone} ${won ? "font-semibold" : "opacity-80"} hover:brightness-125`}
+          className={`inline-flex min-w-11 justify-center rounded-md px-1.5 py-1 ${tone} ${won ? "font-semibold" : "opacity-80"} hover:brightness-125`}
         >
           {side.code}
         </Link>
@@ -507,7 +551,7 @@ function OrderCell({ side }: { side: RecordSide }) {
   const label =
     side.firstPick === null ? "沒有 BP 順序資料" : side.firstPick ? "先選（第一手選用）" : "後選";
   return (
-    <td className="px-1 py-1 text-center">
+    <td className="border-t border-border/30 px-1 py-1 text-center align-middle">
       <span className="inline-flex items-center gap-1">
         <Tip label={label} mode="float" nowrap>
           <span className={side.firstPick ? "text-foreground" : "text-muted"}>
@@ -535,7 +579,7 @@ function Ban({
 }) {
   const c = id ? champions.get(id) : null;
   if (!c)
-    return <span aria-hidden="true" className="inline-block size-[22px] rounded bg-foreground/5" />;
+    return <span aria-hidden="true" className="inline-block size-6 rounded bg-foreground/5" />;
   return (
     <span className="inline-flex align-middle">
       <ChampionIcon
@@ -543,7 +587,7 @@ function Ban({
         version={version}
         src={c.image}
         name={`禁用 ${c.name}`}
-        size={22}
+        size={24}
         className="rounded opacity-55 grayscale hover:opacity-100 hover:grayscale-0"
       />
     </span>
@@ -561,7 +605,7 @@ function Pick({
 }) {
   const c = pick ? champions.get(pick.championId) : null;
   if (!pick || !c)
-    return <span aria-hidden="true" className="inline-block size-7 rounded bg-foreground/5" />;
+    return <span aria-hidden="true" className="inline-block size-8 rounded bg-foreground/5" />;
   return (
     <span className="relative inline-flex align-middle">
       <ChampionIcon
@@ -569,7 +613,7 @@ function Pick({
         version={version}
         src={c.image}
         name={c.name}
-        size={28}
+        size={32}
         className="rounded"
         lit
       />
