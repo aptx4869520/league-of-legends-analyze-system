@@ -9,7 +9,7 @@ import { LiveRefresh } from "@/features/common/live-refresh";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { PageShell, Panel } from "@/features/shell/page-shell";
 import { dataModeLabel } from "@/lib/domain/data-mode";
-import type { Team } from "@/lib/domain/esports";
+import { ROLES, type Role, type Team } from "@/lib/domain/esports";
 import { formatDateTime } from "@/lib/format";
 import { ScheduledFor } from "@/features/schedule/scheduled-for";
 import { getScheduleService, type GameDetail } from "@/server/services/esports/schedule-service";
@@ -26,7 +26,7 @@ import { SeriesGameJump } from "@/features/match/series-game-jump";
 import { PredictionPanel } from "@/features/predict/prediction-panel";
 import { getPredictionService } from "@/server/services/predict/prediction-service";
 import { formatPct } from "@/features/common/viz";
-import { Tip } from "@/features/common/tip";
+import { SubTip, Tip } from "@/features/common/tip";
 import { getTeamService } from "@/server/services/esports/team-service";
 import { ChartLine, Database, Percent } from "@/features/common/icons";
 import { findTeamSeed, teamSeeds, type TeamSeed } from "@/server/services/esports/team-seeds";
@@ -50,6 +50,15 @@ import { IdleGlowLayer } from "@/features/common/idle-glow-layer";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamStatsCompare } from "@/features/match/team-stats-compare";
 import { SeriesRosters } from "@/features/match/series-rosters";
+import {
+  SeriesPoolCompare,
+  type LanePoolRow,
+  type PoolChampionView,
+} from "@/features/match/series-pool-compare";
+import { splitLanePools } from "@/lib/draft/lane-pool-compare";
+import { getDraftPredictor } from "@/server/services/draft/draft-predictor";
+import { getCatalogService } from "@/server/services/catalog/catalog-service";
+import { championImageUrl } from "@/lib/catalog/images";
 import { ageOn, playerBirthdates } from "@/server/services/esports/player-birthdates";
 import { getStatsService } from "@/server/services/stats/stats-service";
 
@@ -125,6 +134,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
     s.team1 && s.team2 ? getStatsService().teamTable({ year: statsYear, to: statsTo }).rows : [];
   const statsRow1 = s.team1 ? teamRows.find((r) => r.teamId === s.team1!.id) : undefined;
   const statsRow2 = s.team2 ? teamRows.find((r) => r.teamId === s.team2!.id) : undefined;
+  const pools = s.team1 && s.team2 ? lanePools(roster1, roster2, Date.parse(s.scheduledAt)) : null;
   // 賽後存檔（ADR-072）：分析、盤口、虎撲分類；沒有存檔時只有總覽。
   const saved = archiveForSeries(s.id);
   const archive = saved ? await refreshArchiveHupu(saved) : null;
@@ -504,6 +514,26 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
               </p>
             )}
 
+            {s.team1 && s.team2 && pools && (
+              <section aria-labelledby="pools-heading" className="mt-10">
+                <h2
+                  id="pools-heading"
+                  className="section-label mb-3 flex items-center gap-1.5 text-sm text-muted"
+                >
+                  Champion Pools
+                  <SubTip label="雙方本場先發、同一路兩人近半年職業賽用過的英雄（算到開賽前）。左右兩欄是只有這位會的英雄，中間是兩人都用過的；各自依場數排序，最常用的貼近選手名字。懸停英雄看兩人的場數與勝場，點擊進英雄頁。">
+                    角色池對比
+                  </SubTip>
+                </h2>
+                <SeriesPoolCompare
+                  team1={s.team1}
+                  team2={s.team2}
+                  rows={pools.rows}
+                  champions={pools.champions}
+                />
+              </section>
+            )}
+
             <section aria-labelledby="games-heading" className="mt-8">
               <h2
                 id="games-heading"
@@ -585,4 +615,81 @@ function canStartNextGame(
     games.length < s.bestOf &&
     games.every((g) => g.status === "completed")
   );
+}
+
+/**
+ * 角色池對比的資料（使用者 2026-11-14）：每一路取出場最多的先發，算到開賽前近半年的完整英雄池，
+ * 再分成左邊獨有、兩邊都會、右邊獨有。雙方都沒有資料時回傳 null，整塊不顯示。
+ */
+function lanePools(
+  roster1: ReadonlyArray<{
+    playerId: string;
+    role: string;
+    status: string;
+    games: number;
+    player: { handle: string };
+  }>,
+  roster2: ReadonlyArray<{
+    playerId: string;
+    role: string;
+    status: string;
+    games: number;
+    player: { handle: string };
+  }>,
+  before: number,
+): { rows: LanePoolRow[]; champions: Map<string, PoolChampionView> } | null {
+  const starters = (roster: typeof roster1) => {
+    const best = new Map<Role, { playerId: string; handle: string; role: Role; games: number }>();
+    for (const r of roster) {
+      if (r.status !== "starter" || !(ROLES as readonly string[]).includes(r.role)) continue;
+      const cur = best.get(r.role as Role);
+      if (!cur || r.games > cur.games)
+        best.set(r.role as Role, {
+          playerId: r.playerId,
+          handle: r.player.handle,
+          role: r.role as Role,
+          games: r.games,
+        });
+    }
+    return best;
+  };
+  const left = starters(roster1);
+  const right = starters(roster2);
+  const predictor = getDraftPredictor();
+  const poolOf = (p: { playerId: string; handle: string; role: Role } | undefined) =>
+    p ? (predictor.pools([p], before, Infinity)[0]?.champions ?? []) : [];
+  const rows: LanePoolRow[] = ROLES.flatMap((role) => {
+    const l = left.get(role);
+    const r = right.get(role);
+    if (!l && !r) return [];
+    return [
+      {
+        role,
+        left: l ? { handle: l.handle } : null,
+        right: r ? { handle: r.handle } : null,
+        split: splitLanePools(poolOf(l), poolOf(r)),
+      },
+    ];
+  });
+  const ids = new Set(
+    rows.flatMap((r) => [
+      ...r.split.leftOnly.map((c) => c.championId),
+      ...r.split.shared.map((c) => c.championId),
+      ...r.split.rightOnly.map((c) => c.championId),
+    ]),
+  );
+  if (ids.size === 0) return null;
+  const catalog = getCatalogService();
+  const version = catalog.resolveVersion().version;
+  if (!version) return null;
+  const champions = new Map<string, PoolChampionView>();
+  for (const c of catalog.champions(version))
+    if (ids.has(c.id))
+      champions.set(c.id, {
+        slug: c.slug,
+        name: c.name,
+        src: championImageUrl(version, c.image),
+        version,
+      });
+  return { rows, champions };
 }

@@ -1124,6 +1124,8 @@ export class DraftPredictor {
   pools(
     players: ReadonlyArray<{ playerId: string; handle: string; role: Role }>,
     before: number,
+    /** 每人最多幾隻；前瞻頁角色池對比要完整英雄池才分得準（傳 Infinity）。 */
+    limit = POOL_VIEW_LIMIT,
   ): PoolPlayer[] {
     const from = before - POOL_VIEW_DAYS * DAY;
     const counted = players.map((p) => {
@@ -1147,7 +1149,7 @@ export class DraftPredictor {
         role: p.role,
         champions: [...p.stat.entries()]
           .sort((a, b) => b[1].games - a[1].games || b[1].last - a[1].last)
-          .slice(0, POOL_VIEW_LIMIT)
+          .slice(0, limit)
           .map(([championId, s]) => ({
             championId,
             games: s.games,
