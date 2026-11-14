@@ -616,14 +616,14 @@ function GameRow({
         </Link>
       </td>
       <td className={`${cell} text-muted`}>{mmss(g.durationS)}</td>
-      {/* 該隊這局的勝負（使用者 2026-11-14：用 W／L）：W 白色加粗、L 灰色，顏色跟著欄位不上紅綠（原則 37）。 */}
+      {/* 該隊這局的勝負（使用者 2026-11-14：用 W／L，紅綠字）：W 綠、L 紅；原則 37 的使用者指定例外（ADR-466）。 */}
       <td className={`${cell} px-2`}>
         {g.winnerId === null ? (
           <span className="text-muted">–</span>
         ) : g.winnerId === g.us.teamId ? (
-          <span className="font-semibold text-foreground">W</span>
+          <span className="font-semibold text-win">W</span>
         ) : (
-          <span className="text-muted">L</span>
+          <span className="font-semibold text-loss">L</span>
         )}
       </td>
       <TeamCell
