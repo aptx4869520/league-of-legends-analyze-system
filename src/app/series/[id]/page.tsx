@@ -177,6 +177,21 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
           },
         ].flatMap((v) => (v.data ? [{ ...v, data: v.data }] : []))
       : [];
+  // 各範圍共用欄寬（ADR-458）：獨有欄取三種範圍、左右兩側最多的圖示數，名字欄取最長的選手名。
+  const poolLayout = {
+    uniqueIcons: Math.max(
+      0,
+      ...poolViews.flatMap((v) =>
+        v.data.rows.flatMap((r) => [r.split.leftOnly.length, r.split.rightOnly.length]),
+      ),
+    ),
+    nameChars: Math.max(
+      0,
+      ...poolViews.flatMap((v) =>
+        v.data.rows.flatMap((r) => [r.left?.handle.length ?? 1, r.right?.handle.length ?? 1]),
+      ),
+    ),
+  };
   // 賽後存檔（ADR-072）：分析、盤口、虎撲分類；沒有存檔時只有總覽。
   const saved = archiveForSeries(s.id);
   const archive = saved ? await refreshArchiveHupu(saved) : null;
@@ -576,6 +591,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                         team2={s.team2!}
                         rows={v.data.rows}
                         champions={v.data.champions}
+                        layout={poolLayout}
                         caption={
                           poolViews.length > 1 ? (
                             <Tip

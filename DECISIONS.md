@@ -4041,3 +4041,11 @@
 - 狀態：Accepted（使用者 2026-11-14 看過六種對照影片後：「用 E spread」）。完成 ADR-456 的動畫試選。
 - 決策：角色池對比切換範圍時，每一路由中線往左右展開（clip-path `inset(0 50% 0 50%)` → `inset(0)`，460ms，各路錯開 40ms），呼應左右鏡像、從中間 Shared 往兩側看的版面。`ViewTogglePane` 加 `spread` 選項（`SpreadIn`）；移除 `?poolAnim=` 網址參數、`lib/ui/pane-motion.ts` 與 blur、ripple、sparkle 三種候選。flip、wave 仍是站內其他切換在用，保留。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器不帶參數開 BLG 對 GEN 決賽，連點三次，每次角色池區塊內都是 5 個 clip-path 展開動畫（五路），範圍依序 Last 6 Months → NA SoloQ · 14D → 2026 Worlds。對照影片在 `data/captures/pool-anim-compare.mp4`（不進 git）。
+
+## ADR-458：角色池對比各範圍共用欄寬，切換時標頭不跳動
+
+- 日期：2026-11-14
+- 狀態：Accepted（使用者 2026-11-14：「雖然會因為英雄數量改變欄位，但是否有辦法解決因為這樣標頭跳動的問題」）。調整 ADR-454 的欄寬規則。
+- 背景：獨有欄原本是 `fit-content(18rem)`，依當下範圍的英雄數決定寬度，三種範圍的數量不同，切換時 Shared 欄、切換字樣與 UNIQUE／SHARED 標頭都會左右移動。
+- 決策：伺服器先算好三種範圍共用的 `layout`，傳給每個範圍的 `SeriesPoolCompare`：獨有欄寬＝三種範圍、左右兩側最多的獨有英雄數 × 32px，最寬為表格的 22%；名字欄寬依兩隊最長的選手名。左右兩側同寬，Shared 欄因此維持置中。22% 的上限是因為 1280 寬時主欄約 920px，固定 9 隻寬（288px）會讓 Shared 欄只剩約 88px，標頭放不下而偏移。代價是英雄少的範圍，獨有欄會多一些留白。
+- 驗證：`tsc` 通過；無頭瀏覽器 1600 與 1280 寬，各連切三次範圍，切換字樣、兩個 UNIQUE 與 SHARED 的中心位置完全不變（1600：155／644／1133；1280：155／484／813），切換字樣與 SHARED 中心相同；1280 寬截圖 Shared 欄英雄平衡換成 2～3 行。
