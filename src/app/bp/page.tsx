@@ -8,6 +8,7 @@ import { BpRecordsView, RECORD_LIMITS, type RecordQuery } from "@/features/draft
 import { BpTabs, bpTabOf } from "@/features/draft/bp-tabs";
 import { bpChampions, bpTeams, bpPlayedPatch, bpVersion } from "@/server/services/draft/bp-data";
 import { bpRecords, recordOptions } from "@/server/services/draft/bp-records";
+import { teamLogoSrc } from "@/server/services/media/media-service";
 
 export const metadata: Metadata = { title: "BP · LOL A.S" };
 
@@ -118,7 +119,11 @@ function BpRecords({
   const champions = new Map(
     bpChampions(version).map((c) => [c.id, { name: c.name, slug: c.slug, image: c.image }]),
   );
-  const logos = new Map(teams.map((t) => [t.id, t.logo ?? null]));
+  // 隊名全部用 Logo（ADR-465）：資料裡出現的每一隊都查本機 Logo，不只近一年出賽的隊伍。
+  const logos = new Map<string, string | null>(teams.map((t) => [t.id, t.logo ?? null]));
+  for (const s of data?.series ?? [])
+    for (const id of [s.left.id, s.right.id, ...s.games.map((g) => g.them.teamId)])
+      if (!logos.get(id)) logos.set(id, teamLogoSrc(id));
   return (
     <BpRecordsView
       query={effective}

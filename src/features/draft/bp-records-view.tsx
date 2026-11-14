@@ -471,14 +471,14 @@ function RecordsTable({
       <table className="w-max border-separate [border-spacing:0_4px] text-xs tabular-nums">
         <thead>
           <tr className="text-muted">
-            <th className={`${head} rounded-l-md pl-5 text-left`}>
+            <th className={`${head} rounded-l-md pl-3 text-left`}>
               <span className="bp-label">Game</span>
             </th>
             <th className={head}>
               <span className="bp-label">Time</span>
             </th>
             <th className={head}>
-              <span className="bp-label">Win</span>
+              <span className="bp-label">W/L</span>
             </th>
             <th className={head}>
               <span className="bp-label">Team</span>
@@ -498,7 +498,7 @@ function RecordsTable({
             <th className={head}>
               <span className="bp-label">Order</span>
             </th>
-            <th className={`${head} rounded-r-md pr-5`}>
+            <th className={`${head} rounded-r-md pr-3`}>
               <span className="bp-label">Opponent</span>
             </th>
           </tr>
@@ -539,7 +539,7 @@ function SeriesBlock({
   return (
     <tbody>
       <tr>
-        <td colSpan={COLUMNS} className="pt-4 pb-1.5 pl-5">
+        <td colSpan={COLUMNS} className="pt-4 pb-1.5 pl-3">
           <div className="flex items-center gap-3 text-xs">
             <span className="font-semibold text-foreground">{date}</span>
             {s.patch && <span className="text-muted">{s.patch}</span>}
@@ -552,15 +552,12 @@ function SeriesBlock({
               href={`/series/${s.id}`}
               className="flex items-center gap-1.5 hover:text-foreground"
             >
-              <span className={won ? "font-semibold text-foreground" : "text-muted"}>
-                {us.code}
-              </span>
+              {/* 隊名改 Logo（使用者 2026-11-14）；敗方 Logo 變淡，沒有 Logo 才寫代碼。 */}
+              <TeamMark code={us.code} logo={logos.get(us.id) ?? null} on={won} />
               <span className="text-foreground">
                 {us.score ?? "–"}-{them.score ?? "–"}
               </span>
-              <span className={decided && !won ? "font-semibold text-foreground" : "text-muted"}>
-                {them.code}
-              </span>
+              <TeamMark code={them.code} logo={logos.get(them.id) ?? null} on={decided && !won} />
             </Link>
             <StatusBadge status="completed" dataMode={s.dataMode} />
           </div>
@@ -593,8 +590,6 @@ function GameRow({
   version: string;
   logos: Map<string, string | null>;
 }) {
-  const winner = g.winnerId === g.us.teamId ? g.us : g.winnerId === g.them.teamId ? g.them : null;
-  const winnerLogo = winner ? logos.get(winner.teamId) : null;
   const cell =
     "bg-foreground/[0.035] transition-colors group-hover:bg-foreground/[0.07] px-1 py-1 text-center align-middle";
   const pickCell =
@@ -615,27 +610,27 @@ function GameRow({
   return (
     // 每局一個區塊（使用者 2026-11-14：更好閱讀）：整列淡底色、頭尾圓角，列與列之間留 4px，取代分隔細線。
     <tr className="group">
-      <td className={`${cell} rounded-l-lg pl-5 text-left text-muted`}>
+      <td className={`${cell} rounded-l-lg pl-3 text-left text-muted`}>
         <Link href={`/series/${seriesId}?tab=bp`} className="hover:text-foreground">
           G{g.ordinal}
         </Link>
       </td>
       <td className={`${cell} text-muted`}>{mmss(g.durationS)}</td>
-      <td className={cell}>
-        {winner ? (
-          <span className="inline-flex items-center justify-center align-middle">
-            <span className="sr-only">勝方 {winner.code}</span>
-            {winnerLogo ? (
-              <AdaptiveLogo src={winnerLogo} size={18} />
-            ) : (
-              <span className="font-semibold text-foreground">{winner.code}</span>
-            )}
-          </span>
-        ) : (
+      {/* 該隊這局的勝負（使用者 2026-11-14：用 W／L）：W 白色加粗、L 灰色，顏色跟著欄位不上紅綠（原則 37）。 */}
+      <td className={`${cell} px-2`}>
+        {g.winnerId === null ? (
           <span className="text-muted">–</span>
+        ) : g.winnerId === g.us.teamId ? (
+          <span className="font-semibold text-foreground">W</span>
+        ) : (
+          <span className="text-muted">L</span>
         )}
       </td>
-      <TeamCell side={g.us} won={g.winnerId === g.us.teamId} />
+      <TeamCell
+        side={g.us}
+        won={g.winnerId === g.us.teamId}
+        logo={logos.get(g.us.teamId) ?? null}
+      />
       <OrderCell side={g.us} />
       {bans(g.us, false)}
       {ROLES_LTR.map((r) => (
@@ -657,8 +652,24 @@ function GameRow({
       ))}
       {bans(g.them, true)}
       <OrderCell side={g.them} />
-      <TeamCell side={g.them} won={g.winnerId === g.them.teamId} className="rounded-r-lg pr-5" />
+      <TeamCell
+        side={g.them}
+        won={g.winnerId === g.them.teamId}
+        className="rounded-r-lg pr-3"
+        logo={logos.get(g.them.teamId) ?? null}
+      />
     </tr>
+  );
+}
+
+function TeamMark({ code, logo, on }: { code: string; logo: string | null; on: boolean }) {
+  return logo ? (
+    <span className={`inline-flex ${on ? "" : "opacity-45"}`}>
+      <span className="sr-only">{code}</span>
+      <AdaptiveLogo src={logo} size={16} />
+    </span>
+  ) : (
+    <span className={on ? "font-semibold text-foreground" : "text-muted"}>{code}</span>
   );
 }
 
@@ -666,28 +677,32 @@ function GameRow({
 function TeamCell({
   side,
   won,
+  logo,
   className = "",
 }: {
   side: RecordSide;
   won: boolean;
+  /** 隊伍 Logo（使用者 2026-11-14：名稱全部改 Logo）；沒有時才顯示代碼。 */
+  logo: string | null;
   className?: string;
 }) {
   const tone =
-    side.side === "blue" ? "bg-blue-side/12 text-blue-side" : "bg-red-side/12 text-red-side";
+    side.side === "blue" ? "bg-blue-side/15 text-blue-side" : "bg-red-side/15 text-red-side";
   return (
     <td
       className={`bg-foreground/[0.035] transition-colors group-hover:bg-foreground/[0.07] px-1 py-1 text-center align-middle ${className}`}
     >
       <Tip
-        label={`${side.side === "blue" ? "藍方" : "紅方"}${won ? "・勝" : ""}`}
+        label={`${side.code}・${side.side === "blue" ? "藍方" : "紅方"}${won ? "・勝" : ""}`}
         mode="float"
         nowrap
       >
         <Link
           href={`/teams/${side.teamId}`}
-          className={`inline-flex min-w-11 justify-center rounded-md px-1.5 py-1 ${tone} ${won ? "font-semibold" : "opacity-80"} hover:brightness-125`}
+          aria-label={side.code}
+          className={`inline-flex h-7 min-w-11 items-center justify-center rounded-md px-1.5 ${tone} ${won ? "font-semibold" : ""} hover:brightness-125`}
         >
-          {side.code}
+          {logo ? <AdaptiveLogo src={logo} size={18} /> : side.code}
         </Link>
       </Tip>
     </td>
