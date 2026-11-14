@@ -4,6 +4,8 @@
  *   npm run sync:transfers                       # 預設抓最近 12 個月，只查支援聯賽的現役隊伍
  *   npm run sync:transfers -- --since 2026-08-01
  * 選項：--no-cache（不使用本機快取，取得最新異動）。
+ *   --auto（每日排程用，ADR-451）：轉會期（11/1～1/31）距上次同步滿約一天、其他時間滿 30 天才查詢，
+ *   否則直接結束；查詢時不使用也不寫入本機快取。
  */
 import { parseArgs } from "node:util";
 import { LeaguepediaError } from "@/server/providers/leaguepedia/client";
@@ -11,21 +13,41 @@ import { fetchRosterChanges } from "@/server/providers/leaguepedia/roster-change
 import { fetchContracts } from "@/server/providers/leaguepedia/contracts";
 import { fetchRosterRumors } from "@/server/providers/leaguepedia/roster-rumors";
 import { createLeaguepediaClient } from "@/server/services/esports/leaguepedia-import";
-import { writeRosterChanges } from "@/server/services/esports/roster-changes-store";
+import {
+  readRosterChanges,
+  writeRosterChanges,
+} from "@/server/services/esports/roster-changes-store";
 import { getTeamService } from "@/server/services/esports/team-service";
 import { getDatabase } from "@/server/db/client";
 import { EsportsRepository } from "@/server/repositories/esports-repository";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
+import { transferSyncDecision } from "@/lib/esports/transfer-window";
 
 const { values } = parseArgs({
   options: {
     since: { type: "string" },
     "no-cache": { type: "boolean", default: false },
+    auto: { type: "boolean", default: false },
   },
 });
+if (values.auto) {
+  const last = readRosterChanges()?.fetchedAt;
+  const d = transferSyncDecision(last, new Date());
+  const period = d.inWindow ? "轉會期（每天同步）" : "非轉會期（每 30 天同步）";
+  if (!d.due) {
+    console.log(
+      `略過：${period}，上次同步 ${last}，下次 ${d.nextAt?.toISOString()} 之後的第一次排程才會同步`,
+    );
+    process.exit(0);
+  }
+  console.log(`${period}，上次同步 ${last ?? "無"}，開始同步`);
+}
 const since =
   values.since ?? new Date(Date.now() - 365 * 24 * 3_600_000).toISOString().slice(0, 10);
-const client = createLeaguepediaClient({ cache: !values["no-cache"], log: (m) => console.log(m) });
+const client = createLeaguepediaClient({
+  cache: !values["no-cache"] && !values.auto,
+  log: (m) => console.log(m),
+});
 try {
   // 只查支援聯賽裡一年內有出賽的隊伍（轉會頁顯示的隊伍），用 Leaguepedia 隊伍頁名與顯示名查詢。
   const db = getDatabase();
