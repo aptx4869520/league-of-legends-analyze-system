@@ -31,10 +31,11 @@ const GRID =
 const ROW = "col-span-full grid grid-cols-subgrid items-center";
 const LEFT_NAME = "max-md:order-1 max-md:col-span-2";
 /**
- * 英雄用行內區塊排，配 `text-wrap: balance` 讓換行時每行數量接近，不會剩一隻單獨掉到下一行。
+ * 英雄用行內區塊排，桌面配 `text-wrap: balance` 讓換行時每行數量接近，不會剩一隻單獨掉到下一行。
+ * 手機不平衡（使用者 2026-11-14）：窄欄每行只放兩隻，平衡會排成 2、1、2，改成依序排滿。
  * 行高設 0，列距只由圖示外距決定。
  */
-const LIST = "leading-[0] [text-wrap:balance] *:inline-block *:p-0.5 *:align-top";
+const LIST = "leading-[0] md:[text-wrap:balance] *:inline-block *:p-0.5 *:align-top";
 
 /**
  * 前瞻頁角色池對比（使用者 2026-11-14，放在 Games 上方，ADR-453、454）：每一路一列，
@@ -80,13 +81,13 @@ export function SeriesPoolCompare({
           {team1.code}
         </span>
         <span className="max-md:order-3">
-          <Tip label="只有左邊這位選手用過">Unique</Tip>
+          <Tip mode="float" label="只有左邊這位選手用過">Unique</Tip>
         </span>
         <span className="text-center max-md:order-4">
-          <Tip label="兩位選手都用過">Shared</Tip>
+          <Tip mode="float" label="兩位選手都用過">Shared</Tip>
         </span>
         <span className="text-right max-md:order-5">
-          <Tip label="只有右邊這位選手用過">Unique</Tip>
+          <Tip mode="float" label="只有右邊這位選手用過">Unique</Tip>
         </span>
         <span className="flex items-center justify-end gap-1.5 font-semibold text-foreground max-md:order-2">
           {team2.code}
