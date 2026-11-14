@@ -92,7 +92,11 @@ export function BpRecordsView({
     }));
 
   return (
-    <section aria-label="BP 紀錄" className="mx-auto mt-3 w-fit max-w-full">
+    <section
+      aria-label="BP 紀錄"
+      // 寬螢幕（≥1320）整塊撐滿、左緣對齊分頁列，圖示放大；較窄時收成表格寬並置中（使用者 2026-11-14 選 C，ADR-468）。
+      className="mx-auto mt-3 w-fit max-w-full min-[1320px]:w-full"
+    >
       {/* 篩選列：隊伍、賽事、賽季、版本、日期、場數（UI_DESIGN 原則 18：次要篩選用下拉圖示）。 */}
       <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
         <RecordsTeamPicker teams={teams} current={team} />
@@ -468,7 +472,7 @@ function RecordsTable({
   return (
     // 緊湊、不撐寬（UI_DESIGN 原則 15）；比這個寬度還窄時才在區塊內橫向捲動。
     <div className="mt-4 max-w-full overflow-x-auto pb-2">
-      <table className="w-max border-separate [border-spacing:0_4px] text-xs tabular-nums">
+      <table className="w-max border-separate [border-spacing:0_4px] text-xs tabular-nums [--ban:24px] [--pick:32px] min-[1320px]:w-full min-[1320px]:text-[13px] min-[1320px]:[--ban:30px] min-[1320px]:[--pick:40px]">
         <thead>
           <tr className="text-muted">
             <th className={`${head} rounded-l-md pl-3 text-left`}>
@@ -745,15 +749,18 @@ function Ban({
 }) {
   const c = id ? champions.get(id) : null;
   if (!c)
-    return <span aria-hidden="true" className="inline-block size-6 rounded bg-foreground/5" />;
+    return (
+      <span aria-hidden="true" className="inline-block size-(--ban) rounded bg-foreground/5" />
+    );
   return (
-    <span className="inline-flex align-middle">
+    // 尺寸跟著表格的 --ban（寬螢幕放大）：圖片用大尺寸載入，再以 CSS 覆蓋元件的固定寬高。
+    <span className="inline-flex align-middle [&_img]:!size-(--ban)">
       <ChampionIcon
         slug={c.slug}
         version={version}
         src={c.image}
         name={`禁用 ${c.name}`}
-        size={24}
+        size={30}
         className="rounded opacity-55 grayscale hover:opacity-100 hover:grayscale-0"
       />
     </span>
@@ -771,15 +778,17 @@ function Pick({
 }) {
   const c = pick ? champions.get(pick.championId) : null;
   if (!pick || !c)
-    return <span aria-hidden="true" className="inline-block size-8 rounded bg-foreground/5" />;
+    return (
+      <span aria-hidden="true" className="inline-block size-(--pick) rounded bg-foreground/5" />
+    );
   return (
-    <span className="relative inline-flex align-middle">
+    <span className="relative inline-flex align-middle [&_.icon-lit]:!size-(--pick) [&_img]:!size-(--pick)">
       <ChampionIcon
         slug={c.slug}
         version={version}
         src={c.image}
         name={c.name}
-        size={32}
+        size={40}
         className="rounded"
         lit
       />
@@ -787,7 +796,7 @@ function Pick({
       {pick.turn !== null && (
         <span
           aria-label={`第 ${pick.turn} 順位`}
-          className="pointer-events-none absolute top-0 right-0 rounded-tr rounded-bl bg-black/65 px-[3px] py-px text-[9px] leading-none font-bold text-kw-gold"
+          className="pointer-events-none absolute top-0 right-0 rounded-tr rounded-bl bg-black/65 px-[3px] py-px text-[9px] leading-none font-bold text-kw-gold min-[1320px]:text-[10px]"
         >
           {pick.turn}
         </span>
