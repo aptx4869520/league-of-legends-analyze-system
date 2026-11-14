@@ -138,9 +138,12 @@ function StageSection({
       el.style.animationDelay = `${k * RISE_STEP_MS}ms`;
       el.classList.add("bp-rise");
     });
+    // 一併拿掉 bp-enter（使用者 2026-11-15：倒數結束、BP 面板進場後中間的對戰資訊消失又出現一次）：
+    // 中間兩塊本來就帶 bp-enter，逐塊進場時被 bp-rise 蓋過；只拿掉 bp-rise 的話動畫名稱退回 bp-enter，
+    // 瀏覽器會從透明重播一次。className 是固定字串，React 重新渲染不會加回來；退場仍由 .bp-stage-exit 接手。
     const finish = () =>
       blocks.forEach((el) => {
-        el.classList.remove("bp-rise");
+        el.classList.remove("bp-rise", "bp-enter");
         el.style.animationDelay = "";
       });
     const clear = window.setTimeout(finish, blocks.length * RISE_STEP_MS + RISE_MS);

@@ -4156,3 +4156,11 @@
 - 狀態：Accepted（使用者 2026-11-14：「下方的圖示條可以拉長」）。調整 ADR-461（比例條 48px）。
 - 決策：WR、Blue Side、1st Pick、Priority 下方的比例條在視窗 ≥1320（寬版，ADR-468）時 48→96px；較窄的緊湊版要在約 1126px 內放下七格，維持 48px。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器 1600 寬截圖確認比例條變長；1320／1319／1600 寬量測摘要七格都在同一行，表格與頁面無橫向捲動。
+
+## ADR-471：倒數後 BP 逐塊進場結束時不讓中間區塊重播 bp-enter
+
+- 日期：2026-11-15
+- 狀態：Accepted（使用者 2026-11-15：「倒數結束後 BP 面板進場後，中間這塊會消失又出現一次」）。修正 ADR-245／246 的逐塊進場。
+- 原因：BroadcastBoard 中間兩塊（Series Ban、對戰資訊）的 className 固定帶 `bp-enter`；倒數後 `StageSection` 另外加 `bp-rise`，CSS 中 `.bp-rise` 在後面所以播 bp-rise。進場結束只拿掉 `bp-rise` 時，動畫名稱退回 `bp-enter`，瀏覽器從透明重播一次（加上 `--i: 3` 的 135ms 延遲期間完全透明）。
+- 決策：逐塊進場結束時 `bp-rise` 與 `bp-enter` 一起移除（`draft-stage.tsx` 的 `finish`）。不採「保留 bp-rise 只清延遲」：`.bp-rise[data-exit="left"]` 與 `.bp-stage-exit [data-exit="left"]` 權重相同且寫在後面，會蓋掉左右退場。className 是固定字串，React 重新渲染不會加回 bp-enter；退場仍由 `.bp-stage-exit` 接手。
+- 驗證：`tsc`、eslint、prettier 通過；在載入 globals.css 的頁面重現交接（無頭瀏覽器）：修正前移除後動畫名稱為 bp-enter、透明度降到 0.32，修正後為 none、透明度維持 1。目前沒有快開賽的比賽，完整倒數流程待實際比賽確認。
