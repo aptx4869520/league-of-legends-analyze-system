@@ -51,7 +51,6 @@ import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamStatsCompare } from "@/features/match/team-stats-compare";
 import { SeriesRosters } from "@/features/match/series-rosters";
 import { ViewToggle, ViewToggleButton, ViewTogglePane } from "@/features/common/view-toggle";
-import { PANE_MOTIONS, type PaneMotion } from "@/lib/ui/pane-motion";
 import {
   SeriesPoolCompare,
   type LanePoolRow,
@@ -144,10 +143,6 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
   const statsRow2 = s.team2 ? teamRows.find((r) => r.teamId === s.team2!.id) : undefined;
   // 角色池對比兩種範圍（ADR-453、454）：近半年、本賽事（聯賽＋年份）開賽前的選用；本賽事沒有資料就不提供切換。
   // 角色池對比三種範圍（ADR-453、454、456）：本賽事、近半年、比賽伺服器近 14 天單排；沒有資料的範圍不列。
-  // 切換動畫試選中（使用者 2026-11-14：先做幾種選，ADR-456）：網址加 ?poolAnim=flip|wave|blur|ripple|spread|sparkle。
-  const poolMotion: PaneMotion = (PANE_MOTIONS as readonly string[]).includes(String(sp.poolAnim))
-    ? (sp.poolAnim as PaneMotion)
-    : "flip";
   const poolBefore = Date.parse(s.scheduledAt);
   const poolPredictor = getDraftPredictor();
   const poolEventKey = `${s.competition.id}|${s.scheduledAt.slice(0, 4)}`;
@@ -575,7 +570,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                 {/* 範圍切換放在 Shared 欄正上方（使用者 2026-11-14，ADR-456）：依序輪流切換，字樣跟著內容一起進場。 */}
                 <ViewToggle storageKey="series-pool-scope-v3" count={poolViews.length}>
                   {poolViews.map((v, i) => (
-                    <ViewTogglePane key={v.label} index={i} motion={poolMotion}>
+                    <ViewTogglePane key={v.label} index={i} spread>
                       <SeriesPoolCompare
                         team1={s.team1!}
                         team2={s.team2!}

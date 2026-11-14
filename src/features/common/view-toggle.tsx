@@ -1,6 +1,5 @@
 "use client";
 
-import type { PaneMotion } from "@/lib/ui/pane-motion";
 import {
   createContext,
   useCallback,
@@ -124,25 +123,18 @@ export function ViewToggleButton({
 export function ViewTogglePane({
   index,
   flip = false,
-  motion,
+  spread = false,
   children,
 }: {
   index: number;
   flip?: boolean;
-  /** 其他進場動畫（角色池對比試用中，ADR-456）；有給時取代 flip／wave。 */
-  motion?: PaneMotion;
+  /** 每一列由中線往左右展開（角色池對比，使用者 2026-11-14 從六種中選定，ADR-457）。 */
+  spread?: boolean;
   children: ReactNode;
 }) {
   const { view, toggles } = useToggle();
   if (view !== index) return null;
-  if (motion && motion !== "flip" && motion !== "wave")
-    return (
-      <MotionIn play={toggles > 0} motion={motion}>
-        {children}
-      </MotionIn>
-    );
-  if (motion === "wave") return <WaveIn play={toggles > 0}>{children}</WaveIn>;
-  if (motion === "flip") return <FlipIn play={toggles > 0}>{children}</FlipIn>;
+  if (spread) return <SpreadIn play={toggles > 0}>{children}</SpreadIn>;
   // 預設波浪上浮（使用者 2026-11-10，ADR-363：全站切換統一）；flip 是使用者指定上下旋轉的地方（Champion Pool）。
   return flip ? (
     <FlipIn play={toggles > 0}>{children}</FlipIn>
@@ -226,79 +218,29 @@ export function ViewToggleText({ texts }: { texts: readonly string[] }) {
 }
 
 /**
- * 角色池對比的候選進場動畫（使用者 2026-11-14：換別種切換動畫，先做幾種選，ADR-456）。
- * - blur：整塊由模糊淡入。
- * - ripple：圖示從中線往兩側依距離錯開彈出。
- * - spread：每一列由中線往左右展開（clip-path）。
- * - sparkle：圖示以固定的偽隨機順序閃現。
- * 「圖示」＝不含其他清單的 li；只在切換時播。
+ * 中線展開（使用者 2026-11-14 從六種候選中選定，ADR-457）：每一列（含子清單的 li）由中線往左右展開
+ * （clip-path），列與列錯開 40ms。配合角色池對比左右鏡像、從中間 Shared 往兩側看的版面。只在切換時播。
  */
-function MotionIn({
-  play,
-  motion,
-  children,
-}: {
-  play: boolean;
-  motion: Exclude<PaneMotion, "flip" | "wave">;
-  children: ReactNode;
-}) {
+function SpreadIn({ play, children }: { play: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!play || !el?.animate) return;
-    const ease = "cubic-bezier(0.2, 0.8, 0.2, 1)";
-    const anims: Animation[] = [];
-    if (motion === "blur") {
-      anims.push(
-        el.animate(
-          [
-            { filter: "blur(8px)", opacity: 0 },
-            { filter: "blur(0)", opacity: 1 },
-          ],
-          { duration: 420, easing: ease, fill: "backwards" },
-        ),
-      );
-    } else if (motion === "spread") {
-      const rows = [...el.querySelectorAll<HTMLElement>("li:has(li)")];
-      rows.forEach((row, i) =>
-        anims.push(
-          row.animate(
-            [
-              { clipPath: "inset(0 50% 0 50%)", opacity: 0.2 },
-              { clipPath: "inset(0 0 0 0)", opacity: 1 },
-            ],
-            { duration: 460, delay: i * 40, easing: ease, fill: "backwards" },
-          ),
-        ),
-      );
-    } else {
-      const box = el.getBoundingClientRect();
-      const center = box.left + box.width / 2;
-      const icons = [...el.querySelectorAll<HTMLElement>("li:not(:has(li))")];
-      icons.forEach((icon, i) => {
-        const r = icon.getBoundingClientRect();
-        const delay =
-          motion === "ripple"
-            ? (Math.abs(r.left + r.width / 2 - center) / (box.width / 2)) * 360
-            : ((i * 7919) % 97) * 4.5;
-        anims.push(
-          icon.animate(
-            motion === "ripple"
-              ? [
-                  { transform: "scale(0.4)", opacity: 0 },
-                  { transform: "scale(1.08)", opacity: 1, offset: 0.7 },
-                  { transform: "scale(1)", opacity: 1 },
-                ]
-              : [
-                  { opacity: 0, filter: "brightness(2.2)" },
-                  { opacity: 1, filter: "brightness(1.6)", offset: 0.4 },
-                  { opacity: 1, filter: "brightness(1)" },
-                ],
-            { duration: motion === "ripple" ? 360 : 420, delay, easing: ease, fill: "backwards" },
-          ),
-        );
-      });
-    }
+    const rows = [...el.querySelectorAll<HTMLElement>("li:has(li)")];
+    const anims = rows.map((row, i) =>
+      row.animate(
+        [
+          { clipPath: "inset(0 50% 0 50%)", opacity: 0.2 },
+          { clipPath: "inset(0 0 0 0)", opacity: 1 },
+        ],
+        {
+          duration: 460,
+          delay: i * 40,
+          easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+          fill: "backwards",
+        },
+      ),
+    );
     return () => anims.forEach((a) => a.cancel());
     // 只在掛載（切換進來）時播一次。
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -4034,3 +4034,10 @@
   - 切換動畫先做幾種候選，網址加 `?poolAnim=` 試看：`flip`（預設，逐張翻轉）、`wave`、`blur`（整塊由模糊淡入）、`ripple`（由中線往兩側彈出）、`spread`（每列由中線往兩側展開）、`sparkle`（偽隨機閃現）。選定後把預設改掉、移除參數與沒用到的動畫。
   - 動畫清單放 `lib/ui/pane-motion.ts`：伺服器元件從 "use client" 檔案匯入的值只是參照，當陣列用會在執行時失敗。
 - 驗證：`tsc`、eslint 通過。1600 寬：三種範圍的字樣中心都和 Shared 欄中心相同（644／676px），依序輪流切換。無頭瀏覽器點擊後角色池區塊內的動畫數：flip 117、blur 1、ripple 56、spread 5、sparkle 106，ripple 播放中截圖為中欄先出現；375 寬沒有水平捲動。預覽窗格隱藏時動畫不會推進，所以改用無頭瀏覽器驗證。
+
+## ADR-457：角色池對比的切換動畫定為中線展開（spread）
+
+- 日期：2026-11-14
+- 狀態：Accepted（使用者 2026-11-14 看過六種對照影片後：「用 E spread」）。完成 ADR-456 的動畫試選。
+- 決策：角色池對比切換範圍時，每一路由中線往左右展開（clip-path `inset(0 50% 0 50%)` → `inset(0)`，460ms，各路錯開 40ms），呼應左右鏡像、從中間 Shared 往兩側看的版面。`ViewTogglePane` 加 `spread` 選項（`SpreadIn`）；移除 `?poolAnim=` 網址參數、`lib/ui/pane-motion.ts` 與 blur、ripple、sparkle 三種候選。flip、wave 仍是站內其他切換在用，保留。
+- 驗證：`tsc`、eslint 通過；無頭瀏覽器不帶參數開 BLG 對 GEN 決賽，連點三次，每次角色池區塊內都是 5 個 clip-path 展開動畫（五路），範圍依序 Last 6 Months → NA SoloQ · 14D → 2026 Worlds。對照影片在 `data/captures/pool-anim-compare.mp4`（不進 git）。
