@@ -195,3 +195,9 @@ function FlipIn({ play, children }: { play: boolean; children: ReactNode }) {
   }, []);
   return <div ref={ref}>{children}</div>;
 }
+
+/** 依目前檢視顯示對應文字（例如副標標示目前的統計範圍，ADR-454）。 */
+export function ViewToggleText({ texts }: { texts: readonly [string, string] }) {
+  const { view } = useToggle();
+  return <>{texts[view]}</>;
+}

@@ -51,6 +51,12 @@ import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamStatsCompare } from "@/features/match/team-stats-compare";
 import { SeriesRosters } from "@/features/match/series-rosters";
 import {
+  ViewToggle,
+  ViewToggleButton,
+  ViewTogglePane,
+  ViewToggleText,
+} from "@/features/common/view-toggle";
+import {
   SeriesPoolCompare,
   type LanePoolRow,
   type PoolChampionView,
@@ -134,7 +140,19 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
     s.team1 && s.team2 ? getStatsService().teamTable({ year: statsYear, to: statsTo }).rows : [];
   const statsRow1 = s.team1 ? teamRows.find((r) => r.teamId === s.team1!.id) : undefined;
   const statsRow2 = s.team2 ? teamRows.find((r) => r.teamId === s.team2!.id) : undefined;
-  const pools = s.team1 && s.team2 ? lanePools(roster1, roster2, Date.parse(s.scheduledAt)) : null;
+  // 角色池對比兩種範圍（ADR-453、454）：近半年、本賽事（聯賽＋年份）開賽前的選用；本賽事沒有資料就不提供切換。
+  const poolsRecent =
+    s.team1 && s.team2 ? lanePools(roster1, roster2, Date.parse(s.scheduledAt)) : null;
+  const poolsEvent =
+    s.team1 && s.team2
+      ? lanePools(
+          roster1,
+          roster2,
+          Date.parse(s.scheduledAt),
+          `${s.competition.id}|${s.scheduledAt.slice(0, 4)}`,
+        )
+      : null;
+  const eventLabel = `${s.scheduledAt.slice(0, 4)} ${s.competition.code}`;
   // 賽後存檔（ADR-072）：分析、盤口、虎撲分類；沒有存檔時只有總覽。
   const saved = archiveForSeries(s.id);
   const archive = saved ? await refreshArchiveHupu(saved) : null;
@@ -514,23 +532,55 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
               </p>
             )}
 
-            {s.team1 && s.team2 && pools && (
+            {s.team1 && s.team2 && poolsRecent && (
               <section aria-labelledby="pools-heading" className="mt-10">
-                <h2
-                  id="pools-heading"
-                  className="section-label mb-3 flex items-center gap-1.5 text-sm text-muted"
-                >
-                  Champion Pools
-                  <SubTip label="雙方本場先發、同一路兩人近半年職業賽用過的英雄（算到開賽前）。左右兩欄是只有這位會的英雄，中間是兩人都用過的；各自依場數排序，最常用的貼近選手名字。懸停英雄看兩人的場數與勝場，點擊進英雄頁。">
-                    角色池對比
-                  </SubTip>
-                </h2>
-                <SeriesPoolCompare
-                  team1={s.team1}
-                  team2={s.team2}
-                  rows={pools.rows}
-                  champions={pools.champions}
-                />
+                {/* 點副標切換近半年／本賽事（使用者 2026-11-14，ADR-454），兩種都由伺服器先算好。 */}
+                <ViewToggle storageKey="series-pool-scope">
+                  <h2
+                    id="pools-heading"
+                    className="section-label mb-5 flex items-center gap-1.5 text-sm text-muted"
+                  >
+                    Champion Pools
+                    {poolsEvent ? (
+                      <Tip
+                        mode="float"
+                        label={`雙方本場先發、同一路兩人用過的英雄，算到開賽前。點這裡切換範圍：近半年職業賽，或只算 ${eventLabel} 目前的選用。左右兩欄是只有這位會的，中間是兩人都用過的；依場數排序，最常用的貼近選手名字。懸停英雄看兩人的場數與勝場。`}
+                      >
+                        <ViewToggleButton
+                          label={
+                            <span className="section-sub">
+                              角色池對比 · <ViewToggleText texts={["近半年", eventLabel]} />
+                            </span>
+                          }
+                          names={["近半年", eventLabel]}
+                          className="px-1"
+                        />
+                      </Tip>
+                    ) : (
+                      <SubTip label="雙方本場先發、同一路兩人近半年職業賽用過的英雄，算到開賽前（本賽事還沒有選用紀錄）。左右兩欄是只有這位會的，中間是兩人都用過的；依場數排序，最常用的貼近選手名字。懸停英雄看兩人的場數與勝場。">
+                        角色池對比 · 近半年
+                      </SubTip>
+                    )}
+                  </h2>
+                  <ViewTogglePane index={0} flip>
+                    <SeriesPoolCompare
+                      team1={s.team1}
+                      team2={s.team2}
+                      rows={poolsRecent.rows}
+                      champions={poolsRecent.champions}
+                    />
+                  </ViewTogglePane>
+                  <ViewTogglePane index={1} flip>
+                    {poolsEvent ? (
+                      <SeriesPoolCompare
+                        team1={s.team1}
+                        team2={s.team2}
+                        rows={poolsEvent.rows}
+                        champions={poolsEvent.champions}
+                      />
+                    ) : null}
+                  </ViewTogglePane>
+                </ViewToggle>
               </section>
             )}
 
@@ -637,6 +687,8 @@ function lanePools(
     player: { handle: string };
   }>,
   before: number,
+  /** 只算這個賽事（聯賽＋年份）；省略為近半年。 */
+  competition?: string,
 ): { rows: LanePoolRow[]; champions: Map<string, PoolChampionView> } | null {
   const starters = (roster: typeof roster1) => {
     const best = new Map<Role, { playerId: string; handle: string; role: Role; games: number }>();
@@ -657,7 +709,7 @@ function lanePools(
   const right = starters(roster2);
   const predictor = getDraftPredictor();
   const poolOf = (p: { playerId: string; handle: string; role: Role } | undefined) =>
-    p ? (predictor.pools([p], before, Infinity)[0]?.champions ?? []) : [];
+    p ? (predictor.pools([p], before, Infinity, competition)[0]?.champions ?? []) : [];
   const rows: LanePoolRow[] = ROLES.flatMap((role) => {
     const l = left.get(role);
     const r = right.get(role);

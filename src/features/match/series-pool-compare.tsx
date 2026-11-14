@@ -1,4 +1,5 @@
 import { ChampionIcon } from "@/features/catalog/champion-icon";
+import { Tip } from "@/features/common/tip";
 import { RoleIcon } from "@/features/common/viz";
 import { TeamMark } from "@/features/schedule/team-mark";
 import type { Team } from "@/lib/domain/esports";
@@ -21,16 +22,24 @@ export interface LanePoolRow {
 
 const ICON = 28;
 /**
- * 桌面五欄：名字｜左獨有｜兩邊都會｜右獨有｜名字。手機三欄：名字放第一行（左名字跨兩欄），三組英雄第二行用滿寬度，
- * 否則名字欄會把英雄擠成一兩欄、整塊拉得很長。
+ * 整張表共用一組欄（每列用 subgrid），五路的欄寬一致（使用者 2026-11-14：欄位空間不順，ADR-454）。
+ * 桌面五欄：名字｜左獨有（依內容、最寬 18rem）｜兩邊都會（填滿）｜右獨有｜名字。
+ * 手機三欄：名字放第一行（左名字跨兩欄），三組英雄第二行用滿寬度。
  */
 const GRID =
-  "grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_minmax(0,1fr)] gap-x-3 gap-y-1 md:grid-cols-[minmax(4.5rem,auto)_minmax(0,1fr)_minmax(0,1.7fr)_minmax(0,1fr)_minmax(4.5rem,auto)] md:gap-x-4";
+  "grid grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_minmax(0,1fr)] gap-x-3 md:grid-cols-[minmax(4.5rem,auto)_fit-content(18rem)_minmax(0,1fr)_fit-content(18rem)_minmax(4.5rem,auto)] md:gap-x-6";
+const ROW = "col-span-full grid grid-cols-subgrid items-center";
 const LEFT_NAME = "max-md:order-1 max-md:col-span-2";
+/**
+ * 英雄用行內區塊排，配 `text-wrap: balance` 讓換行時每行數量接近，不會剩一隻單獨掉到下一行。
+ * 行高設 0，列距只由圖示外距決定。
+ */
+const LIST = "leading-[0] [text-wrap:balance] *:inline-block *:p-0.5 *:align-top";
 
 /**
- * 前瞻頁角色池對比（使用者 2026-11-14，放在 Games 上方）：每一路一列，左邊選手獨有、兩邊都會、右邊選手獨有。
- * 左右鏡像：右隊名字貼右側、獨有英雄由外往內排（最常用的貼著名字）。英雄懸停顯示資訊卡與兩人場數，點擊進英雄頁。
+ * 前瞻頁角色池對比（使用者 2026-11-14，放在 Games 上方，ADR-453、454）：每一路一列，
+ * 左邊選手獨有、兩邊都會、右邊選手獨有。左右鏡像：右隊名字貼右側、獨有英雄由外往內排（最常用的貼著名字）。
+ * 英雄懸停顯示資訊卡與兩人場數，點擊進英雄頁。
  */
 export function SeriesPoolCompare({
   team1,
@@ -64,33 +73,39 @@ export function SeriesPoolCompare({
   const record = (c: PoolChampionCount) => `${c.games} 場 ${c.wins} 勝`;
 
   return (
-    <div className="text-sm">
-      <div className={`grid ${GRID} items-center pb-2 text-xs text-muted`}>
+    <div className={`${GRID} text-sm`}>
+      <div className={`${ROW} pb-3 text-xs text-muted`}>
         <span className={`${LEFT_NAME} flex items-center gap-1.5 font-semibold text-foreground`}>
           <TeamMark team={team1} size={16} />
           {team1.code}
         </span>
-        <span className="max-md:order-3">只有這位會</span>
-        <span className="text-center max-md:order-4">兩邊都會</span>
-        <span className="text-right max-md:order-5">只有這位會</span>
+        <span className="max-md:order-3">
+          <Tip label="只有左邊這位選手用過">Unique</Tip>
+        </span>
+        <span className="text-center max-md:order-4">
+          <Tip label="兩位選手都用過">Shared</Tip>
+        </span>
+        <span className="text-right max-md:order-5">
+          <Tip label="只有右邊這位選手用過">Unique</Tip>
+        </span>
         <span className="flex items-center justify-end gap-1.5 font-semibold text-foreground max-md:order-2">
           {team2.code}
           <TeamMark team={team2} size={16} />
         </span>
       </div>
-      <ul className="divide-y divide-border/60 border-t border-border/60">
+      <ul className={`${ROW} divide-y divide-border/60 border-t border-border/60`}>
         {rows.map((r) => (
-          <li key={r.role} className={`grid ${GRID} items-center py-1.5`}>
+          <li key={r.role} className={`${ROW} gap-y-1 py-2`}>
             <span className={`${LEFT_NAME} flex min-w-0 items-center gap-1.5 font-medium`}>
               <RoleIcon role={r.role} size={14} />
               <span className="truncate">{r.left?.handle ?? "—"}</span>
             </span>
-            <ul className="flex flex-wrap gap-1 max-md:order-3">
+            <ul className={`${LIST} text-left max-md:order-3`}>
               {r.split.leftOnly.map((c) =>
                 icon(c.championId, [[r.left?.handle ?? "", record(c)]], r.left?.handle),
               )}
             </ul>
-            <ul className="flex flex-wrap justify-center gap-1 max-md:order-4">
+            <ul className={`${LIST} text-center max-md:order-4`}>
               {r.split.shared.map((c) =>
                 icon(c.championId, [
                   [r.left?.handle ?? "", record(c.left)],
@@ -98,7 +113,8 @@ export function SeriesPoolCompare({
                 ]),
               )}
             </ul>
-            <ul className="flex flex-row-reverse flex-wrap gap-1 max-md:order-5">
+            {/* rtl：第一隻（最常用）排在最右邊、貼著右隊選手名字。 */}
+            <ul dir="rtl" className={`${LIST} text-start max-md:order-5`}>
               {r.split.rightOnly.map((c) =>
                 icon(c.championId, [[r.right?.handle ?? "", record(c)]], r.right?.handle),
               )}

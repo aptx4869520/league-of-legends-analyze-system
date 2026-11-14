@@ -1126,13 +1126,16 @@ export class DraftPredictor {
     before: number,
     /** 每人最多幾隻；前瞻頁角色池對比要完整英雄池才分得準（傳 Infinity）。 */
     limit = POOL_VIEW_LIMIT,
+    /** 只算這個賽事（聯賽＋年份，例如「worlds|2026」）開賽前的選用，不限半年（前瞻頁切換，ADR-454）。 */
+    competition?: string,
   ): PoolPlayer[] {
-    const from = before - POOL_VIEW_DAYS * DAY;
+    const from = competition ? -Infinity : before - POOL_VIEW_DAYS * DAY;
     const counted = players.map((p) => {
       const rows = this.picksByPlayer.get(p.playerId) ?? [];
       const stat = new Map<string, { games: number; wins: number; last: number }>();
       for (let i = lowerBound(rows, from); i < lowerBound(rows, before); i++) {
         const r = rows[i];
+        if (competition && r.competitionId !== competition) continue;
         const s = stat.get(r.championId) ?? { games: 0, wins: 0, last: 0 };
         s.games++;
         if (r.won) s.wins++;
