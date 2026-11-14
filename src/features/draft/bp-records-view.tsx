@@ -312,17 +312,20 @@ function Summary({
       <TopStat
         label="Top Picks"
         sub="常用"
-        tip={`${code} 選用次數最多的英雄，下方為場數（G）與勝率（%）。`}
+        tip={`${code} 選用次數最多的英雄；上排場數（G），下排勝率（%）。`}
         list={top.picks}
         version={version}
-        showWr
+        games={s.games}
+        kind="pick"
       />
       <TopStat
         label="Top Bans"
         sub="常禁"
-        tip={`${code} 自己禁用次數最多的英雄，下方為禁用的場數（G）。`}
+        tip={`${code} 自己禁用次數最多的英雄；上排禁用場數（G），下排禁用率（%，佔全部場次）。`}
         list={top.bans}
         version={version}
+        games={s.games}
+        kind="ban"
       />
     </div>
   );
@@ -365,35 +368,47 @@ function topChampions(
   return { picks: rank(picks), bans: rank(bans) };
 }
 
-/** 前 3 名英雄：圖示一排（懸停資訊卡、點擊進英雄頁），下方對齊場數（選用另附勝率紅綠）。 */
+/**
+ * 前 3 名英雄（使用者 2026-11-14：置中、G 與 % 上下排）：圖示一排（懸停資訊卡、點擊進英雄頁），
+ * 下方逐欄對齊兩排數字：上排場數 G，下排百分比。選用的 % 是勝率（紅綠）；禁用的 % 是禁用率（禁用場數 ÷ 總場數，
+ * 使用量不上色，UI_DESIGN 原則 40）。
+ */
 function TopStat({
   label,
   sub,
   tip,
   list,
   version,
-  showWr = false,
+  games,
+  kind,
 }: {
   label: string;
   sub: string;
   tip: string;
   list: TopChampion[];
   version: string;
-  showWr?: boolean;
+  /** 總場數（禁用率的分母）。 */
+  games: number;
+  kind: "pick" | "ban";
 }) {
-  const col = `flex justify-center ${showWr ? "w-16" : "w-10"}`;
   return (
-    <Stat
-      label={label}
-      sub={sub}
-      tip={tip}
-      value={
-        list.length === 0 ? (
-          "–"
-        ) : (
-          <span className="flex gap-1">
-            {list.map((t) => (
-              <span key={t.id} className={col}>
+    <div className="flex flex-col items-center gap-1 px-3 first:pl-0 last:pr-0">
+      <span className="flex items-center gap-1.5">
+        <span className="bp-label">{label}</span>
+        <SubTip label={tip}>{sub}</SubTip>
+      </span>
+      {list.length === 0 ? (
+        <span className="text-lg leading-tight font-semibold">–</span>
+      ) : (
+        <span className="flex gap-1">
+          {list.map((t) => {
+            const rate = kind === "pick" ? t.wins / t.count : games > 0 ? t.count / games : 0;
+            const note =
+              kind === "pick"
+                ? `${t.champion.name}：選用 ${t.count} 場、${t.wins} 勝，勝率 ${formatPct(rate, 0)}`
+                : `${t.champion.name}：禁用 ${t.count} 場，佔 ${games} 場的 ${formatPct(rate, 0)}`;
+            return (
+              <span key={t.id} className="flex w-10 flex-col items-center gap-0.5">
                 <ChampionIcon
                   slug={t.champion.slug}
                   version={version}
@@ -402,35 +417,22 @@ function TopStat({
                   size={26}
                   className="rounded"
                 />
-              </span>
-            ))}
-          </span>
-        )
-      }
-    >
-      <span className="flex gap-1">
-        {list.map((t) => (
-          <span key={t.id} className={col}>
-            {showWr ? (
-              <Tip
-                label={`${t.count} 場 ${t.wins} 勝，勝率 ${formatPct(t.wins / t.count, 0)}`}
-                mode="float"
-                nowrap
-              >
-                <span className="flex gap-1">
-                  <span>{t.count} G</span>
-                  <span className={probabilityTone(t.wins / t.count)}>
-                    {formatPct(t.wins / t.count, 0)}
+                <Tip label={note} mode="float" nowrap>
+                  <span className="flex flex-col items-center text-[11px] leading-tight whitespace-nowrap">
+                    <span className="text-muted">{t.count} G</span>
+                    <span
+                      className={kind === "pick" ? probabilityTone(rate) : "text-foreground/80"}
+                    >
+                      {formatPct(rate, 0)}
+                    </span>
                   </span>
-                </span>
-              </Tip>
-            ) : (
-              <span>{t.count} G</span>
-            )}
-          </span>
-        ))}
-      </span>
-    </Stat>
+                </Tip>
+              </span>
+            );
+          })}
+        </span>
+      )}
+    </div>
   );
 }
 
