@@ -1,5 +1,6 @@
 "use client";
 
+import type { PaneMotion } from "@/lib/ui/pane-motion";
 import {
   createContext,
   useCallback,
@@ -15,6 +16,8 @@ const DOTS_MS = 1600;
 
 const Ctx = createContext<{
   view: number;
+  /** 檢視數量（預設 2；角色池對比有 3 種，ADR-456）。 */
+  count: number;
   dots: boolean;
   /** 使用者按過幾次切換；0 表示剛載入，翻轉動畫不播。 */
   toggles: number;
@@ -26,8 +29,17 @@ const Ctx = createContext<{
  * 標題旁的文字本身是按鈕（`ViewToggleButton`），點一下換到另一種；右側浮出上下兩個小點標示目前是第幾種，
  * 停一下再淡出。內容用 `ViewTogglePane` 包住，兩種都由伺服器先算好，這裡只切換顯示。
  * 選擇記在這台瀏覽器（localStorage `storageKey`），載入後延後一拍套用（避免在 effect 裡同步 setState）。
+ * `count` 大於 2 時依序輪流切換，小點也跟著變多（ADR-456）。
  */
-export function ViewToggle({ storageKey, children }: { storageKey: string; children: ReactNode }) {
+export function ViewToggle({
+  storageKey,
+  count = 2,
+  children,
+}: {
+  storageKey: string;
+  count?: number;
+  children: ReactNode;
+}) {
   const [view, setView] = useState(0);
   const [dots, setDots] = useState(false);
   const [toggles, setToggles] = useState(0);
@@ -36,7 +48,7 @@ export function ViewToggle({ storageKey, children }: { storageKey: string; child
     const restore = window.setTimeout(() => {
       try {
         const saved = Number(localStorage.getItem(storageKey));
-        if (saved === 0 || saved === 1) setView(saved);
+        if (Number.isInteger(saved) && saved >= 0 && saved < count) setView(saved);
       } catch {
         // 私密模式等讀不到時維持預設。
       }
@@ -45,10 +57,10 @@ export function ViewToggle({ storageKey, children }: { storageKey: string; child
       window.clearTimeout(restore);
       window.clearTimeout(timer.current);
     };
-  }, [storageKey]);
+  }, [storageKey, count]);
   const toggle = useCallback(() => {
     setView((v) => {
-      const next = v === 0 ? 1 : 0;
+      const next = (v + 1) % count;
       try {
         localStorage.setItem(storageKey, String(next));
       } catch {
@@ -60,8 +72,8 @@ export function ViewToggle({ storageKey, children }: { storageKey: string; child
     setDots(true);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setDots(false), DOTS_MS);
-  }, [storageKey]);
-  return <Ctx.Provider value={{ view, dots, toggles, toggle }}>{children}</Ctx.Provider>;
+  }, [storageKey, count]);
+  return <Ctx.Provider value={{ view, count, dots, toggles, toggle }}>{children}</Ctx.Provider>;
 }
 
 const useToggle = () => {
@@ -77,16 +89,16 @@ export function ViewToggleButton({
   className = "",
 }: {
   label: ReactNode;
-  /** 兩種檢視的名稱，給螢幕閱讀器。 */
-  names: readonly [string, string];
+  /** 各檢視的名稱，給螢幕閱讀器。 */
+  names: readonly string[];
   className?: string;
 }) {
-  const { view, dots, toggle } = useToggle();
+  const { view, count, dots, toggle } = useToggle();
   return (
     <button
       type="button"
       onClick={toggle}
-      aria-label={`切換為${names[view === 0 ? 1 : 0]}`}
+      aria-label={`切換為${names[(view + 1) % count]}`}
       className={`hover-glow relative inline-flex cursor-pointer items-center rounded-full ${className}`}
     >
       {label}
@@ -94,7 +106,7 @@ export function ViewToggleButton({
         aria-hidden="true"
         className={`absolute top-1/2 -right-0.5 flex -translate-y-1/2 flex-col gap-[3px] transition-opacity duration-500 ${dots ? "opacity-100" : "opacity-0"}`}
       >
-        {[0, 1].map((v) => (
+        {Array.from({ length: count }, (_, v) => (
           <span
             key={v}
             className={`size-[3px] rounded-full transition-colors duration-300 ${v === view ? "bg-foreground" : "bg-foreground/25"}`}
@@ -112,14 +124,25 @@ export function ViewToggleButton({
 export function ViewTogglePane({
   index,
   flip = false,
+  motion,
   children,
 }: {
-  index: 0 | 1;
+  index: number;
   flip?: boolean;
+  /** 其他進場動畫（角色池對比試用中，ADR-456）；有給時取代 flip／wave。 */
+  motion?: PaneMotion;
   children: ReactNode;
 }) {
   const { view, toggles } = useToggle();
   if (view !== index) return null;
+  if (motion && motion !== "flip" && motion !== "wave")
+    return (
+      <MotionIn play={toggles > 0} motion={motion}>
+        {children}
+      </MotionIn>
+    );
+  if (motion === "wave") return <WaveIn play={toggles > 0}>{children}</WaveIn>;
+  if (motion === "flip") return <FlipIn play={toggles > 0}>{children}</FlipIn>;
   // 預設波浪上浮（使用者 2026-11-10，ADR-363：全站切換統一）；flip 是使用者指定上下旋轉的地方（Champion Pool）。
   return flip ? (
     <FlipIn play={toggles > 0}>{children}</FlipIn>
@@ -197,7 +220,88 @@ function FlipIn({ play, children }: { play: boolean; children: ReactNode }) {
 }
 
 /** 依目前檢視顯示對應文字（例如副標標示目前的統計範圍，ADR-454）。 */
-export function ViewToggleText({ texts }: { texts: readonly [string, string] }) {
+export function ViewToggleText({ texts }: { texts: readonly string[] }) {
   const { view } = useToggle();
   return <>{texts[view]}</>;
+}
+
+/**
+ * 角色池對比的候選進場動畫（使用者 2026-11-14：換別種切換動畫，先做幾種選，ADR-456）。
+ * - blur：整塊由模糊淡入。
+ * - ripple：圖示從中線往兩側依距離錯開彈出。
+ * - spread：每一列由中線往左右展開（clip-path）。
+ * - sparkle：圖示以固定的偽隨機順序閃現。
+ * 「圖示」＝不含其他清單的 li；只在切換時播。
+ */
+function MotionIn({
+  play,
+  motion,
+  children,
+}: {
+  play: boolean;
+  motion: Exclude<PaneMotion, "flip" | "wave">;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!play || !el?.animate) return;
+    const ease = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+    const anims: Animation[] = [];
+    if (motion === "blur") {
+      anims.push(
+        el.animate(
+          [
+            { filter: "blur(8px)", opacity: 0 },
+            { filter: "blur(0)", opacity: 1 },
+          ],
+          { duration: 420, easing: ease, fill: "backwards" },
+        ),
+      );
+    } else if (motion === "spread") {
+      const rows = [...el.querySelectorAll<HTMLElement>("li:has(li)")];
+      rows.forEach((row, i) =>
+        anims.push(
+          row.animate(
+            [
+              { clipPath: "inset(0 50% 0 50%)", opacity: 0.2 },
+              { clipPath: "inset(0 0 0 0)", opacity: 1 },
+            ],
+            { duration: 460, delay: i * 40, easing: ease, fill: "backwards" },
+          ),
+        ),
+      );
+    } else {
+      const box = el.getBoundingClientRect();
+      const center = box.left + box.width / 2;
+      const icons = [...el.querySelectorAll<HTMLElement>("li:not(:has(li))")];
+      icons.forEach((icon, i) => {
+        const r = icon.getBoundingClientRect();
+        const delay =
+          motion === "ripple"
+            ? (Math.abs(r.left + r.width / 2 - center) / (box.width / 2)) * 360
+            : ((i * 7919) % 97) * 4.5;
+        anims.push(
+          icon.animate(
+            motion === "ripple"
+              ? [
+                  { transform: "scale(0.4)", opacity: 0 },
+                  { transform: "scale(1.08)", opacity: 1, offset: 0.7 },
+                  { transform: "scale(1)", opacity: 1 },
+                ]
+              : [
+                  { opacity: 0, filter: "brightness(2.2)" },
+                  { opacity: 1, filter: "brightness(1.6)", offset: 0.4 },
+                  { opacity: 1, filter: "brightness(1)" },
+                ],
+            { duration: motion === "ripple" ? 360 : 420, delay, easing: ease, fill: "backwards" },
+          ),
+        );
+      });
+    }
+    return () => anims.forEach((a) => a.cancel());
+    // 只在掛載（切換進來）時播一次。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return <div ref={ref}>{children}</div>;
 }

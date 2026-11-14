@@ -31,6 +31,13 @@ const GRID =
 const ROW = "col-span-full grid grid-cols-subgrid items-center";
 const LEFT_NAME = "max-md:order-1 max-md:col-span-2";
 /**
+ * 欄名（使用者 2026-11-14：美化，ADR-456）：小型大寫加字距，旁邊一條往外淡出的細線標出欄的範圍；
+ * 左欄線往右、中欄兩側、右欄線往左，左右鏡像。不上色。
+ */
+const HEAD =
+  "flex min-w-0 items-center gap-2 text-[10px] font-medium tracking-[0.18em] text-muted/80 uppercase";
+const RULE = "h-px min-w-4 flex-1 from-border to-transparent";
+/**
  * 英雄用行內區塊排，桌面配 `text-wrap: balance` 讓換行時每行數量接近，不會剩一隻單獨掉到下一行。
  * 手機不平衡（使用者 2026-11-14）：窄欄每行只放兩隻，平衡會排成 2、1、2，改成依序排滿。
  * 行高設 0，列距只由圖示外距決定。
@@ -47,11 +54,14 @@ export function SeriesPoolCompare({
   team2,
   rows,
   champions,
+  caption,
 }: {
   team1: Team;
   team2: Team;
   rows: LanePoolRow[];
   champions: ReadonlyMap<string, PoolChampionView>;
+  /** 表格上方的範圍切換字樣：桌面放在 Shared 欄正上方（使用者 2026-11-14：要和中欄對齊，ADR-456）。 */
+  caption?: React.ReactNode;
 }) {
   const icon = (id: string, details: Array<[string, string]>, note?: string): React.ReactNode => {
     const c = champions.get(id);
@@ -75,22 +85,33 @@ export function SeriesPoolCompare({
 
   return (
     <div className={`${GRID} text-sm`}>
+      {caption && (
+        <div className={`${ROW} pb-4`}>
+          <div className="col-span-full flex justify-center md:col-span-1 md:col-start-3">
+            {caption}
+          </div>
+        </div>
+      )}
       <div className={`${ROW} pb-3 text-xs text-muted`}>
         <span className={`${LEFT_NAME} flex items-center gap-1.5 font-semibold text-foreground`}>
           <TeamMark team={team1} size={16} />
           {team1.code}
         </span>
-        <span className="max-md:order-3">
+        <span className={`${HEAD} max-md:order-3`}>
           <Tip mode="float" label="只有左邊這位選手用過">
             Unique
           </Tip>
+          <span aria-hidden="true" className={`${RULE} bg-linear-to-r`} />
         </span>
-        <span className="text-center max-md:order-4">
+        <span className={`${HEAD} max-md:order-4`}>
+          <span aria-hidden="true" className={`${RULE} bg-linear-to-l`} />
           <Tip mode="float" label="兩位選手都用過">
             Shared
           </Tip>
+          <span aria-hidden="true" className={`${RULE} bg-linear-to-r`} />
         </span>
-        <span className="text-right max-md:order-5">
+        <span className={`${HEAD} max-md:order-5`}>
+          <span aria-hidden="true" className={`${RULE} bg-linear-to-l`} />
           <Tip mode="float" label="只有右邊這位選手用過">
             Unique
           </Tip>
