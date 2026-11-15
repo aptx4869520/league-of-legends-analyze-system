@@ -4,7 +4,7 @@
  * 伺服器元件：資料在伺服器組好，英雄圖示（懸停資訊卡、點擊進英雄頁）與篩選控制項是用戶端元件。
  */
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { AdaptiveLogo } from "@/features/common/adaptive-logo";
 import { StatusBadge } from "@/features/common/data-mode-badge";
 import { FilterMenu, type FilterMenuItem } from "@/features/common/filter-menu";
@@ -693,8 +693,14 @@ function TeamCell({
   logo: string | null;
   className?: string;
 }) {
-  const tone =
-    side.side === "blue" ? "bg-blue-side/15 text-blue-side" : "bg-red-side/15 text-red-side";
+  // 立體徽章（使用者 2026-11-16：立體、更像一個整體的圖示，ADR-474）：陣營色上亮下暗漸層當底座，
+  // 內緣上方高光、下方暗影做出厚度，外圍同色柔光；Logo 開啟立體光影並加投影，與底座合成一枚徽章。不畫邊框（原則 13）。
+  const color = side.side === "blue" ? "var(--blue-side)" : "var(--red-side)";
+  const badge: CSSProperties = {
+    background: `linear-gradient(180deg, color-mix(in oklab, ${color} 42%, transparent), color-mix(in oklab, ${color} 14%, transparent) 70%)`,
+    boxShadow: `inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -3px 6px rgb(0 0 0 / 0.35), 0 2px 8px -3px color-mix(in oklab, ${color} 70%, transparent)`,
+  };
+  const tone = side.side === "blue" ? "text-blue-side" : "text-red-side";
   return (
     <td
       className={`bg-foreground/[0.035] transition-colors group-hover:bg-foreground/[0.07] px-1 py-1 text-center align-middle ${className}`}
@@ -707,9 +713,16 @@ function TeamCell({
         <Link
           href={`/teams/${side.teamId}`}
           aria-label={side.code}
-          className={`inline-flex h-7 min-w-11 items-center justify-center rounded-md px-1.5 ${tone} ${won ? "font-semibold" : ""} hover:brightness-125`}
+          style={badge}
+          className={`inline-flex h-8 min-w-12 items-center justify-center rounded-lg px-2 ${tone} ${won ? "font-semibold" : ""} transition-[filter] hover:brightness-125`}
         >
-          {logo ? <AdaptiveLogo src={logo} size={18} /> : side.code}
+          {logo ? (
+            <span className="flex drop-shadow-[0_1px_1.5px_rgb(0_0_0/0.7)]">
+              <AdaptiveLogo src={logo} size={20} lit />
+            </span>
+          ) : (
+            <span className="[text-shadow:0_1px_1px_rgb(0_0_0/0.6)]">{side.code}</span>
+          )}
         </Link>
       </Tip>
     </td>
