@@ -187,7 +187,8 @@ export function ChampionDamage({
 
 /**
  * 承受傷害（使用者 2026-11-09）：版面同對英雄傷害。只有 Oracle's Elixir 匯入後才有（隔天），
- * 即時來源與 Leaguepedia 都沒有這項，沒有資料時整塊不顯示。
+ * 即時來源與 Leaguepedia 都沒有這項。沒有資料時保留標題並說明何時會有（使用者 2026-11-16：
+ * 對英雄傷害下方要一直看得到承受傷害，ADR-475），不再整塊隱藏。
  */
 export function DamageTaken({
   view,
@@ -199,7 +200,18 @@ export function DamageTaken({
   champions: Record<string, ChampionRef>;
 }) {
   const rows = damageTakenRows(view.players, extra, view.elapsedMs / 60_000);
-  if (!rows) return null;
+  if (view.players.length === 0) return null;
+  if (!rows)
+    return (
+      <LiveSection title="Damage Taken" sub="承受傷害" className="p-4">
+        <p className="flex items-center gap-1.5 text-xs text-muted">
+          <NoteTip label="即時來源與 Leaguepedia 都沒有承受傷害；Oracle's Elixir 通常在賽後隔天更新，同步（npm run sync:oracles，每日排程）後才會出現。" />
+          {view.state === "finished"
+            ? "Oracle's Elixir 尚未收錄這一局，賽後資料更新後顯示。"
+            : "比賽進行中沒有承受傷害資料，賽後隔天由 Oracle's Elixir 補上。"}
+        </p>
+      </LiveSection>
+    );
   return (
     <LiveSection title="Damage Taken" sub="承受傷害" className="p-4">
       <div className="mb-3 flex items-center justify-end gap-1.5 text-xs text-muted">
