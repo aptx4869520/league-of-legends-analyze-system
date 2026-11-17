@@ -165,22 +165,15 @@ function Row({
       {/* 左欄選手名通常短，右欄去向（隊名、傳言）較長，比例 0.9：1.6（使用者 2026-11-12：Nongshim RedForce 放不下）。 */}
       <span className="min-w-0 truncate text-muted">{r.prev?.name ?? "—"}</span>
       <ArrowRight size={12} aria-hidden="true" className="text-muted/50" />
-      {/* 名字與尾端註記（合約年、+N）分兩欄：註記欄固定寬度，有沒有註記名字都靠同一條右緣對齊（使用者 2026-11-08）。 */}
-      <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_1.25rem] items-center gap-1">
-        <span className="flex min-w-0 items-center justify-end gap-1.5 text-right">
+      {/* 右欄分三欄：狀態圖示｜名字｜尾端註記（合約年、+N）。圖示固定一欄、名字靠左接在圖示後，
+          續約與傳言的圖示上下對齊（使用者 2026-11-17，ADR-482）；註記欄固定寬度，維持同一條右緣（使用者 2026-11-08）。 */}
+      <span className="grid min-w-0 grid-cols-[0.75rem_minmax(0,1fr)_1.25rem] items-center gap-1.5">
+        <StatusIcon r={r} view={view} />
+        <span className="flex min-w-0 items-center gap-1.5">
           {view === "out" ? (
             <OutCell r={r} codes={codes} />
           ) : r.next ? (
-            <>
-              {/* 狀態用圖示、文字懸停浮出，空間留給選手名（使用者 2026-11-06：名字被裁掉）。 */}
-              {r.status === "renewed" && (
-                <Tip label="Re-signed" mode="float" align="right" className="shrink-0">
-                  <FileSignature size={12} aria-hidden="true" className="text-win" />
-                  <span className="sr-only">Re-signed</span>
-                </Tip>
-              )}
-              <Person p={r.next} strong={r.status === "new"} />
-            </>
+            <Person p={r.next} strong={r.status === "new"} />
           ) : r.status === "left" ? (
             <span className="text-xs text-loss">Left</span>
           ) : r.rumors.length > 0 ? (
@@ -193,6 +186,27 @@ function Row({
       </span>
     </li>
   );
+}
+
+/** 狀態圖示欄（固定寬度，讓續約與傳言的圖示上下對齊）：續約為簽約圖示、傳言為省略號圖示，其他留空。 */
+function StatusIcon({ r, view }: { r: TransferRow; view: "in" | "out" }) {
+  const renewed = view === "in" && !!r.next && r.status === "renewed";
+  const rumor =
+    view === "out" ? r.out.kind === "rumor" : !r.next && r.status !== "left" && r.rumors.length > 0;
+  if (renewed)
+    return (
+      <Tip label="Re-signed" mode="float" align="right" className="shrink-0">
+        <FileSignature size={12} aria-hidden="true" className="text-win" />
+        <span className="sr-only">Re-signed</span>
+      </Tip>
+    );
+  if (rumor)
+    return (
+      <Tip label="Rumor：傳言，未經官方證實" mode="float" align="right" className="shrink-0">
+        <CircleEllipsis size={12} aria-hidden="true" className="text-warn/80" />
+      </Tip>
+    );
+  return <span />;
 }
 
 /** 尾端註記：合約到期年（'28，懸停看完整日期）或傳言還有幾筆（+N）；沒有就留空，欄寬不變。 */
@@ -232,10 +246,7 @@ function OutCell({ r, codes }: { r: TransferRow; codes: Record<string, string> }
   if (o.kind === "stay") return <span className="text-xs text-win">Stays</span>;
   if (o.kind === "joined")
     return (
-      <FitText
-        className="min-w-0 text-right font-semibold text-foreground"
-        fallback={codes[o.team ?? ""]}
-      >
+      <FitText className="min-w-0 font-semibold text-foreground" fallback={codes[o.team ?? ""]}>
         {shortTeam(o.team ?? "")}
       </FitText>
     );
@@ -252,11 +263,10 @@ function OutCell({ r, codes }: { r: TransferRow; codes: Record<string, string> }
         nowrap
         className="min-w-0 max-w-full"
       >
-        <span className="flex min-w-0 items-center justify-end gap-1.5 text-muted italic">
-          <CircleEllipsis size={12} aria-hidden="true" className="shrink-0 text-warn/80" />
+        <span className="flex min-w-0 items-center text-muted italic">
           <span className="sr-only">Rumor</span>
           {/* 放不下先縮小字級，最小 11px 才截斷（使用者 2026-11-12：Nongshim RedForce 衝出卡片）。 */}
-          <FitText className="min-w-0 text-right" fallback={codes[o.team ?? ""]}>
+          <FitText className="min-w-0" fallback={codes[o.team ?? ""]}>
             {shortTeam(o.team ?? "")}
           </FitText>
         </span>
@@ -296,10 +306,9 @@ function RumorCell({ r }: { r: TransferRow }) {
       nowrap
       className="min-w-0 max-w-full"
     >
-      <span className="flex min-w-0 items-center justify-end gap-1.5 text-muted italic">
-        <CircleEllipsis size={12} aria-hidden="true" className="shrink-0 text-warn/80" />
+      <span className="flex min-w-0 items-center text-muted italic">
         <span className="sr-only">Rumor</span>
-        <FitText className="min-w-0 text-right">{top.name}</FitText>
+        <FitText className="min-w-0">{top.name}</FitText>
       </span>
     </Tip>
   );
