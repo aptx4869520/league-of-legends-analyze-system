@@ -4,7 +4,13 @@ import { PageSkeleton } from "@/features/common/page-skeleton";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ArrowRight, CircleEllipsis, UserRound, FileSignature } from "@/features/common/icons";
+import {
+  ArrowRight,
+  CircleEllipsis,
+  UserRound,
+  FileSignature,
+  FileText,
+} from "@/features/common/icons";
 import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
 import { TransferCardGlow } from "@/features/transfers/transfer-card-glow";
 import { TransferViews } from "@/features/transfers/transfer-views";
@@ -165,10 +171,10 @@ function Row({
       {/* 左欄選手名通常短，右欄去向（隊名、傳言）較長，比例 0.9：1.6（使用者 2026-11-12：Nongshim RedForce 放不下）。 */}
       <span className="min-w-0 truncate text-muted">{r.prev?.name ?? "—"}</span>
       <ArrowRight size={12} aria-hidden="true" className="text-muted/50" />
-      {/* 右欄分三欄：狀態圖示｜名字｜尾端註記（合約年、+N）。圖示固定一欄、上下對齊（使用者 2026-11-17，ADR-482、483）；
-          名字維持靠右（使用者 2026-11-17：ID 原本位置比較好），註記欄固定寬度，維持同一條右緣（使用者 2026-11-08）。 */}
-      <span className="grid min-w-0 grid-cols-[0.75rem_minmax(0,1fr)_1.25rem] items-center gap-1.5">
-        <StatusIcon r={r} view={view} />
+      {/* 右欄分三欄：名字｜狀態圖示｜尾端註記（合約年、+N）（使用者 2026-11-17 選 A，ADR-484）。
+          名字靠右（原本位置），圖示緊貼名字右邊、固定一欄所以上下對齊；沒有圖示的列也留同樣寬度，
+          名字右緣一致；註記欄固定寬度，維持同一條右緣（使用者 2026-11-08）。 */}
+      <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_0.75rem_1.25rem] items-center gap-1.5">
         <span className="flex min-w-0 items-center justify-end gap-1.5 text-right">
           {view === "out" ? (
             <OutCell r={r} codes={codes} />
@@ -182,22 +188,39 @@ function Row({
             <span className="text-muted/60">—</span>
           )}
         </span>
+        <StatusIcon r={r} view={view} />
         <Suffix r={r} view={view} />
       </span>
     </li>
   );
 }
 
-/** 狀態圖示欄（固定寬度，讓續約與傳言的圖示上下對齊）：續約為簽約圖示、傳言為省略號圖示，其他留空。 */
+/** 狀態圖示欄（固定寬度，圖示上下對齊）：續約為綠色簽約圖示、合約中為灰色文件圖示、傳言為省略號圖示，其他留空。 */
 function StatusIcon({ r, view }: { r: TransferRow; view: "in" | "out" }) {
   const renewed = view === "in" && !!r.next && r.status === "renewed";
   const rumor =
     view === "out" ? r.out.kind === "rumor" : !r.next && r.status !== "left" && r.rumors.length > 0;
   if (renewed)
     return (
-      <Tip label="Re-signed" mode="float" align="right" className="shrink-0">
+      <Tip label="Re-signed" mode="float" align="right" className="shrink-0 justify-center">
         <FileSignature size={12} aria-hidden="true" className="text-win" />
         <span className="sr-only">Re-signed</span>
+      </Tip>
+    );
+  // 合約中（使用者 2026-11-17，ADR-484）：同一人、沒有續約、合約還沒到期。灰色文件圖示，與綠色的續約簽字圖示區分。
+  // 狀態 same（官方名單同一人、未標續約）或 unknown（沒有異動、靠未到期合約推定留隊，見 transfers-service）。
+  const underContract =
+    view === "in" && !!r.next && (r.status === "same" || r.status === "unknown") && !!r.contractEnd;
+  if (underContract)
+    return (
+      <Tip
+        label={`Under contract：合約中，至 ${r.contractEnd}（Leaguepedia）`}
+        mode="float"
+        align="right"
+        className="shrink-0 justify-center"
+      >
+        <FileText size={12} aria-hidden="true" className="text-muted" />
+        <span className="sr-only">Under contract</span>
       </Tip>
     );
   if (rumor)
