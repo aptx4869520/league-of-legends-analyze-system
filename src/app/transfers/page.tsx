@@ -165,11 +165,11 @@ function Row({
       {/* 左欄選手名通常短，右欄去向（隊名、傳言）較長，比例 0.9：1.6（使用者 2026-11-12：Nongshim RedForce 放不下）。 */}
       <span className="min-w-0 truncate text-muted">{r.prev?.name ?? "—"}</span>
       <ArrowRight size={12} aria-hidden="true" className="text-muted/50" />
-      {/* 右欄分三欄：狀態圖示｜名字｜尾端註記（合約年、+N）。圖示固定一欄、名字靠左接在圖示後，
-          續約與傳言的圖示上下對齊（使用者 2026-11-17，ADR-482）；註記欄固定寬度，維持同一條右緣（使用者 2026-11-08）。 */}
+      {/* 右欄分三欄：狀態圖示｜名字｜尾端註記（合約年、+N）。圖示固定一欄、上下對齊（使用者 2026-11-17，ADR-482、483）；
+          名字維持靠右（使用者 2026-11-17：ID 原本位置比較好），註記欄固定寬度，維持同一條右緣（使用者 2026-11-08）。 */}
       <span className="grid min-w-0 grid-cols-[0.75rem_minmax(0,1fr)_1.25rem] items-center gap-1.5">
         <StatusIcon r={r} view={view} />
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 items-center justify-end gap-1.5 text-right">
           {view === "out" ? (
             <OutCell r={r} codes={codes} />
           ) : r.next ? (
@@ -246,7 +246,10 @@ function OutCell({ r, codes }: { r: TransferRow; codes: Record<string, string> }
   if (o.kind === "stay") return <span className="text-xs text-win">Stays</span>;
   if (o.kind === "joined")
     return (
-      <FitText className="min-w-0 font-semibold text-foreground" fallback={codes[o.team ?? ""]}>
+      <FitText
+        className="min-w-0 text-right font-semibold text-foreground"
+        fallback={codes[o.team ?? ""]}
+      >
         {shortTeam(o.team ?? "")}
       </FitText>
     );
@@ -263,10 +266,10 @@ function OutCell({ r, codes }: { r: TransferRow; codes: Record<string, string> }
         nowrap
         className="min-w-0 max-w-full"
       >
-        <span className="flex min-w-0 items-center text-muted italic">
+        <span className="flex min-w-0 items-center justify-end text-muted italic">
           <span className="sr-only">Rumor</span>
           {/* 放不下先縮小字級，最小 11px 才截斷（使用者 2026-11-12：Nongshim RedForce 衝出卡片）。 */}
-          <FitText className="min-w-0" fallback={codes[o.team ?? ""]}>
+          <FitText className="min-w-0 text-right" fallback={codes[o.team ?? ""]}>
             {shortTeam(o.team ?? "")}
           </FitText>
         </span>
@@ -306,9 +309,9 @@ function RumorCell({ r }: { r: TransferRow }) {
       nowrap
       className="min-w-0 max-w-full"
     >
-      <span className="flex min-w-0 items-center text-muted italic">
+      <span className="flex min-w-0 items-center justify-end text-muted italic">
         <span className="sr-only">Rumor</span>
-        <FitText className="min-w-0">{top.name}</FitText>
+        <FitText className="min-w-0 text-right">{top.name}</FitText>
       </span>
     </Tip>
   );
