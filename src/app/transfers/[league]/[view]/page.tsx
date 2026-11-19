@@ -64,26 +64,26 @@ async function Footer({ params }: Pick<PageProps<"/transfers/[league]/[view]">, 
   const fetchedAt = getTransfersService().board(league)?.fetchedAt ?? null;
   return (
     <footer className="mt-10 space-y-1.5 border-t border-border/50 pt-4 text-xs leading-relaxed text-muted">
+      {/* 頁尾只留資料來源與 Riot 要求的英文聲明（使用者 2026-11-20，ADR-488）；資料來源也改英文（ADR-490）。 */}
       <p>
-        資料來源：
+        Data:{" "}
         <a
           href="https://lol.fandom.com/"
           className="text-foreground/80 hover:text-foreground"
           rel="noopener"
         >
           Leaguepedia
-        </a>
-        （名單異動、合約、傳言），依{" "}
+        </a>{" "}
+        (roster changes, contracts, rumors), used under{" "}
         <a
           href="https://creativecommons.org/licenses/by-sa/3.0/"
           className="text-foreground/80 hover:text-foreground"
           rel="noopener license"
         >
           CC BY-SA 3.0
-        </a>{" "}
-        使用；取得時間 {formatDateTime(fetchedAt)}（台灣時間），每天更新。傳言未經官方證實。
+        </a>
+        . Fetched {formatDateTime(fetchedAt)} (Taiwan time), updated daily. Rumors are unconfirmed.
       </p>
-      {/* 頁尾只留資料來源與 Riot 要求的英文聲明（使用者 2026-11-20，ADR-488）。 */}
       <p>
         LOL A.S was created under Riot Games&apos; &quot;Legal Jibber Jabber&quot; policy using
         assets owned by Riot Games. Riot Games does not endorse or sponsor this project.

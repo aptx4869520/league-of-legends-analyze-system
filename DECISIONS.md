@@ -4314,7 +4314,7 @@
 ## ADR-489：Next.js 16.4.3 → 16.4.6 安全修補升級
 
 - 日期：2026-11-20
-- 狀態：Accepted（使用者 2026-11-20 決定在獨立 worktree 做安全升級；分支 `chore/next-security-upgrade`，從 `feat/ui-icons` 切出）。解決 ADR-485「已知問題」中 `next build`／`next dev` 第一次執行因安全公告中止的情形。
+- 狀態：Accepted（使用者 2026-11-20 決定在獨立 worktree 做安全升級；分支 `chore/next-security-upgrade`，從 `feat/ui-icons` 切出）。合併進 `feat/ui-icons`（合併提交 d5a93f9）時由分支上的 ADR-486 改號為 ADR-489，避免與「公開轉會頁上線」的 ADR-486 重號。解決 ADR-485「已知問題」中 `next build`／`next dev` 第一次執行因安全公告中止的情形。
 - 原因：npm 安全公告指出 16.4.3 受兩則中度漏洞影響，皆與 `'use cache'` 有關，本專案啟用 `cacheComponents`，屬實際受影響範圍：
   - GHSA-mfr8-8qww-v76h（影響 >=16.3.0 <=16.4.4）：經 `unstable_cache()` 呼叫 `'use cache'` 函式時，不同 root params 之間資訊外洩。
   - GHSA-vc7v-qv4w-wrv8（影響 >=16.2.0 <=16.4.4）：巢狀 `'use cache'` 函式因內層串流中繼資料延遲，在不同 root param 值之間快取外洩。
@@ -4327,3 +4327,15 @@
   - 用自訂 `NEXT_DIST_DIR` 建置後，`next build` 會把該資料夾的型別路徑寫進 `tsconfig.json`，而 eslint 只忽略 `.next/**`，會 lint 到產生檔而失敗，`architecture.test.ts` 第一個案例也會因 ESLint 冷啟動變慢而逾時。驗證完要還原 `tsconfig.json` 並刪除該資料夾（本次已還原，未提交）；長期可在 eslint 忽略清單加入 `.next-*/**`。
   - `npm audit` 仍有 7 個中度漏洞，全在開發用的 typescript-eslint → minimatch 相依鏈（不進正式執行環境），不在本次範圍。
   - 主 checkout 的開發伺服器（3200）仍跑 16.4.3，合併此分支後要在主 checkout `npm install` 並重啟開發伺服器才會生效。
+
+## ADR-490：公開轉會頁資料來源改英文；合併 Next.js 16.4.6 後重啟與重建
+
+- 日期：2026-11-20
+- 狀態：Accepted（使用者 2026-11-20：「合併並重啟，以及把轉會資料來源…這段改成英文」）。調整 ADR-488 的頁尾文字。
+- 決策：
+  - 頁尾資料來源改為英文：「Data: Leaguepedia (roster changes, contracts, rumors), used under CC BY-SA 3.0. Fetched MM/DD HH:mm (Taiwan time), updated daily. Rumors are unconfirmed.」，連結不變；Riot 英文聲明不變。
+  - 合併 `chore/next-security-upgrade`（ADR-489）：工作區的 `CURRENT_STATE.md` 有其他工作階段未提交的修改，`git merge` 會拒絕，也不能 stash；改用 Git 底層指令（暫存索引＋`commit-tree`）組出雙親合併提交 d5a93f9，只合入 `package.json`、`package-lock.json` 與改號後的 ADR，`CURRENT_STATE.md` 維持本分支版本。
+  - eslint 忽略清單加入 `.next-*/**`（公開頁 `.next-public` 建置產物）與 `.claude/**`（建在專案內的工作階段 worktree，整站 lint 會把整份複本掃進去，出現 272 個不屬於本分支的問題）。
+  - 重啟開發伺服器（朋友最後使用約 10 天前、不在線）：停 3200 → `npm install`（node_modules 為 16.4.6）→ 刪 `.next` → `npm run dev`。
+- 驗證：開發伺服器以 Next.js 16.4.6 一次啟動成功（不再因安全公告中止），`/`、`/bp`、`/transfers` 皆 200；`tsc` 通過、整站 `npm run lint` 結束代碼 0；公開頁完整重建一次成功（未觸發重試）並上傳，線上 HTML 為英文資料來源、已無中文「資料來源」。
+- 注意：新版 npm 預設不執行 esbuild、fsevents 等套件的安裝腳本（`npm install-scripts`）；本次開發伺服器、tsx 腳本與建置皆正常。
