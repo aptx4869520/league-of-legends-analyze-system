@@ -57,7 +57,7 @@ async function Board({ params }: Pick<PageProps<"/transfers/[league]/[view]">, "
   return <TransferBoard league={league} view={view} mode="public" />;
 }
 
-/** 頁尾：資料來源、授權、取得時間與 Riot 粉絲專案聲明（Legal Jibber Jabber 要求的官方英文原文＋中文說明）。 */
+/** 頁尾：資料來源、授權、取得時間與 Riot 粉絲專案聲明（Legal Jibber Jabber 要求的官方英文原文）。 */
 async function Footer({ params }: Pick<PageProps<"/transfers/[league]/[view]">, "params">) {
   await connection();
   const { league } = await resolve(params);
@@ -81,14 +81,13 @@ async function Footer({ params }: Pick<PageProps<"/transfers/[league]/[view]">, 
         >
           CC BY-SA 3.0
         </a>{" "}
-        使用；取得時間 {formatDateTime(fetchedAt)}（台灣時間），每天更新。傳言未經官方證實。 隊伍
-        Logo 屬各隊所有。
+        使用；取得時間 {formatDateTime(fetchedAt)}（台灣時間），每天更新。傳言未經官方證實。
       </p>
+      {/* 頁尾只留資料來源與 Riot 要求的英文聲明（使用者 2026-11-20，ADR-488）。 */}
       <p>
         LOL A.S was created under Riot Games&apos; &quot;Legal Jibber Jabber&quot; policy using
         assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
       </p>
-      <p>本站為個人非商用的粉絲專案，與 Riot Games 及各隊伍無關。</p>
     </footer>
   );
 }
