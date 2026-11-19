@@ -4310,3 +4310,20 @@
 - 狀態：Accepted（使用者 2026-11-20：頁尾保留「資料來源：Leaguepedia…傳言未經官方證實」與英文聲明即可）。調整 ADR-485 的頁尾。
 - 決策：公開頁頁尾只留兩段：資料來源（Leaguepedia、CC BY-SA 3.0 連結、取得時間、每天更新、傳言未經官方證實）與 Riot「Legal Jibber Jabber」要求的英文聲明。刪除「隊伍 Logo 屬各隊所有」與「本站為個人非商用的粉絲專案…」兩句。
 - 驗證：`tsc`、eslint 通過；完整重建並上傳（建置第一次被 Next 安全公告中止，腳本自動重試成功）；線上 `https://lol-as-transfers.pages.dev/transfers/lck/in/` 的 HTML 只含上述兩段，刪除的兩句已不存在。
+
+## ADR-489：Next.js 16.4.3 → 16.4.6 安全修補升級
+
+- 日期：2026-11-20
+- 狀態：Accepted（使用者 2026-11-20 決定在獨立 worktree 做安全升級；分支 `chore/next-security-upgrade`，從 `feat/ui-icons` 切出）。解決 ADR-485「已知問題」中 `next build`／`next dev` 第一次執行因安全公告中止的情形。
+- 原因：npm 安全公告指出 16.4.3 受兩則中度漏洞影響，皆與 `'use cache'` 有關，本專案啟用 `cacheComponents`，屬實際受影響範圍：
+  - GHSA-mfr8-8qww-v76h（影響 >=16.3.0 <=16.4.4）：經 `unstable_cache()` 呼叫 `'use cache'` 函式時，不同 root params 之間資訊外洩。
+  - GHSA-vc7v-qv4w-wrv8（影響 >=16.2.0 <=16.4.4）：巢狀 `'use cache'` 函式因內層串流中繼資料延遲，在不同 root param 值之間快取外洩。
+- 決策：
+  - 執行 Next 提示的 `npx next upgrade --agent=security`，目標為 16.4.6（同一小版本的修補版，`latest`），工具指示同主版本不跑 codemod、不套遷移指南。
+  - `next` 與 `eslint-config-next` 皆改為精確版本 16.4.6；其他相依套件不動。React 19.3.0 符合 16.4.6 的 peer 需求。程式碼無需修改。
+  - 不採：工具建議在 `next.config.ts` 設 `experimental.agentUpgrade: "security"`——這就是預設值，設了不改變行為，為維持最小變更範圍略過。也沒有執行工具附帶的遙測回報指令（需下載 canary 版，非升級所需）。
+- 驗證（2026-11-20，以真實結束代碼判斷）：`npx next --version` = 16.4.6；`npm audit --omit=dev` 0 個漏洞；`npm run typecheck`、`npm run lint` 通過；`npm test` 159 個檔、1011 項全過；`NEXT_DIST_DIR=.next-upgrade npm run build` 通過（Compiled successfully、44 頁產生完成），且沒有再因安全公告中止。
+- 注意：
+  - 用自訂 `NEXT_DIST_DIR` 建置後，`next build` 會把該資料夾的型別路徑寫進 `tsconfig.json`，而 eslint 只忽略 `.next/**`，會 lint 到產生檔而失敗，`architecture.test.ts` 第一個案例也會因 ESLint 冷啟動變慢而逾時。驗證完要還原 `tsconfig.json` 並刪除該資料夾（本次已還原，未提交）；長期可在 eslint 忽略清單加入 `.next-*/**`。
+  - `npm audit` 仍有 7 個中度漏洞，全在開發用的 typescript-eslint → minimatch 相依鏈（不進正式執行環境），不在本次範圍。
+  - 主 checkout 的開發伺服器（3200）仍跑 16.4.3，合併此分支後要在主 checkout `npm install` 並重啟開發伺服器才會生效。

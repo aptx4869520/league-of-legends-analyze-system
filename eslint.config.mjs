@@ -38,7 +38,7 @@ const UI_FORBIDDEN_PATHS = [{ name: "better-sqlite3", message: "UI 不可直接�
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "data/**"]),
+  globalIgnores([".next/**", ".next-*/**", "out/**", "build/**", "next-env.d.ts", "data/**"]),
   {
     files: ["src/lib/**/*.{ts,tsx}"],
     rules: {
