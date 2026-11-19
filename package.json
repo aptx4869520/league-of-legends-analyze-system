@@ -55,6 +55,7 @@
     "learn:bp-refs": "tsx scripts/learn-broadcast-refs.mts",
     "settle:draft": "tsx scripts/settle-draft-predictions.mts",
     "sync:transfers": "tsx scripts/sync-transfers.mts",
+    "export:transfers": "tsx scripts/export-public-transfers.mts",
     "sync:patches": "tsx scripts/sync-patches.mts",
     "sync:event-info": "tsx scripts/sync-event-info.mts"
   },

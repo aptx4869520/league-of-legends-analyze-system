@@ -19,6 +19,7 @@ export function TransferViews({
   period,
   note,
   views,
+  mode = "app",
 }: {
   initial: TransferView;
   league: string;
@@ -27,13 +28,21 @@ export function TransferViews({
   period: string | null;
   note: React.ReactNode;
   views: Record<TransferView, React.ReactNode>;
+  /** public＝公開快照（ADR-485）：網址是 `/transfers/<賽區>/<檢視>/` 的靜態路徑，賽區切換用一般連結整頁載入。 */
+  mode?: "app" | "public";
 }) {
+  const pub = mode === "public";
+  const pathOf = (l: string, v: TransferView) => `/transfers/${l}/${v}/`;
   const [view, setView] = useState<TransferView>(initial);
   const viewQuery = view === "out" ? "&view=out" : "";
 
   const toggle = () => {
     const next: TransferView = view === "in" ? "out" : "in";
     setView(next);
+    if (pub) {
+      window.history.replaceState(window.history.state, "", pathOf(league, next));
+      return;
+    }
     const url = new URL(window.location.href);
     if (next === "out") url.searchParams.set("view", "out");
     else url.searchParams.delete("view");
@@ -44,20 +53,34 @@ export function TransferViews({
     <div className="mt-4 space-y-5">
       {/* 賽區分頁：只放 Logo，名稱懸停才出現（UI_DESIGN 原則 21）。 */}
       <nav aria-label="賽區" className="flex flex-wrap items-center gap-1">
-        {leagues.map(({ id, code, mark }) => (
-          <Link
-            key={id}
-            href={`/transfers?league=${id}${viewQuery}`}
-            aria-current={id === league ? "page" : undefined}
-            aria-label={code}
-            className={`inline-flex h-9 items-center rounded-full px-2.5 ${id === league ? "glow-on" : "hover-glow"}`}
-          >
-            {mark}
-            <span aria-hidden="true" className="tip-label">
-              <span>{code}</span>
-            </span>
-          </Link>
-        ))}
+        {leagues.map(({ id, code, mark }) => {
+          const cls = `inline-flex h-9 items-center rounded-full px-2.5 ${id === league ? "glow-on" : "hover-glow"}`;
+          // 公開版：一般連結到靜態路徑（靜態主機沒有 Next 的 RSC 回應，不能用用戶端換頁）；
+          // 賽區已是文字代碼，不再懸停展開名稱。
+          return pub ? (
+            <a
+              key={id}
+              href={pathOf(id, view)}
+              aria-current={id === league ? "page" : undefined}
+              className={cls}
+            >
+              {mark}
+            </a>
+          ) : (
+            <Link
+              key={id}
+              href={`/transfers?league=${id}${viewQuery}`}
+              aria-current={id === league ? "page" : undefined}
+              aria-label={code}
+              className={cls}
+            >
+              {mark}
+              <span aria-hidden="true" className="tip-label">
+                <span>{code}</span>
+              </span>
+            </Link>
+          );
+        })}
         <span aria-hidden="true" className="mx-1 h-4 v-rule" />
         {/* 單一切換按鈕（使用者 2026-11-06）：顯示目前檢視，點一下換到另一種。 */}
         <Tip

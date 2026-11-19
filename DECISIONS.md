@@ -4268,3 +4268,17 @@
   - 新增「合約中」圖示：灰色文件圖示（`FileText`），與綠色的續約簽字圖示區分，懸停「Under contract：合約中，至 YYYY-MM-DD」。適用 Incoming 檢視中狀態 `same`（官方名單同一人、未標續約）或 `unknown`（沒有異動、靠未到期合約推定留隊）且有合約到期日的列。Outgoing 已有綠字「Stays」，不另加。
   - 不採圖示與年份對調：對調後傳言列（沒有年份）與合約中列（若沒有圖示）仍各留一格空白，只是把參差移到別處；補上合約中圖示後，有人的列幾乎都有狀態圖示，排列最整齊。
 - 驗證：`tsc`、eslint 通過；無頭瀏覽器 1400 寬、2 倍解析度截圖 LCK：KT Rolster 的續約（PerfecT、Bdd）、傳言（Raptor、Taeyoon、Kellin）、合約中（Museong）三種圖示上下對齊並緊貼名字；Outgoing 檢視傳言圖示同樣緊貼隊名。
+
+## ADR-485：轉會頁以靜態快照公開，部署 Cloudflare Pages
+
+- 日期：2026-11-20
+- 狀態：Accepted（使用者 2026-11-20：「想讓轉會頁面單獨公開瀏覽」，比較 A 靜態快照／B Tailscale Funnel 只放行 /transfers／C 另做小站後選 A，主機選 Cloudflare Pages）。補充 ADR-267（私人網站仍不對外開放）與 ADR-020 第 4 點（公開部署要重新評估來源條款）。
+- 決策：
+  - 私人網站維持只經 Tailscale 給名單內的人使用、不開 Funnel；公開的只有轉會頁的靜態快照，和私人網站、資料庫、你的電腦完全隔離。
+  - 新增公開路由 `/transfers/[league]/[view]`（與 Cloudflare 上的網址相同，避免 Next 前端路由把網址改到不存在的路徑）。轉會卡片抽成共用元件 `src/features/transfers/transfer-board.tsx`，站內 `/transfers` 與公開頁共用；公開版（`mode="public"`）不連到任何私人頁、賽區分頁用文字代碼（Riot「Legal Jibber Jabber」政策不允許未經授權使用 Riot 的 Logo 與商標）、說明不提站內指令、隱藏站內導覽列，頁尾標示 Leaguepedia 來源與 CC BY-SA 3.0、取得時間、傳言未經證實、隊伍 Logo 屬各隊所有，以及政策要求的英文聲明（Riot 未背書或贊助）。
+  - `npm run export:transfers`：另外建置到 `.next-public`（`next.config.ts` 的 `distDir` 讀 `NEXT_DIST_DIR`，不碰開發伺服器的 `.next`）→ 在 127.0.0.1:3301 啟動 → 抓 6 賽區 × 2 檢視共 12 頁 → 複製 Next 靜態檔與頁面用到的圖片 → 寫入 `_redirects`（首頁轉 LCK）與 `_headers`（靜態檔長期快取、HTML 不快取、`X-Robots-Tag: noindex` 不被搜尋引擎收錄）。輸出在 `out/transfers-site`（約 7 MB），`--deploy` 用 `wrangler@4 pages deploy` 上傳專案 `lol-as-transfers`。
+  - 防止私人內容外流：只匯出圖片與字型（依副檔名或媒體路徑），並檢查回應類型，HTML 與 JSON 一律不寫入（第一版曾把隱藏導覽列的 `/transfers` 等連結當資源抓取，在當掉前發現）。已檢查輸出不含 email、金鑰或存取名單；隱藏導覽列只留下私人頁的路徑名稱，在公開站上為 404。
+  - 站名 Logo 的漸層 id 改為可傳入前綴（`idPrefix`）：同一頁出現第二個 Logo 時，瀏覽器會採用第一組（被隱藏的導覽列裡那組）而讓漸層失效；公開頁頁首用 `lasp`。
+- 已知問題：Next.js 16.4.3 會顯示安全公告並讓 `next build`／`next dev` 第一次執行時中止（重跑即可）；2026-11-20 開發伺服器因此在設定變更後停止，已重啟。匯出腳本對建置失敗會自動重試一次。是否升級 Next.js 待使用者決定。`next build` 會在 `tsconfig.json` 的 include 補上 `.next-public` 型別路徑，已直接加入避免每次改寫。
+- 未做：尚未實際上傳（需使用者 `npx wrangler login` 並確認發布）；尚未接到每日轉會同步排程。
+- 驗證：`tsc`、eslint、相關 vitest 61 項通過；在本機開發伺服器與純靜態伺服器（Python http.server，模擬靜態主機）各用無頭瀏覽器實測：12 頁皆可開、圖片 0 個失敗、沒有任何錯誤、檢視切換網址變 `/transfers/lck/out/`、點 LPL 整頁換到 `/transfers/lpl/out/`、站名 Logo 正確。
