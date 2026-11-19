@@ -5,6 +5,7 @@
 建立個人自用《英雄聯盟（League of Legends）觀賽分析系統》的可查證文件基線；先確認資料、授權與限制，再進入正式應用程式開發。
 
 ## 目前狀態
+- 2026-11-20 ADR-486（已驗證）：Next.js 16.4.3 → 16.4.6 安全修補（GHSA-mfr8-8qww-v76h、GHSA-vc7v-qv4w-wrv8，`'use cache'` 跨 root params 外洩），分支 `chore/next-security-upgrade`；typecheck、lint、1011 項測試、`next build` 皆通過，建置不再因安全公告中止。合併後主 checkout 要 `npm install` 並重啟 3200。
 - 2026-11-14 ADR-467／468（已驗證）：Records W／L 欄右側留白 24px；視窗 ≥1320 整塊撐滿並與分頁對齊、圖示放大（40／30px），較窄時維持緊湊置中版。
 - 2026-11-14 ADR-465／466（已驗證）：Records 左側欄往左收、隊名全改 Logo（藍紅底）、勝負欄改 W／L（綠／紅，原則 37 的使用者指定例外）。
 - 2026-11-14 ADR-464（已驗證）：Top Picks／Top Bans 置中，每隻下方上排 G、下排 %（常用＝勝率，常禁＝禁用率）。

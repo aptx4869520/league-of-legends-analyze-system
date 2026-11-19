@@ -4282,3 +4282,20 @@
 - 已知問題：Next.js 16.4.3 會顯示安全公告並讓 `next build`／`next dev` 第一次執行時中止（重跑即可）；2026-11-20 開發伺服器因此在設定變更後停止，已重啟。匯出腳本對建置失敗會自動重試一次。是否升級 Next.js 待使用者決定。`next build` 會在 `tsconfig.json` 的 include 補上 `.next-public` 型別路徑，已直接加入避免每次改寫。
 - 未做：尚未實際上傳（需使用者 `npx wrangler login` 並確認發布）；尚未接到每日轉會同步排程。
 - 驗證：`tsc`、eslint、相關 vitest 61 項通過；在本機開發伺服器與純靜態伺服器（Python http.server，模擬靜態主機）各用無頭瀏覽器實測：12 頁皆可開、圖片 0 個失敗、沒有任何錯誤、檢視切換網址變 `/transfers/lck/out/`、點 LPL 整頁換到 `/transfers/lpl/out/`、站名 Logo 正確。
+
+## ADR-486：Next.js 16.4.3 → 16.4.6 安全修補升級
+
+- 日期：2026-11-20
+- 狀態：Accepted（使用者 2026-11-20 決定在獨立 worktree 做安全升級；分支 `chore/next-security-upgrade`，從 `feat/ui-icons` 切出）。解決 ADR-485「已知問題」中 `next build`／`next dev` 第一次執行因安全公告中止的情形。
+- 原因：npm 安全公告指出 16.4.3 受兩則中度漏洞影響，皆與 `'use cache'` 有關，本專案啟用 `cacheComponents`，屬實際受影響範圍：
+  - GHSA-mfr8-8qww-v76h（影響 >=16.3.0 <=16.4.4）：經 `unstable_cache()` 呼叫 `'use cache'` 函式時，不同 root params 之間資訊外洩。
+  - GHSA-vc7v-qv4w-wrv8（影響 >=16.2.0 <=16.4.4）：巢狀 `'use cache'` 函式因內層串流中繼資料延遲，在不同 root param 值之間快取外洩。
+- 決策：
+  - 執行 Next 提示的 `npx next upgrade --agent=security`，目標為 16.4.6（同一小版本的修補版，`latest`），工具指示同主版本不跑 codemod、不套遷移指南。
+  - `next` 與 `eslint-config-next` 皆改為精確版本 16.4.6；其他相依套件不動。React 19.3.0 符合 16.4.6 的 peer 需求。程式碼無需修改。
+  - 不採：工具建議在 `next.config.ts` 設 `experimental.agentUpgrade: "security"`——這就是預設值，設了不改變行為，為維持最小變更範圍略過。也沒有執行工具附帶的遙測回報指令（需下載 canary 版，非升級所需）。
+- 驗證（2026-11-20，以真實結束代碼判斷）：`npx next --version` = 16.4.6；`npm audit --omit=dev` 0 個漏洞；`npm run typecheck`、`npm run lint` 通過；`npm test` 159 個檔、1011 項全過；`NEXT_DIST_DIR=.next-upgrade npm run build` 通過（Compiled successfully、44 頁產生完成），且沒有再因安全公告中止。
+- 注意：
+  - 用自訂 `NEXT_DIST_DIR` 建置後，`next build` 會把該資料夾的型別路徑寫進 `tsconfig.json`，而 eslint 只忽略 `.next/**`，會 lint 到產生檔而失敗，`architecture.test.ts` 第一個案例也會因 ESLint 冷啟動變慢而逾時。驗證完要還原 `tsconfig.json` 並刪除該資料夾（本次已還原，未提交）；長期可在 eslint 忽略清單加入 `.next-*/**`。
+  - `npm audit` 仍有 7 個中度漏洞，全在開發用的 typescript-eslint → minimatch 相依鏈（不進正式執行環境），不在本次範圍。
+  - 主 checkout 的開發伺服器（3200）仍跑 16.4.3，合併此分支後要在主 checkout `npm install` 並重啟開發伺服器才會生效。
