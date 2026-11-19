@@ -4282,3 +4282,13 @@
 - 已知問題：Next.js 16.4.3 會顯示安全公告並讓 `next build`／`next dev` 第一次執行時中止（重跑即可）；2026-11-20 開發伺服器因此在設定變更後停止，已重啟。匯出腳本對建置失敗會自動重試一次。是否升級 Next.js 待使用者決定。`next build` 會在 `tsconfig.json` 的 include 補上 `.next-public` 型別路徑，已直接加入避免每次改寫。
 - 未做：尚未實際上傳（需使用者 `npx wrangler login` 並確認發布）；尚未接到每日轉會同步排程。
 - 驗證：`tsc`、eslint、相關 vitest 61 項通過；在本機開發伺服器與純靜態伺服器（Python http.server，模擬靜態主機）各用無頭瀏覽器實測：12 頁皆可開、圖片 0 個失敗、沒有任何錯誤、檢視切換網址變 `/transfers/lck/out/`、點 LPL 整頁換到 `/transfers/lpl/out/`、站名 Logo 正確。
+
+## ADR-486：公開轉會頁上線 Cloudflare Pages（lol-as-transfers.pages.dev）
+
+- 日期：2026-11-20
+- 狀態：Accepted（使用者 2026-11-20：「登入好了，上傳」）。執行 ADR-485 的「未做」第一項。
+- 決策與經過：
+  - 使用者以 `npx wrangler login`（OAuth）登入自己的 Cloudflare 帳號。建立 Pages 專案 `lol-as-transfers`（正式分支 `main`）。wrangler 4.165 預設把 Pages 指令轉給新的 Workers 流程，因偵測不到靜態檔資料夾而失敗、沒有建立任何東西；依 wrangler 提示加 `--force` 改建為原本的 Cloudflare Pages 專案。之後的部署直接走 Pages，不需再加 `--force`。
+  - `npm run export:transfers -- --skip-build --deploy` 上傳 125 個檔案與 `_headers`、`_redirects`。正式網址 `https://lol-as-transfers.pages.dev/`（首頁 302 轉 `/transfers/lck/in/`）。
+- 驗證（線上實測）：`/`、`/transfers` 302 轉 LCK；12 頁中抽測 `/transfers/lck/in/`、`/transfers/lpl/out/` 為 200；`/teams`、`/settings`、`/api/v1/champions`、`/_next/static/` 皆 404（私人頁與 API 不存在於公開站）；HTML 回應帶 `X-Robots-Tag: noindex` 與 `Cache-Control: max-age=0`。無頭瀏覽器開線上網址：圖片 0 個失敗、沒有任何錯誤、檢視切換網址變 `/transfers/lck/out/`、點 LPL 換到 `/transfers/lpl/out/`。
+- 未做：每日自動更新（轉會同步後匯出並上傳）尚未接到排程，待使用者決定。
