@@ -5,12 +5,15 @@
  *   npm run export:transfers                 # 建置＋匯出到 out/transfers-site
  *   npm run export:transfers -- --skip-build # 沿用上次的 .next-public 建置（只換資料）
  *   npm run export:transfers -- --deploy     # 匯出後用 wrangler 上傳 Cloudflare Pages（需先 npx wrangler login）
+ *   npm run export:transfers -- --skip-build --deploy --if-newer
+ *                                            # 每日排程用（ADR-487）：轉會資料取得時間與上次上傳相同就略過；
+ *                                            # 只換資料、不重新建置，未完成的程式改動不會被自動公開
  *
  * 流程：另外建置到 .next-public（不碰開發伺服器的 .next）→ 在 127.0.0.1:3301 啟動 → 抓 12 頁 HTML 與頁面用到的圖檔
  * → 複製 Next 的靜態檔 → 寫入 Cloudflare 的 _redirects、_headers。資料是建置後伺服器讀到的最新 data/roster-changes.json。
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
@@ -21,6 +24,7 @@ const { values } = parseArgs({
     deploy: { type: "boolean", default: false },
     port: { type: "string", default: "3301" },
     project: { type: "string", default: "lol-as-transfers" },
+    "if-newer": { type: "boolean", default: false },
   },
 });
 
@@ -33,6 +37,25 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const LEAGUES = SUPPORTED_COMPETITIONS.filter((c) => c.kind === "league").map((c) => c.id);
 const VIEWS = ["in", "out"] as const;
 const env = { ...process.env, NEXT_DIST_DIR: DIST, NEXT_TELEMETRY_DISABLED: "1" };
+/** 上次上傳時的轉會資料取得時間（--if-newer 比對用）。 */
+const STAMP = path.join(ROOT, "data", "cache", "public-transfers-deploy.json");
+
+function sourceFetchedAt(): string | null {
+  try {
+    const raw = JSON.parse(readFileSync(path.join(ROOT, "data", "roster-changes.json"), "utf8"));
+    return typeof raw.fetchedAt === "string" ? raw.fetchedAt : null;
+  } catch {
+    return null;
+  }
+}
+
+function lastDeployed(): string | null {
+  try {
+    return (JSON.parse(readFileSync(STAMP, "utf8")) as { fetchedAt?: string }).fetchedAt ?? null;
+  } catch {
+    return null;
+  }
+}
 
 function run(cmd: string, args: string[]) {
   const r = spawnSync(cmd, args, { stdio: "inherit", env });
@@ -86,6 +109,11 @@ function fileFor(urlPath: string) {
 }
 
 async function main() {
+  const fetchedAt = sourceFetchedAt();
+  if (values["if-newer"] && fetchedAt && fetchedAt === lastDeployed()) {
+    console.log(`略過：公開頁已是最新（轉會資料取得時間 ${fetchedAt}，與上次上傳相同）`);
+    return;
+  }
   if (!values["skip-build"]) {
     console.log("建置公開版（.next-public）…");
     try {
@@ -127,7 +155,7 @@ async function main() {
     cpSync(path.join(ROOT, DIST, "static"), path.join(OUT, "_next", "static"), { recursive: true });
     // CSS 裡引用的圖檔也要。
     const cssDir = path.join(OUT, "_next", "static");
-    const { readdirSync, readFileSync, statSync } = await import("node:fs");
+    const { readdirSync, statSync } = await import("node:fs");
     const walk = (d: string): string[] =>
       readdirSync(d).flatMap((f) => {
         const full = path.join(d, f);
@@ -182,6 +210,18 @@ async function main() {
       "main",
       "--commit-dirty=true",
     ]);
+    mkdirSync(path.dirname(STAMP), { recursive: true });
+    writeFileSync(
+      STAMP,
+      JSON.stringify(
+        { fetchedAt, deployedAt: new Date().toISOString(), project: values.project },
+        null,
+        2,
+      ),
+    );
+    console.log(
+      `已上傳：https://${values.project}.pages.dev/（轉會資料取得時間 ${fetchedAt ?? "未知"}）`,
+    );
   }
 }
 

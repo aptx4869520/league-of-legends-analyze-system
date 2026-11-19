@@ -4292,3 +4292,14 @@
   - `npm run export:transfers -- --skip-build --deploy` 上傳 125 個檔案與 `_headers`、`_redirects`。正式網址 `https://lol-as-transfers.pages.dev/`（首頁 302 轉 `/transfers/lck/in/`）。
 - 驗證（線上實測）：`/`、`/transfers` 302 轉 LCK；12 頁中抽測 `/transfers/lck/in/`、`/transfers/lpl/out/` 為 200；`/teams`、`/settings`、`/api/v1/champions`、`/_next/static/` 皆 404（私人頁與 API 不存在於公開站）；HTML 回應帶 `X-Robots-Tag: noindex` 與 `Cache-Control: max-age=0`。無頭瀏覽器開線上網址：圖片 0 個失敗、沒有任何錯誤、檢視切換網址變 `/transfers/lck/out/`、點 LPL 換到 `/transfers/lpl/out/`。
 - 未做：每日自動更新（轉會同步後匯出並上傳）尚未接到排程，待使用者決定。
+
+## ADR-487：公開轉會頁接到每日轉會同步排程
+
+- 日期：2026-11-20
+- 狀態：Accepted（使用者 2026-11-20：「接到每日排程」）。執行 ADR-486 的「未做」。
+- 決策：
+  - `npm run export:transfers` 新增 `--if-newer`：`data/roster-changes.json` 的 `fetchedAt` 與上次上傳時記下的相同（`data/cache/public-transfers-deploy.json`，上傳成功後寫入）就印「略過」結束，不啟動伺服器、不上傳。
+  - 排程 `lol-as-transfers-auto`（每天 11:30）在 `sync:transfers -- --auto` 之後執行 `export:transfers -- --skip-build --deploy --if-newer`。同步失敗不上傳；上傳因 Cloudflare 授權失敗時回報請使用者 `npx wrangler login`，不代為登入。
+  - 每日只換資料、不重新建置：排程用上次手動建置的 `.next-public`，工作中、未完成的介面改動（含其他工作階段的修改）不會被自動公開。要讓程式改動上線時，手動執行完整匯出 `npm run export:transfers -- --deploy`。
+- 代價：程式改動不會自動反映到公開頁；`.next-public` 被刪除時每日更新會失敗並提示手動重建。wrangler 的 OAuth 憑證存在本機，過期時需要使用者重新登入。
+- 驗證：`tsc`、eslint 通過。實跑兩次：第一次（尚無紀錄）上傳成功（12 個變動檔案，其餘 113 個 Cloudflare 判定未變），寫入取得時間；第二次印「略過：公開頁已是最新」，結束代碼 0。排程說明與步驟已更新。
