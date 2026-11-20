@@ -4358,3 +4358,10 @@
   - 賽區分頁與站內版相同：平常顯示賽區 Logo（`CompetitionMark` 22px），名稱（LCK、LPL…）懸停或鍵盤聚焦時在 Logo 右側展開（共用 `tip-label`），連結帶 `aria-label`。
   - 頁首標題拿掉中文副標「轉會動態」，只留 `TRANSFERS`：改用站名字標同一套細襯線字（`font-serif`、`font-light`、約 21.6px、字距 0.32em）、銀白直向漸層（白→淺灰→灰）與細投影，和左邊的 Logo 字標成為一組。
 - 驗證：`tsc`、eslint 通過；本機與線上 `https://lol-as-transfers.pages.dev/` 以無頭瀏覽器實測：平常只有賽區 Logo，懸停 LPL 時名稱展開（不透明度 1）；標題文字為 `TRANSFERS`，線上 HTML 不再含「轉會動態」；分頁標題 `LoL Transfers`。
+
+## ADR-493：公開轉會頁標題字距收窄並加右側細線
+
+- 日期：2026-11-20
+- 狀態：Accepted（使用者 2026-11-20：「標題字距再縮小，精緻一點，右邊加一條細線」）。調整 ADR-492 的標題。
+- 決策：`TRANSFERS` 字距 0.32em → 0.2em、字級約 21.6px → 19.2px；標題右側加一條 1px、160px 寬、由前景色 45% 往右淡出到透明的細線，延續站內小標「標題後接往外淡出細線」的語言。
+- 驗證：`tsc`、eslint 通過；本機與線上 `https://lol-as-transfers.pages.dev/` 以 3 倍解析度截圖確認字距、字級與細線；線上 HTML 已是新樣式。

@@ -30,10 +30,15 @@ export default function PublicTransfersPage(props: PageProps<"/transfers/[league
       <header className="flex items-center gap-3">
         <Logo idPrefix="lasp" />
         <span aria-hidden="true" className="h-5 v-rule" />
-        {/* 標題與站名字標同一套字（細襯線、寬字距）＋銀白漸層，不放中文副標（使用者 2026-11-20，ADR-492）。 */}
-        <h1 className="bg-[linear-gradient(180deg,#ffffff_0%,#d9dbe2_55%,#8e929e_100%)] bg-clip-text font-serif text-[1.35rem] leading-none font-light tracking-[0.32em] text-transparent uppercase [filter:drop-shadow(0_1px_1px_rgb(0_0_0/0.55))]">
+        {/* 標題與站名字標同一套字（細襯線）＋銀白漸層，不放中文副標（ADR-492）；字距收窄、字級略小更精緻，
+            右側接一條往右淡出的細線（使用者 2026-11-20，ADR-493）。 */}
+        <h1 className="bg-[linear-gradient(180deg,#ffffff_0%,#d9dbe2_55%,#8e929e_100%)] bg-clip-text font-serif text-[1.2rem] leading-none font-light tracking-[0.2em] text-transparent uppercase [filter:drop-shadow(0_1px_1px_rgb(0_0_0/0.55))]">
           Transfers
         </h1>
+        <span
+          aria-hidden="true"
+          className="h-px w-40 bg-[linear-gradient(90deg,color-mix(in_oklab,var(--foreground)_45%,transparent),transparent)]"
+        />
       </header>
       <main id="main" className="mt-2">
         <Suspense fallback={<PageSkeleton />}>
