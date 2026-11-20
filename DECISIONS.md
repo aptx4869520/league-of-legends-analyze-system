@@ -4349,3 +4349,12 @@
   - 賽區分頁平常仍是文字代碼；滑鼠移上或鍵盤聚焦時，賽區 Logo（`CompetitionMark`，22px）從文字左側展開（寬度、透明度、間距 200ms 過渡），後方分頁讓位，與站內圖示懸停展開名稱的方式一致。
   - 風險：賽區 Logo 屬 Riot 商標，Riot「Legal Jibber Jabber」政策寫明沒有書面授權不得使用其 Logo 與商標；ADR-485 因此原本只用文字代碼。本次依使用者明確指定加入，風險由使用者承擔；撤回只需把公開版的 `mark` 改回純文字（`transfer-board.tsx`）。
 - 驗證：`tsc`、eslint 通過；完整重建並上傳（資源 67 個，含 6 個賽區 Logo）；本機與線上 `https://lol-as-transfers.pages.dev/` 以無頭瀏覽器實測：標題為 `LoL Transfers`，懸停 LPL 時 Logo 已載入、展開寬度約 51px，移開恢復只顯示文字。
+
+## ADR-492：公開轉會頁賽區改 Logo 常駐、名稱懸停；標題改與字標同款
+
+- 日期：2026-11-20
+- 狀態：Accepted（使用者 2026-11-20：賽區分頁「反過來，是文字 HOVER」；標題「轉會動態中文字刪掉，且美化一下這個標題」）。取代 ADR-491 的賽區懸停方式；ADR-491 的商標風險說明不變。
+- 決策：
+  - 賽區分頁與站內版相同：平常顯示賽區 Logo（`CompetitionMark` 22px），名稱（LCK、LPL…）懸停或鍵盤聚焦時在 Logo 右側展開（共用 `tip-label`），連結帶 `aria-label`。
+  - 頁首標題拿掉中文副標「轉會動態」，只留 `TRANSFERS`：改用站名字標同一套細襯線字（`font-serif`、`font-light`、約 21.6px、字距 0.32em）、銀白直向漸層（白→淺灰→灰）與細投影，和左邊的 Logo 字標成為一組。
+- 驗證：`tsc`、eslint 通過；本機與線上 `https://lol-as-transfers.pages.dev/` 以無頭瀏覽器實測：平常只有賽區 Logo，懸停 LPL 時名稱展開（不透明度 1）；標題文字為 `TRANSFERS`，線上 HTML 不再含「轉會動態」；分頁標題 `LoL Transfers`。

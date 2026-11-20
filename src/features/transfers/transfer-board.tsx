@@ -73,21 +73,9 @@ export async function TransferBoard({
       leagues={TRANSFER_LEAGUES.map((id) => ({
         id,
         code: code(id),
-        // 公開版平常是文字代碼，懸停時從左側展開賽區 Logo（使用者 2026-11-20 指定，ADR-491；
-        // 賽區 Logo 屬 Riot 商標，Legal Jibber Jabber 未授權使用，風險由使用者決定承擔）。
-        mark: linked ? (
-          <CompetitionMark competition={{ id }} size={22} />
-        ) : (
-          <span className="inline-flex items-center">
-            <span
-              aria-hidden="true"
-              className="inline-flex w-0 overflow-hidden opacity-0 transition-[width,opacity,margin] duration-200 ease-out group-hover:mr-1.5 group-hover:w-[22px] group-hover:opacity-100 group-focus-visible:mr-1.5 group-focus-visible:w-[22px] group-focus-visible:opacity-100"
-            >
-              <CompetitionMark competition={{ id }} size={22} />
-            </span>
-            <span className="text-xs font-semibold tracking-wide">{code(id)}</span>
-          </span>
-        ),
+        // 公開版與站內版相同：賽區 Logo，名稱懸停才展開（使用者 2026-11-20，ADR-492）。
+        // 賽區 Logo 屬 Riot 商標，Legal Jibber Jabber 未授權使用，風險由使用者決定承擔（ADR-491）。
+        mark: <CompetitionMark competition={{ id }} size={22} />,
       }))}
       period={board ? `${board.previous.year} ${board.previous.split ?? ""}` : null}
       mode={mode}

@@ -56,15 +56,19 @@ export function TransferViews({
         {leagues.map(({ id, code, mark }) => {
           const cls = `inline-flex h-9 items-center rounded-full px-2.5 ${id === league ? "glow-on" : "hover-glow"}`;
           // 公開版：一般連結到靜態路徑（靜態主機沒有 Next 的 RSC 回應，不能用用戶端換頁）；
-          // 賽區是文字代碼，懸停時展開 Logo（見 transfer-board，ADR-491）。
+          // 賽區 Logo，名稱懸停展開（與站內版相同，ADR-492）。
           return pub ? (
             <a
               key={id}
               href={pathOf(id, view)}
               aria-current={id === league ? "page" : undefined}
-              className={`group ${cls}`}
+              aria-label={code}
+              className={cls}
             >
               {mark}
+              <span aria-hidden="true" className="tip-label">
+                <span>{code}</span>
+              </span>
             </a>
           ) : (
             <Link
