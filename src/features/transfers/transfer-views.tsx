@@ -56,13 +56,13 @@ export function TransferViews({
         {leagues.map(({ id, code, mark }) => {
           const cls = `inline-flex h-9 items-center rounded-full px-2.5 ${id === league ? "glow-on" : "hover-glow"}`;
           // 公開版：一般連結到靜態路徑（靜態主機沒有 Next 的 RSC 回應，不能用用戶端換頁）；
-          // 賽區已是文字代碼，不再懸停展開名稱。
+          // 賽區是文字代碼，懸停時展開 Logo（見 transfer-board，ADR-491）。
           return pub ? (
             <a
               key={id}
               href={pathOf(id, view)}
               aria-current={id === league ? "page" : undefined}
-              className={cls}
+              className={`group ${cls}`}
             >
               {mark}
             </a>

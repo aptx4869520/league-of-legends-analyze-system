@@ -4339,3 +4339,13 @@
   - 重啟開發伺服器（朋友最後使用約 10 天前、不在線）：停 3200 → `npm install`（node_modules 為 16.4.6）→ 刪 `.next` → `npm run dev`。
 - 驗證：開發伺服器以 Next.js 16.4.6 一次啟動成功（不再因安全公告中止），`/`、`/bp`、`/transfers` 皆 200；`tsc` 通過、整站 `npm run lint` 結束代碼 0；公開頁完整重建一次成功（未觸發重試）並上傳，線上 HTML 為英文資料來源、已無中文「資料來源」。
 - 注意：新版 npm 預設不執行 esbuild、fsevents 等套件的安裝腳本（`npm install-scripts`）；本次開發伺服器、tsx 腳本與建置皆正常。
+
+## ADR-491：公開轉會頁分頁標題改英文、賽區懸停展開 Logo
+
+- 日期：2026-11-20
+- 狀態：Accepted（使用者 2026-11-20：分頁「名稱只需要有 LOL 轉會動態，且改成英文」、賽區分頁「新增 HOVER LOGO」）。調整 ADR-485 的公開頁標題與賽區分頁。
+- 決策：
+  - 公開頁瀏覽器分頁標題改為 `LoL Transfers`（拿掉「· LOL A.S」）。
+  - 賽區分頁平常仍是文字代碼；滑鼠移上或鍵盤聚焦時，賽區 Logo（`CompetitionMark`，22px）從文字左側展開（寬度、透明度、間距 200ms 過渡），後方分頁讓位，與站內圖示懸停展開名稱的方式一致。
+  - 風險：賽區 Logo 屬 Riot 商標，Riot「Legal Jibber Jabber」政策寫明沒有書面授權不得使用其 Logo 與商標；ADR-485 因此原本只用文字代碼。本次依使用者明確指定加入，風險由使用者承擔；撤回只需把公開版的 `mark` 改回純文字（`transfer-board.tsx`）。
+- 驗證：`tsc`、eslint 通過；完整重建並上傳（資源 67 個，含 6 個賽區 Logo）；本機與線上 `https://lol-as-transfers.pages.dev/` 以無頭瀏覽器實測：標題為 `LoL Transfers`，懸停 LPL 時 Logo 已載入、展開寬度約 51px，移開恢復只顯示文字。
