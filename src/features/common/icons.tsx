@@ -293,18 +293,19 @@ export const SummonerSpell = createLucideIcon("summoner-spell", [
 
 /**
  * 合約內離隊（解約、合意解約或被買斷，ADR-495）：被撕成兩半的合約。lucide 沒有對應圖示，以同樣的 24 格線條自繪：
- * 由上到下一道閃電狀折線把紙撕成左右兩半，右半保留右上摺角、往右錯開（使用者 2026-11-21：「直的撕毀，有一點閃電狀」，ADR-496）。
+ * 由左到右一道不規則的閃電狀折線把紙撕成上下兩半，上半保留右上摺角，兩半間距 4 單位（12px 仍看得出撕開）
+ * （使用者 2026-11-21：先要「直的撕毀，有一點閃電狀」，再改「橫向的」，ADR-497）。
  */
 export const TornContract = createLucideIcon("torn-contract", [
+  ["path", { d: "M14.5 2H6a2 2 0 0 0-2 2v6.6l3.5 1.8 3-2.4 3.2 2 2.6-2 3.7 1.6V7.5Z", key: "top" }],
+  ["path", { d: "M14.5 2v5.5H20", key: "fold" }],
   [
     "path",
-    { d: "M11 2H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h4l1.8-4.5-2.4-3.5 3-4-2.4-3.5Z", key: "left" },
+    {
+      d: "M4 14.6l3.5 1.8 3-2.4 3.2 2 2.6-2 3.7 1.6V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z",
+      key: "bottom",
+    },
   ],
-  [
-    "path",
-    { d: "M14.2 2H17l4 4v14a2 2 0 0 1-2 2h-6.8l1.8-4.5-2.4-3.5 3-4-2.4-3.5Z", key: "right" },
-  ],
-  ["path", { d: "M17 2v4h4", key: "fold" }],
 ]);
 
 export const NAV_ICONS: Record<NavIconKey, LucideIcon> = {
