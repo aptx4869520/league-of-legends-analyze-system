@@ -4384,3 +4384,15 @@
   - 修正既有錯誤：「去哪」的判斷順序原本「合約 60 天後才到期＝留隊」排在「確定離隊」之前，有官方離隊紀錄的人會被誤顯示為 Stays（Daglas、Way、Denathor、Draktharr、Evi）；改為已離隊且沒回鍋優先判為 Left。
   - 選手搜尋：篩選列最右側 `SearchToggle`（原則 26），索引含六個賽區所有上季選手（開「去哪」）與新賽季新加入的人（開「換誰」），列出隊伍 Logo、隊名、賽區與 Last／Next。點選同賽區時切到對應檢視並捲到該隊那一列、文字微光 2.6 秒（只標選中隊伍的列）；其他賽區整頁換過去（站內版 `router.push`，公開版因為是靜態網站用 `location.assign`），網址帶 `#find=名字&team=隊伍`，載入後捲過去並清掉 hash。卡片列帶 `data-find`／`data-team` 供比對；共用的純函式與型別放 `transfer-search-key.ts`（伺服器元件不能呼叫 "use client" 檔案裡的函式）。
 - 驗證：`tsc`、整站 lint 通過；相關 vitest 通過。開發伺服器、本機純靜態伺服器與線上 `https://lol-as-transfers.pages.dev/` 以無頭瀏覽器實測：LCK 兩種檢視 0 錯誤、Logo 與三種圖示正確；搜尋 Kanavi 選「HLE・Last」切到「去哪」並只亮 HLE 那列；搜尋 Knight 跨到 `/transfers/lpl/out/` 後 0.4 秒內捲到並發光（線上）；線上 LCK「去哪」頁含合約內離隊與官方簽約說明。
+
+## ADR-496：轉會頁合約內離隊圖示改直向閃電撕口、搜尋加位置圖示、教練分三種
+
+- 日期：2026-11-21
+- 狀態：Accepted（使用者 2026-11-21：「搜尋結果下拉選單加上選手位置圖示」、「把合約中離開的 ICON 改成直的撕毀，有一點閃電狀」、「新增教練有主教練和 BP 教練或其他教練的位置，且 ICON 要不同」）。調整 ADR-495。
+- 決策：
+  - `TornContract` 改為由上到下一道閃電狀折線把合約撕成左右兩半，右半保留摺角並往右錯開 3.2 單位（1.6 時兩條線黏在一起，小尺寸看不出撕開）。
+  - 搜尋下拉選單每筆前加位置圖示，與卡片共用 `TransferRoleIcon`（`transfer-role-icon.tsx`，不加 "use client"，伺服器與用戶端都能用）。
+  - 教練分三種位置：`coach` 主教練（Head Coach、Interim Head Coach，皇冠）、`strategic` BP 教練（Leaguepedia 沒有「BP 教練」職稱，取最接近的 Strategic Coach／戰術教練，戰術板）、`staff` 其他教練（Coach、Assistant Coach、Positional Coach 等，人形）；圖示都維持灰色。`transferRole` 依職稱分類（新增 `coachRole`）；上季教練依本機教練職稱（`staff-titles.json`）分配，沒有標主教練職稱的隊伍沿用舊規則取排序最前的教練當主教練。BP 教練與其他教練只在上季或新賽季有人（或有傳言）時列出。
+  - 修正：上季教練取的是「今天」的教練名單（ADR-366），會把休賽季新加入的人當成上季；改為排除「休賽季加入本隊、且在本隊沒有離隊紀錄」的人（續約是同一天離隊又加入，不排除）。新賽季已在同隊別的位置的人（例如一般教練 Mowgli 升任 HLE 主教練）不再因「合約未到期＝留任」重複列在原位置。
+  - 限制：有些隊伍的 BP 實際由一般 Coach 負責，資料看不出來；其他教練一隊只列一位（排序最前者）。
+- 驗證：`tsc`、整站 lint 通過；`transferRole` 單元測試改為涵蓋三種教練與 Analyst（不是教練），相關 vitest 166 項通過。開發伺服器與線上 `https://lol-as-transfers.pages.dev/` 以無頭瀏覽器實測：0 錯誤；LCK 卡片主教練皇冠、其他教練人形；BP 教練列出現在 LEC、LCS、CBLOL（六賽區共 9 隊）；搜尋下拉有位置圖示，跨賽區搜尋 0.4 秒內跳到並發光；新撕口圖示在 12px 下可辨識。

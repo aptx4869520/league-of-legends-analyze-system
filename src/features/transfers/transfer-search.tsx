@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AdaptiveLogo } from "@/features/common/adaptive-logo";
 import { popIn } from "@/features/common/pop-motion";
 import { SearchToggle } from "@/features/common/search-toggle";
+import { TransferRoleIcon } from "./transfer-role-icon";
 import type { TransferView } from "./transfer-views";
 import { normName as norm, type TransferSearchEntry } from "./transfer-search-key";
 
@@ -83,6 +84,10 @@ export function TransferSearch({
                 onClick={() => choose(e)}
                 className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover-glow"
               >
+                {/* 位置圖示（與卡片相同，三種教練各自不同，ADR-496）。 */}
+                <span className="flex size-4 shrink-0 items-center justify-center">
+                  <TransferRoleIcon role={e.role} size={14} />
+                </span>
                 <span className="min-w-0 flex-1 truncate font-semibold">{e.name}</span>
                 <span className="flex shrink-0 items-center gap-1.5 text-muted">
                   {e.teamLogo && <AdaptiveLogo src={e.teamLogo} size={14} />}

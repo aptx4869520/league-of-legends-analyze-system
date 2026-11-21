@@ -4,7 +4,6 @@ import { connection } from "next/server";
 import {
   ArrowRight,
   CircleEllipsis,
-  UserRound,
   FileSignature,
   FileText,
   TornContract,
@@ -13,13 +12,13 @@ import { AdaptiveLogo } from "@/features/common/adaptive-logo";
 import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
 import { TransferCardGlow } from "@/features/transfers/transfer-card-glow";
 import { TransferViews } from "@/features/transfers/transfer-views";
+import { TRANSFER_ROLE_NAMES, TransferRoleIcon } from "@/features/transfers/transfer-role-icon";
 import {
   normName,
   rowFindKey,
   type TransferSearchEntry,
 } from "@/features/transfers/transfer-search-key";
 import { teamLogoSrc } from "@/server/services/media/media-service";
-import { RoleIcon } from "@/features/common/viz";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
@@ -33,15 +32,6 @@ import {
   type TransferRow,
   type TransferTeam,
 } from "@/server/services/esports/transfers-service";
-
-const ROLE_NAMES: Record<string, string> = {
-  top: "Top",
-  jungle: "Jungle",
-  mid: "Mid",
-  bot: "Bot",
-  support: "Support",
-  coach: "教練",
-};
 
 /**
  * 轉會看板（ADR-055）：私人頁 `/transfers` 與公開頁 `/transfers/[league]/[view]`（ADR-485）共用。
@@ -215,12 +205,8 @@ function Row({
       data-team={normName(team)}
       className="grid grid-cols-[1.25rem_minmax(0,0.9fr)_0.75rem_minmax(0,1.6fr)] items-center gap-2 px-4 py-2 text-sm"
     >
-      <Tip label={ROLE_NAMES[r.role]} mode="float">
-        {r.role === "coach" ? (
-          <UserRound size={16} aria-hidden="true" className="text-muted" />
-        ) : (
-          <RoleIcon role={r.role} size={16} />
-        )}
+      <Tip label={TRANSFER_ROLE_NAMES[r.role] ?? r.role} mode="float">
+        <TransferRoleIcon role={r.role} />
       </Tip>
       {/* 左欄選手名通常短，右欄去向（隊名、傳言）較長，比例 0.9：1.6（使用者 2026-11-12：Nongshim RedForce 放不下）。 */}
       {/* 合約內離隊（ADR-495）：上季選手名字後加撕開的合約圖示。 */}
@@ -462,9 +448,9 @@ function searchIndex(codes: Record<string, string>): TransferSearchEntry[] {
         teamLogo: teamLogoSrc(t.team.id),
       };
       for (const r of t.rows) {
-        if (r.prev) out.push({ ...base, name: r.prev.name, where: "prev" });
+        if (r.prev) out.push({ ...base, name: r.prev.name, role: r.role, where: "prev" });
         if (r.next && r.next.name !== r.prev?.name)
-          out.push({ ...base, name: r.next.name, where: "next" });
+          out.push({ ...base, name: r.next.name, role: r.role, where: "next" });
       }
     }
   }

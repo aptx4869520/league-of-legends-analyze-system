@@ -2,12 +2,30 @@ import { describe, expect, it } from "vitest";
 import { displayName, nextRoster, slotStatus, transferRole } from "./transfers";
 
 describe("transferRole", () => {
-  it("maps the five positions and head coach only", () => {
-    expect(["Top", "ADC", "Support", "Head Coach", "Analyst"].map(transferRole)).toEqual([
+  it("maps the five positions and three kinds of coaches", () => {
+    expect(
+      [
+        "Top",
+        "ADC",
+        "Support",
+        "Head Coach",
+        "Interim Head Coach",
+        "Strategic Coach",
+        "Assistant Coach/Strategic Coach",
+        "Coach",
+        "Assistant Coach",
+        "Analyst",
+      ].map(transferRole),
+    ).toEqual([
       "top",
       "bot",
       "support",
       "coach",
+      "coach",
+      "strategic",
+      "strategic",
+      "staff",
+      "staff",
       null,
     ]);
   });

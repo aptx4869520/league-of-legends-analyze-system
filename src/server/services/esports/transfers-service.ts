@@ -16,6 +16,7 @@ import {
   nextRoster,
   slotStatus,
   transferRole,
+  coachRole,
   type TransferRole,
   type TransferStatus,
 } from "@/lib/esports/transfers";
@@ -140,8 +141,18 @@ export class TransfersService {
       );
       const own = changes.filter((c) => keys.has(nameKey(c.team)));
       const roster = nextRoster(own);
-      const prev = this.previousLineup(team.id, competitionId);
-      const rows = TRANSFER_ROLES.map((role) => {
+      // 休賽季才新加入、在本隊沒有離隊紀錄的人不是「上季」的人（續約是同一天離隊又加入，不排除，ADR-496）。
+      const leftKeys = new Set(
+        own.filter((c) => c.direction === "leave").map((c) => nameKey(displayName(c.player))),
+      );
+      const newcomers = new Set(
+        own
+          .filter((c) => c.direction === "join")
+          .map((c) => nameKey(displayName(c.player)))
+          .filter((k) => !leftKeys.has(k)),
+      );
+      const prev = this.previousLineup(team.id, competitionId, newcomers);
+      const allRows = TRANSFER_ROLES.map((role) => {
         const p = prev.get(role) ?? null;
         const n = roster.slots[role][0] ?? null;
         const status = slotStatus(p?.name ?? null, n, roster);
@@ -175,7 +186,15 @@ export class TransfersService {
             .reduce<string | null>((m, c) => (!m || c.end > m ? c.end : m), null);
         let next = n ? { name: displayName(n.player), playerId: this.playerId(n.player) } : null;
         let contractEnd = next ? contractOf(next.name) : null;
-        if (!next && status === "unknown" && slotRumors.length === 0 && p) {
+        // 新賽季已經在同隊別的位置（例如一般教練升任主教練）就不算留任原位置（ADR-496）。
+        const elsewhere =
+          !!p &&
+          TRANSFER_ROLES.some(
+            (r2) =>
+              r2 !== role &&
+              roster.slots[r2].some((x) => nameKey(displayName(x.player)) === nameKey(p.name)),
+          );
+        if (!next && status === "unknown" && slotRumors.length === 0 && p && !elsewhere) {
           const held = contractOf(p.name);
           if (held && held > heldCutoff) {
             next = p;
@@ -210,6 +229,14 @@ export class TransfersService {
           out: this.outOf(p, keys, { changes, rumors, n, contractOf, heldCutoff }),
         };
       });
+      // BP 教練與其他教練只在上季或新賽季有人（或有傳言）時列出，免得卡片多出整排「—」（ADR-496）。
+      const rows = allRows.filter(
+        (r) =>
+          (r.role !== "strategic" && r.role !== "staff") ||
+          !!r.prev ||
+          !!r.next ||
+          r.rumors.length > 0,
+      );
       return {
         team,
         rows,
@@ -275,7 +302,12 @@ export class TransfersService {
   }
 
   /** 該隊在此聯賽最近一個分段（同年份＋分段）每個位置出場最多的選手；教練取目前的名單。 */
-  private previousLineup(teamId: string, competitionId: string) {
+  private previousLineup(
+    teamId: string,
+    competitionId: string,
+    /** 休賽季新加入的人（比對鍵）：教練名單取的是今天，要排除他們才是上季的教練。 */
+    newcomers: ReadonlySet<string> = new Set(),
+  ) {
     const out = new Map<TransferRole, TransferPerson>();
     const series = this.esports
       .seriesOfTeam(teamId)
@@ -309,17 +341,28 @@ export class TransfersService {
     }
     for (const c of [...counts.values()].sort((a, b) => b.n - a.n))
       if (!out.has(c.role)) out.set(c.role, { name: c.name, playerId: c.id });
-    // 教練名單是同步當天才建立（staff-sync），取今天的名單；有多位教練時優先總教練（ADR-366）。
+    // 教練名單是同步當天才建立（staff-sync），取今天的名單（ADR-366）。依職稱分成主教練、BP 教練、其他教練
+    // （ADR-496）；沒有標主教練職稱的隊伍沿用舊規則，排序最前的教練當主教練，免得主教練那列空掉。
     const titles = readStaffTitles();
-    const coach = this.esports
+    const coaches = this.esports
       .roster(teamId, new Date().toISOString().slice(0, 10))
-      .filter((r) => r.role === "coach")
+      .filter((r) => r.role === "coach" && !newcomers.has(nameKey(r.player.handle)))
       .sort(
         (a, b) =>
           coachRank(titles[staffTitleKey(teamId, a.playerId)]) -
           coachRank(titles[staffTitleKey(teamId, b.playerId)]),
-      )[0];
-    if (coach) out.set("coach", { name: coach.player.handle, playerId: coach.playerId });
+      );
+    const used = new Set<string>();
+    const put = (role: TransferRole, c: (typeof coaches)[number] | undefined) => {
+      if (!c || out.has(role)) return;
+      out.set(role, { name: c.player.handle, playerId: c.playerId });
+      used.add(c.playerId);
+    };
+    const kind = (c: (typeof coaches)[number]) =>
+      coachRole(titles[staffTitleKey(teamId, c.playerId)]);
+    put("coach", coaches.find((c) => kind(c) === "coach") ?? coaches[0]);
+    put("strategic", coaches.find((c) => !used.has(c.playerId) && kind(c) === "strategic"));
+    put("staff", coaches.find((c) => !used.has(c.playerId) && kind(c) !== "strategic"));
     return out;
   }
 

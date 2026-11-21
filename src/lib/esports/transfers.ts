@@ -5,7 +5,20 @@
  * - 只看五個位置與總教練；分析師、經理等其他職位不列入。
  */
 
-export const TRANSFER_ROLES = ["top", "jungle", "mid", "bot", "support", "coach"] as const;
+/**
+ * 轉會卡的位置：五個路線＋三種教練（使用者 2026-11-21，ADR-496）。coach＝主教練、strategic＝BP（戰術）教練、
+ * staff＝其他教練（一般、助理、定位、表現、數據等）。
+ */
+export const TRANSFER_ROLES = [
+  "top",
+  "jungle",
+  "mid",
+  "bot",
+  "support",
+  "coach",
+  "strategic",
+  "staff",
+] as const;
 export type TransferRole = (typeof TRANSFER_ROLES)[number];
 
 export interface RosterChangeLike {
@@ -15,7 +28,19 @@ export interface RosterChangeLike {
   role: string;
 }
 
-/** Leaguepedia 職位文字 → 位置；不是五個位置或總教練時回傳 null。 */
+/**
+ * 教練職稱 → 教練位置（ADR-496）：Head Coach／Interim Head Coach＝主教練；含 Strategic＝BP 教練
+ * （Leaguepedia 沒有「BP 教練」職稱，戰術教練最接近）；其他含 Coach 的職稱＝其他教練；不是教練回傳 null。
+ */
+export function coachRole(raw: string | undefined): "coach" | "strategic" | "staff" | null {
+  const r = (raw ?? "").trim().toLowerCase();
+  if (!r.includes("coach")) return null;
+  if (r.includes("head coach")) return "coach";
+  if (r.includes("strategic")) return "strategic";
+  return "staff";
+}
+
+/** Leaguepedia 職位文字 → 位置；不是五個位置或教練時回傳 null。 */
 export function transferRole(raw: string): TransferRole | null {
   const r = raw.trim().toLowerCase();
   if (r === "top") return "top";
@@ -23,8 +48,7 @@ export function transferRole(raw: string): TransferRole | null {
   if (r === "mid") return "mid";
   if (r === "bot" || r === "adc") return "bot";
   if (r === "support") return "support";
-  if (r === "head coach" || r === "coach") return "coach";
-  return null;
+  return coachRole(r);
 }
 
 /** 選手頁名去掉括號消歧義（"PerfecT (Lee Seung-min)" → "PerfecT"）。 */

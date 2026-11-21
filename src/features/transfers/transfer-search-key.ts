@@ -16,6 +16,8 @@ export interface TransferSearchEntry {
   /** 對應卡片列 data-team 的隊伍鍵（正式隊名小寫）。 */
   teamKey: string;
   teamLogo: string | null;
+  /** 位置（top、jungle、mid、bot、support、coach），下拉選單顯示位置圖示（ADR-496）。 */
+  role: string;
   where: "prev" | "next";
 }
 
