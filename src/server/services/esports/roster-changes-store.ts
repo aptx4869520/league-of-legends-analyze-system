@@ -2,6 +2,7 @@
  * 名單異動的本機檔（data/roster-changes.json，不進版控）：`npm run sync:transfers` 寫入，轉會頁讀取（ADR-055）。
  * 不動資料庫結構（與 tournament-results.json 相同做法）。
  */
+import type { TournamentStaff } from "@/server/providers/leaguepedia/tournament-staff";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { RosterChange } from "@/server/providers/leaguepedia/roster-changes";
@@ -17,6 +18,8 @@ export interface RosterChangesFile {
   rumors?: RosterRumor[];
   /** 合約到期日（Contracts，到期日在同步當天之後的）；舊檔沒有此欄位。 */
   contracts?: PlayerContract[];
+  /** 各隊最近一次賽事登錄的教練（TournamentPlayers，ADR-499）；舊檔沒有此欄位。 */
+  staff?: TournamentStaff[];
 }
 
 const defaultFile = () => path.join(process.cwd(), "data", "roster-changes.json");

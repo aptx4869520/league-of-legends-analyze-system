@@ -156,17 +156,22 @@ function TeamCard({
         </div>
       )}
       <ul className="divide-y divide-border/40">
-        {t.rows.map((r) => (
-          <Row
-            key={r.role}
-            r={r}
-            view={view}
-            team={t.team.name}
-            codes={codes}
-            logos={logos}
-            linked={linked}
-          />
-        ))}
+        {/* 「去哪」只看上季的人：沒有上季人員的 BP／其他教練列（新加入、傳言）在這裡只會是「— → —」，不顯示（ADR-499）。 */}
+        {t.rows
+          .filter(
+            (r) => view === "in" || !!r.prev || (r.role !== "strategic" && r.role !== "staff"),
+          )
+          .map((r) => (
+            <Row
+              key={r.role}
+              r={r}
+              view={view}
+              team={t.team.name}
+              codes={codes}
+              logos={logos}
+              linked={linked}
+            />
+          ))}
       </ul>
     </li>
   );

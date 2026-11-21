@@ -4412,3 +4412,17 @@
   - 多人位置（BP 教練、其他教練）：上季每人一列，新賽季同一人配同一列；沒配到的新人各一列；傳言另放一列（排除已確認加入的人），不在每一列重複。`previousLineup` 改回傳每個位置的名單。六個賽區共 117 列教練。
   - 新簽入選手（狀態 new）新增 `TransferRow.from`：名單異動中他最近一次（不晚於加入日）離開的他隊；查不到時用本機比賽資料中他最近一場效力的隊伍；兩者都沒有（例如 Deft、Calix）不顯示。「換誰」檢視名字前放原戰隊 Logo（14px），懸停「From：原屬 X」。內部升任（Mowgli、Rather）原本就在同隊，不顯示。
 - 驗證：`tsc`、eslint 通過，相關 vitest 166 項通過；開發伺服器與線上實測：T1 其他教練列出 Easyhoon、kkOma、Mata 與 Roach 傳言列，DK 的 Doran 前為 T1 Logo、Kanavi 前為 HLE Logo，0 錯誤；線上 LCK「換誰」頁含 14 筆原戰隊（HTML 含重複說明共 28 處），跨賽區搜尋正常。
+
+## ADR-499：教練在職改看賽事登錄（kkOma 請假仍顯示的修正）、「Outgoing」隱藏空列
+
+- 日期：2026-11-21
+- 狀態：Accepted（使用者 2026-11-21：「kkOma 似乎在 25 還是 26 年已經離職，但各個資料依然都顯示有這個教練，多方驗證並修正」、「這樣的顯示（— → —）違和」）。修正 ADR-366 的教練名單來源。
+- 查證：T1 於 2026-03-23 宣布 kkOma 暫時休息、Tom 代理主教練（Sheep Esports、GosuGamers、Insider Gaming），之後休假延長；據報 Roach 將任 2027 年主教練（Sheep Esports、Inven Global，未見 T1 正式公告）。Leaguepedia `Players.Team` 仍記 T1（長期休假不會改「目前隊伍」）；`TournamentPlayers` 中他只在 2026-01 LCK Cup 登錄，之後 LCK 各賽段、MSI、世界賽都沒有；名單異動 2026-03-22 同日有「離隊＋加入」兩筆（狀態變更）。
+- 決策：
+  - `sync:transfers` 一併抓 `TournamentPlayers` join `Tournaments` 的教練登錄（`src/server/providers/leaguepedia/tournament-staff.ts`），每隊存最後一次登錄的賽事、每位教練最後登錄日（`lastSeen`）與聯賽賽段開始日（`leagueStarts`，只算 `<聯賽>/<年> Season/…`）。
+  - `sync:staff` 不在職規則：曾在此隊登錄過，但最後一次登錄之後，此隊已開打的聯賽賽段至少兩個都沒有他，且之後沒有加入紀錄（同日成對的離隊／加入算狀態變更、不算重新加入）。從沒登錄過的教練不判斷（登錄名單有人數上限）；世界賽、盃賽、青訓賽不算（名額少，例如 WBG 最近一次登錄是 LPL 青訓賽）。
+  - 這次同步沒有列為在職的未結束教練名單，結束日設為昨天（名單結束日含當天）；改在全部批次跑完後判斷，避免同一隊的不同 Leaguepedia 隊名（Kiwoom DRX）分批時被先結束又重開。
+  - 轉會頁上季教練仍取資料庫今天的教練名單（不改用「最近一次賽事登錄」：那常是青訓賽或世界賽，會漏人）。
+  - 「Outgoing」檢視隱藏沒有上季人員的 BP 教練／其他教練列（原本顯示「— → —」；那些列只有新賽季的人，只在「Incoming」有意義）。
+- 試過但放棄：先用「最近一次賽事沒登錄＝不在職」，略過 kkOma 以外 20 多位在職教練並結束 34 筆名單（最近一次常是青訓賽或明年未開打的賽季）；已用 SQL 撤回（備份 `data/backups/app-20261121T154733-before-staff-active.sqlite`）。
+- 驗證：`tsc`、整站 eslint 通過，vitest 159 檔 1011 項通過；`sync:staff` 只略過 T1 kkOma、只結束他一筆名單；開發伺服器 LCK「Outgoing」T1 為 Tom（主教練）、Easyhoon、Mata，無空列；重建上傳公開站，線上 `/transfers/lck/out/` 無 kkOma。

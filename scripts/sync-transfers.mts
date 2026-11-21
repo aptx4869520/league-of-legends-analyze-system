@@ -12,6 +12,7 @@ import { LeaguepediaError } from "@/server/providers/leaguepedia/client";
 import { fetchRosterChanges } from "@/server/providers/leaguepedia/roster-changes";
 import { fetchContracts } from "@/server/providers/leaguepedia/contracts";
 import { fetchRosterRumors } from "@/server/providers/leaguepedia/roster-rumors";
+import { fetchTournamentStaff } from "@/server/providers/leaguepedia/tournament-staff";
 import { createLeaguepediaClient } from "@/server/services/esports/leaguepedia-import";
 import {
   readRosterChanges,
@@ -70,6 +71,8 @@ try {
   const rumors = await fetchRosterRumors(client, rumorSince);
   // 合約只取還沒到期的（到期日在今天之後）。
   const contracts = await fetchContracts(client, new Date().toISOString().slice(0, 10), [...names]);
+  // 各隊最近一次賽事登錄的教練（ADR-499）：上季教練以實際登錄為準（長期休假的人 Players.Team 不會更新）。
+  const staff = await fetchTournamentStaff(client, since, [...names]);
   writeRosterChanges({
     source: "leaguepedia",
     fetchedAt: new Date().toISOString(),
@@ -77,9 +80,10 @@ try {
     changes,
     rumors,
     contracts,
+    staff,
   });
   console.log(
-    `Leaguepedia 請求 ${client.requests} 次：${since} 起的名單異動 ${changes.length} 筆、${rumorSince} 起的傳言 ${rumors.length} 筆、未到期合約 ${contracts.length} 筆，已寫入 data/roster-changes.json`,
+    `Leaguepedia 請求 ${client.requests} 次：${since} 起的名單異動 ${changes.length} 筆、${rumorSince} 起的傳言 ${rumors.length} 筆、未到期合約 ${contracts.length} 筆、賽事登錄教練 ${staff.length} 隊，已寫入 data/roster-changes.json`,
   );
 } catch (e) {
   if (e instanceof LeaguepediaError) {

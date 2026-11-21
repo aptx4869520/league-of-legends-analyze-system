@@ -382,7 +382,8 @@ export class TransfersService {
     }
     for (const c of [...counts.values()].sort((a, b) => b.n - a.n))
       if (!out.has(c.role)) out.set(c.role, [{ name: c.name, playerId: c.id }]);
-    // 教練名單是同步當天才建立（staff-sync），取今天的名單（ADR-366）。依職稱分成主教練、BP 教練、其他教練
+    // 教練名單是同步當天才建立（staff-sync），取今天的名單（ADR-366）；長期休假等已不在職的人由 staff-sync 依賽事登錄
+    // 排除（ADR-499）。依職稱分成主教練、BP 教練、其他教練
     // （ADR-496）；沒有標主教練職稱的隊伍沿用舊規則，排序最前的教練當主教練，免得主教練那列空掉。
     const titles = readStaffTitles();
     const coaches = this.esports
