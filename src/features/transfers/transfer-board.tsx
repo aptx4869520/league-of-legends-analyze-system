@@ -7,10 +7,17 @@ import {
   UserRound,
   FileSignature,
   FileText,
+  TornContract,
 } from "@/features/common/icons";
+import { AdaptiveLogo } from "@/features/common/adaptive-logo";
 import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
 import { TransferCardGlow } from "@/features/transfers/transfer-card-glow";
 import { TransferViews } from "@/features/transfers/transfer-views";
+import {
+  normName,
+  rowFindKey,
+  type TransferSearchEntry,
+} from "@/features/transfers/transfer-search-key";
 import { teamLogoSrc } from "@/server/services/media/media-service";
 import { RoleIcon } from "@/features/common/viz";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
@@ -21,6 +28,7 @@ import {
   TRANSFER_LEAGUES,
   getTransfersService,
   teamCodesByName,
+  teamIdsByName,
   type TransferPerson,
   type TransferRow,
   type TransferTeam,
@@ -55,6 +63,13 @@ export async function TransferBoard({
   const board = getTransfersService().board(league);
   const code = (id: string) => SUPPORTED_COMPETITIONS.find((c) => c.id === id)?.code ?? id;
   const codes = teamCodesByName();
+  // 去向隊伍的 Logo（隊名前，大小同文字，ADR-495）：只查畫面上會出現的隊名。
+  const ids = teamIdsByName();
+  const logos: Record<string, string | null> = {};
+  for (const t of board?.teams ?? [])
+    for (const r of t.rows)
+      if (r.out.team && !(r.out.team in logos))
+        logos[r.out.team] = ids[r.out.team] ? teamLogoSrc(ids[r.out.team]) : null;
   // 兩種檢視都先在伺服器產生，切換只在瀏覽器換清單，點擊後立即翻轉（使用者 2026-11-06：原本要等伺服器回應）。
   const list = (v: "in" | "out") =>
     !board || board.teams.length === 0 ? (
@@ -62,12 +77,22 @@ export async function TransferBoard({
     ) : (
       <ul className="transfer-grid grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
         {board.teams.map((t, i) => (
-          <TeamCard key={t.team.id} t={t} index={i} view={v} codes={codes} linked={linked} />
+          <TeamCard
+            key={t.team.id}
+            t={t}
+            index={i}
+            view={v}
+            codes={codes}
+            logos={logos}
+            linked={linked}
+          />
         ))}
       </ul>
     );
   return (
+    // key 帶賽區與檢視：站內版用 router.push 換賽區或檢視（搜尋跳轉）時重新建立，檢視狀態跟著網址（ADR-495）。
     <TransferViews
+      key={`${league}|${view}`}
       initial={view}
       league={league}
       leagues={TRANSFER_LEAGUES.map((id) => ({
@@ -79,6 +104,7 @@ export async function TransferBoard({
       }))}
       period={board ? `${board.previous.year} ${board.previous.split ?? ""}` : null}
       mode={mode}
+      search={searchIndex(codes)}
       note={
         board && (
           <InfoTip
@@ -97,12 +123,14 @@ function TeamCard({
   index,
   view,
   codes,
+  logos,
   linked,
 }: {
   t: TransferTeam;
   index: number;
   view: "in" | "out";
   codes: Record<string, string>;
+  logos: Record<string, string | null>;
   /** 站內版連到隊伍、選手頁；公開版不連（私人頁）。 */
   linked: boolean;
 }) {
@@ -133,7 +161,15 @@ function TeamCard({
       )}
       <ul className="divide-y divide-border/40">
         {t.rows.map((r) => (
-          <Row key={r.role} r={r} view={view} codes={codes} linked={linked} />
+          <Row
+            key={r.role}
+            r={r}
+            view={view}
+            team={t.team.name}
+            codes={codes}
+            logos={logos}
+            linked={linked}
+          />
         ))}
       </ul>
     </li>
@@ -158,17 +194,27 @@ function Person({ p, strong, linked }: { p: TransferPerson; strong: boolean; lin
 function Row({
   r,
   view,
+  team,
   codes,
+  logos,
   linked,
 }: {
   r: TransferRow;
   view: "in" | "out";
+  /** 這張卡的正式隊名（搜尋時只標選中隊伍的列）。 */
+  team: string;
   codes: Record<string, string>;
+  logos: Record<string, string | null>;
   linked: boolean;
 }) {
   return (
     // 欄寬都設最小 0，傳言或長隊名只會截斷、不會溢出到左欄；新賽季欄稍寬（使用者 2026-11-06）。
-    <li className="grid grid-cols-[1.25rem_minmax(0,0.9fr)_0.75rem_minmax(0,1.6fr)] items-center gap-2 px-4 py-2 text-sm">
+    // data-find：選手搜尋用的名字清單（上季、新賽季、傳言人選，ADR-495）。
+    <li
+      data-find={rowFindKey([r.prev?.name, r.next?.name, r.rumors[0]?.name])}
+      data-team={normName(team)}
+      className="grid grid-cols-[1.25rem_minmax(0,0.9fr)_0.75rem_minmax(0,1.6fr)] items-center gap-2 px-4 py-2 text-sm"
+    >
       <Tip label={ROLE_NAMES[r.role]} mode="float">
         {r.role === "coach" ? (
           <UserRound size={16} aria-hidden="true" className="text-muted" />
@@ -177,7 +223,20 @@ function Row({
         )}
       </Tip>
       {/* 左欄選手名通常短，右欄去向（隊名、傳言）較長，比例 0.9：1.6（使用者 2026-11-12：Nongshim RedForce 放不下）。 */}
-      <span className="min-w-0 truncate text-muted">{r.prev?.name ?? "—"}</span>
+      {/* 合約內離隊（ADR-495）：上季選手名字後加撕開的合約圖示。 */}
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="min-w-0 truncate text-muted">{r.prev?.name ?? "—"}</span>
+        {r.released && (
+          <Tip
+            label={`Released：合約內離隊。${r.released.date.slice(5).replace("-", "/")} 離隊，原合約至 ${r.released.contractEnd}。資料分不出是解約、合意解約或被買斷（Leaguepedia）`}
+            mode="float"
+            className="shrink-0"
+          >
+            <TornContract size={12} aria-hidden="true" className="text-loss/80" />
+            <span className="sr-only">Released</span>
+          </Tip>
+        )}
+      </span>
       <ArrowRight size={12} aria-hidden="true" className="text-muted/50" />
       {/* 右欄分三欄：名字｜狀態圖示｜尾端註記（合約年、+N）（使用者 2026-11-17 選 A，ADR-484）。
           名字靠右（原本位置），圖示緊貼名字右邊、固定一欄所以上下對齊；沒有圖示的列也留同樣寬度，
@@ -185,7 +244,7 @@ function Row({
       <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_0.75rem_1.25rem] items-center gap-1.5">
         <span className="flex min-w-0 items-center justify-end gap-1.5 text-right">
           {view === "out" ? (
-            <OutCell r={r} codes={codes} />
+            <OutCell r={r} codes={codes} logos={logos} />
           ) : r.next ? (
             <Person p={r.next} strong={r.status === "new"} linked={linked} />
           ) : r.status === "left" ? (
@@ -208,6 +267,22 @@ function StatusIcon({ r, view }: { r: TransferRow; view: "in" | "out" }) {
   const renewed = view === "in" && !!r.next && r.status === "renewed";
   const rumor =
     view === "out" ? r.out.kind === "rumor" : !r.next && r.status !== "left" && r.rumors.length > 0;
+  // 簽約（ADR-495）：「去哪」檢視中官方加入他隊、「換誰」檢視中新簽入的選手；與續約同一個綠色簽約圖示，說明不同。
+  const signed =
+    (view === "out" && r.out.kind === "joined") ||
+    (view === "in" && !!r.next && r.status === "new");
+  if (signed)
+    return (
+      <Tip
+        label={view === "out" ? `Signed：官方宣布加入 ${r.out.team}` : "Signed：新簽約加入"}
+        mode="float"
+        align="right"
+        className="shrink-0 justify-center"
+      >
+        <FileSignature size={12} aria-hidden="true" className="text-win" />
+        <span className="sr-only">Signed</span>
+      </Tip>
+    );
   if (renewed)
     return (
       <Tip label="Re-signed" mode="float" align="right" className="shrink-0 justify-center">
@@ -272,17 +347,35 @@ function Suffix({ r, view }: { r: TransferRow; view: "in" | "out" }) {
  * 「去哪」檢視的右欄：留隊（Stays＋合約年）、官方確定加入他隊（白字隊名）、傳言（省略號圖示＋淡色斜體，
  * 懸停列出全部與來源）、確定離隊去向未知（Left）、沒有消息（—）。
  */
-function OutCell({ r, codes }: { r: TransferRow; codes: Record<string, string> }) {
+function OutCell({
+  r,
+  codes,
+  logos,
+}: {
+  r: TransferRow;
+  codes: Record<string, string>;
+  logos: Record<string, string | null>;
+}) {
   const o = r.out;
+  // 隊名前的隊伍 Logo，大小同文字（14px，ADR-495）；查不到 Logo 時只顯示隊名。
+  const logo = o.team ? logos[o.team] : null;
+  const mark = logo ? (
+    <span className="flex shrink-0">
+      <AdaptiveLogo src={logo} size={14} />
+    </span>
+  ) : null;
   if (o.kind === "stay") return <span className="text-xs text-win">Stays</span>;
   if (o.kind === "joined")
     return (
-      <FitText
-        className="min-w-0 text-right font-semibold text-foreground"
-        fallback={codes[o.team ?? ""]}
-      >
-        {shortTeam(o.team ?? "")}
-      </FitText>
+      <span className="flex min-w-0 items-center justify-end gap-1.5">
+        {mark}
+        <FitText
+          className="min-w-0 text-right font-semibold text-foreground"
+          fallback={codes[o.team ?? ""]}
+        >
+          {shortTeam(o.team ?? "")}
+        </FitText>
+      </span>
     );
   if (o.kind === "rumor") {
     const lines = o.rumors.map(
@@ -297,7 +390,8 @@ function OutCell({ r, codes }: { r: TransferRow; codes: Record<string, string> }
         nowrap
         className="min-w-0 max-w-full"
       >
-        <span className="flex min-w-0 items-center justify-end text-muted italic">
+        <span className="flex min-w-0 items-center justify-end gap-1.5 text-muted italic">
+          {mark}
           <span className="sr-only">Rumor</span>
           {/* 放不下先縮小字級，最小 11px 才截斷（使用者 2026-11-12：Nongshim RedForce 衝出卡片）。 */}
           <FitText className="min-w-0 text-right" fallback={codes[o.team ?? ""]}>
@@ -346,4 +440,33 @@ function RumorCell({ r }: { r: TransferRow }) {
       </span>
     </Tip>
   );
+}
+
+/**
+ * 選手搜尋索引（使用者 2026-11-21，ADR-495）：所有賽區的上季選手（prev，開「去哪」）與新賽季新加入的人
+ * （next，開「換誰」；同一人續留不重複列）。每個請求或匯出各算一次，六個賽區約數百筆。
+ */
+function searchIndex(codes: Record<string, string>): TransferSearchEntry[] {
+  const svc = getTransfersService();
+  const out: TransferSearchEntry[] = [];
+  for (const id of TRANSFER_LEAGUES) {
+    const b = svc.board(id);
+    if (!b) continue;
+    const leagueCode = SUPPORTED_COMPETITIONS.find((c) => c.id === id)?.code ?? id;
+    for (const t of b.teams) {
+      const base = {
+        league: id,
+        leagueCode,
+        team: codes[t.team.name] && t.team.name.length > 16 ? codes[t.team.name] : t.team.name,
+        teamKey: normName(t.team.name),
+        teamLogo: teamLogoSrc(t.team.id),
+      };
+      for (const r of t.rows) {
+        if (r.prev) out.push({ ...base, name: r.prev.name, where: "prev" });
+        if (r.next && r.next.name !== r.prev?.name)
+          out.push({ ...base, name: r.next.name, where: "next" });
+      }
+    }
+  }
+  return out;
 }

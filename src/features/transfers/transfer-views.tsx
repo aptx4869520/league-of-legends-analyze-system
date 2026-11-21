@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { ArrowLeftRight, ArrowRight } from "@/features/common/icons";
 import { Tip } from "@/features/common/tip";
+import { TransferSearch, highlightPlayer, type TransferSearchEntry } from "./transfer-search";
 
 export type TransferView = "in" | "out";
 
@@ -20,6 +22,7 @@ export function TransferViews({
   note,
   views,
   mode = "app",
+  search = [],
 }: {
   initial: TransferView;
   league: string;
@@ -30,14 +33,19 @@ export function TransferViews({
   views: Record<TransferView, React.ReactNode>;
   /** public＝公開快照（ADR-485）：網址是 `/transfers/<賽區>/<檢視>/` 的靜態路徑，賽區切換用一般連結整頁載入。 */
   mode?: "app" | "public";
+  /** 選手搜尋索引（所有賽區，ADR-495）。 */
+  search?: TransferSearchEntry[];
 }) {
   const pub = mode === "public";
+  const router = useRouter();
   const pathOf = (l: string, v: TransferView) => `/transfers/${l}/${v}/`;
   const [view, setView] = useState<TransferView>(initial);
   const viewQuery = view === "out" ? "&view=out" : "";
 
-  const toggle = () => {
-    const next: TransferView = view === "in" ? "out" : "in";
+  const hrefOf = (l: string, v: TransferView) =>
+    pub ? pathOf(l, v) : `/transfers?league=${l}${v === "out" ? "&view=out" : ""}`;
+
+  const switchTo = (next: TransferView) => {
     setView(next);
     if (pub) {
       window.history.replaceState(window.history.state, "", pathOf(league, next));
@@ -48,6 +56,42 @@ export function TransferViews({
     else url.searchParams.delete("view");
     window.history.replaceState(window.history.state, "", url);
   };
+  const toggle = () => switchTo(view === "in" ? "out" : "in");
+
+  // 搜尋選手（ADR-495）：同賽區切到對應檢視後捲過去；其他賽區整頁換過去，網址帶 #find=名字，載入後再捲。
+  const pick = (e: TransferSearchEntry, v: TransferView) => {
+    if (e.league === league) {
+      if (v !== view) switchTo(v);
+      // 等切換後的清單掛上再找（翻轉動畫期間也找得到元素）。
+      window.setTimeout(() => highlightPlayer(e.name, e.teamKey), v !== view ? 150 : 0);
+      return;
+    }
+    const href = `${hrefOf(e.league, v)}#find=${encodeURIComponent(e.name)}&team=${encodeURIComponent(e.teamKey)}`;
+    if (pub) {
+      // 公開版是純靜態網站，沒有 Next 的 RSC 回應，只能整頁換頁。
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(href);
+      return;
+    }
+    router.push(href, { scroll: false });
+  };
+  useEffect(() => {
+    const m = window.location.hash.match(/^#find=([^&]+)(?:&team=(.+))?$/);
+    if (!m) return;
+    const name = decodeURIComponent(m[1]);
+    const team = m[2] ? decodeURIComponent(m[2]) : undefined;
+    const t = window.setTimeout(() => {
+      highlightPlayer(name, team);
+      // 捲完把 hash 拿掉，重新整理不會再跳一次。
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname + window.location.search,
+      );
+    }, 400);
+    return () => window.clearTimeout(t);
+    // 站內版用 router.push 換賽區時元件不重新掛載，所以跟著賽區重跑。
+  }, [league]);
 
   return (
     <div className="mt-4 space-y-5">
@@ -112,6 +156,12 @@ export function TransferViews({
             {view === "out" ? "Destination" : "Next Season"}
             {note}
           </span>
+        )}
+        {/* 搜尋一律放篩選列最右側（UI_DESIGN 原則 26）。 */}
+        {search.length > 0 && (
+          <div className={period !== null ? "ml-2" : "ml-auto"}>
+            <TransferSearch index={search} onPick={pick} />
+          </div>
         )}
       </nav>
       {/* key 帶檢視：切換時清單重新掛載，卡片的翻轉動畫（transfer-flip）立即重播。 */}

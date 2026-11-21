@@ -66,6 +66,11 @@ export interface TransferRow {
   contractEnd: string | null;
   /** 上季選手的去向（「去哪」檢視）。 */
   out: TransferOut;
+  /**
+   * 合約內離隊（ADR-495）：上季選手有離開此隊的官方異動、之後沒有再回到此隊（排除續約），
+   * 而且此隊的合約到期日比離隊日晚 30 天以上。分不出是解約、合意解約或被買斷，只能說「合約未到期就離隊」。
+   */
+  released: { date: string; contractEnd: string } | null;
 }
 
 export interface TransferTeam {
@@ -177,6 +182,23 @@ export class TransfersService {
             contractEnd = held;
           }
         }
+        // 合約內離隊：離隊日之後 30 天以上合約才到期，且沒有再加入同一隊（同一天離隊又加入＝續約）。
+        const released = (() => {
+          if (!p) return null;
+          const me = nameKey(p.name);
+          const mine = changes.filter(
+            (c) => nameKey(displayName(c.player)) === me && keys.has(nameKey(c.team)),
+          );
+          const leave = mine
+            .filter((c) => c.direction === "leave")
+            .sort((a, b) => b.date.localeCompare(a.date))[0];
+          if (!leave || mine.some((c) => c.direction === "join" && c.date >= leave.date))
+            return null;
+          const end = contractOf(p.name);
+          if (!end) return null;
+          const days = (Date.parse(end) - Date.parse(leave.date)) / 86_400_000;
+          return days > 30 ? { date: leave.date, contractEnd: end } : null;
+        })();
         return {
           role,
           prev: p,
@@ -184,6 +206,7 @@ export class TransfersService {
           status,
           rumors: slotRumors,
           contractEnd,
+          released,
           out: this.outOf(p, keys, { changes, rumors, n, contractOf, heldCutoff }),
         };
       });
@@ -205,7 +228,7 @@ export class TransfersService {
   }
 
   /**
-   * 上季選手的去向：官方續約 ＞ 官方異動加入他隊 ＞ 傳言 ＞ 合約 60 天後才到期（留隊）＞ 確定離隊 ＞ 沒有消息。
+   * 上季選手的去向：官方續約 ＞ 官方異動加入他隊 ＞ 傳言 ＞ 確定離隊（沒有回鍋）＞ 合約 60 天後才到期（留隊）＞ 沒有消息。
    * 合約在身仍可能被買斷轉隊，所以傳言排在合約之前（例如 Cuzz 合約到 2027，但傳出轉 DN SOOPers）。
    * 異動資料只涵蓋支援聯賽的隊伍，去其他聯賽的官方消息可能查不到（會落到傳言或 Left）。
    */
@@ -237,12 +260,18 @@ export class TransfersService {
       .filter((r, i, all) => all.findIndex((x) => x.team === r.team) === i);
     if (rumors.length > 0)
       return { kind: "rumor", team: rumors[0].team, contractEnd: held, rumors };
+    // 有官方離隊紀錄、之後沒有再加入同一隊（同一天離隊又加入＝續約）：確定離隊，即使合約還沒到期
+    // （合約內離隊，ADR-495）。原本合約判斷排在前面，會把已離隊的人誤判為 Stays（例如 Daglas、Denathor）。
+    const mine = ctx.changes.filter((c) => isMe(c.player) && keys.has(nameKey(c.team)));
+    const lastLeave = mine
+      .filter((c) => c.direction === "leave")
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    const left =
+      !!lastLeave && !mine.some((c) => c.direction === "join" && c.date >= lastLeave.date);
+    if (left) return { kind: "left", team: null, contractEnd: null, rumors: [] };
     if (held && held > ctx.heldCutoff)
       return { kind: "stay", team: null, contractEnd: held, rumors: [] };
-    const left = ctx.changes.some(
-      (c) => c.direction === "leave" && isMe(c.player) && keys.has(nameKey(c.team)),
-    );
-    return left ? { kind: "left", team: null, contractEnd: null, rumors: [] } : none;
+    return none;
   }
 
   /** 該隊在此聯賽最近一個分段（同年份＋分段）每個位置出場最多的選手；教練取目前的名單。 */
@@ -320,6 +349,27 @@ export function teamCodesByName(db: Database.Database = getDatabase()): Record<s
     out[r.name] = r.code;
     try {
       for (const a of JSON.parse(r.aliases_json ?? "[]") as string[]) out[a] ??= r.code;
+    } catch {
+      // 別名格式錯誤時只用正式名稱。
+    }
+  }
+  return out;
+}
+
+/**
+ * 隊名（含別名）→ 本機隊伍 ID（轉會卡去向欄在隊名前放隊伍 Logo 用，ADR-495）。
+ */
+export function teamIdsByName(db: Database.Database = getDatabase()): Record<string, string> {
+  const out: Record<string, string> = {};
+  const rows = db.prepare("SELECT id, name, aliases_json FROM team").all() as Array<{
+    id: string;
+    name: string;
+    aliases_json: string | null;
+  }>;
+  for (const r of rows) {
+    out[r.name] ??= r.id;
+    try {
+      for (const a of JSON.parse(r.aliases_json ?? "[]") as string[]) out[a] ??= r.id;
     } catch {
       // 別名格式錯誤時只用正式名稱。
     }
