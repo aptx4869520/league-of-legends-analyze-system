@@ -17,6 +17,7 @@ import {
   slotStatus,
   transferRole,
   coachRole,
+  type NextSlot,
   type TransferRole,
   type TransferStatus,
 } from "@/lib/esports/transfers";
@@ -72,6 +73,11 @@ export interface TransferRow {
    * 而且此隊的合約到期日比離隊日晚 30 天以上。分不出是解約、合意解約或被買斷，只能說「合約未到期就離隊」。
    */
   released: { date: string; contractEnd: string } | null;
+  /**
+   * 新簽入選手原本所屬的戰隊（ADR-498）：名單異動中他最近一次離開的他隊；查不到時用本機比賽資料中他最近一場效力的隊伍。
+   * name 是 Leaguepedia 或本機隊名，teamId 只有從本機比賽資料查到時才有。
+   */
+  from: { name: string; teamId: string | null } | null;
 }
 
 export interface TransferTeam {
@@ -96,6 +102,9 @@ export interface TransferBoard {
 const isSideEvent = (stage: string | null) => !!stage && /regional|qualif|promotion/i.test(stage);
 
 /** 轉會頁的聯賽（設定檔順序）。 */
+/** 一隊可以有多人的位置（每人一列）。 */
+const MULTI_ROLES: ReadonlySet<TransferRole> = new Set(["strategic", "staff"]);
+
 export const TRANSFER_LEAGUES = SUPPORTED_COMPETITIONS.filter((c) => c.kind === "league").map(
   (c) => c.id,
 );
@@ -104,8 +113,10 @@ export class TransfersService {
   private readonly esports: EsportsRepository;
   private readonly provenance: ProvenanceRepository;
   private readonly teamService: TeamService;
+  private readonly db: Database.Database;
 
   constructor(db: Database.Database) {
+    this.db = db;
     this.esports = new EsportsRepository(db);
     this.provenance = new ProvenanceRepository(db);
     this.teamService = new TeamService(db);
@@ -152,14 +163,18 @@ export class TransfersService {
           .filter((k) => !leftKeys.has(k)),
       );
       const prev = this.previousLineup(team.id, competitionId, newcomers);
-      const allRows = TRANSFER_ROLES.map((role) => {
-        const p = prev.get(role) ?? null;
-        const n = roster.slots[role][0] ?? null;
+      // 建一列：p＝上季的人、n＝新賽季在這個位置的異動；quiet＝不附傳言（多人位置的傳言另外放一列）。
+      const build = (
+        role: TransferRole,
+        p: TransferPerson | null,
+        n: NextSlot | null,
+        opts: { quiet?: boolean; skipNames?: ReadonlySet<string> } = {},
+      ): TransferRow => {
         const status = slotStatus(p?.name ?? null, n, roster);
         // 傳言只補在沒有官方消息的位置，而且只列「誰要加入這個位置」（同一人同隊只留最新一筆）；
         // 上季選手本人的傳言（續留或離開）不列。
         const slotRumors: TransferRumor[] =
-          status !== "unknown"
+          status !== "unknown" || opts.quiet
             ? []
             : rumors
                 .filter(
@@ -168,6 +183,7 @@ export class TransfersService {
                     transferRole(r.role) === role &&
                     !(p && nameKey(displayName(r.player)) === nameKey(p.name)),
                 )
+                .filter((r) => !opts.skipNames?.has(nameKey(displayName(r.player))))
                 .map((r) => ({
                   name: displayName(r.player),
                   team: r.from,
@@ -226,9 +242,34 @@ export class TransfersService {
           rumors: slotRumors,
           contractEnd,
           released,
+          from: status === "new" && next ? this.fromTeam(next, keys, n?.date ?? null) : null,
           out: this.outOf(p, keys, { changes, rumors, n, contractOf, heldCutoff }),
         };
-      });
+      };
+      const allRows: TransferRow[] = [];
+      for (const role of TRANSFER_ROLES) {
+        const prevs = prev.get(role) ?? [];
+        if (!MULTI_ROLES.has(role)) {
+          allRows.push(build(role, prevs[0] ?? null, roster.slots[role][0] ?? null));
+          continue;
+        }
+        // 多人位置（BP 教練、其他教練，使用者 2026-11-21：全部列出，ADR-498）：上季每人一列，新賽季同一人配同一列；
+        // 沒配到的新人各一列；傳言另放一列（排除已確認加入的人），不在每一列重複。
+        const slots = roster.slots[role];
+        const matched = new Set<string>();
+        for (const p of prevs) {
+          const n = slots.find((x) => nameKey(displayName(x.player)) === nameKey(p.name)) ?? null;
+          if (n) matched.add(nameKey(displayName(n.player)));
+          allRows.push(build(role, p, n, { quiet: true }));
+        }
+        for (const n of slots)
+          if (!matched.has(nameKey(displayName(n.player))))
+            allRows.push(build(role, null, n, { quiet: true }));
+        const rumorRow = build(role, null, null, {
+          skipNames: new Set(slots.map((x) => nameKey(displayName(x.player)))),
+        });
+        if (rumorRow.rumors.length > 0) allRows.push(rumorRow);
+      }
       // BP 教練與其他教練只在上季或新賽季有人（或有傳言）時列出，免得卡片多出整排「—」（ADR-496）。
       const rows = allRows.filter(
         (r) =>
@@ -308,7 +349,7 @@ export class TransfersService {
     /** 休賽季新加入的人（比對鍵）：教練名單取的是今天，要排除他們才是上季的教練。 */
     newcomers: ReadonlySet<string> = new Set(),
   ) {
-    const out = new Map<TransferRole, TransferPerson>();
+    const out = new Map<TransferRole, TransferPerson[]>();
     const series = this.esports
       .seriesOfTeam(teamId)
       .filter(
@@ -340,7 +381,7 @@ export class TransfersService {
       counts.set(k, c);
     }
     for (const c of [...counts.values()].sort((a, b) => b.n - a.n))
-      if (!out.has(c.role)) out.set(c.role, { name: c.name, playerId: c.id });
+      if (!out.has(c.role)) out.set(c.role, [{ name: c.name, playerId: c.id }]);
     // 教練名單是同步當天才建立（staff-sync），取今天的名單（ADR-366）。依職稱分成主教練、BP 教練、其他教練
     // （ADR-496）；沒有標主教練職稱的隊伍沿用舊規則，排序最前的教練當主教練，免得主教練那列空掉。
     const titles = readStaffTitles();
@@ -352,18 +393,47 @@ export class TransfersService {
           coachRank(titles[staffTitleKey(teamId, a.playerId)]) -
           coachRank(titles[staffTitleKey(teamId, b.playerId)]),
       );
-    const used = new Set<string>();
-    const put = (role: TransferRole, c: (typeof coaches)[number] | undefined) => {
-      if (!c || out.has(role)) return;
-      out.set(role, { name: c.player.handle, playerId: c.playerId });
-      used.add(c.playerId);
-    };
     const kind = (c: (typeof coaches)[number]) =>
       coachRole(titles[staffTitleKey(teamId, c.playerId)]);
-    put("coach", coaches.find((c) => kind(c) === "coach") ?? coaches[0]);
-    put("strategic", coaches.find((c) => !used.has(c.playerId) && kind(c) === "strategic"));
-    put("staff", coaches.find((c) => !used.has(c.playerId) && kind(c) !== "strategic"));
+    const person = (c: (typeof coaches)[number]) => ({
+      name: c.player.handle,
+      playerId: c.playerId,
+    });
+    const head = coaches.find((c) => kind(c) === "coach") ?? coaches[0];
+    if (head) out.set("coach", [person(head)]);
+    // BP 教練、其他教練全部列出（ADR-498）。
+    const rest = coaches.filter((c) => c !== head);
+    out.set("strategic", rest.filter((c) => kind(c) === "strategic").map(person));
+    out.set("staff", rest.filter((c) => kind(c) !== "strategic").map(person));
     return out;
+  }
+
+  /** 新簽入選手原本所屬的戰隊（ADR-498）。 */
+  private fromTeam(
+    p: TransferPerson,
+    keys: Set<string>,
+    joinDate: string | null,
+  ): { name: string; teamId: string | null } | null {
+    const me = nameKey(p.name);
+    const leave = (readRosterChanges()?.changes ?? [])
+      .filter(
+        (c) =>
+          c.direction === "leave" &&
+          nameKey(displayName(c.player)) === me &&
+          !keys.has(nameKey(c.team)) &&
+          (!joinDate || c.date <= joinDate),
+      )
+      .sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (leave) return { name: leave.team, teamId: null };
+    if (!p.playerId) return null;
+    const row = this.db
+      .prepare(
+        `SELECT t.id, t.name FROM game_participant gp JOIN game g ON g.id = gp.game_id JOIN team t ON t.id = gp.team_id
+          WHERE gp.player_id = ? ORDER BY g.started_at DESC LIMIT 1`,
+      )
+      .get(p.playerId) as { id: string; name: string } | undefined;
+    if (!row || keys.has(nameKey(row.name))) return null;
+    return { name: row.name, teamId: row.id };
   }
 
   private playerId(page: string): string | null {

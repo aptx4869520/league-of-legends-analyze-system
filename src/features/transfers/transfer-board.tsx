@@ -57,9 +57,15 @@ export async function TransferBoard({
   const ids = teamIdsByName();
   const logos: Record<string, string | null> = {};
   for (const t of board?.teams ?? [])
-    for (const r of t.rows)
+    for (const r of t.rows) {
       if (r.out.team && !(r.out.team in logos))
         logos[r.out.team] = ids[r.out.team] ? teamLogoSrc(ids[r.out.team]) : null;
+      // 新簽入選手原本所屬戰隊的 Logo（ADR-498）：本機比賽資料查到的直接用隊伍 ID，名單異動的隊名再查 ID。
+      if (r.from && !(r.from.name in logos)) {
+        const id = r.from.teamId ?? ids[r.from.name];
+        logos[r.from.name] = id ? teamLogoSrc(id) : null;
+      }
+    }
   // 兩種檢視都先在伺服器產生，切換只在瀏覽器換清單，點擊後立即翻轉（使用者 2026-11-06：原本要等伺服器回應）。
   const list = (v: "in" | "out") =>
     !board || board.teams.length === 0 ? (
@@ -232,7 +238,21 @@ function Row({
           {view === "out" ? (
             <OutCell r={r} codes={codes} logos={logos} />
           ) : r.next ? (
-            <Person p={r.next} strong={r.status === "new"} linked={linked} />
+            <>
+              {/* 已確認簽約的新人：名字前放原本所屬戰隊的 Logo（使用者 2026-11-21，ADR-498）。 */}
+              {r.from && logos[r.from.name] && (
+                <Tip
+                  label={`From：原屬 ${r.from.name}`}
+                  mode="float"
+                  align="right"
+                  className="shrink-0"
+                >
+                  <AdaptiveLogo src={logos[r.from.name]!} size={14} />
+                  <span className="sr-only">From {r.from.name}</span>
+                </Tip>
+              )}
+              <Person p={r.next} strong={r.status === "new"} linked={linked} />
+            </>
           ) : r.status === "left" ? (
             <span className="text-xs text-loss">Left</span>
           ) : r.rumors.length > 0 ? (
