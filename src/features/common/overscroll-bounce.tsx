@@ -11,6 +11,14 @@ const IDLE = 50;
 /** 彈回時間（ms）與曲線：y 超過 1 的貝茲曲線會先衝過原位再回來，看起來比較有力（700 → 380，比較瞬間）。 */
 const BACK_MS = 380;
 const BACK_EASE = "cubic-bezier(0.3, 1.9, 0.45, 1)";
+/**
+ * 觸控板放開手指後，瀏覽器還會送 1～2 秒越來越小的慣性滾輪事件；每一筆都重設 IDLE，內容就一直撐著不彈
+ * （使用者 2026-11-22：拉到底停了 1～2 秒才彈）。所以：連續 DECAY 筆變小就視為慣性，立刻彈回；
+ * 拉住超過 HOLD_MAX 也彈回；彈回後同一波滾輪（間隔小於 QUIET）不再拉動。
+ */
+const DECAY = 3;
+const HOLD_MAX = 350;
+const QUIET = 160;
 
 interface State {
   /** 累積的滾動量（往外拉為正：頂部往下、底部往上都換算成位移方向）。 */
@@ -18,6 +26,13 @@ interface State {
   dir: 1 | -1;
   timer: number;
   anim: Animation | null;
+  /** 滾輪：上一筆的量、連續變小的筆數、這次開始拉的時間。 */
+  lastAbs: number;
+  decays: number;
+  startedAt: number;
+  /** 滾輪：剛彈回，同一波慣性事件不再拉動（停 QUIET 後解除）。 */
+  muted: boolean;
+  muteTimer: number;
 }
 
 const states = new WeakMap<HTMLElement, State>();
@@ -58,13 +73,28 @@ function bounceTarget(start: EventTarget | null, dy: number): HTMLElement | null
   return document.querySelector<HTMLElement>("[data-bounce-root]");
 }
 
-function pull(el: HTMLElement, dy: number) {
-  const dir: 1 | -1 = dy < 0 ? 1 : -1;
+function stateOf(el: HTMLElement, dir: 1 | -1): State {
   let s = states.get(el);
   if (!s) {
-    s = { pull: 0, dir, timer: 0, anim: null };
+    s = {
+      pull: 0,
+      dir,
+      timer: 0,
+      anim: null,
+      lastAbs: 0,
+      decays: 0,
+      startedAt: 0,
+      muted: false,
+      muteTimer: 0,
+    };
     states.set(el, s);
   }
+  return s;
+}
+
+function pull(el: HTMLElement, dy: number) {
+  const dir: 1 | -1 = dy < 0 ? 1 : -1;
+  const s = stateOf(el, dir);
   if (s.anim) {
     // 彈回途中又往外拉：從目前位置接著拉。
     const now = currentOffset(el);
@@ -85,6 +115,31 @@ function pull(el: HTMLElement, dy: number) {
   el.style.translate = `0 ${(s.dir * offsetOf(s.pull)).toFixed(1)}px`;
   window.clearTimeout(s.timer);
   s.timer = window.setTimeout(() => release(el), IDLE);
+}
+
+/** 滾輪的拉動：多了慣性判斷（見 DECAY），觸控拖曳由手指放開決定，不用。 */
+function wheelPull(el: HTMLElement, dy: number) {
+  const s = stateOf(el, dy < 0 ? 1 : -1);
+  if (s.muted) {
+    // 同一波慣性還在送：延長靜音，等停下來才接受新的拉動。
+    window.clearTimeout(s.muteTimer);
+    s.muteTimer = window.setTimeout(() => (s.muted = false), QUIET);
+    return;
+  }
+  const now = performance.now();
+  const abs = Math.abs(dy);
+  if (s.pull === 0) {
+    s.startedAt = now;
+    s.decays = 0;
+  } else s.decays = abs < s.lastAbs ? s.decays + 1 : 0;
+  s.lastAbs = abs;
+  pull(el, dy);
+  if (s.decays >= DECAY || now - s.startedAt > HOLD_MAX) {
+    release(el);
+    s.muted = true;
+    window.clearTimeout(s.muteTimer);
+    s.muteTimer = window.setTimeout(() => (s.muted = false), QUIET);
+  }
 }
 
 function release(el: HTMLElement) {
@@ -117,7 +172,7 @@ export function OverscrollBounce() {
       // 行／頁為單位的滾輪（部分滑鼠）換算成像素。
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
       const el = bounceTarget(e.target, dy);
-      if (el) pull(el, dy);
+      if (el) wheelPull(el, dy);
     };
     let touch: { y: number; el: HTMLElement | null } | null = null;
     const onTouchStart = (e: TouchEvent) => {
