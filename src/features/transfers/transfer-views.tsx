@@ -171,7 +171,8 @@ export function TransferViews({
             className="glow-on flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold tracking-wide text-foreground"
           >
             <ArrowLeftRight size={13} aria-hidden="true" className="text-muted" />
-            {view === "in" ? "Incoming" : "Outgoing"}
+            {/* 小寫為主的字視覺中心偏低，比旁邊的圖示低約 1px（使用者 2026-11-22：上下高度歪），往上提 1px。 */}
+            <span className="-translate-y-px">{view === "in" ? "Incoming" : "Outgoing"}</span>
           </button>
         </Tip>
         {period !== null && (
