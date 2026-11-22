@@ -202,6 +202,19 @@ html[data-theme="light"] {
 
 html {
   font-size: calc(100% * var(--font-scale));
+  /* 整頁的原生回彈關掉，改用 OverscrollBounce 的自製回彈（使用者 2026-11-22，ADR-501），避免兩種回彈疊在一起。 */
+  overscroll-behavior-y: none;
+}
+
+/*
+ * 全站不顯示捲動條（使用者 2026-11-22：拿掉所有捲動區旁邊的線，ADR-501）：仍可用滾輪、觸控板、鍵盤捲動；
+ * 可捲動的提示改靠 ScrollArea 的上下漸隱與捲到頭尾的回彈。
+ */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
 }
 
 body {

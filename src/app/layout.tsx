@@ -1,3 +1,4 @@
+import { OverscrollBounce } from "@/features/common/overscroll-bounce";
 import type { Metadata } from "next";
 import { DISPLAY_SETTINGS_BOOT_SCRIPT } from "@/lib/config/display-settings";
 import { DetailsMotion } from "@/features/shell/details-motion";
@@ -33,11 +34,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* 立體光感的色階曲線（.bp-lit 懸停時引用）。 */}
         <LitToneFilter />
         <TopBar />
-        <div className="flex-1">{children}</div>
+        {/* data-bounce-root：整頁捲到頭尾時回彈的內容（OverscrollBounce，ADR-501）；頂部列不動。 */}
+        <div className="flex-1" data-bounce-root>
+          {children}
+        </div>
         {/* 全站收合元件的彈出動畫（UI_DESIGN 原則 24）。 */}
         <DetailsMotion />
         {/* 頁內錨點平滑捲動、區塊捲入時淡入（UI_DESIGN 原則 27）。 */}
         <ScrollMotion />
+        {/* 捲到頂或底時的回彈（ADR-501）。 */}
+        <OverscrollBounce />
       </body>
     </html>
   );

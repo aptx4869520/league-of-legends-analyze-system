@@ -1,0 +1,155 @@
+"use client";
+
+import { useEffect } from "react";
+
+/** 位移上限（px）：越拉越吃力，最多到這裡。 */
+const MAX = 96;
+/** 阻力：累積滾動量到這個值時約位移 63%。 */
+const RESIST = 220;
+/** 停止滾動多久後彈回（ms）。 */
+const IDLE = 120;
+/** 彈回時間（ms）與曲線：y 超過 1 的貝茲曲線會先衝過原位再回來，看起來比較有力。 */
+const BACK_MS = 700;
+const BACK_EASE = "cubic-bezier(0.3, 1.9, 0.45, 1)";
+
+interface State {
+  /** 累積的滾動量（往外拉為正：頂部往下、底部往上都換算成位移方向）。 */
+  pull: number;
+  dir: 1 | -1;
+  timer: number;
+  anim: Animation | null;
+}
+
+const states = new WeakMap<HTMLElement, State>();
+
+const offsetOf = (pull: number) => MAX * (1 - Math.exp(-pull / RESIST));
+
+/** 目前實際的位移（彈回途中被打斷時，從畫面上的位置接著拉）。 */
+function currentOffset(el: HTMLElement): number {
+  const v = getComputedStyle(el).translate;
+  if (!v || v === "none") return 0;
+  const parts = v.split(" ");
+  return parseFloat(parts[1] ?? "0") || 0;
+}
+
+/**
+ * 找出這次滾動該由誰回彈：從事件目標往外找可垂直捲動的區塊。
+ * - 該區塊還能往這個方向捲 → 交給瀏覽器正常捲動（回傳 null）。
+ * - 已到頭／底，而且不會把捲動傳給外層（overscroll-behavior 不是 auto，例如 ScrollArea）→ 這個區塊回彈。
+ * - 會把捲動傳給外層的就繼續往外找；最後是整頁，頁面內容（data-bounce-root）回彈。
+ * 本身不能捲動的頁面或區塊不回彈（例如 BP 即時頁，否則每次滾輪都會彈）。
+ */
+function bounceTarget(start: EventTarget | null, dy: number): HTMLElement | null {
+  let el = start instanceof Element ? start : null;
+  const atEdge = (e: Element) =>
+    dy < 0 ? e.scrollTop <= 0.5 : e.scrollTop + e.clientHeight >= e.scrollHeight - 0.5;
+  while (el && el !== document.body && el !== document.documentElement) {
+    if (el.scrollHeight > el.clientHeight + 1) {
+      const cs = getComputedStyle(el);
+      if (cs.overflowY === "auto" || cs.overflowY === "scroll") {
+        if (!atEdge(el)) return null;
+        if (cs.overscrollBehaviorY !== "auto") return el as HTMLElement;
+      }
+    }
+    el = el.parentElement;
+  }
+  const root = document.scrollingElement;
+  if (!root || root.scrollHeight <= root.clientHeight + 1 || !atEdge(root)) return null;
+  return document.querySelector<HTMLElement>("[data-bounce-root]");
+}
+
+function pull(el: HTMLElement, dy: number) {
+  const dir: 1 | -1 = dy < 0 ? 1 : -1;
+  let s = states.get(el);
+  if (!s) {
+    s = { pull: 0, dir, timer: 0, anim: null };
+    states.set(el, s);
+  }
+  if (s.anim) {
+    // 彈回途中又往外拉：從目前位置接著拉。
+    const now = currentOffset(el);
+    s.anim.cancel();
+    s.anim = null;
+    s.dir = now >= 0 ? 1 : -1;
+    const ratio = Math.min(0.99, Math.abs(now) / MAX);
+    s.pull = -RESIST * Math.log(1 - ratio);
+  }
+  if (s.dir !== dir) {
+    // 換方向（例如頂部拉一半改往下滾）：先把累積量用掉，歸零後才往另一邊。
+    s.pull -= Math.abs(dy);
+    if (s.pull <= 0) {
+      s.pull = 0;
+      s.dir = dir;
+    }
+  } else s.pull += Math.abs(dy);
+  el.style.translate = `0 ${(s.dir * offsetOf(s.pull)).toFixed(1)}px`;
+  window.clearTimeout(s.timer);
+  s.timer = window.setTimeout(() => release(el), IDLE);
+}
+
+function release(el: HTMLElement) {
+  const s = states.get(el);
+  if (!s) return;
+  window.clearTimeout(s.timer);
+  const from = el.style.translate || "0 0";
+  s.pull = 0;
+  el.style.translate = "";
+  if (from === "0 0") return;
+  s.anim = el.animate([{ translate: from }, { translate: "0 0" }], {
+    duration: BACK_MS,
+    easing: BACK_EASE,
+  });
+  s.anim.onfinish = () => {
+    s.anim = null;
+  };
+}
+
+/**
+ * 捲到頂或底時的回彈（使用者 2026-11-22：滾到底或到頂要有比較大力的回彈動畫，ADR-501）。
+ * 全站掛一次：滾輪（含觸控板慣性）與觸控拖曳在頭尾繼續往外時，整塊內容跟著位移（越拉越吃力），
+ * 停下來後用會過衝的彈簧曲線彈回。整頁與 ScrollArea 的原生回彈都已關掉（overscroll-behavior: none），不會疊兩層。
+ * 位移用 CSS `translate`，不覆蓋元素原本的 transform。
+ */
+export function OverscrollBounce() {
+  useEffect(() => {
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.deltaY === 0) return;
+      // 行／頁為單位的滾輪（部分滑鼠）換算成像素。
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+      const el = bounceTarget(e.target, dy);
+      if (el) pull(el, dy);
+    };
+    let touch: { y: number; el: HTMLElement | null } | null = null;
+    const onTouchStart = (e: TouchEvent) => {
+      touch = e.touches.length === 1 ? { y: e.touches[0].clientY, el: null } : null;
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (!touch || e.touches.length !== 1) return;
+      const y = e.touches[0].clientY;
+      const dy = touch.y - y;
+      touch.y = y;
+      if (dy === 0) return;
+      const el = touch.el ?? bounceTarget(e.target, dy);
+      if (!el) return;
+      touch.el = el;
+      pull(el, dy);
+    };
+    const onTouchEnd = () => {
+      if (touch?.el) release(touch.el);
+      touch = null;
+    };
+    window.addEventListener("wheel", onWheel, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, []);
+  return null;
+}

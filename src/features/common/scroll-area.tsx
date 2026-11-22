@@ -110,7 +110,7 @@ export function ScrollArea({
     <Tag
       ref={setRef}
       onScroll={onScroll}
-      className={`overflow-y-auto overscroll-contain ${snapClass} ${className}`}
+      className={`overflow-y-auto overscroll-none ${snapClass} ${className}`}
       style={{ ...style, maskImage: mask, WebkitMaskImage: mask }}
       {...rest}
     >
