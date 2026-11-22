@@ -140,6 +140,7 @@ import type { NavIconKey } from "@/lib/config/navigation";
 
 export type { LucideIcon };
 export {
+  Archive,
   House,
   Plane,
   SlidersHorizontal,

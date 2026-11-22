@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, ArrowRight } from "@/features/common/icons";
+import { FilterMenu } from "@/features/common/filter-menu";
+import { Archive, ArrowLeftRight, ArrowRight, CalendarRange } from "@/features/common/icons";
 import { Tip } from "@/features/common/tip";
 import { TransferSearch, highlightPlayer, type TransferSearchEntry } from "./transfer-search";
 
@@ -23,12 +24,22 @@ export function TransferViews({
   views,
   mode = "app",
   search = [],
+  year = null,
+  years = [],
+  nextLabel = null,
 }: {
   initial: TransferView;
   league: string;
-  leagues: Array<{ id: string; code: string; mark: React.ReactNode }>;
+  /** years：該賽區可選的轉會期（換賽區時，對方沒有同一年就回到本季）。 */
+  leagues: Array<{ id: string; code: string; mark: React.ReactNode; years: number[] }>;
   /** 上季標示（例如「2026 Summer」）；沒有資料時不顯示右側說明。 */
   period: string | null;
+  /** 歷年轉會期（ADR-500）：選中的上季年份；null＝本季。 */
+  year?: number | null;
+  /** 此賽區可選的轉會期（上季年份，新到舊，第一個是本季）。 */
+  years?: number[];
+  /** 歷年轉會期比對的下一季（例如「2025 Cup」）；本季為 null（顯示 Next Season）。 */
+  nextLabel?: string | null;
   note: React.ReactNode;
   views: Record<TransferView, React.ReactNode>;
   /** public＝公開快照（ADR-485）：網址是 `/transfers/<賽區>/<檢視>/` 的靜態路徑，賽區切換用一般連結整頁載入。 */
@@ -38,12 +49,24 @@ export function TransferViews({
 }) {
   const pub = mode === "public";
   const router = useRouter();
-  const pathOf = (l: string, v: TransferView) => `/transfers/${l}/${v}/`;
+  // 年份（ADR-500）：本季不帶年份；公開版是 /transfers/<賽區>/<檢視>/<年份>/ 的靜態路徑。
+  const pathOf = (l: string, v: TransferView, y: number | null = year) =>
+    `/transfers/${l}/${v}/${y !== null ? `${y}/` : ""}`;
   const [view, setView] = useState<TransferView>(initial);
-  const viewQuery = view === "out" ? "&view=out" : "";
 
-  const hrefOf = (l: string, v: TransferView) =>
-    pub ? pathOf(l, v) : `/transfers?league=${l}${v === "out" ? "&view=out" : ""}`;
+  const hrefOf = (l: string, v: TransferView, y: number | null = year) =>
+    pub
+      ? pathOf(l, v, y)
+      : `/transfers?league=${l}${v === "out" ? "&view=out" : ""}${y !== null ? `&year=${y}` : ""}`;
+  /** 換賽區時保留年份，對方賽區沒有同一年的資料就回到本季。 */
+  const yearFor = (l: string) =>
+    year !== null &&
+    leagues
+      .find((x) => x.id === l)
+      ?.years.slice(1)
+      .includes(year)
+      ? year
+      : null;
 
   const switchTo = (next: TransferView) => {
     setView(next);
@@ -104,7 +127,7 @@ export function TransferViews({
           return pub ? (
             <a
               key={id}
-              href={pathOf(id, view)}
+              href={pathOf(id, view, yearFor(id))}
               aria-current={id === league ? "page" : undefined}
               aria-label={code}
               className={cls}
@@ -117,7 +140,7 @@ export function TransferViews({
           ) : (
             <Link
               key={id}
-              href={`/transfers?league=${id}${viewQuery}`}
+              href={hrefOf(id, view, yearFor(id))}
               aria-current={id === league ? "page" : undefined}
               aria-label={code}
               className={cls}
@@ -149,11 +172,35 @@ export function TransferViews({
             {view === "in" ? "Incoming" : "Outgoing"}
           </button>
         </Tip>
+        {/* 轉會期年份（使用者 2026-11-21，ADR-500）：展開收合式選單，第一項是本季。 */}
+        {years.length > 1 && (
+          <FilterMenu
+            label="Transfer window"
+            icon={<CalendarRange size={14} aria-hidden="true" />}
+            native={pub}
+            items={years.map((y, i) => ({
+              key: String(y),
+              label: `${y} → ${y + 1}`,
+              href: hrefOf(league, view, i === 0 ? null : y),
+              active: i === 0 ? year === null : year === y,
+            }))}
+          />
+        )}
         {period !== null && (
           <span className="ml-auto flex items-center gap-1.5 text-xs text-muted">
+            {/* 歷年轉會期是本機比賽資料比對的結果，資料模式 historical 必須看得到（ADR-001）。 */}
+            {year !== null && (
+              <Tip
+                label="Historical：歷年轉會期，依本機比賽資料比對兩季實際上場最多的選手，不是當時的官方異動紀錄"
+                mode="float"
+              >
+                <Archive size={12} aria-hidden="true" />
+                <span className="sr-only">Historical</span>
+              </Tip>
+            )}
             {period}
             <ArrowRight size={12} aria-hidden="true" />
-            {view === "out" ? "Destination" : "Next Season"}
+            {view === "out" ? "Destination" : (nextLabel ?? "Next Season")}
             {note}
           </span>
         )}

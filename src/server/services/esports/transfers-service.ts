@@ -28,6 +28,7 @@ import type { RosterChange } from "@/server/providers/leaguepedia/roster-changes
 import type { RosterRumor } from "@/server/providers/leaguepedia/roster-rumors";
 import { readRosterChanges } from "./roster-changes-store";
 import { TeamService } from "./team-service";
+import { TransferHistory } from "./transfers-history";
 
 export interface TransferPerson {
   name: string;
@@ -53,8 +54,8 @@ export interface TransferOut {
   /** joined／rumor 的隊伍（rumor 取最新一筆）。 */
   team: string | null;
   contractEnd: string | null;
-  /** 去向傳言（新到舊）。 */
-  rumors: Array<{ team: string; date: string; site: string }>;
+  /** 去向傳言（新到舊）；self＝傳言是續留本隊（ADR-500）。 */
+  rumors: Array<{ team: string; date: string; site: string; self: boolean }>;
 }
 
 export interface TransferRow {
@@ -91,6 +92,10 @@ export interface TransferBoard {
   competition: Competition;
   /** 上季所屬年份與分段（例如 2026 Rounds 3-4）。 */
   previous: { year: number; split: string | null };
+  /** 歷年轉會期（ADR-500）：比對的下一季年份與分段；本季為 undefined（下一季還沒開打）。 */
+  next?: { year: number; split: string | null };
+  /** 歷年轉會期（本機比賽資料比對兩季陣容，dataMode historical）；本季為 false。 */
+  historical: boolean;
   /** 異動起算日（此聯賽最後一場比賽的日期）。 */
   since: string;
   teams: TransferTeam[];
@@ -114,17 +119,30 @@ export class TransfersService {
   private readonly provenance: ProvenanceRepository;
   private readonly teamService: TeamService;
   private readonly db: Database.Database;
+  private readonly history: TransferHistory;
 
   constructor(db: Database.Database) {
     this.db = db;
     this.esports = new EsportsRepository(db);
     this.provenance = new ProvenanceRepository(db);
     this.teamService = new TeamService(db);
+    this.history = new TransferHistory(db, this.esports);
   }
 
-  board(competitionId: string): TransferBoard | null {
+  /** 可選的轉會期（上季年份，新到舊；第一個是本季），年份下拉選單用（ADR-500）。 */
+  years(competitionId: string): number[] {
+    return this.history.years(competitionId);
+  }
+
+  /** year：上季年份；省略或為本季時回傳本季轉會期，過去的年份改用本機比賽資料比對兩季陣容（ADR-500）。 */
+  board(competitionId: string, year?: number): TransferBoard | null {
     const competition = this.esports.competition(competitionId);
     if (!competition) return null;
+    if (year !== undefined) {
+      const years = this.years(competitionId);
+      if (years.length > 0 && year !== years[0])
+        return years.includes(year) ? this.history.board(competition, year) : null;
+    }
     const all = this.esports
       .listSeries({ competitionIds: [competitionId] })
       .filter((s) => s.status === "completed" && !isSideEvent(s.stage));
@@ -171,10 +189,10 @@ export class TransfersService {
         opts: { quiet?: boolean; skipNames?: ReadonlySet<string> } = {},
       ): TransferRow => {
         const status = slotStatus(p?.name ?? null, n, roster);
-        // 傳言只補在沒有官方消息的位置，而且只列「誰要加入這個位置」（同一人同隊只留最新一筆）；
-        // 上季選手本人的傳言（續留或離開）不列。
+        // 傳言只補在還沒有官方人選的位置（沒有消息，或上季選手已確定離隊但還沒補人，ADR-500），
+        // 而且只列「誰要加入這個位置」（同一人同隊只留最新一筆）；上季選手本人的傳言（續留或離開）在「去哪」檢視。
         const slotRumors: TransferRumor[] =
-          status !== "unknown" || opts.quiet
+          (status !== "unknown" && status !== "left") || opts.quiet
             ? []
             : rumors
                 .filter(
@@ -284,10 +302,11 @@ export class TransfersService {
         changed: rows.some((r) => r.status !== "unknown" || r.rumors.length > 0),
       };
     });
-    const year = Number(last.scheduledAt.slice(0, 4));
+    const prevYear = Number(last.scheduledAt.slice(0, 4));
     return {
       competition,
-      previous: { year, split: splitOf(last.stage, last.competition.kind) },
+      previous: { year: prevYear, split: splitOf(last.stage, last.competition.kind) },
+      historical: false,
       since,
       // 有異動的隊伍排前面，其餘維持賽區頁的順序。
       teams: teams.sort((a, b) => Number(b.changed) - Number(a.changed)),
@@ -322,12 +341,6 @@ export class TransfersService {
       .filter((c) => c.direction === "join" && isMe(c.player) && !keys.has(nameKey(c.team)))
       .sort((a, b) => b.date.localeCompare(a.date))[0];
     if (joined) return { kind: "joined", team: joined.team, contractEnd: null, rumors: [] };
-    const rumors = ctx.rumors
-      .filter((r) => isMe(r.player) && keys.has(nameKey(r.from)) && !keys.has(nameKey(r.to)))
-      .map((r) => ({ team: r.to, date: r.date, site: r.site }))
-      .filter((r, i, all) => all.findIndex((x) => x.team === r.team) === i);
-    if (rumors.length > 0)
-      return { kind: "rumor", team: rumors[0].team, contractEnd: held, rumors };
     // 有官方離隊紀錄、之後沒有再加入同一隊（同一天離隊又加入＝續約）：確定離隊，即使合約還沒到期
     // （合約內離隊，ADR-495）。原本合約判斷排在前面，會把已離隊的人誤判為 Stays（例如 Daglas、Denathor）。
     const mine = ctx.changes.filter((c) => isMe(c.player) && keys.has(nameKey(c.team)));
@@ -336,6 +349,20 @@ export class TransfersService {
       .sort((a, b) => b.date.localeCompare(a.date))[0];
     const left =
       !!lastLeave && !mine.some((c) => c.direction === "join" && c.date >= lastLeave.date);
+    // 傳言（ADR-500 擴大）：原隊伍是本隊的去向傳言，加上兩種原本漏掉的——已確定離隊、以自由球員身分傳出的去向，
+    // 以及續留本隊的傳言（self，例如續約談判中）。
+    const rumors = ctx.rumors
+      .filter(
+        (r) =>
+          isMe(r.player) &&
+          (keys.has(nameKey(r.from)) || (left && (!r.from || /^free agent$/i.test(r.from)))),
+      )
+      .map((r) => ({ team: r.to, date: r.date, site: r.site, self: keys.has(nameKey(r.to)) }))
+      .filter((r, i, all) => all.findIndex((x) => x.team === r.team) === i);
+    // 已確定離隊時，續留的傳言已經過時，不列。
+    const live = left ? rumors.filter((r) => !r.self) : rumors;
+    if (live.length > 0)
+      return { kind: "rumor", team: live[0].team, contractEnd: held, rumors: live };
     if (left) return { kind: "left", team: null, contractEnd: null, rumors: [] };
     if (held && held > ctx.heldCutoff)
       return { kind: "stay", team: null, contractEnd: held, rumors: [] };

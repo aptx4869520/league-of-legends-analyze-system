@@ -26,6 +26,7 @@ export function FilterMenu({
   icon,
   items,
   align = "left",
+  native = false,
 }: {
   /** 選單名稱（懸停說明與無障礙標籤），例如「年份」。 */
   label: string;
@@ -33,6 +34,8 @@ export function FilterMenu({
   items: FilterMenuItem[];
   /** 清單對齊按鈕的左緣或右緣；放在頁面右側時用 right，避免清單超出畫面。 */
   align?: "left" | "right";
+  /** 用一般 <a> 整頁換頁（純靜態網站沒有 Next 的 RSC 回應，例如公開轉會頁 ADR-485）。 */
+  native?: boolean;
   /** 舊參數：按鈕已一律不畫底色（2026-11-08 改成只顯示圖示），保留型別讓既有呼叫不必改。 */
   plain?: boolean;
 }) {
@@ -101,14 +104,25 @@ export function FilterMenu({
         >
           {items.map((i) => (
             <li key={i.key} role="option" aria-selected={i.active}>
-              <Link
-                href={i.href}
-                onClick={() => setOpen(false)}
-                className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-xs whitespace-nowrap tabular-nums ${i.active ? "glow-on" : "text-muted hover-glow hover:text-foreground"}`}
-              >
-                {i.icon}
-                {i.label}
-              </Link>
+              {native ? (
+                <a
+                  href={i.href}
+                  onClick={() => setOpen(false)}
+                  className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-xs whitespace-nowrap tabular-nums ${i.active ? "glow-on" : "text-muted hover-glow hover:text-foreground"}`}
+                >
+                  {i.icon}
+                  {i.label}
+                </a>
+              ) : (
+                <Link
+                  href={i.href}
+                  onClick={() => setOpen(false)}
+                  className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-xs whitespace-nowrap tabular-nums ${i.active ? "glow-on" : "text-muted hover-glow hover:text-foreground"}`}
+                >
+                  {i.icon}
+                  {i.label}
+                </Link>
+              )}
             </li>
           ))}
         </ScrollArea>

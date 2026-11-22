@@ -4426,3 +4426,36 @@
   - 「Outgoing」檢視隱藏沒有上季人員的 BP 教練／其他教練列（原本顯示「— → —」；那些列只有新賽季的人，只在「Incoming」有意義）。
 - 試過但放棄：先用「最近一次賽事沒登錄＝不在職」，略過 kkOma 以外 20 多位在職教練並結束 34 筆名單（最近一次常是青訓賽或明年未開打的賽季）；已用 SQL 撤回（備份 `data/backups/app-20261121T154733-before-staff-active.sqlite`）。
 - 驗證：`tsc`、整站 eslint 通過，vitest 159 檔 1011 項通過；`sync:staff` 只略過 T1 kkOma、只結束他一筆名單；開發伺服器 LCK「Outgoing」T1 為 Tom（主教練）、Easyhoon、Mata，無空列；重建上傳公開站，線上 `/transfers/lck/out/` 無 kkOma。
+
+## ADR-500：轉會頁傳言範圍擴大（Roach 歸主教練）、新增歷年轉會期年份選單
+
+- 日期：2026-11-21
+- 狀態：Accepted（使用者 2026-11-21：「Roach 傳言列也確認一下 可以更擴大rumor的範圍 以及新增可以切換轉會期前年份的下拉選單」）。調整 ADR-055、ADR-498。
+- 查證：Roach → T1 的傳言在 Leaguepedia `RosterRumors` 職位只記通用的「Coach」，因此被放在「其他教練」列；來源 Sheep Esports 文章標題是「rejoin T1 as head coach」。
+- 決策：
+  - 傳言職位：職位是通用「Coach」且來源網址（`RR.SourceLink`）含 head-coach 時改記為 Head Coach（`roster-rumors.ts` 的 `rumorRole`）；目前只影響 Roach。
+  - 傳言範圍擴大：
+    - Incoming：上季選手已確定離隊、還沒有官方補人的位置也列傳言（例如 T1 上路 Doran 離隊、Zeus 傳言），懸停註明上季選手已離隊。
+    - Outgoing：納入已確定離隊、以 Free Agent 身分傳出的去向，以及續留本隊的傳言（`self`，顯示淡色斜體 Stays）；已確定離隊時不列續留傳言。
+    - 傳言抓取期間由最近 120 天改為與名單異動同一段（預設一年），再依各聯賽最後一場比賽日篩選。
+    - 沒出現在頁面上的傳言由 66 筆降到約 28～36 筆，剩下多為同一人較舊的重複傳言，或已被官方異動取代。
+  - 年份選單（`FilterMenu`，第一項是本季）：過去的轉會期由 `transfers-history.ts` 以本機比賽資料計算：
+    - 上季為 Y 年最後一個分段、下一季為 Y+1 年第一個分段，各取每隊每個位置出場最多的選手。
+    - 去向為下一季開打後 150 天內出場最多的隊伍，查不到顯示「—」。
+    - 只列五個位置（沒有歷史教練名單、合約與傳言），右上標示 Historical（Archive 圖示）。
+    - 歷年頁不放搜尋；簽約圖示說明改為「Joined（比賽資料）」，不寫成官方公告。
+    - 去向與原隊伍用批次查詢（逐人查詢一個賽區 1.7 秒，改後約 0.15 秒）；不加 `game_participant.player_id` 索引，避免變更 schema。
+  - 路由：站內版 `/transfers?league=…&view=…&year=Y`；公開版 `/transfers/<賽區>/<檢視>/<年份>/`（新路由 `[year]/page.tsx`，與本季共用 `features/transfers/public-transfers.tsx`）。換賽區時保留年份，對方賽區沒有該年就回到本季。`FilterMenu` 新增 `native`（靜態站用一般連結）。`export:transfers` 一併匯出歷年頁。
+- 驗證：`tsc`、eslint 通過，vitest 159 檔 1012 項通過；`sync:transfers --no-cache` 後，LCK T1 顯示 Doran → Zeus（傳言）、Tom → Roach（傳言，主教練列）；2024 → 2025 歷年頁 Gen.G Peyz → Ruler、Lehends → Duro，Outgoing 為 JD Gaming、NS；切換 Outgoing 與換賽區都保留 `year`。
+
+## ADR-501：全站隱藏捲動條、捲到頂或底加上回彈動畫
+
+- 日期：2026-11-22
+- 狀態：Accepted（使用者 2026-11-22：「拿掉網站上所有滾動相關旁邊會線的滾動條，滾到底或到頂都會有比較大力的回彈動畫」）。補充 UI_DESIGN 原則 23。
+- 決策：
+  - `globals.css` 對所有元素 `scrollbar-width: none`、`::-webkit-scrollbar { display: none }`，整頁與站內捲動區都不顯示捲動條；仍可用滾輪、觸控板、觸控與鍵盤捲動，可捲動的提示靠 ScrollArea 的上下漸隱。
+  - 新增 `OverscrollBounce`（根版面掛一次）：滾輪（含觸控板慣性）與觸控拖曳在頭尾繼續往外時，內容以 `MAX·(1−e^(−拉動量/220))` 位移（上限 96px，越拉越吃力），停止 120ms 後以 `cubic-bezier(0.3, 1.9, 0.45, 1)` 700ms 彈回（先過衝再回原位）。用 CSS `translate`，不覆蓋原本的 transform。
+  - 回彈對象：從事件目標往外找可垂直捲動的區塊；還能捲就交給瀏覽器；到頭尾且不把捲動傳給外層（overscroll-behavior 非 auto，例如 ScrollArea）就由該區塊回彈；否則最後由整頁內容 `[data-bounce-root]`（頂部列不動）回彈。不能捲動的頁面不回彈（例如 BP 即時頁）。
+  - 整頁 `overscroll-behavior-y: none`、ScrollArea 改 `overscroll-none`，關掉原生回彈，避免兩層疊加。
+- 已知限制：整頁回彈期間，頁面內 `position: fixed` 的元素會跟著位移（transform 祖先改變其定位基準），只持續到彈回結束。
+- 驗證：`tsc`、eslint、prettier 通過，vitest 159 檔 1012 項通過；開發伺服器（已刪 `.next` 重啟）實測排行頁頂端往上滾位移 16→80px、放開後回到 none，選手頁 ScrollArea 底部往下滾由該區塊往上位移、整頁不動，整頁與捲動區捲動條寬度皆為 0。

@@ -1,5 +1,5 @@
 /**
- * 同步名單異動（Leaguepedia RosterChanges，ADR-055）與轉會傳言（RosterRumors，最近 120 天）到
+ * 同步名單異動（Leaguepedia RosterChanges，ADR-055）與轉會傳言（RosterRumors，與異動同一段期間，ADR-500）到
  * data/roster-changes.json，轉會頁使用。
  *   npm run sync:transfers                       # 預設抓最近 12 個月，只查支援聯賽的現役隊伍
  *   npm run sync:transfers -- --since 2026-08-01
@@ -66,8 +66,9 @@ try {
     }
   }
   const changes = await fetchRosterChanges(client, since, [...names]);
-  // 傳言只取最近 120 天（休賽季內），全區份量不大，不分隊伍查詢。
-  const rumorSince = new Date(Date.now() - 120 * 24 * 3_600_000).toISOString().slice(0, 10);
+  // 傳言與名單異動同一段期間（預設一年，ADR-500；原本只取 120 天）。轉會頁再依各聯賽最後一場比賽的日期篩選，
+  // 賽季結束得早的聯賽（休賽季超過 120 天）才不會漏掉早期傳言。全區份量不大，不分隊伍查詢。
+  const rumorSince = since;
   const rumors = await fetchRosterRumors(client, rumorSince);
   // 合約只取還沒到期的（到期日在今天之後）。
   const contracts = await fetchContracts(client, new Date().toISOString().slice(0, 10), [...names]);
