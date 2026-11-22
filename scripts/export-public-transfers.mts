@@ -116,7 +116,10 @@ async function main() {
     return;
   }
   if (!values["skip-build"]) {
-    console.log("建置公開版（.next-public）…");
+    // 每次都從零建置：Turbopack 的建置快取曾沿用舊的 globals.css（JS 是新的、CSS 是舊的，
+    // 2026-11-22 觸控規則沒上線），整個 .next-public 刪掉重建，慢一點但不會半新半舊。
+    console.log("清掉舊的 .next-public，建置公開版…");
+    rmSync(path.join(ROOT, DIST), { recursive: true, force: true });
     try {
       run("npx", ["next", "build"]);
     } catch {
