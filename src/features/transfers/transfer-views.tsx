@@ -152,7 +152,9 @@ export function TransferViews({
             </Link>
           );
         })}
-        <span aria-hidden="true" className="mx-1 h-4 v-rule" />
+        {/* 手機：賽區 Logo 自成一行、不放分隔線（換行後分隔線會孤零零掛在行尾，使用者 2026-11-22）。 */}
+        <span aria-hidden="true" className="mx-1 h-4 v-rule max-sm:hidden" />
+        <span aria-hidden="true" className="basis-full sm:hidden" />
         {/* 單一切換按鈕（使用者 2026-11-06）：顯示目前檢視，點一下換到另一種。 */}
         <Tip
           label={
@@ -172,22 +174,9 @@ export function TransferViews({
             {view === "in" ? "Incoming" : "Outgoing"}
           </button>
         </Tip>
-        {/* 轉會期年份（使用者 2026-11-21，ADR-500）：展開收合式選單，第一項是本季。 */}
-        {years.length > 1 && (
-          <FilterMenu
-            label="Transfer window"
-            icon={<CalendarRange size={14} aria-hidden="true" />}
-            native={pub}
-            items={years.map((y, i) => ({
-              key: String(y),
-              label: `${y} → ${y + 1}`,
-              href: hrefOf(league, view, i === 0 ? null : y),
-              active: i === 0 ? year === null : year === y,
-            }))}
-          />
-        )}
         {period !== null && (
-          <span className="ml-auto flex items-center gap-1.5 text-xs text-muted">
+          // 手機：期間說明排到最後自成一行；桌面：與年份、搜尋同列靠右。
+          <span className="order-last flex basis-full items-center gap-1.5 text-xs text-muted sm:order-none sm:ml-auto sm:basis-auto">
             {/* 歷年轉會期是本機比賽資料比對的結果，資料模式 historical 必須看得到（ADR-001）。 */}
             {year !== null && (
               <Tip
@@ -204,12 +193,24 @@ export function TransferViews({
             {note}
           </span>
         )}
-        {/* 搜尋一律放篩選列最右側（UI_DESIGN 原則 26）。 */}
-        {search.length > 0 && (
-          <div className={period !== null ? "ml-2" : "ml-auto"}>
-            <TransferSearch index={search} onPick={pick} />
-          </div>
-        )}
+        {/* 轉會期年份（使用者 2026-11-21，ADR-500）與搜尋放在篩選列最右側（UI_DESIGN 原則 26；使用者 2026-11-22：年份放右邊比較順）。 */}
+        <div className={`ml-auto flex items-center gap-1 ${period !== null ? "sm:ml-2" : ""}`}>
+          {years.length > 1 && (
+            <FilterMenu
+              label="Transfer window"
+              icon={<CalendarRange size={14} aria-hidden="true" />}
+              native={pub}
+              align="right"
+              items={years.map((y, i) => ({
+                key: String(y),
+                label: `${y} → ${y + 1}`,
+                href: hrefOf(league, view, i === 0 ? null : y),
+                active: i === 0 ? year === null : year === y,
+              }))}
+            />
+          )}
+          {search.length > 0 && <TransferSearch index={search} onPick={pick} />}
+        </div>
       </nav>
       {/* key 帶檢視：切換時清單重新掛載，卡片的翻轉動畫（transfer-flip）立即重播。 */}
       <div key={view}>{views[view]}</div>
