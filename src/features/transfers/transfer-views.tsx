@@ -119,7 +119,7 @@ export function TransferViews({
   return (
     <div className="mt-4 space-y-5">
       {/* 賽區分頁：只放 Logo，名稱懸停才出現（UI_DESIGN 原則 21）。 */}
-      <nav aria-label="賽區" className="flex flex-wrap items-center gap-1">
+      <nav aria-label="賽區" data-current-label className="flex flex-wrap items-center gap-1">
         {leagues.map(({ id, code, mark }) => {
           const cls = `inline-flex h-9 items-center rounded-full px-2.5 ${id === league ? "glow-on" : "hover-glow"}`;
           // 公開版：一般連結到靜態路徑（靜態主機沒有 Next 的 RSC 回應，不能用用戶端換頁）；

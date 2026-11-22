@@ -1562,6 +1562,23 @@ html:not([data-hero-collapsed]) .hero-overflow > * {
   margin-left: 0.375rem;
   opacity: 1;
 }
+/*
+ * 觸控裝置沒有懸停：點連結時瀏覽器會把點擊當成懸停，名稱展開到一半頁面就跳轉了，看起來像被切掉
+ * （使用者 2026-11-22，轉會頁手機版賽區 Logo）。所以觸控裝置上連結的名稱不跟著點擊展開，點了直接換頁；
+ * 標了 data-current-label 的列（轉會頁賽區）換頁後，目前所在的那一個直接完整顯示名稱，不跑展開動畫。
+ */
+@media (hover: none) {
+  a:not([aria-current="page"]) .tip-label,
+  .tip-root:has(a:not([aria-current="page"])) > .tip-label {
+    display: none;
+  }
+  [data-current-label] a[aria-current="page"] .tip-label {
+    grid-template-columns: 1fr;
+    margin-left: 0.375rem;
+    opacity: 1;
+    transition: none;
+  }
+}
 
 /* 懸停資訊卡（裝備頁）：快速淡入＋微放大，無延遲。 */
 @keyframes card-in {
