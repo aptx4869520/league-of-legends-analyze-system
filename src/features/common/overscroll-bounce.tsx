@@ -9,16 +9,24 @@ const RESIST = 110;
 /** 停止滾動多久後彈回（ms）：120 → 50，滾輪一停就彈。 */
 const IDLE = 50;
 /** 彈回時間（ms）與曲線：y 超過 1 的貝茲曲線會先衝過原位再回來，看起來比較有力（700 → 380，比較瞬間）。 */
-const BACK_MS = 380;
+const BACK_MS = 320;
 const BACK_EASE = "cubic-bezier(0.3, 1.9, 0.45, 1)";
 /**
  * 觸控板放開手指後，瀏覽器還會送 1～2 秒越來越小的慣性滾輪事件；每一筆都重設 IDLE，內容就一直撐著不彈
  * （使用者 2026-11-22：拉到底停了 1～2 秒才彈）。所以：連續 DECAY 筆變小就視為慣性，立刻彈回；
  * 拉住超過 HOLD_MAX 也彈回；彈回後同一波滾輪（間隔小於 QUIET）不再拉動。
  */
-const DECAY = 3;
-const HOLD_MAX = 350;
+const DECAY = 2;
+const HOLD_MAX = 180;
 const QUIET = 160;
+/**
+ * 大範圍滑動時頁面是「帶著慣性撞到底」：撞到之前的滾輪還在正常捲動（FREE_GAP 內），之後的事件全是慣性。
+ * 這時不再一筆一筆累積（會先頂到 MAX 撐住，使用者 2026-11-22：滑很大才到底會停一下），
+ * 而是依撞上時的速度一次彈出再彈回（IMPULSE：滾動量換算成拉動量的倍數；OUT_MS：彈出時間）。
+ */
+const FREE_GAP = 120;
+const IMPULSE = 4;
+const OUT_MS = 90;
 
 interface State {
   /** 累積的滾動量（往外拉為正：頂部往下、底部往上都換算成位移方向）。 */
@@ -117,28 +125,63 @@ function pull(el: HTMLElement, dy: number) {
   s.timer = window.setTimeout(() => release(el), IDLE);
 }
 
-/** 滾輪的拉動：多了慣性判斷（見 DECAY），觸控拖曳由手指放開決定，不用。 */
-function wheelPull(el: HTMLElement, dy: number) {
+function mute(s: State) {
+  s.muted = true;
+  window.clearTimeout(s.muteTimer);
+  s.muteTimer = window.setTimeout(() => (s.muted = false), QUIET);
+}
+
+/** 帶著慣性撞到頭尾：依撞上時的滾動量一次彈出（OUT_MS）再用過衝曲線彈回，中間不停留。 */
+function impulse(el: HTMLElement, dy: number) {
+  const dir: 1 | -1 = dy < 0 ? 1 : -1;
+  const s = stateOf(el, dir);
+  window.clearTimeout(s.timer);
+  s.anim?.cancel();
+  s.pull = 0;
+  s.dir = dir;
+  el.style.translate = "";
+  const out = `0 ${(dir * offsetOf(Math.abs(dy) * IMPULSE)).toFixed(1)}px`;
+  s.anim = el.animate(
+    [
+      { translate: "0 0", easing: "cubic-bezier(0.2, 0.8, 0.3, 1)" },
+      { translate: out, offset: OUT_MS / (OUT_MS + BACK_MS), easing: BACK_EASE },
+      { translate: "0 0" },
+    ],
+    { duration: OUT_MS + BACK_MS },
+  );
+  s.anim.onfinish = () => {
+    s.anim = null;
+  };
+  mute(s);
+}
+
+/**
+ * 滾輪的拉動：多了慣性判斷，觸控拖曳由手指放開決定，不用。
+ * - 剛才還在正常捲動（lastFree 在 FREE_GAP 內）→ 帶著慣性撞上，直接 impulse。
+ * - 停在頭尾再滑：照手指拉；連續 DECAY 筆不再變大（手指已放開、進入慣性）或拉住超過 HOLD_MAX 就彈回。
+ */
+function wheelPull(el: HTMLElement, dy: number, lastFree: number) {
   const s = stateOf(el, dy < 0 ? 1 : -1);
   if (s.muted) {
     // 同一波慣性還在送：延長靜音，等停下來才接受新的拉動。
-    window.clearTimeout(s.muteTimer);
-    s.muteTimer = window.setTimeout(() => (s.muted = false), QUIET);
+    mute(s);
     return;
   }
   const now = performance.now();
+  if (s.pull === 0 && now - lastFree < FREE_GAP) {
+    impulse(el, dy);
+    return;
+  }
   const abs = Math.abs(dy);
   if (s.pull === 0) {
     s.startedAt = now;
     s.decays = 0;
-  } else s.decays = abs < s.lastAbs ? s.decays + 1 : 0;
+  } else s.decays = abs <= s.lastAbs ? s.decays + 1 : 0;
   s.lastAbs = abs;
   pull(el, dy);
   if (s.decays >= DECAY || now - s.startedAt > HOLD_MAX) {
     release(el);
-    s.muted = true;
-    window.clearTimeout(s.muteTimer);
-    s.muteTimer = window.setTimeout(() => (s.muted = false), QUIET);
+    mute(s);
   }
 }
 
@@ -167,12 +210,15 @@ function release(el: HTMLElement) {
  */
 export function OverscrollBounce() {
   useEffect(() => {
+    /** 上一次「還能正常捲動」的滾輪時間：用來判斷撞到頭尾的是不是慣性。 */
+    let lastFree = -Infinity;
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.deltaY === 0) return;
       // 行／頁為單位的滾輪（部分滑鼠）換算成像素。
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
       const el = bounceTarget(e.target, dy);
-      if (el) wheelPull(el, dy);
+      if (el) wheelPull(el, dy, lastFree);
+      else lastFree = performance.now();
     };
     let touch: { y: number; el: HTMLElement | null } | null = null;
     const onTouchStart = (e: TouchEvent) => {
