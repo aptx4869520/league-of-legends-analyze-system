@@ -1,0 +1,4 @@
+# commit 前檢查（ADR-504）：機密掃描 + 暫存檔案的 Prettier 自動排版與 ESLint。
+# 完整的 typecheck、test、build 太慢，交給 CI；要跳過本檢查請用 git commit --no-verify（不建議）。
+npm run -s secrets
+npx --no -- lint-staged

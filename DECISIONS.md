@@ -4487,6 +4487,19 @@
   - 新增 UI_DESIGN 原則 42：數據多的表格維持原樣，需要看關係、趨勢或分布時另外提供可切換的圖表檢視（切換鈕在篩選列最右側），不把圖表硬塞進預設版面；需要解說才看得懂的小圖不用。
 - 原因：三種小圖都要先知道編碼規則（白點本人、灰點對手、中線是 50% 或零點）才能讀，佔的位置又小，比原本的數字更費力；散點圖是獨立檢視、有軸標題與懸停說明，不影響原本的表格。
 
+## ADR-504：commit 前檢查（husky + lint-staged），同步產生的 JSON 排除 Prettier
+
+- 日期：2026-11-23
+- 狀態：Accepted（使用者 2026-11-23 要求防止 AI 提交有錯的程式，選擇「第一層起依序做」的四層防護）。
+- 背景：專案沒有 pre-commit；`feat/ui-icons` 的 PR 從 11-20 起 CI 連續失敗在 Format，後面的 lint、typecheck、test、build 一次都沒跑。其中兩個失敗檔 `src/lib/ranked/emblem-outlines.json`、`rank-frames.json` 是 `sync:rank-emblems`、`sync:rank-frames` 產生的，格式由腳本決定，排好後下次同步又會壞。
+- 決策：
+  - 新增開發依賴 `husky@9.1.7`、`lint-staged@17.6.0`（固定版本，選發布滿兩週的版本），`prepare` 腳本啟用 `.husky/`。
+  - `.husky/pre-commit`：`npm run -s secrets`，再對暫存檔跑 `prettier --write` 與 `eslint`；有錯就拒絕 commit。完整 typecheck、test、build 仍交給 CI，避免每次 commit 等太久。
+  - 上述兩個產生的 JSON 加進 `.prettierignore`，不在 CI 檢查格式。
+  - `.husky/pre-push`：push 前跑 `typecheck` 與 `test`，沒過就不推送。原因：GitHub 免費方案的私人倉庫無法設分支保護或 rulesets（API 回 403），只能在本機擋；`build` 較慢，仍交給 CI。實測約 10–12 秒。
+- 驗證：暫存 worktree 實測，含型別錯誤的 push 被拒、修正後通過（159 個測試檔、1012 項測試）；含 ESLint 錯誤的 commit 被拒；格式不對但無錯誤的檔案在 commit 時自動排版後通過。`npx prettier --check .` 只剩 `src/app/players/[id]/page.tsx`（另一個對話修改中）。
+- 對應的 Claude Code 全域防護（commit 依使用者最新訊息決定直接執行或詢問、commit 記錄到 `~/.claude/logs/git-commits.jsonl`）在 `~/.claude/`，不屬於本 repo。
+
 ## ADR-505：第二批圖表：賽事歷程折線、BP 順位熱圖、欄位分佈懸停卡
 
 - 日期：2026-11-23

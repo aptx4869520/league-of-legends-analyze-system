@@ -8,7 +8,8 @@ const row = (items: string[], win: boolean): ItemUseRow => ({
   items,
   purchases: null,
 });
-const many = (n: number, items: string[], win: boolean) => Array.from({ length: n }, () => row(items, win));
+const many = (n: number, items: string[], win: boolean) =>
+  Array.from({ length: n }, () => row(items, win));
 
 describe("itemTierRank", () => {
   // A：30 場全勝；B：20 場一半；C：12 場全敗；D：5 場（不足門檻）；Z：不同等級。

@@ -5,6 +5,7 @@
 建立個人自用《英雄聯盟（League of Legends）觀賽分析系統》的可查證文件基線；先確認資料、授權與限制，再進入正式應用程式開發。
 
 ## 目前狀態
+- 2026-11-23 ADR-504（已驗證）：新增 husky + lint-staged pre-commit（機密掃描、Prettier 自動排版、ESLint）與 pre-push（typecheck、test，約 10 秒），兩個同步產生的 ranked JSON 排除 Prettier。CI Format 只剩 `src/app/players/[id]/page.tsx` 待排版（另一個對話修改中）。GitHub 免費私人倉庫無法設 main 保護規則，以 pre-push 取代。
 - 2026-11-23 ADR-502／503（已驗證，Factors 畫面未實測）：圖表改版保留賽事 Stats 散點圖檢視（`ScatterChart`）、選手 KDA 走勢線、隊伍傷害分配條、系列賽 Factors 比例條；啞鈴圖、@15 發散條、英雄時長小直條因不易看懂撤除。新增 UI 原則 42：表格保留、圖表做成可切換檢視。第二批（ADR-505，已驗證）：隊伍頁賽事歷程可切換折線、賽事 Champions 可切換 BP 順位熱圖、統計表欄名懸停浮出分佈卡；年度趨勢、自評、子彈圖決定不做。
 - 2026-11-22 ADR-501（已驗證）：全站隱藏捲動條；捲到頂或底繼續往外滾時，內容帶阻力位移並以過衝彈簧曲線快速彈回（停 50ms 後 380ms 內）（`OverscrollBounce`，原生回彈已關）。
 - 2026-11-21 ADR-500（已驗證，公開站 2026-11-22 已上傳、含歷年頁）：轉會頁傳言範圍擴大（Roach 歸主教練列、已離隊位置也列傳言、Outgoing 含續留與自由球員去向）；新增歷年轉會期年份選單（本機比賽資料比對兩季陣容，標示 Historical）。
