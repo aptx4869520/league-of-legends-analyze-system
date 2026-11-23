@@ -247,3 +247,29 @@ function SpreadIn({ play, children }: { play: boolean; children: ReactNode }) {
   }, []);
   return <div ref={ref}>{children}</div>;
 }
+
+/**
+ * 只放圖示的切換鈕（使用者 2026-11-23，ADR-505：表格保留、圖表做成可切換檢視，UI 原則 42）：
+ * 顯示「切換後會看到的檢視」的圖示，名稱懸停出現；放在區塊標題列最右側。
+ */
+export function ViewToggleIcon({
+  icons,
+  names,
+}: {
+  /** 各檢視的圖示，順序同 ViewTogglePane 的 index。 */
+  icons: readonly ReactNode[];
+  names: readonly string[];
+}) {
+  const { view, count, toggle } = useToggle();
+  const next = (view + 1) % count;
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={`切換為${names[next]}`}
+      className="hover-glow inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted"
+    >
+      {icons[next]}
+    </button>
+  );
+}

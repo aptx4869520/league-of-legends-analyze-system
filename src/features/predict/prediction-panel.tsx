@@ -4,7 +4,7 @@ import type { SeriesPrediction } from "@/server/services/predict/prediction-serv
 import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
 import { TeamMark } from "@/features/schedule/team-mark";
 import type { Team } from "@/lib/domain/esports";
-import {} from "@/features/common/viz";
+import { shareOf } from "@/lib/esports/compare";
 import { ChartLine } from "@/features/common/icons";
 
 /**
@@ -246,6 +246,8 @@ function Factors({
     right: React.ReactNode;
     l: number | null;
     r: number | null;
+    /** 左方占比（0–1），畫鏡像比例條；省略時用 shareOf。 */
+    share?: number | null;
   }> = [
     {
       label: "Elo",
@@ -254,6 +256,8 @@ function Factors({
       right: Math.round(b.rating),
       l: a.rating,
       r: b.rating,
+      // Elo 本身差幾十分，直接相除幾乎都是 50:50；改用 Elo 換算的預期勝率當比例。
+      share: 1 / (1 + 10 ** ((b.rating - a.rating) / 400)),
     },
     {
       label: "Form",
@@ -297,6 +301,8 @@ function Factors({
     },
   ];
   // 減少紅綠（使用者 2026-11-10，ADR-316）：較好的一方白色加粗、較差或持平的一方灰，只讓該注意的數字跳出來（原則 40）。
+  const lead = (x: number | null, y: number | null): "l" | "r" | null =>
+    x === null || y === null || Math.abs(x - y) < 1e-9 ? null : x > y ? "l" : "r";
   const tone = (x: number | null, y: number | null) =>
     x !== null && y !== null && x - y > 1e-9 ? "font-semibold text-foreground" : "text-muted";
   return (
@@ -324,9 +330,41 @@ function Factors({
               <span className="text-xs whitespace-nowrap text-muted/80">{row.label}</span>
             </Tip>
             <span className={`text-right ${tone(row.r, row.l)}`}>{row.right}</span>
+            <FactorBar
+              share={row.share !== undefined ? row.share : shareOf(row.l, row.r)}
+              lead={lead(row.l, row.r)}
+            />
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+/**
+ * 因素列的鏡像比例條（使用者 2026-11-23，ADR-502：雙方比較用同一種條，與 CompareRow 一致）：
+ * 左段是左隊占比、從外往中線長；只有領先的一段上陣營色，另一段灰；沒有資料只畫淡底線。
+ */
+function FactorBar({ share, lead }: { share: number | null; lead: "l" | "r" | null }) {
+  if (share === null)
+    return (
+      <span
+        aria-hidden="true"
+        className="col-span-3 mt-1 h-0.5 rounded-full bg-foreground/[0.06]"
+      />
+    );
+  const seg = (side: "l" | "r") =>
+    lead === side ? (side === "l" ? "bg-blue-side/60" : "bg-red-side/60") : "bg-foreground/15";
+  return (
+    <span aria-hidden="true" className="col-span-3 mt-1 flex h-0.5 gap-0.5">
+      <span
+        className={`motion-grow-x h-full rounded-l-full ${seg("l")}`}
+        style={{ width: `${share * 100}%` }}
+      />
+      <span
+        className={`motion-grow-x h-full flex-1 rounded-r-full ${seg("r")}`}
+        style={{ transformOrigin: "right" }}
+      />
+    </span>
   );
 }

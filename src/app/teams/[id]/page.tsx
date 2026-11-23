@@ -53,7 +53,11 @@ import {
   History,
   ListOrdered,
   ChevronDown,
+  ChartLine,
+  Table2,
 } from "@/features/common/icons";
+import { ViewToggle, ViewToggleIcon, ViewTogglePane } from "@/features/common/view-toggle";
+import { TournamentLine } from "@/features/team/tournament-line";
 import { findGprTeam, gprYears, readGpr } from "@/server/services/rankings/gpr-service";
 import { NoteTip, Tip, InfoTip, SubTip } from "@/features/common/tip";
 import { FitTeamName } from "@/features/common/fit-team-name";
@@ -464,6 +468,7 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
               完整名單
             </SubTip>
           </h2>
+          <DamageSplit players={p.players} />
           {/* 整張表共用欄線（subgrid，使用者 2026-11-09）：名字欄＝這張表最長的名字，年齡對齊成一欄、前面留間距。 */}
           <ul className="grid grid-cols-[auto_minmax(0,max-content)_auto_minmax(0,1fr)] divide-y divide-border/60 rounded-xl [&>li:first-child>*]:rounded-t-xl [&>li:last-child>*]:rounded-b-xl bg-surface">
             {p.players.map((l) => (
@@ -518,63 +523,110 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
         </section>
       )}
 
-      <section aria-labelledby="history-heading" className="mt-6">
-        <h2
-          id="history-heading"
-          className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
-        >
-          Tournament Results<span className="section-sub">賽事歷程</span>
-          {history.label && <span className="text-foreground">· {history.label}</span>}
-          <InfoTip label="依賽事分段（盃賽、例行賽各輪、季後賽、國際賽）計算單局勝率；點一列篩選整頁數據。賽事名稱後為最終名次（Leaguepedia，npm run import:results），前三名以金銀銅獎盃標示；「例行」為例行賽排名。右側依序為勝–敗、總局數與勝率。列表跟著上方範圍：選年份列該年賽事，選賽事分段列同一賽事的歷年分段。" />
-        </h2>
-        {history.rows.length === 0 ? (
-          <div className="rounded-xl bg-surface p-6">
-            <NoteTip label="尚無已結束的對局" />
-          </div>
-        ) : (
-          <ul className="divide-y divide-border/60 rounded-xl [&>li:first-child>*]:rounded-t-xl [&>li:last-child>*]:rounded-b-xl bg-surface">
-            {history.rows.map((t) => (
-              <li key={t.key}>
-                <Link
-                  href={href(t.key)}
-                  aria-current={p.tournament?.key === t.key ? "page" : undefined}
-                  className={`flex items-center gap-3 px-4 py-2.5 text-sm hover-glow ${p.tournament?.key === t.key ? "bg-surface-raised/60" : ""}`}
-                >
-                  <CompetitionMark competition={t.competition} size={18} />
-                  <span className="w-16 font-semibold">{t.competition.code}</span>
-                  {/* 名次緊接在賽事名稱後面（使用者 2026-11-04 指定）。 */}
-                  <span className="flex min-w-0 flex-1 items-center gap-2">
-                    <span className="truncate text-muted">
-                      {t.year} {t.split ?? ""}
-                    </span>
-                    <span className="flex shrink-0 text-xs">
-                      <PlacementMark placement={t.placement} />
-                    </span>
-                  </span>
-                  <Tip label="勝–敗（以單局計，W–L）" mode="float" align="right">
-                    <span className="w-12 text-right text-xs text-muted tabular-nums">
-                      {t.wins}–{t.games - t.wins}
-                    </span>
-                  </Tip>
-                  <Tip label="總局數" mode="float" align="right">
-                    <span className="w-20 text-right text-xs text-muted tabular-nums whitespace-nowrap">
-                      {gamesLabel(t.games)}
-                    </span>
-                  </Tip>
-                  <Tip label="單局勝率（WR）" mode="float" align="right">
-                    <span className="flex w-20 items-center justify-end gap-1.5">
-                      <WinRing rate={t.rate} color={rateColor(t.rate)} size="size-4" />
-                      <span className="w-12 text-right">
-                        <HistoryRate rate={t.rate} games={t.games} />
-                      </span>
-                    </span>
-                  </Tip>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <ViewToggle storageKey="team-history-view">
+        <section aria-labelledby="history-heading" className="mt-6">
+          <h2
+            id="history-heading"
+            className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+          >
+            Tournament Results<span className="section-sub">賽事歷程</span>
+            {history.label && <span className="text-foreground">· {history.label}</span>}
+            <InfoTip label="依賽事分段（盃賽、例行賽各輪、季後賽、國際賽）計算單局勝率；點一列篩選整頁數據。賽事名稱後為最終名次（Leaguepedia，npm run import:results），前三名以金銀銅獎盃標示；「例行」為例行賽排名。右側依序為勝–敗、總局數與勝率。列表跟著上方範圍：選年份列該年賽事，選賽事分段列同一賽事的歷年分段。右側圖示可切換成折線，由舊到新看各分段勝率起伏（點的大小＝局數）。" />
+            {/* 表格／折線切換（使用者 2026-11-23，ADR-505，UI 原則 42）：放標題列最右側。 */}
+            {history.rows.length > 1 && (
+              <span className="order-last ml-2">
+                <ViewToggleIcon
+                  icons={[
+                    <Table2 key="t" size={15} aria-hidden="true" />,
+                    <ChartLine key="c" size={15} aria-hidden="true" />,
+                  ]}
+                  names={["表格", "折線"]}
+                />
+              </span>
+            )}
+          </h2>
+          {history.rows.length === 0 ? (
+            <div className="rounded-xl bg-surface p-6">
+              <NoteTip label="尚無已結束的對局" />
+            </div>
+          ) : (
+            <>
+              <ViewTogglePane index={1}>
+                <div className="rounded-xl bg-surface p-3">
+                  <TournamentLine
+                    points={[...history.rows]
+                      .sort((a, b) => a.firstAt.localeCompare(b.firstAt))
+                      .map((t) => ({
+                        key: t.key,
+                        label: t.split ?? t.competition.code,
+                        code: t.competition.code,
+                        year: t.year,
+                        wins: t.wins,
+                        games: t.games,
+                        rate: t.rate,
+                        place: t.placement
+                          ? t.placement.placeNumber === null
+                            ? t.placement.place
+                            : `${t.placement.decisive ? "" : "Reg "}#${t.placement.place}`
+                          : null,
+                        medal:
+                          t.placement?.decisive &&
+                          t.placement.placeNumber !== null &&
+                          t.placement.placeNumber <= 3
+                            ? (t.placement.placeNumber as 1 | 2 | 3)
+                            : null,
+                        href: href(t.key),
+                      }))}
+                  />
+                </div>
+              </ViewTogglePane>
+              <ViewTogglePane index={0}>
+                <ul className="divide-y divide-border/60 rounded-xl [&>li:first-child>*]:rounded-t-xl [&>li:last-child>*]:rounded-b-xl bg-surface">
+                  {history.rows.map((t) => (
+                    <li key={t.key}>
+                      <Link
+                        href={href(t.key)}
+                        aria-current={p.tournament?.key === t.key ? "page" : undefined}
+                        className={`flex items-center gap-3 px-4 py-2.5 text-sm hover-glow ${p.tournament?.key === t.key ? "bg-surface-raised/60" : ""}`}
+                      >
+                        <CompetitionMark competition={t.competition} size={18} />
+                        <span className="w-16 font-semibold">{t.competition.code}</span>
+                        {/* 名次緊接在賽事名稱後面（使用者 2026-11-04 指定）。 */}
+                        <span className="flex min-w-0 flex-1 items-center gap-2">
+                          <span className="truncate text-muted">
+                            {t.year} {t.split ?? ""}
+                          </span>
+                          <span className="flex shrink-0 text-xs">
+                            <PlacementMark placement={t.placement} />
+                          </span>
+                        </span>
+                        <Tip label="勝–敗（以單局計，W–L）" mode="float" align="right">
+                          <span className="w-12 text-right text-xs text-muted tabular-nums">
+                            {t.wins}–{t.games - t.wins}
+                          </span>
+                        </Tip>
+                        <Tip label="總局數" mode="float" align="right">
+                          <span className="w-20 text-right text-xs text-muted tabular-nums whitespace-nowrap">
+                            {gamesLabel(t.games)}
+                          </span>
+                        </Tip>
+                        <Tip label="單局勝率（WR）" mode="float" align="right">
+                          <span className="flex w-20 items-center justify-end gap-1.5">
+                            <WinRing rate={t.rate} color={rateColor(t.rate)} size="size-4" />
+                            <span className="w-12 text-right">
+                              <HistoryRate rate={t.rate} games={t.games} />
+                            </span>
+                          </span>
+                        </Tip>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </ViewTogglePane>
+            </>
+          )}
+        </section>
+      </ViewToggle>
     </PageShell>
   );
 }
@@ -1221,6 +1273,62 @@ function StandingsPanel({
         <StandingsTable rows={st.rows} highlightTeamId={p.team.id} />
       </div>
     </section>
+  );
+}
+
+/**
+ * 全隊傷害分配（使用者 2026-11-23，ADR-502）：每個位置取出場最多的選手，一條 100% 堆疊條看傷害由誰打出來。
+ * 表格每格的小條之前嫌雜拿掉了（ADR-369），這裡改成整隊一條總覽；最高的一段暗黃色（原則 16），其他灰階。
+ * 寬度依各人傷害佔比換算成五人合計的比例；任一位置沒有資料就不畫。
+ */
+function DamageSplit({ players }: { players: TeamProfile["players"] }) {
+  const ROLES = ["top", "jungle", "mid", "bot", "support"] as const;
+  const picks = ROLES.map(
+    (role) =>
+      players
+        .filter((l) => l.role === role && l.damageShare !== null)
+        .sort((a, b) => b.games - a.games)[0],
+  );
+  if (picks.some((x) => !x)) return null;
+  const total = picks.reduce((sum, x) => sum + x!.damageShare!, 0);
+  if (total <= 0) return null;
+  const top = Math.max(...picks.map((x) => x!.damageShare!));
+  return (
+    <div className="mb-3 px-1">
+      <div className="mb-1.5 flex items-center gap-1.5 text-xs text-muted">
+        <Tip
+          label="各位置主力選手的傷害佔比（以同局本隊總傷害為分母），合計換算成一整條"
+          mode="float"
+        >
+          <span>DMG Split</span>
+        </Tip>
+      </div>
+      <div aria-hidden="true" className="flex h-1.5 gap-0.5 overflow-hidden rounded-full">
+        {picks.map((x, i) => (
+          <span
+            key={x!.role}
+            className={`motion-grow-x h-full ${x!.damageShare === top ? "bg-kw-gold/80" : i % 2 ? "bg-foreground/30" : "bg-foreground/20"}`}
+            style={{ width: `${(x!.damageShare! / total) * 100}%`, ["--i" as string]: i }}
+          />
+        ))}
+      </div>
+      <div className="mt-1.5 flex gap-0.5 text-xs tabular-nums">
+        {picks.map((x) => (
+          <span
+            key={x!.role}
+            className="flex min-w-0 items-center justify-center gap-1"
+            style={{ width: `${(x!.damageShare! / total) * 100}%` }}
+          >
+            <Tip label={`${x!.player.handle}（${roleName(x!.role, "en")}）`} mode="float">
+              <RoleIcon role={x!.role} size={12} />
+            </Tip>
+            <span className={x!.damageShare === top ? "text-kw-gold" : "text-muted"}>
+              {formatPct(x!.damageShare!, 0)}
+            </span>
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 

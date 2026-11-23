@@ -6,7 +6,14 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { GameImage } from "@/features/catalog/game-image";
 import { ChampionHover } from "@/features/catalog/champion-icon";
-import { RoleIcon, formatPct, RateValue, RoleBadge, rateTone, roleName } from "@/features/common/viz";
+import {
+  RoleIcon,
+  formatPct,
+  RateValue,
+  RoleBadge,
+  rateTone,
+  roleName,
+} from "@/features/common/viz";
 import { FilterMenu } from "@/features/common/filter-menu";
 import { LogoGlow } from "@/features/common/logo-glow";
 import { EventHost } from "@/features/schedule/event-host";
@@ -66,7 +73,20 @@ import {
   Award,
   ListOrdered,
   LayoutDashboard,
+  ChartScatter,
+  Grid3x3,
+  MoveHorizontal,
+  MoveVertical,
+  Table2,
 } from "@/features/common/icons";
+import {
+  ScatterChart,
+  type ScatterFormat,
+  type ScatterPoint,
+} from "@/features/common/scatter-chart";
+import { DraftHeatmap } from "@/features/stats/draft-heatmap";
+import { ColumnDist } from "@/features/stats/column-dist";
+import { draftSlotHeat } from "@/server/services/draft/draft-slots";
 import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
 import { RankRow } from "@/features/rankings/rank-row";
 import { teamLogoSrc } from "@/server/services/media/media-service";
@@ -83,6 +103,10 @@ interface Query {
   view: StatView;
   role: Role | null;
   sort: string | null;
+  /** 統計改看散點圖（ADR-502）；px、py 為兩軸指標 key，null＝預設。 */
+  plot: boolean;
+  px: string | null;
+  py: string | null;
 }
 
 /**
@@ -149,6 +173,9 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
         ? (sp.role as Role)
         : null,
     sort: typeof sp.sort === "string" ? sp.sort : null,
+    plot: sp.plot === "1",
+    px: typeof sp.x === "string" ? sp.x : null,
+    py: typeof sp.y === "string" ? sp.y : null,
   };
   const href = (next: Partial<Query>) => {
     const m = { ...q, ...next };
@@ -162,6 +189,11 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
       if (m.view !== "players") p.set("view", m.view);
       if (m.role) p.set("role", m.role);
       if (m.sort) p.set("sort", m.sort);
+      if (m.plot) {
+        p.set("plot", "1");
+        if (m.px && m.view !== "champions") p.set("x", m.px);
+        if (m.py && m.view !== "champions") p.set("y", m.py);
+      }
     }
     const s = p.toString();
     return `/competitions/${d.competition.id}${s ? `?${s}` : ""}`;
@@ -759,6 +791,9 @@ function Stats({
   q: Query;
   href: (n: Partial<Query>) => string;
 }) {
+  // 圖表檢視（ADR-502／504）：選手、隊伍是散點圖，英雄是 BP 順位熱圖。
+  const plotting = q.plot;
+  const heatmap = plotting && q.view === "champions";
   return (
     <section id="comp-stats" aria-label="統計">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -772,7 +807,13 @@ function Stats({
           ).map(([v, label, Icon]) => (
             <Link
               key={v}
-              href={href({ view: v, sort: null, role: v === "teams" ? null : q.role })}
+              href={href({
+                view: v,
+                sort: null,
+                role: v === "teams" ? null : q.role,
+                px: null,
+                py: null,
+              })}
               aria-current={q.view === v ? "page" : undefined}
               className={`rounded-md px-3 py-1.5 text-sm ${
                 q.view === v ? "glow-on" : "text-muted hover:text-foreground"
@@ -785,7 +826,7 @@ function Stats({
           ))}
         </div>
         <span className="ml-auto flex items-center gap-1">
-          {q.view !== "teams" && (
+          {q.view !== "teams" && !heatmap && (
             /* 路線收成單一圖示下拉選單（使用者 2026-11-12，比照排名頁；ADR-403）。 */
             <FilterMenu
               label="Role"
@@ -809,30 +850,65 @@ function Stats({
               ]}
             />
           )}
-          {/* 搜尋放篩選列最右側（使用者 2026-11-08：各分類都要能搜尋）；換分類或路線時重設。 */}
-          <TeamSearch
-            key={`${q.view}-${q.role ?? ""}`}
-            rootId="comp-stats"
+          {plotting && !heatmap && <AxisMenus q={q} href={href} />}
+          {/* 搜尋放篩選列最右側（使用者 2026-11-08：各分類都要能搜尋）；換分類或路線時重設。散點圖沒有列可搜尋，不顯示。 */}
+          {!plotting && (
+            <TeamSearch
+              key={`${q.view}-${q.role ?? ""}`}
+              rootId="comp-stats"
+              label={
+                q.view === "teams"
+                  ? "Search teams"
+                  : q.view === "champions"
+                    ? "Search champions"
+                    : "Search players"
+              }
+              placeholder={
+                q.view === "teams"
+                  ? "Search teams"
+                  : q.view === "champions"
+                    ? "Search champions"
+                    : "Search players"
+              }
+              emptyText="No results"
+            />
+          )}
+          {/* 表格／散點圖切換（ADR-502）：檢視切換放篩選列最右側（UI_DESIGN：篩選…→搜尋→檢視切換）。 */}
+          <Tip
             label={
-              q.view === "teams"
-                ? "Search teams"
+              plotting
+                ? "Table：切換為表格"
                 : q.view === "champions"
-                  ? "Search champions"
-                  : "Search players"
+                  ? "Heatmap：切換為 BP 順位熱圖，看英雄在第幾手被禁、被選"
+                  : "Scatter：切換為散點圖，看兩個指標的關係"
             }
-            placeholder={
-              q.view === "teams"
-                ? "Search teams"
-                : q.view === "champions"
-                  ? "Search champions"
-                  : "Search players"
-            }
-            emptyText="No results"
-          />
+            mode="float"
+            align="right"
+          >
+            <Link
+              href={href({ plot: !plotting, sort: null })}
+              aria-label={
+                plotting ? "切換為表格" : q.view === "champions" ? "切換為熱圖" : "切換為散點圖"
+              }
+              className={`flex h-8 items-center rounded-md px-2 ${plotting ? "glow-on" : "text-muted hover-glow"}`}
+            >
+              {plotting ? (
+                <Table2 size={16} aria-hidden="true" />
+              ) : q.view === "champions" ? (
+                <Grid3x3 size={16} aria-hidden="true" />
+              ) : (
+                <ChartScatter size={16} aria-hidden="true" />
+              )}
+            </Link>
+          </Tip>
         </span>
       </div>
       <div className="mt-4">
-        {q.view === "players" ? (
+        {heatmap ? (
+          <CompetitionDraftHeatmap competitionId={d.competition.id} year={d.year} />
+        ) : plotting ? (
+          <StatScatter d={d} q={q} />
+        ) : q.view === "players" ? (
           <>
             <PlayerLeaders rows={d.players.filter((p) => !q.role || p.role === q.role)} />
             <PlayerTable
@@ -850,11 +926,280 @@ function Stats({
       </div>
       <InfoTip
         className="mt-2"
-        label="點欄位標題可排序（由大到小）。勝率未滿 10 局以灰色表示樣本不足；KDA、分均等只計入有賽後統計的局，「–」表示無資料。"
+        label={
+          heatmap
+            ? "每格是這隻英雄在該順位被禁或被選的次數，越亮越多；禁用灰階、選角金色。只算有 BP 順序紀錄的局，依 BP 次數取前 20 隻；熱圖不分路線。"
+            : plotting
+              ? `用右上角的 X、Y 選單換兩軸指標；虛線十字是兩軸的中位數，離中位數最遠的幾個點直接標名字，其餘懸停才出現，點擊進入個人頁。選手只畫出場 ${MIN_LEADER_GAMES} 局以上、兩個指標都有資料的人。`
+              : "點欄位標題可排序（由大到小）。勝率未滿 10 局以灰色表示樣本不足；KDA、分均等只計入有賽後統計的局，「–」表示無資料。"
+        }
       />
     </section>
   );
 }
+
+/** 散點圖可選的指標（ADR-502）：key 對應網址的 x、y。 */
+interface Axis<T> {
+  key: string;
+  label: string;
+  /** 選單裡的白話說明。 */
+  hint: string;
+  format: ScatterFormat;
+  value: (r: T) => number | null;
+}
+
+const finite = (v: number | null) => (v !== null && Number.isFinite(v) ? v : null);
+
+const PLAYER_AXES: Axis<PlayerStatRow>[] = [
+  {
+    key: "goldShare",
+    label: "Gold%",
+    hint: "經濟佔比",
+    format: "pct",
+    value: (r) => avgValue(r.goldShare),
+  },
+  {
+    key: "dmgShare",
+    label: "DMG%",
+    hint: "傷害佔比",
+    format: "pct",
+    value: (r) => avgValue(r.damageShare),
+  },
+  {
+    key: "dpm",
+    label: "DPM",
+    hint: "分均傷害",
+    format: "int",
+    value: (r) => avgValue(r.damagePerMin),
+  },
+  {
+    key: "gpm",
+    label: "GPM",
+    hint: "分均經濟",
+    format: "int",
+    value: (r) => avgValue(r.goldPerMin),
+  },
+  {
+    key: "dpg",
+    label: "DMG/Gold",
+    hint: "每單位經濟打出的傷害",
+    format: "dec2",
+    value: (r) => avgValue(r.damagePerGold),
+  },
+  {
+    key: "kda",
+    label: "KDA",
+    hint: "（擊殺＋助攻）÷ 死亡",
+    format: "dec1",
+    value: (r) => finite(kdaValue(r.kda)),
+  },
+  {
+    key: "kp",
+    label: "KP%",
+    hint: "參團率",
+    format: "pct",
+    value: (r) => avgValue(r.killParticipation),
+  },
+  {
+    key: "gd15",
+    label: "GD@15",
+    hint: "15 分鐘經濟差",
+    format: "signed",
+    value: (r) => avgValue(r.goldDiff15),
+  },
+  {
+    key: "csd15",
+    label: "CSD@15",
+    hint: "15 分鐘補刀差",
+    format: "dec1",
+    value: (r) => avgValue(r.csDiff15),
+  },
+  {
+    key: "xpd15",
+    label: "XPD@15",
+    hint: "15 分鐘經驗差",
+    format: "signed",
+    value: (r) => avgValue(r.xpDiff15),
+  },
+  {
+    key: "cspm",
+    label: "CS/M",
+    hint: "分均補刀",
+    format: "dec1",
+    value: (r) => avgValue(r.csPerMin),
+  },
+  {
+    key: "vspm",
+    label: "VS/M",
+    hint: "分均視野分數",
+    format: "dec2",
+    value: (r) => avgValue(r.visionPerMin),
+  },
+  { key: "wr", label: "WR", hint: "勝率", format: "pct", value: (r) => r.rate },
+];
+
+const TEAM_AXES: Axis<TeamStatRow>[] = [
+  {
+    key: "gd15",
+    label: "GD@15",
+    hint: "15 分鐘經濟差",
+    format: "signed",
+    value: (r) => avgValue(r.goldDiff15),
+  },
+  { key: "wr", label: "WR", hint: "勝率", format: "pct", value: (r) => r.rate },
+  { key: "fb", label: "FB%", hint: "一血率", format: "pct", value: (r) => rateValue(r.firstBlood) },
+  { key: "ft", label: "FT%", hint: "首塔率", format: "pct", value: (r) => rateValue(r.firstTower) },
+  {
+    key: "drakes",
+    label: "Drakes",
+    hint: "每局小龍數",
+    format: "dec1",
+    value: (r) => avgValue(r.dragons),
+  },
+  {
+    key: "grubs",
+    label: "Grubs",
+    hint: "每局虛空幼蟲數",
+    format: "dec1",
+    value: (r) => avgValue(r.grubs),
+  },
+  {
+    key: "herald",
+    label: "Herald%",
+    hint: "預示者取得率",
+    format: "pct",
+    value: (r) => rateValue(r.herald),
+  },
+  {
+    key: "minutes",
+    label: "Length",
+    hint: "平均遊戲時長（分鐘）",
+    format: "dec1",
+    value: (r) => avgValue(r.gameMinutes),
+  },
+];
+
+/** 兩軸預設：選手看「拿多少經濟、打出多少傷害」，隊伍看「前期領先能不能轉成勝場」。 */
+function axesOf(q: Query) {
+  const list = (q.view === "teams" ? TEAM_AXES : PLAYER_AXES) as Axis<unknown>[];
+  const pick = (key: string | null, fallback: string) =>
+    list.find((a) => a.key === key) ?? list.find((a) => a.key === fallback)!;
+  return q.view === "teams"
+    ? { list, x: pick(q.px, "gd15"), y: pick(q.py, "wr") }
+    : { list, x: pick(q.px, "goldShare"), y: pick(q.py, "dmgShare") };
+}
+
+/** X、Y 軸的指標選單（散點圖時才出現）：只放方向圖示，選中的指標寫在圖的軸標題上。 */
+function AxisMenus({ q, href }: { q: Query; href: (n: Partial<Query>) => string }) {
+  const { list, x, y } = axesOf(q);
+  return (
+    <>
+      <FilterMenu
+        label={`X：${x.label}`}
+        icon={<MoveHorizontal size={16} aria-hidden="true" />}
+        align="right"
+        items={list.map((a) => ({
+          key: a.key,
+          label: `${a.label}　${a.hint}`,
+          href: href({ px: a.key }),
+          active: a.key === x.key,
+        }))}
+      />
+      <FilterMenu
+        label={`Y：${y.label}`}
+        icon={<MoveVertical size={16} aria-hidden="true" />}
+        align="right"
+        items={list.map((a) => ({
+          key: a.key,
+          label: `${a.label}　${a.hint}`,
+          href: href({ py: a.key }),
+          active: a.key === y.key,
+        }))}
+      />
+    </>
+  );
+}
+
+/**
+ * 統計的散點圖檢視（使用者 2026-11-23，ADR-502）：表格一欄一欄看不出兩個指標的關係，
+ * 例如「拿多少經濟、打出多少傷害」要兩軸一起看。選手為圓點（依路線篩選），隊伍用 Logo。
+ */
+function StatScatter({ d, q }: { d: CompetitionDetail; q: Query }) {
+  const { x, y } = axesOf(q);
+  const points: ScatterPoint[] =
+    q.view === "teams"
+      ? d.teams.flatMap((r) => {
+          const vx = x.value(r);
+          const vy = y.value(r);
+          return vx === null || vy === null
+            ? []
+            : [
+                {
+                  id: r.team.id,
+                  label: r.team.code,
+                  sub: `${r.team.name} · ${r.games} Games`,
+                  x: vx,
+                  y: vy,
+                  href: `/teams/${r.team.id}`,
+                  logo: teamLogoSrc(r.team.id),
+                },
+              ];
+        })
+      : d.players
+          .filter((r) => (!q.role || r.role === q.role) && r.games >= MIN_LEADER_GAMES)
+          .flatMap((r) => {
+            const vx = x.value(r);
+            const vy = y.value(r);
+            return vx === null || vy === null
+              ? []
+              : [
+                  {
+                    id: r.playerId,
+                    label: r.handle,
+                    sub: `${r.team?.code ?? "—"} · ${roleName(r.role, "en")} · ${r.games} Games`,
+                    x: vx,
+                    y: vy,
+                    href: `/players/${r.playerId}`,
+                  },
+                ];
+          });
+  return (
+    <div className="rounded-xl bg-surface p-3">
+      <ScatterChart
+        key={`${q.view}-${x.key}-${y.key}-${q.role ?? ""}`}
+        points={points}
+        xLabel={x.label}
+        yLabel={y.label}
+        xFormat={x.format}
+        yFormat={y.format}
+      />
+    </div>
+  );
+}
+
+/** 欄名懸停浮出分佈卡的欄位與數值格式（ADR-505）；場數、紀錄、英雄數這類計數欄不放。 */
+const DIST_FORMAT: Record<string, ScatterFormat> = {
+  wr: "pct",
+  kda: "dec1",
+  kp: "pct",
+  dmgShare: "pct",
+  dpm: "int",
+  gpm: "int",
+  csm: "dec1",
+  gd15: "signed",
+  csd15: "dec1",
+  xpd15: "signed",
+  vspm: "dec2",
+  goldShare: "pct",
+  dpg: "dec2",
+  deaths: "dec1",
+  fb: "pct",
+  ft: "pct",
+  drakes: "dec1",
+  grubs: "dec1",
+  herald: "pct",
+  time: "dec1",
+};
 
 function StatTable<T>({
   rows,
@@ -868,6 +1213,9 @@ function StatTable<T>({
   teamOf,
   searchOf,
   compareOf,
+  nameOf,
+  groupOf,
+  groups,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -883,6 +1231,10 @@ function StatTable<T>({
   searchOf?: (r: T) => string;
   /** 加入比對的對象（名稱旁的天平按鈕，ADR-188）；英雄表不傳。 */
   compareOf?: (r: T) => { kind: "team" | "player"; id: string; label: string } | null;
+  /** 欄名分佈卡（ADR-505）：每個點的名稱與分組（選手依位置）；不傳 nameOf 就維持原本的文字說明。 */
+  nameOf?: (r: T) => string;
+  groupOf?: (r: T) => string;
+  groups?: readonly string[];
 }) {
   if (rows.length === 0) {
     return (
@@ -926,19 +1278,46 @@ function StatTable<T>({
                 className={`px-1.5 text-center font-normal whitespace-nowrap ${show(c)}`}
                 aria-sort={c.key === active.key ? "descending" : undefined}
               >
-                <Tip label={c.title ?? c.label} mode="float" side="bottom">
-                  <Link
-                    href={href({ sort: c.key })}
-                    className={
-                      c.key === active.key
-                        ? "font-semibold text-foreground"
-                        : "hover:text-foreground"
-                    }
+                {nameOf && DIST_FORMAT[c.key] ? (
+                  // 欄名懸停浮出該欄分佈（使用者 2026-11-23，ADR-505）：表格不變，卡片同時帶欄位說明。
+                  <ColumnDist
+                    title={`${c.label}${c.title && c.title !== c.label ? ` ${c.title}` : ""}`}
+                    format={DIST_FORMAT[c.key]}
+                    groups={groups}
+                    points={rows.flatMap((r) => {
+                      const v = c.value(r);
+                      return v === null || !Number.isFinite(v)
+                        ? []
+                        : [{ g: groupOf?.(r) ?? "All", n: nameOf(r), v }];
+                    })}
                   >
-                    {c.label}
-                    {c.key === active.key && <span aria-hidden="true"> ↓</span>}
-                  </Link>
-                </Tip>
+                    <Link
+                      href={href({ sort: c.key })}
+                      className={
+                        c.key === active.key
+                          ? "font-semibold text-foreground"
+                          : "hover:text-foreground"
+                      }
+                    >
+                      {c.label}
+                      {c.key === active.key && <span aria-hidden="true"> ↓</span>}
+                    </Link>
+                  </ColumnDist>
+                ) : (
+                  <Tip label={c.title ?? c.label} mode="float" side="bottom">
+                    <Link
+                      href={href({ sort: c.key })}
+                      className={
+                        c.key === active.key
+                          ? "font-semibold text-foreground"
+                          : "hover:text-foreground"
+                      }
+                    >
+                      {c.label}
+                      {c.key === active.key && <span aria-hidden="true"> ↓</span>}
+                    </Link>
+                  </Tip>
+                )}
               </th>
             ))}
           </tr>
@@ -1175,6 +1554,9 @@ function PlayerTable({
       defaultSort="kda"
       rowKey={(r) => `${r.playerId}|${r.team?.id ?? ""}`}
       teamOf={(r) => r.team?.id ?? null}
+      nameOf={(r) => r.handle}
+      groupOf={(r) => roleName(r.role, "en")}
+      groups={ROLES.map((r) => roleName(r, "en"))}
       searchOf={(r) =>
         [r.handle, r.team?.name, r.team?.code].filter(Boolean).join(" ").toLowerCase()
       }
@@ -1283,6 +1665,7 @@ function TeamTable({
       defaultSort="wr"
       rowKey={(r) => r.team.id}
       teamOf={(r) => r.team.id}
+      nameOf={(r) => r.team.code}
       searchOf={(r) => [r.team.name, r.team.code].join(" ").toLowerCase()}
       compareOf={(r) => ({ kind: "team", id: r.team.id, label: r.team.name })}
       leadLabel="Team"
@@ -1329,6 +1712,25 @@ function CompetitionChampionStats({
       hideUnpicked={!!role}
     />
   );
+}
+
+/** 英雄 BP 順位熱圖（ADR-505）：名稱與頭像同英雄統計表。 */
+function CompetitionDraftHeatmap({
+  competitionId,
+  year,
+}: {
+  competitionId: string;
+  year: number | null;
+}) {
+  const catalog = getCatalogService();
+  const version = catalog.resolveVersion().version;
+  const names = new Map(
+    [...(version ? catalog.championNamesEnglish(version) : new Map())].map(([id, c]) => [
+      id,
+      { name: c.name, slug: c.slug, image: c.image, version: version! },
+    ]),
+  );
+  return <DraftHeatmap heat={draftSlotHeat({ competitionId, year })} names={names} />;
 }
 
 const CHAMPION_ROW = "Champion";

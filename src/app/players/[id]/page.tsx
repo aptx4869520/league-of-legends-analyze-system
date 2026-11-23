@@ -25,6 +25,7 @@ import { CollapsingHero } from "@/features/player/collapsing-hero";
 import { SectionJump, type JumpSection } from "@/features/common/section-jump";
 import { CompareJumpLink, CompareLink } from "@/features/compare/compare-select";
 import { PlayerInsightsView, type ChampionPatchLine } from "@/features/player/player-insights";
+import { KdaTrend } from "@/features/player/kda-trend";
 import { patchVerdict } from "@/lib/catalog/patch-tone";
 import { championPatchHistory } from "@/server/services/catalog/patch-notes-service";
 import { PageShell, Panel } from "@/features/shell/page-shell";
@@ -489,50 +490,66 @@ function LeftColumn({
         {p.recentGames.length === 0 ? (
           <NoteTip label="尚無出賽紀錄" />
         ) : (
-          <ul className="-m-4 divide-y divide-border">
-            {p.recentGames.map((g) => (
-              <li key={g.gameId}>
-                <Link
-                  href={`/series/${g.seriesId}`}
-                  className={`flex items-center gap-2.5 border-l px-3 py-2 hover-glow ${resultBorder(g.result)}`}
-                >
-                  {g.championImage ? (
-                    <ChampionHover src={g.championImage}>
-                      <GameImage
-                        src={g.championImage}
-                        alt=""
-                        label={g.championName ?? "?"}
-                        size={32}
-                      />
-                    </ChampionHover>
-                  ) : (
-                    <span className="h-8 w-8 shrink-0 rounded bg-surface-raised" />
-                  )}
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5 text-sm">
-                      <ResultMark result={g.result} />
-                      <span className="text-xs text-muted">vs</span>
-                      <span className="truncate">{g.opponent?.name ?? "TBD"}</span>
-                    </span>
-                    <span className="block text-xs text-muted tabular-nums">
-                      {formatDateTime(g.scheduledAt)}
-                      {g.minutes !== null && ` · ${g.minutes}min`}
-                    </span>
-                  </span>
-                  {g.kills !== null && g.deaths !== null && g.assists !== null && (
-                    <span className="shrink-0 text-right text-sm tabular-nums">
-                      <span className="block">
-                        {g.kills}/<span className="text-loss">{g.deaths}</span>/{g.assists}
+          <>
+            {/* 近期 KDA 走勢（使用者 2026-11-23，ADR-502）：列表看不出近況升降，先用一條線總覽。 */}
+            <div className="-mx-1 mb-3 pt-2">
+              <KdaTrend
+                games={p.recentGames.map((g) => ({
+                  gameId: g.gameId,
+                  scheduledAt: g.scheduledAt,
+                  result: g.result,
+                  opponent: g.opponent?.name ?? null,
+                  kills: g.kills,
+                  deaths: g.deaths,
+                  assists: g.assists,
+                }))}
+              />
+            </div>
+            <ul className="-mx-4 -mb-4 divide-y divide-border">
+              {p.recentGames.map((g) => (
+                <li key={g.gameId}>
+                  <Link
+                    href={`/series/${g.seriesId}`}
+                    className={`flex items-center gap-2.5 border-l px-3 py-2 hover-glow ${resultBorder(g.result)}`}
+                  >
+                    {g.championImage ? (
+                      <ChampionHover src={g.championImage}>
+                        <GameImage
+                          src={g.championImage}
+                          alt=""
+                          label={g.championName ?? "?"}
+                          size={32}
+                        />
+                      </ChampionHover>
+                    ) : (
+                      <span className="h-8 w-8 shrink-0 rounded bg-surface-raised" />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 text-sm">
+                        <ResultMark result={g.result} />
+                        <span className="text-xs text-muted">vs</span>
+                        <span className="truncate">{g.opponent?.name ?? "TBD"}</span>
                       </span>
-                      <span className="block text-xs text-muted">
-                        {formatKda(kdaRatio(g.kills, g.deaths, g.assists))} KDA
+                      <span className="block text-xs text-muted tabular-nums">
+                        {formatDateTime(g.scheduledAt)}
+                        {g.minutes !== null && ` · ${g.minutes}min`}
                       </span>
                     </span>
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
+                    {g.kills !== null && g.deaths !== null && g.assists !== null && (
+                      <span className="shrink-0 text-right text-sm tabular-nums">
+                        <span className="block">
+                          {g.kills}/<span className="text-loss">{g.deaths}</span>/{g.assists}
+                        </span>
+                        <span className="block text-xs text-muted">
+                          {formatKda(kdaRatio(g.kills, g.deaths, g.assists))} KDA
+                        </span>
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </Panel>
     </div>
@@ -584,7 +601,9 @@ function RightColumn({ p, id, href }: { p: PlayerProfile; id: string; href: stri
                         <span className="text-muted">英雄 #{c.championId}</span>
                       )}
                     </span>
-                    <span className="w-10 text-center text-sm text-muted tabular-nums">{c.games}</span>
+                    <span className="w-10 text-center text-sm text-muted tabular-nums">
+                      {c.games}
+                    </span>
                     <span className="w-12 text-center text-sm">
                       <RateValue rate={c.rate} games={c.games} />
                     </span>
@@ -1142,12 +1161,42 @@ function Averages({ p }: { p: PlayerProfile }) {
           {(
             [
               ["CS/M", "分均補刀", false, p.averages.csPerMin, (v: number) => v.toFixed(1)],
-              ["GPM", "分均經濟", false, p.averages.goldPerMin, (v: number) => Math.round(v).toString()],
-              ["DPM", "分均傷害", false, p.averages.damagePerMin, (v: number) => Math.round(v).toString()],
+              [
+                "GPM",
+                "分均經濟",
+                false,
+                p.averages.goldPerMin,
+                (v: number) => Math.round(v).toString(),
+              ],
+              [
+                "DPM",
+                "分均傷害",
+                false,
+                p.averages.damagePerMin,
+                (v: number) => Math.round(v).toString(),
+              ],
               ["VS", "視野分數", false, p.averages.visionScore, (v: number) => v.toFixed(1)],
-              ["GD@15", "15 分鐘經濟差（與對位選手相比）", true, p.averages.goldDiff15, (v: number) => formatSigned(v)],
-              ["CSD@15", "15 分鐘補刀差（與對位選手相比）", true, p.averages.csDiff15, (v: number) => formatSigned(v, 1)],
-              ["XPD@15", "15 分鐘經驗差（與對位選手相比）", true, p.averages.xpDiff15, (v: number) => formatSigned(v)],
+              [
+                "GD@15",
+                "15 分鐘經濟差（與對位選手相比）",
+                true,
+                p.averages.goldDiff15,
+                (v: number) => formatSigned(v),
+              ],
+              [
+                "CSD@15",
+                "15 分鐘補刀差（與對位選手相比）",
+                true,
+                p.averages.csDiff15,
+                (v: number) => formatSigned(v, 1),
+              ],
+              [
+                "XPD@15",
+                "15 分鐘經驗差（與對位選手相比）",
+                true,
+                p.averages.xpDiff15,
+                (v: number) => formatSigned(v),
+              ],
             ] as const
           ).map(([label, hint, diff, avg, fmt]) => (
             <li key={label} className="flex items-center gap-3 px-4 py-2.5">
@@ -1181,7 +1230,10 @@ function ChampionPool({ p }: { p: PlayerProfile }) {
   return (
     <section aria-labelledby="pool-heading" className="mt-6">
       {/* 英文主標＋淡色中文副標（使用者 2026-11-12，ADR-404）；底部說明收進副標懸停卡。 */}
-      <h2 id="pool-heading" className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+      <h2
+        id="pool-heading"
+        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+      >
         <Crown size={14} aria-hidden="true" />
         Champion Pool
         <SubTip label="底色長度代表使用場數；KDA 只計入有賽後統計的局。單排資料待 Riot key（ADR-015）。">
