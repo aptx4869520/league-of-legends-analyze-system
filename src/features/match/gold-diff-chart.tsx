@@ -247,6 +247,12 @@ export function GoldDiffChart({
               cy={y(hit.diff)}
               r="3.5"
               fill={hit.diff >= 0 ? "var(--blue-side)" : "var(--red-side)"}
+              className="mark-glow"
+              style={
+                {
+                  "--mark-color": hit.diff >= 0 ? "var(--blue-side)" : "var(--red-side)",
+                } as React.CSSProperties
+              }
             />
             <circle
               cx={x(hit.gameTimeMs)}

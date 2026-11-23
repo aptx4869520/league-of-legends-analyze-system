@@ -9,7 +9,6 @@ import { ChampionHover } from "@/features/catalog/champion-icon";
 import {
   BarRow,
   RateValue,
-  resultBorder,
   ResultMark,
   RoleBadge,
   RoleIcon,
@@ -24,7 +23,11 @@ import { TeamNews } from "@/features/schedule/team-news";
 import { CollapsingHero } from "@/features/player/collapsing-hero";
 import { SectionJump, type JumpSection } from "@/features/common/section-jump";
 import { CompareJumpLink, CompareLink } from "@/features/compare/compare-select";
-import { PlayerInsightsView, type ChampionPatchLine } from "@/features/player/player-insights";
+import {
+  ChampionPatches,
+  PlayerInsightsView,
+  type ChampionPatchLine,
+} from "@/features/player/player-insights";
 import { KdaTrend } from "@/features/player/kda-trend";
 import { patchVerdict } from "@/lib/catalog/patch-tone";
 import { championPatchHistory } from "@/server/services/catalog/patch-notes-service";
@@ -56,7 +59,10 @@ import {
   ChevronDown,
   Gauge,
 } from "@/features/common/icons";
-import { getCompetitionService } from "@/server/services/esports/competition-service";
+import {
+  getCompetitionService,
+  type PlayerYearRanking,
+} from "@/server/services/esports/competition-service";
 import { NoteTip, Tip, InfoTip, SubTip } from "@/features/common/tip";
 import { ScrollArea } from "@/features/common/scroll-area";
 import {
@@ -80,24 +86,23 @@ const TAB_ICONS = { overview: LayoutDashboard, history: History, champions: Crow
 const JUMP_ICON = { size: 15, "aria-hidden": true } as const;
 
 /** 精簡列的快速圖示（比照隊伍頁，使用者 2026-11-06）：目前分頁中間欄由上到下，圖示與該區塊標題相同。 */
-function playerSections(tab: TabKey, performanceLabel: string): JumpSection[] {
+function playerSections(tab: TabKey): JumpSection[] {
   if (tab === "history")
     return [
       { id: "upcoming-wide-heading", label: "Next Match", icon: <CalendarClock {...JUMP_ICON} /> },
       { id: "history-heading", label: "Career", icon: <History {...JUMP_ICON} /> },
-      { id: "averages-heading", label: "Averages", icon: <ChartColumn {...JUMP_ICON} /> },
+      { id: "career-honors-heading", label: "Honors", icon: <Award {...JUMP_ICON} /> },
+      { id: "career-teams-heading", label: "Team History", icon: <History {...JUMP_ICON} /> },
+      { id: "trend-heading", label: "Year by Year", icon: <ChartLine {...JUMP_ICON} /> },
     ];
   if (tab === "champions") return [];
   return [
     { id: "contract-heading", label: "Current Contract", icon: <FileSignature {...JUMP_ICON} /> },
     { id: "teammates-heading", label: "Teammates", icon: <Users {...JUMP_ICON} /> },
-    { id: "performance-heading", label: performanceLabel, icon: <ChartColumn {...JUMP_ICON} /> },
     { id: "highlights-heading", label: "Highlights", icon: <Lightbulb {...JUMP_ICON} /> },
-    { id: "career-honors-heading", label: "Honors", icon: <Award {...JUMP_ICON} /> },
-    { id: "career-teams-heading", label: "Team History", icon: <History {...JUMP_ICON} /> },
+    { id: "averages-heading", label: "Averages", icon: <ChartColumn {...JUMP_ICON} /> },
     { id: "lane-matchups-heading", label: "Lane Matchups", icon: <Swords {...JUMP_ICON} /> },
     { id: "vs-teams-heading", label: "Head-to-Head", icon: <Swords {...JUMP_ICON} /> },
-    { id: "trend-heading", label: "Year by Year", icon: <ChartLine {...JUMP_ICON} /> },
     { id: "match-style-heading", label: "Sides & Duration", icon: <Timer {...JUMP_ICON} /> },
     { id: "champion-patches-heading", label: "Patch Notes", icon: <ScrollText {...JUMP_ICON} /> },
   ];
@@ -164,6 +169,12 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
   const known = ranking?.axes.filter((a) => a.percentile !== null) ?? [];
   const knownMetrics = ranking?.metrics.filter((a) => a.percentile !== null) ?? [];
   const radarReady = known.length >= 3;
+  // 同位置母體的中位數（原始值），勝敗對比標記用；只有整年範圍有排名。
+  const medians = Object.fromEntries(
+    [...(ranking?.axes ?? []), ...(ranking?.metrics ?? [])]
+      .filter((a) => a.range)
+      .map((a) => [a.key, a.range!.median]),
+  );
   const role = p.role && p.role !== "sub" && p.role !== "coach" ? p.role : null;
   const query = (t: TabKey, y: number | null, tk: string | null = tournament?.key ?? null) => {
     const q = new URLSearchParams();
@@ -321,7 +332,7 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
       <span className="min-w-0 truncate font-semibold">{p.player.handle}</span>
       {p.team && <span className="text-xs text-muted">{p.team.code}</span>}
       <SectionJump
-        sections={playerSections(tab, role ? `${roleName(role, "en")} Performance` : "Performance")}
+        sections={playerSections(tab)}
         // 捲動後也能比對（同隊伍頁，使用者 2026-11-10，ADR-372）。
         trailing={<CompareJumpLink href={`/compare/players?a=${encodeURIComponent(id)}`} />}
       />
@@ -335,8 +346,25 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
 
   return (
     <PageShell
-      left={<LeftColumn p={p} upcoming={teamProfile?.upcoming ?? null} />}
-      right={<RightColumn p={p} id={id} href={href("champions")} />}
+      left={
+        <LeftColumn
+          p={p}
+          upcoming={teamProfile?.upcoming ?? null}
+          shown={RECENT_SHOWN_BY_TAB[tab]}
+          // 同位置表現各分頁都放在近期對局下方（使用者 2026-11-23）。
+          bottom={<Performance ranking={ranking} axes={knownMetrics} role={role} />}
+        />
+      }
+      right={
+        <RightColumn
+          p={p}
+          id={id}
+          href={href("champions")}
+          // 英雄改版各分頁都放在右欄（使用者 2026-11-23：總覽也從中間欄搬過來）。
+          patches={championPatches}
+          newsShown={tab === "history" ? 3 : undefined}
+        />
+      }
     >
       {/* 範圍列右側是比對入口（ADR-188）：本人放左邊，右邊在比對頁挑。 */}
       <div className="flex items-start gap-0">
@@ -383,34 +411,36 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
         })}
       </nav>
 
+      {/* 總覽＝表現、出賽歷程＝經歷（使用者 2026-11-23 選方案 A，ADR-509）：同一組名次只出現一次。 */}
       {tab === "overview" && (
         <>
-          <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-            <div className="space-y-4">
-              <ContractCard
-                contract={contract}
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <ContractCard
+              contract={contract}
+              team={p.team}
+              today={today}
+              fetchedAt={playerProfileFetchedAt()}
+            />
+            {teamProfile && (
+              <Teammates
+                roster={teamProfile.roster.filter(
+                  (r) => r.status === "starter" && r.player.id !== p.player.id,
+                )}
                 team={p.team}
-                today={today}
-                fetchedAt={playerProfileFetchedAt()}
               />
-              {teamProfile && (
-                <Teammates
-                  roster={teamProfile.roster.filter(
-                    (r) => r.status === "starter" && r.player.id !== p.player.id,
-                  )}
-                  team={p.team}
-                />
-              )}
-            </div>
-            <Performance ranking={ranking} axes={knownMetrics} role={role} />
+            )}
           </div>
           <Highlights p={p} />
-          <Participation p={p} year={year} limit={4} more={href("history")} />
+          <Averages p={p} ranking={tournament ? null : ranking} />
           {insights && (
             <PlayerInsightsView
               insights={insights}
               champions={championPatches}
               scopeLabel={tournament ? tournament.label : year ? `${year} 年` : "歷年"}
+              only="performance"
+              winLoss={p.winLoss}
+              overall={{ games: p.record.games, kda: p.kda, averages: p.averages }}
+              medians={medians}
             />
           )}
         </>
@@ -421,7 +451,14 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
             <UpcomingWide s={teamProfile.upcoming} teamId={p.team?.id ?? null} />
           )}
           <Participation p={p} year={year} />
-          <Averages p={p} />
+          {insights && (
+            <PlayerInsightsView
+              insights={insights}
+              champions={championPatches}
+              scopeLabel={tournament ? tournament.label : year ? `${year} 年` : "歷年"}
+              only="history"
+            />
+          )}
         </>
       )}
       {tab === "champions" && <ChampionPool p={p} />}
@@ -432,10 +469,65 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
 function LeftColumn({
   p,
   upcoming,
+  bottom,
+  shown = RECENT_SHOWN,
 }: {
   p: PlayerProfile;
   upcoming: NonNullable<ReturnType<ReturnType<typeof getTeamService>["profile"]>>["upcoming"];
+  /** 左欄最下方的區塊（總覽與英雄池分頁放同位置表現）。 */
+  bottom?: React.ReactNode;
+  /** 列表先顯示幾場（出賽歷程分頁中間欄較短，少顯示兩場讓三欄底部切齊）；走勢圖固定畫 RECENT_SHOWN 場。 */
+  shown?: number;
 }) {
+  const renderGame = (g: PlayerProfile["recentGames"][number]) => (
+    <li key={g.gameId}>
+      <Link
+        href={`/series/${g.seriesId}`}
+        className="relative flex items-center gap-2.5 px-3 py-2 hover-glow"
+      >
+        {/* 勝負色線（使用者 2026-11-23：更細緻，處理好頭尾與相鄰列的交接）：1.5px、上下內縮 6px、兩端漸隱收尖，
+                        離卡片邊 3px；不碰圓角，相鄰兩列之間留一小段間隙，不會被列之間的分隔線切斷。 */}
+        <span
+          aria-hidden="true"
+          className="absolute top-1.5 bottom-1.5 left-[3px] w-[1.5px] rounded-full"
+          style={{
+            background: `linear-gradient(to bottom, transparent, ${g.result === "W" ? "var(--win)" : g.result === "L" ? "var(--loss)" : "var(--border)"} 30%, ${g.result === "W" ? "var(--win)" : g.result === "L" ? "var(--loss)" : "var(--border)"} 70%, transparent)`,
+          }}
+        />
+        {g.championImage ? (
+          <ChampionHover src={g.championImage}>
+            <GameImage src={g.championImage} alt="" label={g.championName ?? "?"} size={32} />
+          </ChampionHover>
+        ) : (
+          <span className="h-8 w-8 shrink-0 rounded bg-surface-raised" />
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5 text-sm">
+            <ResultMark result={g.result} />
+            <span className="text-xs text-muted">vs</span>
+            <span className="truncate">{g.opponent?.name ?? "TBD"}</span>
+          </span>
+          <span className="block text-xs text-muted tabular-nums">
+            {formatDateTime(g.scheduledAt)}
+            {g.minutes !== null && ` · ${g.minutes}min`}
+          </span>
+        </span>
+        {g.kills !== null && g.deaths !== null && g.assists !== null && (
+          <span className="shrink-0 text-right text-sm tabular-nums">
+            <span className="block">
+              {g.kills}/<span className="text-loss">{g.deaths}</span>/{g.assists}
+            </span>
+            {/* Perfect（零死亡）用暗黃色標出（使用者 2026-11-23）。 */}
+            <span
+              className={`block text-xs ${g.deaths === 0 ? "mark-text text-kw-gold" : "text-muted"}`}
+            >
+              {formatKda(kdaRatio(g.kills, g.deaths, g.assists))} KDA
+            </span>
+          </span>
+        )}
+      </Link>
+    </li>
+  );
   return (
     <div className="space-y-6">
       {upcoming && (
@@ -486,77 +578,180 @@ function LeftColumn({
           </Link>
         </Panel>
       )}
-      <Panel label="Recent Games" sub="近期對局" id="recent-games-heading" icon={History}>
+      <Panel label="Recent Games" sub="近期對局" id="recent-games-heading" icon={History} bare>
         {p.recentGames.length === 0 ? (
-          <NoteTip label="尚無出賽紀錄" />
+          <div className="rounded-xl bg-surface p-4">
+            <NoteTip label="尚無出賽紀錄" />
+          </div>
         ) : (
           <>
-            {/* 近期 KDA 走勢（使用者 2026-11-23，ADR-502）：列表看不出近況升降，先用一條線總覽。 */}
-            <div className="-mx-1 mb-3 pt-2">
+            {/* 近期 KDA 走勢（使用者 2026-11-23，ADR-502）：列表看不出近況升降，先用一條線總覽；
+                走勢與列表是兩張卡片、中間空一格（使用者 2026-11-23：中間空一格分開成兩區）。 */}
+            <div className="mb-3 rounded-xl bg-surface px-3 pt-4 pb-2">
               <KdaTrend
-                games={p.recentGames.map((g) => ({
+                games={p.recentGames.slice(0, RECENT_SHOWN).map((g) => ({
                   gameId: g.gameId,
                   scheduledAt: g.scheduledAt,
                   result: g.result,
-                  opponent: g.opponent?.name ?? null,
+                  // 隊伍代碼（KOI），資訊卡才放得進一行（使用者 2026-11-23：Avg 不要跑到第二行）。
+                  opponent: g.opponent?.code ?? g.opponent?.name ?? null,
                   kills: g.kills,
                   deaths: g.deaths,
                   assists: g.assists,
                 }))}
               />
             </div>
-            <ul className="-mx-4 -mb-4 divide-y divide-border">
-              {p.recentGames.map((g) => (
-                <li key={g.gameId}>
-                  <Link
-                    href={`/series/${g.seriesId}`}
-                    className={`flex items-center gap-2.5 border-l px-3 py-2 hover-glow ${resultBorder(g.result)}`}
-                  >
-                    {g.championImage ? (
-                      <ChampionHover src={g.championImage}>
-                        <GameImage
-                          src={g.championImage}
-                          alt=""
-                          label={g.championName ?? "?"}
-                          size={32}
-                        />
-                      </ChampionHover>
-                    ) : (
-                      <span className="h-8 w-8 shrink-0 rounded bg-surface-raised" />
-                    )}
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5 text-sm">
-                        <ResultMark result={g.result} />
-                        <span className="text-xs text-muted">vs</span>
-                        <span className="truncate">{g.opponent?.name ?? "TBD"}</span>
-                      </span>
-                      <span className="block text-xs text-muted tabular-nums">
-                        {formatDateTime(g.scheduledAt)}
-                        {g.minutes !== null && ` · ${g.minutes}min`}
-                      </span>
+            {/* 先顯示最近 15 場，其餘收進「+N more」（使用者 2026-11-23：仍要有 more 可以載入更多），寫法比照新聞。 */}
+            <div className="overflow-hidden rounded-xl bg-surface">
+              <ul className="divide-y divide-border">
+                {p.recentGames.slice(0, shown).map(renderGame)}
+              </ul>
+              {p.recentGames.length > shown && (
+                <details className="group/games border-t border-border">
+                  <summary className="flex cursor-pointer list-none items-center justify-center py-2 text-xs text-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
+                    <span className="tabular-nums group-open/games:hidden">
+                      +{p.recentGames.length - shown} more
                     </span>
-                    {g.kills !== null && g.deaths !== null && g.assists !== null && (
-                      <span className="shrink-0 text-right text-sm tabular-nums">
-                        <span className="block">
-                          {g.kills}/<span className="text-loss">{g.deaths}</span>/{g.assists}
-                        </span>
-                        <span className="block text-xs text-muted">
-                          {formatKda(kdaRatio(g.kills, g.deaths, g.assists))} KDA
-                        </span>
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                    <span className="hidden group-open/games:inline">Show less</span>
+                  </summary>
+                  <ul className="divide-y divide-border border-t border-border">
+                    {p.recentGames.slice(shown).map(renderGame)}
+                  </ul>
+                </details>
+              )}
+            </div>
           </>
         )}
       </Panel>
+      {bottom}
     </div>
   );
 }
 
-function RightColumn({ p, id, href }: { p: PlayerProfile; id: string; href: string }) {
+/** 表現列表的完整名稱（參考 Sheep Esports）。 */
+const METRIC_NAMES: Record<string, string> = {
+  kda: "KDA",
+  csm: "CS / min",
+  gpm: "Gold / min",
+  dpm: "DMG / min",
+  kp: "Kill Participation",
+  vspm: "Vision / min",
+  dmgShare: "DMG Share",
+  goldShare: "Gold Share",
+  dpg: "DMG / Gold",
+  deaths: "Deaths / game",
+  csd15: "CS Diff @ 15",
+  xpd15: "XP Diff @ 15",
+  gd15: "Gold Diff @ 15",
+  // 與上方三項同一種寫法（使用者 2026-11-23）。
+  gd10: "Gold Diff @ 10",
+};
+
+/** 前三分之一（較好的名次）：名次底色與數值用綠色。 */
+const isTop = (a: RadarAxis) => a.rank !== null && a.total > 0 && a.rank <= a.total / 3;
+
+/**
+ * 同位置表現（參考 Sheep Esports Midlane Performance）：整年跨賽事、同位置至少 5 局的選手母體，
+ * 依名次排序；名次與數值前三分之一綠色，底色長度＝百分位。來源沒有的數據（例如 15 分鐘差距）不列。
+ * 方案 A 後從總覽中間欄移到左欄最下方（使用者 2026-11-23：「原本的同位置表現可以塞在左邊下方」）。
+ */
+function Performance({
+  ranking,
+  axes,
+  role,
+}: {
+  ranking: ReturnType<ReturnType<typeof getCompetitionService>["playerYearRanking"]>;
+  axes: RadarAxis[];
+  role: Role | null;
+}) {
+  const sorted = [...axes].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
+  return (
+    // 區塊小標移到卡片外（使用者 2026-11-05）；人數與局數已在卡片底部，標題不再重複。
+    <section aria-labelledby="performance-heading">
+      <h2
+        id="performance-heading"
+        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+      >
+        {role && <RoleIcon role={role} size={14} />}
+        {role ? `${roleName(role, "en")} Performance` : "Performance"}
+        <span className="section-sub">同位置表現</span>
+      </h2>
+      <div className="overflow-hidden rounded-xl bg-surface">
+        {!ranking || sorted.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-muted">
+            樣本不足：同位置需有足夠的賽後數據才能排名。
+          </p>
+        ) : (
+          <>
+            <ul className="bar-list">
+              {sorted.map((a) => (
+                <li key={a.key}>
+                  <BarRow
+                    ratio={a.percentile ?? 0}
+                    className="flex items-center gap-3 px-3 py-1.5 text-sm"
+                  >
+                    <Tip
+                      label={`${ranking.year} 年同位置 ${a.total} 人中第 ${a.rank} 名（第 1 最好）`}
+                      mode="float"
+                    >
+                      <span
+                        className={`inline-block w-14 shrink-0 rounded px-1.5 py-0.5 text-center font-mono text-xs font-semibold tabular-nums ${
+                          isTop(a)
+                            ? "bg-surface-raised text-win"
+                            : "bg-surface-raised text-foreground"
+                        }`}
+                      >
+                        {a.rank === null ? "—" : ordinal(a.rank)}
+                      </span>
+                    </Tip>
+                    <span className="min-w-0 flex-1 truncate text-foreground/85">
+                      {METRIC_NAMES[a.key] ?? a.label}
+                    </span>
+                    <span
+                      className={`font-mono tabular-nums ${isTop(a) ? "text-win" : "text-muted"}`}
+                    >
+                      {a.display}
+                    </span>
+                  </BarRow>
+                </li>
+              ))}
+            </ul>
+            <p className="flex justify-between border-t border-border/60 px-4 py-2.5 font-mono text-xs text-muted tabular-nums">
+              <span>
+                {ranking.games} games · {ranking.peers} players
+              </span>
+              {ranking.rate !== null && <span>{(ranking.rate * 100).toFixed(1)}% WR</span>}
+            </p>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** 近期對局一開始顯示的場數；其餘收進 more。走勢圖固定畫這個場數。 */
+const RECENT_SHOWN = 19;
+/**
+ * 各分頁列表先顯示幾場（使用者 2026-11-23：英雄池、出賽歷程收起多一點，下面接同位置表現），
+ * 依 1440px 實測讓左欄底部與中間欄接近。
+ */
+const RECENT_SHOWN_BY_TAB: Record<TabKey, number> = { overview: 19, history: 6, champions: 13 };
+
+function RightColumn({
+  p,
+  id,
+  href,
+  patches,
+  newsShown,
+}: {
+  p: PlayerProfile;
+  id: string;
+  href: string;
+  /** 右欄英雄池下方的常用英雄近期改版（使用者 2026-11-23）。 */
+  patches?: ChampionPatchLine[] | null;
+  /** 新聞先顯示幾則；出賽歷程分頁 3 則（使用者 2026-11-23：讓三欄底部切齊）。 */
+  newsShown?: number;
+}) {
   const top = p.champions.slice(0, 10);
   const maxGames = Math.max(1, ...top.map((c) => c.games));
   return (
@@ -623,12 +818,15 @@ function RightColumn({ p, id, href }: { p: PlayerProfile; id: string; href: stri
           </div>
         )}
       </Panel>
+      {/* 英雄改版緊接英雄池（使用者 2026-11-23：與新聞對調）；只列最常用的 3 隻，右欄才不會比中間欄長太多。 */}
+      {patches && <ChampionPatches rows={patches.slice(0, 3)} />}
       {/* 相關新聞（ADR-054 同一管線，以選手 ID 搜尋 Sheep Esports）：另外載入，不拖慢整頁。 */}
       <Suspense fallback={null}>
         <TeamNews
           team={{ id: `player-${id}`, name: p.player.handle }}
           keywords={[p.player.handle]}
           subject="選手 ID"
+          shown={newsShown}
         />
       </Suspense>
     </div>
@@ -758,7 +956,8 @@ function ContractCard({
 }) {
   const left = contract ? remaining(contract.until, today) : null;
   return (
-    <section aria-labelledby="contract-heading">
+    // 與隊友卡並排時撐滿同一列高度，內容垂直置中，不在卡片下方留一塊空白。
+    <section aria-labelledby="contract-heading" className="flex flex-col">
       {/* 英文小標：全大寫、字距拉開（參考 Sheep Esports 的 CURRENT CONTRACT）。 */}
       <h2
         id="contract-heading"
@@ -772,7 +971,7 @@ function ContractCard({
           合約
         </SubTip>
       </h2>
-      <div className="rounded-xl bg-surface p-4">
+      <div className="flex flex-1 flex-col justify-center rounded-xl bg-surface p-4">
         {contract ? (
           <div className="mt-3 flex items-center gap-3">
             {/* Logo 與隊名點擊進入隊伍頁（UI_DESIGN 原則 22：隊伍只保留點擊，不做懸停卡片）。 */}
@@ -880,104 +1079,6 @@ function Teammates({
             );
           })}
         </ul>
-      </div>
-    </section>
-  );
-}
-
-/** 表現列表的完整名稱（參考 Sheep Esports）。 */
-const METRIC_NAMES: Record<string, string> = {
-  kda: "KDA",
-  csm: "CS / min",
-  gpm: "Gold / min",
-  dpm: "DMG / min",
-  kp: "Kill Participation",
-  vspm: "Vision / min",
-  dmgShare: "DMG Share",
-  goldShare: "Gold Share",
-  dpg: "DMG / Gold",
-  deaths: "Deaths / game",
-  csd15: "CS Diff @ 15",
-  xpd15: "XP Diff @ 15",
-  gd15: "Gold Diff @ 15",
-};
-
-/** 前三分之一（較好的名次）：名次底色與數值用綠色。 */
-const isTop = (a: RadarAxis) => a.rank !== null && a.total > 0 && a.rank <= a.total / 3;
-
-/**
- * 同位置表現（參考 Sheep Esports Midlane Performance）：整年跨賽事、同位置至少 5 局的選手母體，
- * 依名次排序；名次與數值前三分之一綠色，底色長度＝百分位。來源沒有的數據（例如 15 分鐘差距）不列。
- */
-function Performance({
-  ranking,
-  axes,
-  role,
-}: {
-  ranking: ReturnType<ReturnType<typeof getCompetitionService>["playerYearRanking"]>;
-  axes: RadarAxis[];
-  role: Role | null;
-}) {
-  const sorted = [...axes].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
-  return (
-    // 區塊小標移到卡片外（使用者 2026-11-05）；人數與局數已在卡片底部，標題不再重複。
-    <section aria-labelledby="performance-heading">
-      <h2
-        id="performance-heading"
-        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
-      >
-        {role && <RoleIcon role={role} size={14} />}
-        {role ? `${roleName(role, "en")} Performance` : "Performance"}
-        <span className="section-sub">同位置表現</span>
-      </h2>
-      <div className="overflow-hidden rounded-xl bg-surface">
-        {!ranking || sorted.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-muted">
-            樣本不足：同位置需有足夠的賽後數據才能排名。
-          </p>
-        ) : (
-          <>
-            <ul className="bar-list">
-              {sorted.map((a) => (
-                <li key={a.key}>
-                  <BarRow
-                    ratio={a.percentile ?? 0}
-                    className="flex items-center gap-3 px-3 py-1.5 text-sm"
-                  >
-                    <Tip
-                      label={`${ranking.year} 年同位置 ${a.total} 人中第 ${a.rank} 名（第 1 最好）`}
-                      mode="float"
-                    >
-                      <span
-                        className={`inline-block w-14 shrink-0 rounded px-1.5 py-0.5 text-center font-mono text-xs font-semibold tabular-nums ${
-                          isTop(a)
-                            ? "bg-surface-raised text-win"
-                            : "bg-surface-raised text-foreground"
-                        }`}
-                      >
-                        {a.rank === null ? "—" : ordinal(a.rank)}
-                      </span>
-                    </Tip>
-                    <span className="min-w-0 flex-1 truncate text-foreground/85">
-                      {METRIC_NAMES[a.key] ?? a.label}
-                    </span>
-                    <span
-                      className={`font-mono tabular-nums ${isTop(a) ? "text-win" : "text-muted"}`}
-                    >
-                      {a.display}
-                    </span>
-                  </BarRow>
-                </li>
-              ))}
-            </ul>
-            <p className="flex justify-between border-t border-border/60 px-4 py-2.5 font-mono text-xs text-muted tabular-nums">
-              <span>
-                {ranking.games} games · {ranking.peers} players
-              </span>
-              {ranking.rate !== null && <span>{(ranking.rate * 100).toFixed(1)}% WR</span>}
-            </p>
-          </>
-        )}
       </div>
     </section>
   );
@@ -1140,7 +1241,143 @@ function Participation({
   );
 }
 
-function Averages({ p }: { p: PlayerProfile }) {
+/**
+ * 分均與對線（使用者 2026-11-23：每列都寫同樣的局數沒有意義，重新設計）：
+ * 分成「分均」與「對線 @15」兩組並排，局數每組只寫一次（同一組通常同一批對局）；
+ * 每列右側是整年同位置的名次（前三分之一綠、後三分之一紅，懸停看位置中位數）。
+ * 選了單一賽事時，排名是整年資料、範圍對不上，不顯示名次；VS 是每局視野分，排名沒有對應項目，也不顯示。
+ */
+function Averages({ p, ranking }: { p: PlayerProfile; ranking: PlayerYearRanking | null }) {
+  const metric = (key: string | null) =>
+    key ? (ranking?.metrics.find((m) => m.key === key && m.rank !== null) ?? null) : null;
+  const roleLabel = ranking ? roleName(ranking.role, "en") : "";
+  type Row = {
+    label: string;
+    hint: string;
+    diff: boolean;
+    avg: { value: number | null; games: number };
+    fmt: (v: number) => string;
+    rankKey: string | null;
+  };
+  const groups: Array<{ title: string; sub: string; rows: Row[] }> = [
+    {
+      title: "Per Minute",
+      sub: "分均",
+      rows: [
+        {
+          label: "CS/M",
+          hint: "分均補刀",
+          diff: false,
+          avg: p.averages.csPerMin,
+          fmt: (v) => v.toFixed(1),
+          rankKey: "csm",
+        },
+        {
+          label: "GPM",
+          hint: "分均經濟",
+          diff: false,
+          avg: p.averages.goldPerMin,
+          fmt: (v) => Math.round(v).toString(),
+          rankKey: "gpm",
+        },
+        {
+          label: "DPM",
+          hint: "分均傷害",
+          diff: false,
+          avg: p.averages.damagePerMin,
+          fmt: (v) => Math.round(v).toString(),
+          rankKey: "dpm",
+        },
+        {
+          label: "VSPM",
+          hint: "分均視野分數",
+          diff: false,
+          avg: p.averages.visionPerMin,
+          fmt: (v) => v.toFixed(2),
+          rankKey: "vspm",
+        },
+      ],
+    },
+    {
+      title: "Laning",
+      sub: "對線",
+      rows: [
+        {
+          label: "GD@10",
+          hint: "10 分鐘經濟差（與對位選手相比）",
+          diff: true,
+          avg: p.averages.goldDiff10,
+          fmt: (v) => formatSigned(v),
+          rankKey: "gd10",
+        },
+        {
+          label: "GD@15",
+          hint: "15 分鐘經濟差（與對位選手相比）",
+          diff: true,
+          avg: p.averages.goldDiff15,
+          fmt: (v) => formatSigned(v),
+          rankKey: "gd15",
+        },
+        {
+          label: "CSD@15",
+          hint: "15 分鐘補刀差（與對位選手相比）",
+          diff: true,
+          avg: p.averages.csDiff15,
+          fmt: (v) => formatSigned(v, 1),
+          rankKey: "csd15",
+        },
+        {
+          label: "XPD@15",
+          hint: "15 分鐘經驗差（與對位選手相比）",
+          diff: true,
+          avg: p.averages.xpDiff15,
+          fmt: (v) => formatSigned(v),
+          rankKey: "xpd15",
+        },
+      ],
+    },
+  ];
+  // 隊內占比、團戰與生存（使用者 2026-11-23：補上更多數據，讓中間欄和左欄底部對齊）：
+  // 數值取自整年同位置排名，只在整年範圍（有 ranking）時顯示。
+  if (ranking) {
+    const fromRank = (
+      label: string,
+      hint: string,
+      key: string,
+      fmt: (v: number) => string,
+    ): Row => ({
+      label,
+      hint,
+      diff: false,
+      avg: { value: metric(key)?.value ?? null, games: ranking.games },
+      fmt,
+      rankKey: key,
+    });
+    const share = (v: number) => `${(v * 100).toFixed(1)}%`;
+    groups.push(
+      {
+        title: "Team Share",
+        sub: "隊內占比",
+        rows: [
+          fromRank("DMG%", "傷害佔全隊比例", "dmgShare", share),
+          fromRank("Gold%", "經濟佔全隊比例", "goldShare", share),
+          fromRank("DPG", "每單位經濟打出的傷害", "dpg", (v) => v.toFixed(2)),
+        ],
+      },
+      {
+        title: "Fighting",
+        sub: "團戰與生存",
+        rows: [
+          fromRank("KDA", "（擊殺＋助攻）÷ 死亡", "kda", (v) =>
+            Number.isFinite(v) ? v.toFixed(2) : "Perfect",
+          ),
+          fromRank("KP%", "參團率", "kp", (v) => `${Math.round(v * 100)}%`),
+          // 排名裡死亡數以負值比較（越少越好），顯示時取絕對值。
+          fromRank("Deaths", "場均死亡（越少越好）", "deaths", (v) => Math.abs(v).toFixed(1)),
+        ],
+      },
+    );
+  }
   return (
     <section aria-labelledby="averages-heading" className="mt-6">
       {/* 區塊標題改英文（使用者 2026-11-12，ADR-404），比照 Career：英文主標＋淡色中文副標，說明收進副標懸停卡。 */}
@@ -1149,79 +1386,155 @@ function Averages({ p }: { p: PlayerProfile }) {
         className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
       >
         <Gauge size={14} aria-hidden="true" />
-        Per-Minute &amp; Laning
-        <SubTip label="@15 為第 15 分鐘與對位選手相比；正值綠色、負值紅色。">分均與對線</SubTip>
+        Averages
+        <SubTip
+          label={`@15 為第 15 分鐘與對位選手相比；正值綠色、負值紅色。${ranking ? `右側是 ${ranking.year} 年同位置（${roleLabel}，至少 5 局）${ranking.peers} 人中的名次，前三分之一綠、後三分之一紅，懸停看中位數。` : ""}`}
+        >
+          平均數據
+        </SubTip>
       </h2>
       {p.averages.csPerMin.games === 0 && p.averages.goldDiff15.games === 0 ? (
         <p className="rounded-xl bg-surface p-6 text-sm text-muted">
           需匯入賽後統計（補刀、經濟、傷害、15 分鐘差距）後才會顯示。
         </p>
       ) : (
-        <ul className="divide-y divide-border rounded-xl bg-surface text-sm">
-          {(
-            [
-              ["CS/M", "分均補刀", false, p.averages.csPerMin, (v: number) => v.toFixed(1)],
-              [
-                "GPM",
-                "分均經濟",
-                false,
-                p.averages.goldPerMin,
-                (v: number) => Math.round(v).toString(),
-              ],
-              [
-                "DPM",
-                "分均傷害",
-                false,
-                p.averages.damagePerMin,
-                (v: number) => Math.round(v).toString(),
-              ],
-              ["VS", "視野分數", false, p.averages.visionScore, (v: number) => v.toFixed(1)],
-              [
-                "GD@15",
-                "15 分鐘經濟差（與對位選手相比）",
-                true,
-                p.averages.goldDiff15,
-                (v: number) => formatSigned(v),
-              ],
-              [
-                "CSD@15",
-                "15 分鐘補刀差（與對位選手相比）",
-                true,
-                p.averages.csDiff15,
-                (v: number) => formatSigned(v, 1),
-              ],
-              [
-                "XPD@15",
-                "15 分鐘經驗差（與對位選手相比）",
-                true,
-                p.averages.xpDiff15,
-                (v: number) => formatSigned(v),
-              ],
-            ] as const
-          ).map(([label, hint, diff, avg, fmt]) => (
-            <li key={label} className="flex items-center gap-3 px-4 py-2.5">
-              <span className="flex-1">
-                <Tip label={hint}>{label}</Tip>
-              </span>
-              <span className="text-xs text-muted tabular-nums">{gamesLabel(avg.games)}</span>
-              <span
-                className={`w-16 text-right font-semibold tabular-nums ${
-                  avg.value === null
-                    ? "text-muted"
-                    : diff && avg.value > 0
-                      ? "text-win"
-                      : diff && avg.value < 0
-                        ? "text-loss"
-                        : ""
-                }`}
-              >
-                {avg.value === null ? "–" : fmt(avg.value)}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {groups.map((g) => {
+            const games = Math.max(...g.rows.map((r) => r.avg.games));
+            return (
+              <div key={g.title} className="rounded-xl bg-surface text-sm">
+                {/* 局數放在組別標題旁（使用者 2026-11-23：放右側會被當成名次欄的表頭）。 */}
+                <p className="flex items-baseline gap-1.5 px-4 pt-3 pb-1 text-xs text-muted">
+                  {g.title}
+                  <span className="text-muted/70">{g.sub}</span>
+                  <span className="text-muted/70 tabular-nums">· {gamesLabel(games)}</span>
+                </p>
+                <ul className="divide-y divide-border/60">
+                  {g.rows.map((r) => {
+                    const m = metric(r.rankKey);
+                    const tier =
+                      m && m.rank !== null
+                        ? m.rank <= m.total / 3
+                          ? "text-win"
+                          : m.rank > (m.total * 2) / 3
+                            ? "text-loss"
+                            : "text-foreground/80"
+                        : "";
+                    return (
+                      <li key={r.label} className="flex items-center gap-3 px-4 py-2">
+                        {/* 欄寬固定，說明改成浮出（使用者 2026-11-23：展開式會壓到旁邊）。 */}
+                        <span className="w-16 shrink-0">
+                          <Tip label={r.hint} mode="float">
+                            <span>{r.label}</span>
+                          </Tip>
+                        </span>
+                        <span
+                          className={`w-16 text-center font-semibold tabular-nums ${
+                            r.avg.value === null
+                              ? "text-muted"
+                              : r.diff && r.avg.value > 0
+                                ? "text-win"
+                                : r.diff && r.avg.value < 0
+                                  ? "text-loss"
+                                  : ""
+                          }`}
+                        >
+                          {/* 數字的浮出說明（使用者 2026-11-23）：是什麼、依幾局算。 */}
+                          {r.avg.value === null ? (
+                            "–"
+                          ) : (
+                            <Tip
+                              label={`${r.hint}：${r.fmt(r.avg.value)}（${r.avg.games} 局平均${r.diff ? "，正值領先對位選手、負值落後" : ""}）`}
+                              mode="float"
+                            >
+                              <span>{r.fmt(r.avg.value)}</span>
+                            </Tip>
+                          )}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          {m?.range && m.value !== null && (
+                            <RangeBar
+                              value={m.value}
+                              range={m.range}
+                              tone={tier}
+                              medianLabel={`${roleLabel} 中位數 ${m.median}`}
+                            />
+                          )}
+                        </span>
+                        {ranking && (
+                          <span className="flex w-20 justify-center text-xs tabular-nums">
+                            {m ? (
+                              <Tip
+                                label={`${ranking.year} 年同位置 ${m.total} 人中第 ${m.rank} 名；${roleLabel} 中位數 ${m.median}`}
+                                mode="float"
+                                align="right"
+                              >
+                                <span className={tier}>
+                                  #{m.rank}
+                                  <span className="text-muted"> / {m.total}</span>
+                                </span>
+                              </Tip>
+                            ) : null}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {games !== Math.min(...g.rows.map((r) => r.avg.games)) && (
+                  <p className="px-4 pb-2 text-[10px] text-muted">部分項目局數較少（缺賽後統計）</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
       )}
     </section>
+  );
+}
+
+/**
+ * 同位置的區間條（使用者 2026-11-23：中間用線條圖標位置與中位數，頭尾標最高與最低，中位數放箭頭）：
+ * 細線是同位置最低到最高，兩端寫數值；線上方的小箭頭是中位數（懸停看數值）；圓點是本人，顏色同名次色階。
+ */
+function RangeBar({
+  value,
+  range,
+  tone,
+  medianLabel,
+}: {
+  value: number;
+  range: NonNullable<RadarAxis["range"]>;
+  tone: string;
+  medianLabel: string;
+}) {
+  const span = range.max - range.min || 1;
+  const pos = (v: number) => `${Math.max(0, Math.min(1, (v - range.min) / span)) * 100}%`;
+  return (
+    <span className="relative block h-8 text-[10px] text-muted tabular-nums">
+      {/* 線放在上半部，數值標在線下方兩端。 */}
+      <span aria-hidden="true" className="absolute inset-x-0 top-3 h-px bg-foreground/20" />
+      {/* 中位數：線上一道短刻度，上方箭頭（圓點在前面，箭頭放在線上方才不會被蓋住）。 */}
+      <span
+        aria-hidden="true"
+        className="absolute top-[7px] h-2.5 w-px -translate-x-1/2 bg-foreground/50"
+        style={{ left: pos(range.median) }}
+      />
+      <span className="absolute -top-1.5 -translate-x-1/2" style={{ left: pos(range.median) }}>
+        <Tip label={medianLabel} mode="float">
+          <span aria-hidden="true" className="text-xs leading-none text-foreground/70">
+            ▾
+          </span>
+        </Tip>
+      </span>
+      <span
+        aria-hidden="true"
+        className={`mark-dot absolute top-3 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current ring-2 ring-[var(--surface)] ${tone || "text-foreground"}`}
+        style={{ left: pos(value) }}
+      />
+      <span className="absolute bottom-0 left-0">{range.minText}</span>
+      <span className="absolute right-0 bottom-0">{range.maxText}</span>
+    </span>
   );
 }
 

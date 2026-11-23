@@ -36,6 +36,8 @@ export interface RadarAxis {
   total: number;
   /** 母體中位數（已格式化）；母體不足時為 null。 */
   median: string | null;
+  /** 母體的最低、最高與中位數（原始數值，畫區間條用，使用者 2026-11-23）；母體不足時為 null。 */
+  range?: { min: number; max: number; median: number; minText: string; maxText: string } | null;
 }
 
 export function radarProfile<T>(
@@ -69,6 +71,16 @@ export function radarProfile<T>(
       rank: enough && value !== null ? 1 + known.filter((v) => v > value).length : null,
       total: known.length,
       median: enough && median !== null ? a.format(median) : null,
+      range:
+        enough && median !== null
+          ? {
+              min: sorted[0],
+              max: sorted[sorted.length - 1],
+              median,
+              minText: a.format(sorted[0]),
+              maxText: a.format(sorted[sorted.length - 1]),
+            }
+          : null,
     };
   });
 }

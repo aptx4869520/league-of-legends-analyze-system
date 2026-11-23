@@ -19,7 +19,7 @@ export interface NewsListView {
   stale?: boolean;
 }
 
-const SHOWN = 5;
+const DEFAULT_SHOWN = 5;
 const LANGS = [
   { key: "en", label: "EN", title: "英文新聞（Sheep Esports）" },
   { key: "zh", label: "中", title: "中文新聞（虎撲）" },
@@ -32,9 +32,12 @@ const LANGS = [
 export function NewsSwitch({
   english,
   chinese,
+  shown: SHOWN = DEFAULT_SHOWN,
 }: {
   english: NewsListView | null;
   chinese: NewsListView | null;
+  /** 先顯示幾則（選手頁出賽歷程分頁 3 則，讓右欄底部與左、中欄切齊）。 */
+  shown?: number;
 }) {
   const [lang, setLang] = useState<"en" | "zh">(english?.items.length ? "en" : "zh");
   const list = lang === "en" ? english : chinese;

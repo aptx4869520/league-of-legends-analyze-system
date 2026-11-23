@@ -29,6 +29,8 @@ describe("radarProfile", () => {
         rank: 1,
         total: 3,
         median: "2",
+        // 區間條用的最低、最高與中位數（使用者 2026-11-23）。
+        range: { min: 1, max: 3, median: 2, minText: "1", maxText: "3" },
       },
     ]);
     expect(radarProfile(rows[3], rows, axes)[0]).toMatchObject({

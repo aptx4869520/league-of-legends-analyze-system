@@ -112,7 +112,13 @@ export function RankTrend({
               strokeDasharray="2 2"
               vectorEffect="non-scaling-stroke"
             />
-            <circle cx={x(active)} cy={y(a.rank)} r={2.75} fill="var(--foreground)" />
+            <circle
+              cx={x(active)}
+              cy={y(a.rank)}
+              r={2.75}
+              fill="var(--foreground)"
+              className="mark-glow"
+            />
           </>
         )}
         {/* 透明的命中區：整塊都能觸發吸附。 */}

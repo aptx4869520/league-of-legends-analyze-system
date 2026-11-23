@@ -1,4 +1,5 @@
 import { OverscrollBounce } from "@/features/common/overscroll-bounce";
+import { DecimalFractions } from "@/features/common/decimal-fractions";
 import type { Metadata } from "next";
 import { DISPLAY_SETTINGS_BOOT_SCRIPT } from "@/lib/config/display-settings";
 import { DetailsMotion } from "@/features/shell/details-motion";
@@ -44,6 +45,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ScrollMotion />
         {/* 捲到頂或底時的回彈（ADR-501）。 */}
         <OverscrollBounce />
+        {/* 全站小數點後的數字用很淡的顏色區分（使用者 2026-11-23，ADR-507）。 */}
+        <DecimalFractions />
       </body>
     </html>
   );

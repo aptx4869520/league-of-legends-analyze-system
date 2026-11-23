@@ -149,6 +149,8 @@ export function TournamentLine({ points }: { points: TournamentLinePoint[] }) {
                   r={active === i ? rr + 1.5 : rr}
                   fill={tone(v)}
                   fillOpacity={0.85}
+                  className={active === i ? "mark-glow" : undefined}
+                  style={{ "--mark-color": tone(v) } as React.CSSProperties}
                 />
                 {(!dense || active === i) && (
                   <text x={x(i)} y={y(v) - rr - 6} textAnchor="middle" fontSize={12} fill={tone(v)}>

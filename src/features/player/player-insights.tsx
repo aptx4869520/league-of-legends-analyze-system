@@ -10,6 +10,7 @@ import {
   type LucideIcon,
   Timer,
   Award,
+  Scale,
 } from "@/features/common/icons";
 import { Tip, InfoTip } from "@/features/common/tip";
 import { BarRow, RateValue, SideRateBar, gamesLabel } from "@/features/common/viz";
@@ -18,7 +19,7 @@ import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { PATCH_VERDICTS, type PatchVerdict } from "@/lib/catalog/patch-tone";
 import { formatKda } from "@/lib/stats/kda";
-import type { PlayerInsights } from "@/server/services/esports/team-service";
+import type { PlayerInsights, PlayerProfile } from "@/server/services/esports/team-service";
 
 /** 常用英雄的近期官方改動（選手頁計算後傳入）。 */
 export interface ChampionPatchLine {
@@ -46,6 +47,7 @@ function Section({
   icon: Icon,
   sub,
   note,
+  stretch = false,
   children,
 }: {
   id: string;
@@ -54,17 +56,24 @@ function Section({
   sub?: string;
   icon: LucideIcon;
   note?: string;
+  /** 撐滿並排那一列的高度（比賽型態與勝敗對比底部齊平，使用者 2026-11-23）。 */
+  stretch?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="motion-rise min-w-0">
+    <section
+      aria-labelledby={id}
+      className={`motion-rise min-w-0 ${stretch ? "flex flex-col" : ""}`}
+    >
       <h2 id={id} className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
         <Icon size={14} aria-hidden="true" />
         {label}
         {sub && <span className="section-sub">{sub}</span>}
         {note && <InfoTip label={note} />}
       </h2>
-      <div className="overflow-hidden rounded-sm bg-surface">{children}</div>
+      <div className={`overflow-hidden rounded-sm bg-surface ${stretch ? "flex-1" : ""}`}>
+        {children}
+      </div>
     </section>
   );
 }
@@ -81,12 +90,56 @@ export function PlayerInsightsView({
   insights,
   champions,
   scopeLabel,
+  only,
+  winLoss,
+  overall,
+  medians,
 }: {
   insights: PlayerInsights;
   champions: ChampionPatchLine[];
   /** 目前範圍的名稱（例如「2026」「LCK Cup」），標在跟著範圍的區塊旁。 */
   scopeLabel: string;
+  /** 總覽只放表現、出賽歷程只放經歷（ADR-509）；不傳就全部列出。 */
+  only?: "performance" | "history";
+  /** 總覽的勝敗場對比（英雄改版移到右欄後補在比賽型態旁）。 */
+  winLoss?: PlayerProfile["winLoss"];
+  /** 同位置中位數（原始值，依排名鍵）；勝敗對比的比例條上標記。 */
+  medians?: Record<string, number>;
+  /** 此範圍全部局數的平均（勝敗對比線條說明的 AVG）。 */
+  overall?: PlayerProfile["winLoss"]["win"];
 }) {
+  if (only === "performance")
+    return (
+      <div className="mt-6 space-y-6">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Lanes lanes={insights.lanes} scopeLabel={scopeLabel} />
+          <VsTeams rows={insights.vsTeams} scopeLabel={scopeLabel} />
+        </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Style style={insights.style} scopeLabel={scopeLabel} />
+          {winLoss ? (
+            <WinLoss
+              split={winLoss}
+              overall={overall ?? winLoss.win}
+              scopeLabel={scopeLabel}
+              medians={medians ?? {}}
+            />
+          ) : (
+            <ChampionPatches rows={champions} />
+          )}
+        </div>
+      </div>
+    );
+  if (only === "history")
+    return (
+      <div className="mt-6 space-y-6">
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Honors honors={insights.honors} />
+          <Timeline stints={insights.timeline} />
+        </div>
+        <Trend trend={insights.trend} />
+      </div>
+    );
   return (
     <div className="mt-6 space-y-6">
       <div className="grid gap-6 lg:grid-cols-2">
@@ -333,80 +386,367 @@ function Trend({ trend }: { trend: PlayerInsights["trend"] }) {
   );
 }
 
+/**
+ * 勝場與敗場的對比（使用者 2026-11-23，ADR-509）：同一範圍內贏的局與輸的局各自的 KDA 與分均，
+ * 左右鏡像（勝在左、敗在右，比例條由中線往外長）；較好的一側數字白色加粗。看出這位選手贏球時靠什麼、輸球時掉在哪。
+ * 比例條上的細刻度是同位置中位數（整年範圍才有排名資料），數字懸停有完整說明。
+ */
+function WinLoss({
+  split,
+  overall,
+  scopeLabel,
+  medians,
+}: {
+  split: PlayerProfile["winLoss"];
+  /** 此範圍全部局數的平均（線條懸停說明的 AVG）。 */
+  overall: PlayerProfile["winLoss"]["win"];
+  scopeLabel: string;
+  medians: Record<string, number>;
+}) {
+  type Side = PlayerProfile["winLoss"]["win"];
+  const kda = (s: Side) => (s.kda.ratio === "perfect" ? null : s.kda.ratio);
+  const signed1 = (v: number) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1));
+  const rows: Array<{
+    key: string;
+    label: string;
+    hint: string;
+    pick: (s: Side) => number | null;
+    fmt: (v: number) => string;
+  }> = [
+    {
+      key: "kda",
+      label: "KDA",
+      hint: "KDA（擊殺＋助攻）÷ 死亡",
+      pick: kda,
+      fmt: (v) => v.toFixed(2),
+    },
+    {
+      key: "dpm",
+      label: "DPM",
+      hint: "分均傷害",
+      pick: (s) => s.averages.damagePerMin.value,
+      fmt: (v) => `${Math.round(v)}`,
+    },
+    {
+      key: "gpm",
+      label: "GPM",
+      hint: "分均經濟",
+      pick: (s) => s.averages.goldPerMin.value,
+      fmt: (v) => `${Math.round(v)}`,
+    },
+    {
+      key: "csm",
+      label: "CS/M",
+      hint: "分均補刀",
+      pick: (s) => s.averages.csPerMin.value,
+      fmt: (v) => v.toFixed(1),
+    },
+    {
+      key: "vspm",
+      label: "VSPM",
+      hint: "分均視野分數",
+      pick: (s) => s.averages.visionPerMin.value,
+      fmt: (v) => v.toFixed(2),
+    },
+    {
+      key: "gd10",
+      label: "GD@10",
+      hint: "10 分鐘與對位的經濟差",
+      pick: (s) => s.averages.goldDiff10.value,
+      fmt: signedInt,
+    },
+    {
+      key: "gd15",
+      label: "GD@15",
+      hint: "15 分鐘與對位的經濟差",
+      pick: (s) => s.averages.goldDiff15.value,
+      fmt: signedInt,
+    },
+    {
+      key: "csd15",
+      label: "CSD@15",
+      hint: "15 分鐘與對位的補刀差",
+      pick: (s) => s.averages.csDiff15.value,
+      fmt: signed1,
+    },
+  ];
+  const shown = rows.filter((r) => r.pick(split.win) !== null || r.pick(split.loss) !== null);
+  // 線條懸停說明（使用者 2026-11-23）：數字、同位置中位數、此範圍平均與說明，各一行。
+  const lineTip = (
+    side: "勝場" | "敗場",
+    games: number,
+    r: (typeof rows)[number],
+    v: number | null,
+  ) => {
+    const med = medians[r.key];
+    const avg = r.pick(overall);
+    return [
+      `${side}：${v === null ? "—" : r.fmt(v)}（${games} 局）`,
+      med === undefined ? null : `中位數：${r.fmt(med)}（同位置）`,
+      avg === null ? null : `AVG：${r.fmt(avg)}（全部 ${overall.games} 局）`,
+      `說明：${r.hint}`,
+    ]
+      .filter(Boolean)
+      .join("；");
+  };
+  const valueTip = (side: "勝場" | "敗場", games: number, r: (typeof rows)[number], v: number) => {
+    const med = medians[r.key];
+    return `${side}（${games} 局）平均 ${r.hint} ${r.fmt(v)}${med === undefined ? "" : `；同位置中位數 ${r.fmt(med)}，${v >= med ? "高於" : "低於"}中位數`}`;
+  };
+  return (
+    <Section
+      id="win-loss-heading"
+      stretch
+      label="Wins vs Losses"
+      sub="勝敗對比"
+      icon={Scale}
+      note={`${scopeLabel}：贏的局與輸的局各自的平均。比例條長度為數值的絕對值相對大小，細刻度為同位置中位數（整年範圍才有），較好的一側數字加粗。`}
+    >
+      {split.win.games === 0 || split.loss.games === 0 ? (
+        <Empty text="需要同時有勝場與敗場才能比較。" />
+      ) : (
+        <div className="px-4 py-3 text-sm">
+          <p className="mb-1 grid grid-cols-[1fr_4.5rem_1fr] text-xs">
+            <Tip label={`此範圍贏的 ${split.win.games} 局`} mode="float">
+              <span className="text-win">
+                Wins{" "}
+                <span className="text-muted tabular-nums">· {gamesLabel(split.win.games)}</span>
+              </span>
+            </Tip>
+            <span />
+            <Tip
+              label={`此範圍輸的 ${split.loss.games} 局`}
+              mode="float"
+              align="right"
+              className="justify-self-end"
+            >
+              <span className="text-loss">
+                <span className="text-muted tabular-nums">{gamesLabel(split.loss.games)} · </span>
+                Losses
+              </span>
+            </Tip>
+          </p>
+          <ul>
+            {shown.map((r) => {
+              const w = r.pick(split.win);
+              const l = r.pick(split.loss);
+              const med = medians[r.key];
+              const max = Math.max(Math.abs(w ?? 0), Math.abs(l ?? 0), Math.abs(med ?? 0)) || 1;
+              const medAt = med === undefined ? null : (Math.abs(med) / max) * 100;
+              const better = w !== null && l !== null ? (w > l ? "w" : w < l ? "l" : null) : null;
+              const tick = (side: "left" | "right") =>
+                medAt === null ? null : (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1/2 h-2.5 w-px -translate-y-1/2 bg-foreground/70"
+                    style={side === "left" ? { right: `${medAt}%` } : { left: `${medAt}%` }}
+                  />
+                );
+              return (
+                <li
+                  key={r.key}
+                  className="mark-row grid grid-cols-[1fr_4.5rem_1fr] items-center gap-2 py-1"
+                >
+                  <span className="flex items-center gap-2">
+                    {w === null ? (
+                      <span className="w-12 text-muted">—</span>
+                    ) : (
+                      <Tip label={valueTip("勝場", split.win.games, r, w)} mode="float">
+                        <span
+                          className={`w-12 tabular-nums ${better === "w" ? "font-semibold text-foreground" : "text-muted"}`}
+                        >
+                          {r.fmt(w)}
+                        </span>
+                      </Tip>
+                    )}
+                    <Tip
+                      label={lineTip("勝場", split.win.games, r, w)}
+                      mode="float"
+                      className="flex-1 py-1.5 [&>span:first-child]:w-full"
+                    >
+                      <span
+                        className="mark-track relative flex h-1 w-full justify-end rounded-l-full bg-foreground/10"
+                        style={{ "--mark-color": "var(--win)" } as React.CSSProperties}
+                      >
+                        <span className="mark-glow-layer flex w-full justify-end">
+                          <span
+                            className="motion-grow-x fade-win [--fade-dir:to_left] h-full rounded-l-full"
+                            style={{
+                              width: `${(Math.abs(w ?? 0) / max) * 100}%`,
+                              transformOrigin: "right",
+                            }}
+                          />
+                        </span>
+                        {tick("left")}
+                      </span>
+                    </Tip>
+                  </span>
+                  <Tip
+                    label={`${r.hint}${med === undefined ? "" : `；同位置中位數 ${r.fmt(med)}`}`}
+                    mode="float"
+                    className="justify-self-center"
+                  >
+                    <span className="text-xs text-muted">{r.label}</span>
+                  </Tip>
+                  <span className="flex items-center gap-2">
+                    <Tip
+                      label={lineTip("敗場", split.loss.games, r, l)}
+                      mode="float"
+                      align="right"
+                      className="flex-1 py-1.5 [&>span:first-child]:w-full"
+                    >
+                      <span
+                        className="mark-track relative flex h-1 w-full rounded-r-full bg-foreground/10"
+                        style={{ "--mark-color": "var(--loss)" } as React.CSSProperties}
+                      >
+                        <span className="mark-glow-layer flex w-full">
+                          <span
+                            className="motion-grow-x fade-loss h-full rounded-r-full"
+                            style={{ width: `${(Math.abs(l ?? 0) / max) * 100}%` }}
+                          />
+                        </span>
+                        {tick("right")}
+                      </span>
+                    </Tip>
+                    {l === null ? (
+                      <span className="w-12 text-right text-muted">—</span>
+                    ) : (
+                      <Tip
+                        label={valueTip("敗場", split.loss.games, r, l)}
+                        mode="float"
+                        align="right"
+                      >
+                        <span
+                          className={`w-12 text-right tabular-nums ${better === "l" ? "font-semibold text-foreground" : "text-muted"}`}
+                        >
+                          {r.fmt(l)}
+                        </span>
+                      </Tip>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+const signedInt = (v: number) => (v > 0 ? `+${Math.round(v)}` : `${Math.round(v)}`);
+
+const sideTip = (name: string, r: { games: number; wins: number; rate: number | null }) =>
+  `${name} ${r.games} 局：勝 ${r.wins} 敗 ${r.games - r.wins}${r.rate === null ? "" : `，勝率 ${(r.rate * 100).toFixed(1)}%`}`;
+
 function Style({ style, scopeLabel }: { style: PlayerInsights["style"]; scopeLabel: string }) {
   const maxGames = Math.max(1, ...style.lengths.map((l) => l.games));
   return (
     <Section
       id="match-style-heading"
+      stretch
       label="Sides & Duration"
       sub="比賽型態"
       icon={Timer}
       note={`${scopeLabel}：藍紅方勝率、比賽時長分布（長條＝局數，數字＝勝率）、Deciders 決勝局（BO3 第 3 局、BO5 第 5 局）。`}
     >
-      <div className="space-y-4 px-4 py-4 text-sm">
-        <div>
+      {/* 撐滿卡片高度、三段平均分布（與旁邊的勝敗對比底部齊平）；數字都有懸停說明（使用者 2026-11-23）。 */}
+      <div className="flex h-full flex-col justify-between gap-4 px-4 py-4 text-sm">
+        <div className="mark-row">
           <p className="mb-1.5 flex justify-between text-xs tabular-nums">
-            <span>
-              <span className="text-blue-side">Blue</span>{" "}
-              <RateValue rate={style.blue.rate} games={style.blue.games} />
-              <span className="whitespace-nowrap text-muted">
-                {" "}
-                · {gamesLabel(style.blue.games)}
+            <Tip label={sideTip("藍方", style.blue)} mode="float">
+              <span>
+                <span className="text-blue-side">Blue</span>{" "}
+                <RateValue rate={style.blue.rate} games={style.blue.games} />
+                <span className="whitespace-nowrap text-muted">
+                  {" "}
+                  · {gamesLabel(style.blue.games)}
+                </span>
               </span>
-            </span>
-            <span>
-              <span className="whitespace-nowrap text-muted">{gamesLabel(style.red.games)} · </span>
-              <RateValue rate={style.red.rate} games={style.red.games} />{" "}
-              <span className="text-red-side">Red</span>
-            </span>
+            </Tip>
+            <Tip label={sideTip("紅方", style.red)} mode="float" align="right">
+              <span>
+                <span className="whitespace-nowrap text-muted">
+                  {gamesLabel(style.red.games)} ·{" "}
+                </span>
+                <RateValue rate={style.red.rate} games={style.red.games} />{" "}
+                <span className="text-red-side">Red</span>
+              </span>
+            </Tip>
           </p>
           <SideRateBar blue={style.blue.rate} red={style.red.rate} />
         </div>
         <div>
           <p className="mb-1.5 flex justify-between text-xs text-muted">
             <span>Game Duration</span>
-            <span className="tabular-nums">
-              Avg {style.avgMinutes.value === null ? "—" : style.avgMinutes.value.toFixed(1)} min
-            </span>
+            <Tip
+              label={`平均每局 ${style.avgMinutes.value === null ? "—" : style.avgMinutes.value.toFixed(1)} 分鐘（${style.avgMinutes.games} 局有完整起訖時間）`}
+              mode="float"
+              align="right"
+            >
+              <span className="tabular-nums">
+                Avg {style.avgMinutes.value === null ? "—" : style.avgMinutes.value.toFixed(1)} min
+              </span>
+            </Tip>
           </p>
           <ul className="space-y-1">
             {style.lengths.map((l) => (
-              <li key={l.label} className="flex items-center gap-2 text-xs">
+              <li key={l.label} className="mark-row flex items-center gap-2 text-xs">
                 <span className="w-12 text-muted tabular-nums">{l.label}</span>
-                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-raised">
-                  <span
-                    className="bar-grad block h-full rounded-full bg-foreground/40"
-                    style={{ width: `${(l.games / maxGames) * 100}%` }}
-                  />
+                <span className="mark-track flex h-1.5 flex-1 rounded-full bg-surface-raised">
+                  <span className="mark-glow-layer flex w-full">
+                    <span
+                      className="bar-grad block h-full rounded-full bg-foreground/40"
+                      style={{ width: `${(l.games / maxGames) * 100}%` }}
+                    />
+                  </span>
                 </span>
-                <span className="w-8 text-right text-muted tabular-nums">{l.games}</span>
-                <RateValue rate={l.rate} games={l.games} className="w-12 text-right tabular-nums" />
+                <Tip
+                  label={`${l.label} 分鐘：${l.games} 局${l.rate === null ? "" : `，勝 ${Math.round(l.rate * l.games)} 敗 ${l.games - Math.round(l.rate * l.games)}，勝率 ${(l.rate * 100).toFixed(1)}%`}`}
+                  mode="float"
+                  align="right"
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="w-8 text-right text-muted tabular-nums">{l.games}</span>
+                    <RateValue
+                      rate={l.rate}
+                      games={l.games}
+                      className="w-12 text-right tabular-nums"
+                    />
+                  </span>
+                </Tip>
               </li>
             ))}
           </ul>
         </div>
         <p className="flex items-center justify-between text-xs">
           <span className="text-muted">Deciders</span>
-          <span className="tabular-nums">
-            <span className="text-muted">
-              {style.decisive.wins}W–{style.decisive.games - style.decisive.wins}L ·{" "}
+          <Tip
+            label={`決勝局（BO3 第 3 局、BO5 第 5 局）${style.decisive.games} 局：勝 ${style.decisive.wins} 敗 ${style.decisive.games - style.decisive.wins}`}
+            mode="float"
+            align="right"
+          >
+            <span className="tabular-nums">
+              <span className="text-muted">
+                {style.decisive.wins}W–{style.decisive.games - style.decisive.wins}L ·{" "}
+              </span>
+              <RateValue rate={style.decisive.rate} games={style.decisive.games} />
             </span>
-            <RateValue rate={style.decisive.rate} games={style.decisive.games} />
-          </span>
+          </Tip>
         </p>
       </div>
     </Section>
   );
 }
 
-function ChampionPatches({ rows }: { rows: ChampionPatchLine[] }) {
+export function ChampionPatches({ rows }: { rows: ChampionPatchLine[] }) {
   return (
     <Section
       id="champion-patches-heading"
       label="Patch Notes"
       sub="常用英雄的近期改版"
       icon={ScrollText}
-      note="此範圍最常用的 5 位英雄，在近 12 個版本（官方台服改版說明）最近一次的改動。"
+      note={`此範圍最常用的 ${rows.length} 位英雄，在近 12 個版本（官方台服改版說明）最近一次的改動。`}
     >
       {rows.length === 0 ? (
         <Empty text="此範圍沒有英雄資料。" />

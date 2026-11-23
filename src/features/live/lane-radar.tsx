@@ -187,6 +187,10 @@ function RadarCard({ radar }: { radar: LaneRadar }) {
                       cy={y}
                       r={best ? 2.75 : 1.75}
                       fill={best ? "var(--warn)" : color}
+                      className={i === active ? "mark-glow" : undefined}
+                      style={
+                        { "--mark-color": best ? "var(--warn)" : color } as React.CSSProperties
+                      }
                     />
                     {i === active && (
                       <circle cx={x} cy={y} r="4" fill="none" stroke={color} strokeWidth="1.25">

@@ -1,4 +1,5 @@
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
+import { changeStamp } from "@/server/db/change-stamp";
 import type Database from "better-sqlite3";
 import type {
   Competition,
@@ -141,9 +142,13 @@ export interface PlayerAverages {
   goldPerMin: Average;
   damagePerMin: Average;
   visionScore: Average;
+  /** 分均視野分數（VSPM）：與同位置排名的 vspm 對得上（使用者 2026-11-23：VS 缺名次）。 */
+  visionPerMin: Average;
   goldDiff15: Average;
   csDiff15: Average;
   xpDiff15: Average;
+  /** 10 分鐘經濟差（ADR-507）。 */
+  goldDiff10: Average;
 }
 
 /** 隊伍參加過的賽事分段（盃賽、Rounds 1-2、Worlds…），選單與賽事歷程用。 */
@@ -281,6 +286,8 @@ export interface PlayerProfile {
   record: Rate;
   kda: KdaSummary;
   averages: PlayerAverages;
+  /** 勝場與敗場各自的 KDA 與分均（同一範圍）。 */
+  winLoss: Record<"win" | "loss", { games: number; kda: KdaSummary; averages: PlayerAverages }>;
   champions: Array<
     {
       championId: string;
@@ -329,11 +336,15 @@ export class TeamService {
   private readonly esports: EsportsRepository;
   private readonly catalog: CatalogRepository;
 
+  /** 模組層級快取依資料庫分開（測試會用不同的資料庫）。 */
+  private readonly db: Database.Database;
+
   constructor(
     db: Database.Database,
     private readonly now: () => Date = () => new Date(),
     private readonly locale = DEFAULT_LOCALE,
   ) {
+    this.db = db;
     this.esports = new EsportsRepository(db);
     this.catalog = new CatalogRepository(db);
   }
@@ -444,11 +455,42 @@ export class TeamService {
    * 隊伍資料。scopeKey：賽事分段鍵（`lck~2026~Rounds 1-2`）只計該分段；四位數年份只計該年；
    * `all` 為歷年全部；省略或找不到時為今年（今年沒有對局則為最近一年）。
    */
+  /**
+   * 隊伍完整資料。整理一次約 1 秒（每位選手的對局、全隊出場紀錄、雷達），隊伍頁與選手頁（下一場、隊友）都會用，
+   * 所以同一分鐘內、資料庫沒有寫入時，同樣的參數直接沿用（使用者 2026-11-23：網站很卡）。
+   */
   profile(
     teamId: string,
     tournamentKey?: string | null,
     standingPhase?: string | null,
     /** 戰績表指定的賽事分段鍵（戰績下拉選單）；省略時跟著目前範圍。 */
+    standingTournamentKey?: string | null,
+  ): TeamProfile | null {
+    const minute = Math.floor(this.now().getTime() / 60_000);
+    // 資料庫一有寫入（匯入、合併、同步）就換 key，不會拿到舊資料。
+    const stamp = changeStamp(this.db);
+    const key = JSON.stringify([
+      teamId,
+      tournamentKey,
+      standingPhase,
+      standingTournamentKey,
+      stamp,
+      minute,
+    ]);
+    let cache = PROFILE_CACHE.get(this.db);
+    if (!cache) PROFILE_CACHE.set(this.db, (cache = new Map()));
+    if (cache.has(key)) return cache.get(key)!;
+    const value = this.buildProfile(teamId, tournamentKey, standingPhase, standingTournamentKey);
+    // 只留目前這一分鐘的結果，舊的丟掉，記憶體不會累積。
+    for (const k of cache.keys()) if (!k.endsWith(`,${minute}]`)) cache.delete(k);
+    cache.set(key, value);
+    return value;
+  }
+
+  private buildProfile(
+    teamId: string,
+    tournamentKey?: string | null,
+    standingPhase?: string | null,
     standingTournamentKey?: string | null,
   ): TeamProfile | null {
     const team = this.esports.team(teamId);
@@ -1072,7 +1114,8 @@ export class TeamService {
       if (!teamCache.has(id)) teamCache.set(id, this.esports.team(id));
       return teamCache.get(id)!;
     };
-    const recentGames: PlayerGameEntry[] = allGames.slice(0, 15).map((g) => ({
+    // 30 場：選手頁先顯示 15 場，其餘收進 more（使用者 2026-11-23）。
+    const recentGames: PlayerGameEntry[] = allGames.slice(0, 30).map((g) => ({
       gameId: g.gameId,
       seriesId: g.seriesId,
       ordinal: g.ordinal,
@@ -1111,23 +1154,39 @@ export class TeamService {
         ...r,
       };
     });
-    const perMin = (pick: (st: NonNullable<(typeof games)[number]["stats"]>) => number | null) =>
+    const perMin = (
+      pick: (st: NonNullable<(typeof games)[number]["stats"]>) => number | null,
+      gs: typeof games = games,
+    ) =>
       average(
-        games.map((g) => {
+        gs.map((g) => {
           const v = g.stats ? pick(g.stats) : null;
           if (v === null || !g.startedAt || !g.endedAt) return null;
           const minutes = (Date.parse(g.endedAt) - Date.parse(g.startedAt)) / 60000;
           return minutes > 0 ? v / minutes : null;
         }),
       );
-    const averages: PlayerAverages = {
-      csPerMin: perMin((st) => st.cs),
-      goldPerMin: perMin((st) => st.gold),
-      damagePerMin: perMin((st) => st.damage),
-      visionScore: average(games.map((g) => g.stats?.visionScore)),
-      goldDiff15: average(games.map((g) => g.stats?.goldDiff15)),
-      csDiff15: average(games.map((g) => g.stats?.csDiff15)),
-      xpDiff15: average(games.map((g) => g.stats?.xpDiff15)),
+    const averagesOf = (gs: typeof games): PlayerAverages => ({
+      csPerMin: perMin((st) => st.cs, gs),
+      goldPerMin: perMin((st) => st.gold, gs),
+      damagePerMin: perMin((st) => st.damage, gs),
+      visionScore: average(gs.map((g) => g.stats?.visionScore)),
+      visionPerMin: perMin((st) => st.visionScore ?? null, gs),
+      goldDiff15: average(gs.map((g) => g.stats?.goldDiff15)),
+      csDiff15: average(gs.map((g) => g.stats?.csDiff15)),
+      xpDiff15: average(gs.map((g) => g.stats?.xpDiff15)),
+      goldDiff10: average(gs.map((g) => g.stats?.goldDiff10)),
+    });
+    const averages = averagesOf(games);
+    // 勝場與敗場分開平均（使用者 2026-11-23，ADR-509：總覽補「Wins vs Losses」）。
+    const splitOf = (gs: typeof games) => ({
+      games: gs.length,
+      kda: toKdaSummary(sumKda(gs.map((g) => g.stats))),
+      averages: averagesOf(gs),
+    });
+    const winLoss = {
+      win: splitOf(games.filter((g) => g.won === true)),
+      loss: splitOf(games.filter((g) => g.won === false)),
     };
 
     return {
@@ -1137,6 +1196,7 @@ export class TeamService {
       record: rate(games.filter((g) => g.won).length, games.length),
       kda: toKdaSummary(sumKda(games.map((g) => g.stats))),
       averages,
+      winLoss,
       champions: [...byChampion.entries()]
         .map(([championId, c]) => ({
           championId,
@@ -1329,9 +1389,7 @@ export class TeamService {
   /** 隊伍在 `before` 之前最近已結束的系列賽（新到舊）。 */
   form(teamId: string, before?: string, limit = 8): FormEntry[] {
     return this.esports
-      .seriesOfTeam(teamId)
-      .filter((s) => s.status === "completed" && (!before || s.scheduledAt < before))
-      .slice(0, limit)
+      .recentCompletedSeriesOfTeam(teamId, limit, before)
       .map((s) => toFormEntry(s, teamId));
   }
 
@@ -1457,6 +1515,9 @@ function groupRates<K>(rows: Array<{ key: K; won: boolean }>): Array<Rate & { ke
   }
   return [...groups.entries()].map(([key, g]) => ({ key, ...rate(g.wins, g.games) }));
 }
+
+/** 隊伍資料的短期快取（見 TeamService.profile）：資料庫 → 參數＋分鐘 → 結果。 */
+const PROFILE_CACHE = new WeakMap<Database.Database, Map<string, TeamProfile | null>>();
 
 export function getTeamService(): TeamService {
   return new TeamService(getDatabase());

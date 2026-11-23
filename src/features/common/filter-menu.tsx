@@ -100,7 +100,9 @@ export function FilterMenu({
           ref={listRef}
           role="listbox"
           aria-label={label}
-          className={`absolute top-full z-40 mt-1 max-h-72 min-w-full rounded-lg bg-surface-raised p-1 shadow-xl shadow-black/40 ring-1 ring-border ${align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left"}`}
+          // scroll-py-1：清單有 p-1 內距，項目又貼齊頂端（snap-start），不加的話瀏覽器會捲下 4px 去貼齊第一項，
+          // ScrollArea 以為上方還有內容，第一項被套上漸隱與模糊（使用者 2026-11-23：展開後第一個會模糊掉）。
+          className={`absolute top-full z-40 mt-1 max-h-72 min-w-full scroll-py-1 rounded-lg bg-surface-raised p-1 shadow-xl shadow-black/40 ring-1 ring-border ${align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left"}`}
         >
           {items.map((i) => (
             <li key={i.key} role="option" aria-selected={i.active}>

@@ -17,13 +17,16 @@ const SLOT_NAME = [
   "第 8–9 手",
   "第 10 手",
 ];
-/** 欄群組：英文主標＋淡色中文（UI 原則 36）。 */
+/** 欄群組：標籤一律英文、不中英混用（使用者 2026-11-23，UI 原則 36）；禁用欄的欄名已是 Ban，不重複標。 */
 const GROUPS = [
-  { span: 1, label: "禁用" },
-  { span: 4, label: "第一輪選角" },
-  { span: 1, label: "禁用" },
-  { span: 3, label: "第二輪選角" },
+  { span: 1, label: "" },
+  { span: 4, label: "Phase 1 Picks" },
+  { span: 1, label: "" },
+  { span: 3, label: "Phase 2 Picks" },
 ];
+
+/** 每個順位欄所屬群組的標籤（"" 表示沒有群組標籤，表頭跨兩列）。 */
+const GROUP_OF = GROUPS.flatMap((g) => Array.from({ length: g.span }, () => g.label));
 
 /**
  * 英雄 × BP 順位熱圖（使用者 2026-11-23，ADR-505：Champions 表格保留，可切換成熱圖）：
@@ -47,30 +50,41 @@ export function DraftHeatmap({
   return (
     <div className="overflow-x-auto rounded-xl bg-surface px-4 py-3">
       <table className="w-full border-separate border-spacing-[3px] text-sm tabular-nums">
+        {/*
+         * 表頭（使用者 2026-11-23）：上列欄名、下列 Phase 標籤；下列沒有標籤的格子（英雄、兩個禁用、BP%）
+         * 與上列合併成一格，字上下左右置中，不留空白的灰底格。欄寬維持原本的分配。
+         */}
         <thead>
           <tr className="text-xs text-muted">
-            <th className="text-left font-normal">Champion</th>
-            {DRAFT_SLOTS.map((s, i) => (
-              <th key={s} className={`font-normal ${BAN_SLOTS.has(i) ? "text-foreground" : ""}`}>
-                <Tip label={SLOT_NAME[i]} mode="float">
-                  <span>{s}</span>
-                </Tip>
-              </th>
-            ))}
-            <th className="font-normal">
+            <th rowSpan={2} className="text-center align-middle font-normal">
+              Champion
+            </th>
+            {DRAFT_SLOTS.map((s, i) => {
+              const merged = GROUP_OF[i] === "";
+              return (
+                <th
+                  key={s}
+                  rowSpan={merged ? 2 : undefined}
+                  className={`font-normal ${merged ? "align-middle" : ""} ${BAN_SLOTS.has(i) ? "text-foreground" : ""}`}
+                >
+                  <Tip label={SLOT_NAME[i]} mode="float">
+                    <span>{s}</span>
+                  </Tip>
+                </th>
+              );
+            })}
+            <th rowSpan={2} className="align-middle font-normal">
               <Tip label="BP%：被禁或被選的局數佔有 BP 紀錄局數的比例" mode="float" align="right">
                 <span>BP%</span>
               </Tip>
             </th>
           </tr>
           <tr className="text-[10px] text-muted/70">
-            <th />
-            {GROUPS.map((g, i) => (
-              <th key={i} colSpan={g.span} className="pb-1 font-normal">
+            {GROUPS.filter((g) => g.label).map((g) => (
+              <th key={g.label} colSpan={g.span} className="pb-1 font-normal">
                 {g.label}
               </th>
             ))}
-            <th />
           </tr>
         </thead>
         <tbody>
@@ -109,23 +123,22 @@ export function DraftHeatmap({
                         ? `color-mix(in srgb, var(--foreground) ${Math.round(6 + a * 50)}%, transparent)`
                         : `color-mix(in srgb, var(--kw-gold) ${Math.round(8 + a * 75)}%, transparent)`;
                   return (
-                    <td key={i} className="p-0">
+                    // 底色直接上在儲存格：撐滿整欄，與表頭同一條中線（使用者 2026-11-23：沒有對齊）。
+                    <td
+                      key={i}
+                      className={`h-7 min-w-12 rounded p-0 text-center text-xs ${v === 0 ? "text-muted/30" : `mark-cell ${a > 0.45 ? "font-semibold text-background" : "text-foreground"}`}`}
+                      style={
+                        { background: bg, "--mark-color": "var(--kw-gold)" } as React.CSSProperties
+                      }
+                    >
                       {v === 0 ? (
-                        <span className="grid h-7 min-w-12 place-items-center text-xs text-muted/30">
-                          ·
-                        </span>
+                        "·"
                       ) : (
                         <Tip
                           label={`${n?.name ?? r.championId}・${SLOT_NAME[i]}：${v} 次（${Math.round((v / heat.games) * 100)}% 的局）`}
                           mode="float"
-                          className="block"
                         >
-                          <span
-                            className={`grid h-7 min-w-12 place-items-center rounded text-xs ${a > 0.45 ? "font-semibold text-background" : "text-foreground"}`}
-                            style={{ background: bg }}
-                          >
-                            {v}
-                          </span>
+                          <span>{v}</span>
                         </Tip>
                       )}
                     </td>

@@ -94,6 +94,11 @@ export interface ParticipantStats {
   goldDiff15: number | null;
   csDiff15: number | null;
   xpDiff15: number | null;
+  /**
+   * 10 分鐘時與對位的經濟差（使用者 2026-11-23，ADR-507：對線補到四項）。只有 enrich:oracles 會寫入，
+   * 所以只讀不寫：不在 PARTICIPANT_STAT_KEYS（那份清單也用於匯入寫入，加進去會在重新匯入時被蓋成 null）。
+   */
+  goldDiff10?: number | null;
 }
 
 export const PARTICIPANT_STAT_KEYS = [

@@ -72,7 +72,11 @@ export function SplitBar({
     return <div aria-hidden="true" className={`${height} rounded-full bg-surface-raised`} />;
   }
   return (
-    <div aria-hidden="true" className={`flex ${height} gap-0.5 overflow-hidden rounded-full`}>
+    <div
+      aria-hidden="true"
+      // 整條都是數據（雙方對拉），所以光直接加在這一層（.mark-glow-layer）。
+      className={`mark-track mark-glow-layer flex ${height} gap-0.5 overflow-hidden rounded-full`}
+    >
       <span
         className={`motion-grow-x ${leftClass}`}
         style={{ width: `${(left / total) * 100}%` }}
@@ -88,18 +92,29 @@ export function SplitBar({
  */
 export function SideRateBar({ blue, red }: { blue: number | null; red: number | null }) {
   return (
-    <span aria-hidden="true" className="flex h-1 gap-1">
-      <span className="flex flex-1 justify-end rounded-l-full bg-foreground/10">
+    // 懸停發光（UI 原則 43）：只亮長條本身（.mark-glow-layer 包住長條），底軌不動。
+    <span aria-hidden="true" className="mark-track flex h-1 gap-1">
+      <span className="flex flex-1 rounded-l-full bg-foreground/10">
         <span
-          className="motion-grow-x h-full rounded-l-full bg-blue-side/75"
-          style={{ width: `${(blue ?? 0) * 100}%`, transformOrigin: "right" }}
-        />
+          className="mark-glow-layer flex w-full justify-end"
+          style={{ "--mark-color": "var(--blue-side)" } as React.CSSProperties}
+        >
+          <span
+            className="motion-grow-x h-full rounded-l-full bg-blue-side/75"
+            style={{ width: `${(blue ?? 0) * 100}%`, transformOrigin: "right" }}
+          />
+        </span>
       </span>
       <span className="flex flex-1 rounded-r-full bg-foreground/10">
         <span
-          className="motion-grow-x h-full rounded-r-full bg-red-side/75"
-          style={{ width: `${(red ?? 0) * 100}%` }}
-        />
+          className="mark-glow-layer flex w-full"
+          style={{ "--mark-color": "var(--red-side)" } as React.CSSProperties}
+        >
+          <span
+            className="motion-grow-x h-full rounded-r-full bg-red-side/75"
+            style={{ width: `${(red ?? 0) * 100}%` }}
+          />
+        </span>
       </span>
     </span>
   );

@@ -75,6 +75,7 @@ import {
   LayoutDashboard,
   ChartScatter,
   Grid3x3,
+  LayoutTemplate,
   MoveHorizontal,
   MoveVertical,
   Table2,
@@ -85,6 +86,10 @@ import {
   type ScatterPoint,
 } from "@/features/common/scatter-chart";
 import { DraftHeatmap } from "@/features/stats/draft-heatmap";
+import { ChampionTreemap } from "@/features/stats/champion-treemap";
+import { championRoleUsage } from "@/server/services/stats/champion-tree";
+import { championLoadingUrl } from "@/lib/catalog/images";
+import centeredFocus from "@/lib/catalog/champion-centered-focus.json";
 import { ColumnDist } from "@/features/stats/column-dist";
 import { draftSlotHeat } from "@/server/services/draft/draft-slots";
 import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
@@ -105,6 +110,8 @@ interface Query {
   sort: string | null;
   /** 統計改看散點圖（ADR-502）；px、py 為兩軸指標 key，null＝預設。 */
   plot: boolean;
+  /** 英雄的樹狀圖檢視（ADR-506，`?tree=1`）；只在 Champions 有效。 */
+  tree: boolean;
   px: string | null;
   py: string | null;
 }
@@ -174,6 +181,7 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
         : null,
     sort: typeof sp.sort === "string" ? sp.sort : null,
     plot: sp.plot === "1",
+    tree: sp.tree === "1",
     px: typeof sp.x === "string" ? sp.x : null,
     py: typeof sp.y === "string" ? sp.y : null,
   };
@@ -194,6 +202,7 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
         if (m.px && m.view !== "champions") p.set("x", m.px);
         if (m.py && m.view !== "champions") p.set("y", m.py);
       }
+      if (m.tree && !m.plot && m.view === "champions") p.set("tree", "1");
     }
     const s = p.toString();
     return `/competitions/${d.competition.id}${s ? `?${s}` : ""}`;
@@ -792,8 +801,15 @@ function Stats({
   href: (n: Partial<Query>) => string;
 }) {
   // 圖表檢視（ADR-502／504）：選手、隊伍是散點圖，英雄是 BP 順位熱圖。
-  const plotting = q.plot;
-  const heatmap = plotting && q.view === "champions";
+  // 英雄有三種檢視，切換鈕依序循環：表格 → 熱圖 → 樹狀圖（ADR-506）→ 表格。
+  const treemap = q.tree && !q.plot && q.view === "champions";
+  const plotting = q.plot || treemap;
+  const heatmap = q.plot && q.view === "champions";
+  const nextView: Partial<Query> = treemap
+    ? { plot: false, tree: false }
+    : heatmap
+      ? { plot: false, tree: true }
+      : { plot: !plotting, tree: false };
   return (
     <section id="comp-stats" aria-label="統計">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -850,7 +866,7 @@ function Stats({
               ]}
             />
           )}
-          {plotting && !heatmap && <AxisMenus q={q} href={href} />}
+          {plotting && !heatmap && !treemap && <AxisMenus q={q} href={href} />}
           {/* 搜尋放篩選列最右側（使用者 2026-11-08：各分類都要能搜尋）；換分類或路線時重設。散點圖沒有列可搜尋，不顯示。 */}
           {!plotting && (
             <TeamSearch
@@ -876,24 +892,34 @@ function Stats({
           {/* 表格／散點圖切換（ADR-502）：檢視切換放篩選列最右側（UI_DESIGN：篩選…→搜尋→檢視切換）。 */}
           <Tip
             label={
-              plotting
+              treemap || (plotting && q.view !== "champions")
                 ? "Table：切換為表格"
-                : q.view === "champions"
-                  ? "Heatmap：切換為 BP 順位熱圖，看英雄在第幾手被禁、被選"
-                  : "Scatter：切換為散點圖，看兩個指標的關係"
+                : heatmap
+                  ? "Treemap：切換為樹狀圖，看各位置的英雄選用與勝率"
+                  : q.view === "champions"
+                    ? "Heatmap：切換為 BP 順位熱圖，看英雄在第幾手被禁、被選"
+                    : "Scatter：切換為散點圖，看兩個指標的關係"
             }
             mode="float"
             align="right"
           >
             <Link
-              href={href({ plot: !plotting, sort: null })}
+              href={href({ ...nextView, sort: null })}
               aria-label={
-                plotting ? "切換為表格" : q.view === "champions" ? "切換為熱圖" : "切換為散點圖"
+                treemap || (plotting && q.view !== "champions")
+                  ? "切換為表格"
+                  : heatmap
+                    ? "切換為樹狀圖"
+                    : q.view === "champions"
+                      ? "切換為熱圖"
+                      : "切換為散點圖"
               }
               className={`flex h-8 items-center rounded-md px-2 ${plotting ? "glow-on" : "text-muted hover-glow"}`}
             >
-              {plotting ? (
+              {treemap || (plotting && q.view !== "champions") ? (
                 <Table2 size={16} aria-hidden="true" />
+              ) : heatmap ? (
+                <LayoutTemplate size={16} aria-hidden="true" />
               ) : q.view === "champions" ? (
                 <Grid3x3 size={16} aria-hidden="true" />
               ) : (
@@ -904,7 +930,13 @@ function Stats({
         </span>
       </div>
       <div className="mt-4">
-        {heatmap ? (
+        {treemap ? (
+          <CompetitionChampionTreemap
+            competitionId={d.competition.id}
+            year={d.year}
+            role={q.role}
+          />
+        ) : heatmap ? (
           <CompetitionDraftHeatmap competitionId={d.competition.id} year={d.year} />
         ) : plotting ? (
           <StatScatter d={d} q={q} />
@@ -927,11 +959,13 @@ function Stats({
       <InfoTip
         className="mt-2"
         label={
-          heatmap
-            ? "每格是這隻英雄在該順位被禁或被選的次數，越亮越多；禁用灰階、選角金色。只算有 BP 順序紀錄的局，依 BP 次數取前 20 隻；熱圖不分路線。"
-            : plotting
-              ? `用右上角的 X、Y 選單換兩軸指標；虛線十字是兩軸的中位數，離中位數最遠的幾個點直接標名字，其餘懸停才出現，點擊進入個人頁。選手只畫出場 ${MIN_LEADER_GAMES} 局以上、兩個指標都有資料的人。`
-              : "點欄位標題可排序（由大到小）。勝率未滿 10 局以灰色表示樣本不足；KDA、分均等只計入有賽後統計的局，「–」表示無資料。"
+          treemap
+            ? "每個位置一欄，格子面積＝這隻英雄在該位置的選用次數，底邊細條與數字依勝率綠／紅（少於 5 場灰）；格子太小只顯示原畫，懸停看場數與勝率，點擊進入英雄頁。可用路線選單只看單一位置。"
+            : heatmap
+              ? "每格是這隻英雄在該順位被禁或被選的次數，越亮越多；禁用灰階、選角金色。只算有 BP 順序紀錄的局，依 BP 次數取前 20 隻；熱圖不分路線。"
+              : plotting
+                ? `用右上角的 X、Y 選單換兩軸指標；虛線十字是兩軸的中位數，離中位數最遠的幾個點直接標名字，其餘懸停才出現，點擊進入個人頁。選手只畫出場 ${MIN_LEADER_GAMES} 局以上、兩個指標都有資料的人。`
+                : "點欄位標題可排序（由大到小）。勝率未滿 10 局以灰色表示樣本不足；KDA、分均等只計入有賽後統計的局，「–」表示無資料。"
         }
       />
     </section>
@@ -1731,6 +1765,56 @@ function CompetitionDraftHeatmap({
     ]),
   );
   return <DraftHeatmap heat={draftSlotHeat({ competitionId, year })} names={names} />;
+}
+
+/** 英雄選用樹狀圖（ADR-506）：原畫用置中版（有臉部焦點），沒有的退回直式原畫。 */
+function CompetitionChampionTreemap({
+  competitionId,
+  year,
+  role,
+}: {
+  competitionId: string;
+  year: number | null;
+  role: Role | null;
+}) {
+  const catalog = getCatalogService();
+  const version = catalog.resolveVersion().version;
+  const names = version ? catalog.championNamesEnglish(version) : new Map();
+  const usage = championRoleUsage({ competitionId, year });
+  const focus = centeredFocus as unknown as Record<string, [number, number]>;
+  const roles = ROLES.filter((r) => !role || r === role).map((r) => ({
+    role: r,
+    label: roleName(r, "en"),
+    champions: usage[r].map((u) => {
+      const c = names.get(u.championId);
+      const key = c ? c.image.replace(/\.png$/, "") : null;
+      const centered = key !== null && key in focus;
+      return {
+        id: u.championId,
+        name: c?.name ?? `#${u.championId}`,
+        slug: c?.slug ?? null,
+        art: !key
+          ? ""
+          : centered
+            ? `/ddragon/cdn/img/champion/centered/${key}_0.jpg`
+            : championLoadingUrl(c!.image),
+        focus: (centered ? focus[key] : [50, 20]) as [number, number],
+        games: u.games,
+        wins: u.wins,
+      };
+    }),
+  }));
+  if (roles.every((r) => r.champions.length === 0))
+    return (
+      <div className="rounded-xl bg-surface p-6">
+        <NoteTip label="這個範圍沒有選用紀錄" />
+      </div>
+    );
+  return (
+    <div className="rounded-xl bg-surface p-3">
+      <ChampionTreemap roles={roles} />
+    </div>
+  );
 }
 
 const CHAMPION_ROW = "Champion";

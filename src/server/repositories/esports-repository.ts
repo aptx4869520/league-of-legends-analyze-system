@@ -611,7 +611,7 @@ export class EsportsRepository {
           `SELECT gp.game_id, g.series_id, s.competition_id, s.best_of, s.stage, g.ordinal, gp.team_id, gp.role,
              gp.champion_id, g.winner_team_id, g.status, s.scheduled_at, g.started_at, g.ended_at,
              g.blue_team_id, g.red_team_id, gp.kills, gp.deaths, gp.assists, gp.cs, gp.gold,
-             gp.damage, gp.vision_score, gp.gold_diff_15, gp.cs_diff_15, gp.xp_diff_15
+             gp.damage, gp.vision_score, gp.gold_diff_15, gp.cs_diff_15, gp.xp_diff_15, gp.gold_diff_10
            FROM game_participant gp JOIN game g ON g.id = gp.game_id JOIN series s ON s.id = g.series_id
            WHERE gp.player_id = ? ORDER BY s.scheduled_at DESC, g.ordinal DESC`,
         )
@@ -788,6 +788,20 @@ export class EsportsRepository {
       .map((r) => this.view(toSeries(r)));
   }
 
+  /**
+   * 隊伍最近已結束的系列賽（新到舊、最多 limit 場）：只整理要用的那幾場。seriesOfTeam 會把全部歷史
+   * 系列賽逐場整理（T1 上百場），排行頁每隊只要近 5 場（使用者 2026-11-23：網站很卡）。
+   */
+  recentCompletedSeriesOfTeam(teamId: string, limit: number, before?: string): SeriesView[] {
+    return this.db
+      .prepare(
+        `SELECT * FROM series WHERE (team1_id = ? OR team2_id = ?) AND status = 'completed'
+           AND (? IS NULL OR scheduled_at < ?) ORDER BY scheduled_at DESC LIMIT ?`,
+      )
+      .all(teamId, teamId, before ?? null, before ?? null, limit)
+      .map((r) => this.view(toSeries(r)));
+  }
+
   /** 賽事有比賽的年份（依排定時間的 UTC 年份），新到舊。 */
   competitionYears(competitionId: string): number[] {
     return (
@@ -913,7 +927,12 @@ function toParticipantStats(r: Record<string, unknown>): ParticipantStats | null
     return [k, v === null || v === undefined ? null : Number(v)] as const;
   });
   if (entries.every(([, v]) => v === null)) return null;
-  return Object.fromEntries(entries) as unknown as ParticipantStats;
+  const stats = Object.fromEntries(entries) as unknown as ParticipantStats;
+  // GD@10 只讀（enrich:oracles 寫入），查詢有選到這個欄位時才帶上。
+  if ("gold_diff_10" in r)
+    stats.goldDiff10 =
+      r.gold_diff_10 === null || r.gold_diff_10 === undefined ? null : Number(r.gold_diff_10);
+  return stats;
 }
 
 function toTeamStats(r: Record<string, unknown>): TeamGameStats {

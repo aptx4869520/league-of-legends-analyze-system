@@ -22,7 +22,7 @@ const CAP = 10;
  * 線條由舊到新變亮（原則 38），虛線是這段期間的平均 KDA。懸停吸附最近一局，顯示日期、對手、K/D/A。
  * games 依時間由新到舊傳入（與下方列表相同），沒有 K/D/A 的局略過；少於 3 局不畫。
  */
-export function KdaTrend({ games, height = 64 }: { games: KdaTrendGame[]; height?: number }) {
+export function KdaTrend({ games, height = 70 }: { games: KdaTrendGame[]; height?: number }) {
   const id = useId().replace(/:/g, "");
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -46,8 +46,8 @@ export function KdaTrend({ games, height = 64 }: { games: KdaTrendGame[]; height
 
   const W = Math.max(width, 1);
   const H = height;
-  // 上方留一行給平均值標籤，不和點重疊。
-  const TOP = 16;
+  // 上方留一塊空白給平均值標籤（使用者 2026-11-23：Avg 太近，放在上方空白處置中）。
+  const TOP = 22;
   const BOTTOM = 4;
   const max = Math.max(...points.map((p) => p.y), 1);
   const x = (i: number) => 4 + (i / (points.length - 1)) * (W - 8);
@@ -68,7 +68,7 @@ export function KdaTrend({ games, height = 64 }: { games: KdaTrendGame[]; height
   const a = active === null ? null : points[active];
 
   return (
-    <div ref={box} className="relative" style={{ height: H }}>
+    <div ref={box} className="relative" style={{ height: H + 16 }}>
       {width > 0 && (
         <svg
           viewBox={`0 0 ${W} ${H}`}
@@ -94,7 +94,8 @@ export function KdaTrend({ games, height = 64 }: { games: KdaTrendGame[]; height
             y1={y(avg)}
             y2={y(avg)}
             stroke="var(--muted)"
-            strokeOpacity={0.5}
+            // 懸停時虛線變亮（使用者 2026-11-23：頂端一行＋懸停）。
+            strokeOpacity={active === null ? 0.5 : 0.9}
             strokeDasharray="2 3"
           />
           <path
@@ -113,6 +114,14 @@ export function KdaTrend({ games, height = 64 }: { games: KdaTrendGame[]; height
               fill={
                 p.result === "W" ? "var(--win)" : p.result === "L" ? "var(--loss)" : "var(--muted)"
               }
+              // 懸停的點發光（UI 原則 43）。
+              className={active === i ? "mark-glow" : undefined}
+              style={
+                {
+                  "--mark-color":
+                    p.result === "W" ? "var(--win)" : p.result === "L" ? "var(--loss)" : undefined,
+                } as React.CSSProperties
+              }
             />
           ))}
           {active !== null && (
@@ -129,15 +138,39 @@ export function KdaTrend({ games, height = 64 }: { games: KdaTrendGame[]; height
           <rect x={0} y={0} width={W} height={H} fill="transparent" />
         </svg>
       )}
-      {/* 平均值標籤：放在右上角，不擋到線。 */}
-      <span className="pointer-events-none absolute top-0 right-0 text-[10px] text-muted tabular-nums">
-        Avg {avg.toFixed(1)}
+      {/* 頂端：左＝畫的是什麼（KDA），右＝平均（虛線圖例＋數值）。 */}
+      <span className="pointer-events-none absolute inset-x-1 -top-2 flex h-5 items-center justify-between text-[10px] text-muted tabular-nums">
+        <span>KDA</span>
+        {/* 平均：前面一小段和圖上同樣的虛線，對照就知道虛線是平均（使用者 2026-11-23 選定放回頂端一行）。 */}
+        <span className="flex items-center gap-1.5">
+          <svg width="14" height="2" aria-hidden="true" className="overflow-visible">
+            <line
+              x1={0}
+              x2={14}
+              y1={1}
+              y2={1}
+              stroke="var(--muted)"
+              strokeOpacity={0.8}
+              strokeDasharray="2 3"
+            />
+          </svg>
+          <span>Avg {avg.toFixed(1)}</span>
+        </span>
+      </span>
+      {/* 底部兩端日期：像時間軸一樣看得出左舊右新。 */}
+      <span className="pointer-events-none absolute inset-x-1 bottom-0 flex justify-between text-[10px] text-muted tabular-nums">
+        <span>{points[0].scheduledAt.slice(5, 10).replace("-", "/")}</span>
+        <span>{points[last].scheduledAt.slice(5, 10).replace("-", "/")}</span>
       </span>
       {a && active !== null && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-full z-40 mb-1.5 w-max -translate-x-1/2 rounded-md bg-surface-raised/95 px-2 py-1 text-[0.6875rem] whitespace-nowrap shadow-lg ring-1 shadow-black/40 ring-border tabular-nums"
-          style={{ left: Math.max(60, Math.min(W - 60, x(active))) }}
+          className="pointer-events-none absolute bottom-full z-40 mb-1.5 w-max rounded-md bg-surface-raised/95 px-2 py-1 text-[0.6875rem] whitespace-nowrap shadow-lg ring-1 shadow-black/40 ring-border tabular-nums"
+          // 以點為中心，但靠近兩端時往內收、不超出圖的寬度；比圖還寬時換行（使用者 2026-11-23：資訊卡跑出卡片外）。
+          style={{
+            left: x(active),
+            transform: `translateX(clamp(${-x(active)}px, -50%, calc(${W - x(active)}px - 100%)))`,
+          }}
         >
           <span className="text-muted">{a.scheduledAt.slice(5, 10).replace("-", "/")}</span>{" "}
           <span className={a.result === "W" ? "text-win" : "text-loss"}>{a.result}</span>{" "}
@@ -145,7 +178,13 @@ export function KdaTrend({ games, height = 64 }: { games: KdaTrendGame[]; height
           <span className="text-foreground">
             {a.kills}/{a.deaths}/{a.assists}
           </span>{" "}
-          <span className="font-semibold text-foreground">{formatKda(a.kda)}</span>
+          {/* Perfect（零死亡）用暗黃色標出（使用者 2026-11-23）。 */}
+          <span
+            className={`font-semibold ${a.kda === "perfect" ? "text-kw-gold" : "text-foreground"}`}
+          >
+            {formatKda(a.kda)}
+          </span>{" "}
+          <span className="text-muted">(Avg {avg.toFixed(1)})</span>
         </span>
       )}
     </div>

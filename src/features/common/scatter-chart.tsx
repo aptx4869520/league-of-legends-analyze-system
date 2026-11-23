@@ -258,6 +258,7 @@ export function ScatterChart({
                     r={on ? 4.5 : 3}
                     fill="var(--foreground)"
                     fillOpacity={on ? 1 : 0.6}
+                    className={on ? "mark-glow" : undefined}
                   />
                 )}
                 {(labeled.has(i) || on) && !p.logo && (
@@ -281,7 +282,7 @@ export function ScatterChart({
             p.logo ? (
               <span
                 key={p.id}
-                className="absolute transition-[transform,opacity] duration-200"
+                className={`absolute transition-[transform,opacity,filter] duration-200 ${active === i ? "mark-glow" : ""}`}
                 style={{
                   left: px(p.x),
                   top: py(p.y),

@@ -69,6 +69,7 @@ export function Panel({
   subTip,
   children,
   className = "",
+  bare = false,
 }: {
   label: string;
   /** 淡色中文副標（英文主標＋中文副標，使用者 2026-11-05 試做）。 */
@@ -79,6 +80,8 @@ export function Panel({
   icon?: LucideIcon;
   children: React.ReactNode;
   className?: string;
+  /** 只留標題、不包卡片：內容自己分成幾張卡片時用（例如選手頁近期對局的走勢與列表，使用者 2026-11-23）。 */
+  bare?: boolean;
 }) {
   return (
     <section aria-labelledby={id} className={`motion-rise ${className}`}>
@@ -92,7 +95,7 @@ export function Panel({
             <span className="section-sub">{sub}</span>
           ))}
       </h2>
-      <div className="rounded-xl bg-surface p-4">{children}</div>
+      {bare ? children : <div className="rounded-xl bg-surface p-4">{children}</div>}
     </section>
   );
 }

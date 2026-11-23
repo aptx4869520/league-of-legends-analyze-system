@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { changeStamp } from "@/server/db/change-stamp";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
 import { championImageUrl } from "@/lib/catalog/images";
 import type { Competition, Role, SeriesView, Team } from "@/lib/domain/esports";
@@ -90,6 +91,8 @@ export interface PlayerStatRow {
   goldDiff15: Average;
   csDiff15: Average;
   xpDiff15: Average;
+  /** 10 分鐘經濟差（ADR-507）。 */
+  goldDiff10: Average;
   /** 參團率：(K+A) / 隊伍擊殺；隊伍擊殺未知的局不計入。 */
   killParticipation: Average;
   visionPerMin: Average;
@@ -195,6 +198,7 @@ export function mergePlayerRows(rows: PlayerStatRow[]): PlayerStatRow {
     goldDiff15: mergeAverage(rows.map((r) => r.goldDiff15)),
     csDiff15: mergeAverage(rows.map((r) => r.csDiff15)),
     xpDiff15: mergeAverage(rows.map((r) => r.xpDiff15)),
+    goldDiff10: mergeAverage(rows.map((r) => r.goldDiff10)),
     killParticipation: mergeAverage(rows.map((r) => r.killParticipation)),
     visionPerMin: mergeAverage(rows.map((r) => r.visionPerMin)),
     damageShare: mergeAverage(rows.map((r) => r.damageShare)),
@@ -243,6 +247,8 @@ export const PERFORMANCE_AXES: ReadonlyArray<RadarAxisSpec<PlayerStatRow>> = [
     value: (r) => r.killParticipation.value,
     format: (v) => `${Math.round(v * 100)}%`,
   },
+  // 對線補到四項（使用者 2026-11-23，ADR-507）；不放雷達，只在表現列表與選手頁平均數據用。
+  { key: "gd10", label: "GD10", value: (r) => r.goldDiff10.value, format: (v) => formatSigned(v) },
   { key: "dmgShare", label: "DMG%", value: (r) => r.damageShare.value, format: percent },
   { key: "goldShare", label: "Gold%", value: (r) => r.goldShare.value, format: percent },
   { key: "dpg", label: "DPG", value: (r) => r.damagePerGold.value, format: (v) => v.toFixed(2) },
@@ -308,11 +314,15 @@ export class CompetitionService {
   private readonly esports: EsportsRepository;
   private readonly catalog: CatalogRepository;
 
+  /** 模組層級快取依資料庫分開（測試會用不同的資料庫）。 */
+  private readonly db: Database.Database;
+
   constructor(
     db: Database.Database,
     private readonly now: () => Date = () => new Date(),
     private readonly locale = DEFAULT_LOCALE,
   ) {
+    this.db = db;
     this.esports = new EsportsRepository(db);
     this.catalog = new CatalogRepository(db);
   }
@@ -322,7 +332,20 @@ export class CompetitionService {
   }
 
   /** 各賽事的摘要與全部系列賽（賽事頁還要用系列賽，同一份資料不重查）。 */
+  /**
+   * 各賽事摘要＋系列賽：逐場查隊伍與賽事約 0.55 秒，賽事頁、排名都會用；同一分鐘內、資料庫沒寫入時沿用
+   * （使用者 2026-11-23：網站很卡）。回傳的陣列由呼叫端唯讀使用。
+   */
   private withSeries(): Array<{ summary: CompetitionSummary; series: SeriesView[] }> {
+    const key = `${changeStamp(this.db)}|${Math.floor(this.now().getTime() / 60_000)}|${this.locale}`;
+    const hit = WITH_SERIES_CACHE.get(this.db);
+    if (hit?.key === key) return hit.value;
+    const value = this.buildWithSeries();
+    WITH_SERIES_CACHE.set(this.db, { key, value });
+    return value;
+  }
+
+  private buildWithSeries(): Array<{ summary: CompetitionSummary; series: SeriesView[] }> {
     const known = new Map(this.esports.competitions().map((c) => [c.id, c]));
     const nowIso = this.now().toISOString();
     return SUPPORTED_COMPETITIONS.map((c) => known.get(c.id))
@@ -394,16 +417,19 @@ export class CompetitionService {
     };
   }
 
-  /** 某年所有支援賽事的選手數據（依選手分組）；整理一次約 0.8 秒，快取 10 分鐘。 */
-  private readonly yearRowsCache = new Map<
-    number,
-    { at: number; rows: Map<string, PlayerStatRow[]> }
-  >();
+  /** 支援且資料庫裡有的賽事 ID（與 list() 同一份清單，但不查系列賽；list() 一次約 0.6 秒）。 */
+  private competitionIds(): string[] {
+    const known = new Set(this.esports.competitions().map((c) => c.id));
+    return SUPPORTED_COMPETITIONS.map((c) => c.id).filter((id) => known.has(id));
+  }
 
   private yearRows(competitions: string[], year: number): Map<string, PlayerStatRow[]> {
     const now = this.now().getTime();
-    const hit = this.yearRowsCache.get(year);
-    if (hit && now - hit.at < 10 * 60_000) return hit.rows;
+    let cache = YEAR_ROWS_CACHE.get(this.db);
+    if (!cache) YEAR_ROWS_CACHE.set(this.db, (cache = new Map()));
+    const stamp = changeStamp(this.db);
+    const hit = cache.get(year);
+    if (hit && hit.stamp === stamp && now - hit.at < 10 * 60_000) return hit.rows;
     const rows = new Map<string, PlayerStatRow[]>();
     for (const id of competitions) {
       if (!this.esports.competitionYears(id).includes(year)) continue;
@@ -411,7 +437,7 @@ export class CompetitionService {
       if (!d || d.year !== year) continue;
       for (const r of d.players) rows.set(r.playerId, [...(rows.get(r.playerId) ?? []), r]);
     }
-    this.yearRowsCache.set(year, { at: now, rows });
+    cache.set(year, { at: now, stamp, rows });
     return rows;
   }
 
@@ -420,7 +446,7 @@ export class CompetitionService {
    * 與同位置、至少 MIN_PEER_GAMES 局的選手比較（本人局數不足也照算，只是不影響母體門檻）。
    */
   playerYearRanking(playerId: string, requestedYear?: number | null): PlayerYearRanking | null {
-    const competitions = this.list().map((c) => c.competition.id);
+    const competitions = this.competitionIds();
     let year: number | null = requestedYear ?? null;
     if (year === null)
       for (const id of competitions) {
@@ -596,6 +622,7 @@ export class CompetitionService {
         goldDiff15: average(list.map((r) => r.stats?.goldDiff15)),
         csDiff15: average(list.map((r) => r.stats?.csDiff15)),
         xpDiff15: average(list.map((r) => r.stats?.xpDiff15)),
+        goldDiff10: average(list.map((r) => r.stats?.goldDiff10)),
         killParticipation: average(
           list.map((r) => {
             const tk = teamKills.get(`${r.gameId}|${r.teamId}`);
@@ -671,6 +698,22 @@ export class CompetitionService {
     return { players, teams, champions };
   }
 }
+
+/**
+ * 某年所有支援賽事的選手數據（依選手分組）；整理一次約 0.8 秒，快取 10 分鐘。
+ * 放在模組層級：getCompetitionService() 每次都建新的實例，原本存在實例上的快取永遠不會命中
+ * （使用者 2026-11-23：網站很卡，選手頁每次都重算排名）。
+ */
+/** withSeries() 的短期快取：資料庫 → 最近一次的 key（變更戳記＋分鐘＋語系）與結果。 */
+const WITH_SERIES_CACHE = new WeakMap<
+  Database.Database,
+  { key: string; value: Array<{ summary: CompetitionSummary; series: SeriesView[] }> }
+>();
+
+const YEAR_ROWS_CACHE = new WeakMap<
+  Database.Database,
+  Map<number, { at: number; stamp: string; rows: Map<string, PlayerStatRow[]> }>
+>();
 
 export function getCompetitionService(): CompetitionService {
   return new CompetitionService(getDatabase());

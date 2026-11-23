@@ -22,12 +22,15 @@ export async function TeamNews({
   team,
   keywords,
   subject = "隊名或現役選手",
+  shown,
 }: {
   team: { id: string; name: string; code?: string };
   /** 隊名、代號、別名與現役選手 ID：只列標題提到本隊的文章。 */
   keywords: string[];
   /** 來源說明裡「只列標題提到 ___ 的文章」（選手頁傳「選手 ID」）。 */
   subject?: string;
+  /** 新聞先顯示幾則（預設 5）。 */
+  shown?: number;
 }) {
   await connection();
   const zhKeywords = [
@@ -69,5 +72,5 @@ export async function TeamNews({
       }
     : null;
   if (!english?.items.length && !chinese?.items.length) return null;
-  return <NewsSwitch english={english} chinese={chinese} />;
+  return <NewsSwitch english={english} chinese={chinese} shown={shown} />;
 }

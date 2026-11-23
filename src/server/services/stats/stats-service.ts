@@ -4,6 +4,7 @@ import {
   type GameScoreScale,
   type ScoreMetric,
 } from "@/lib/live/game-score";
+import { memoByStamp } from "@/server/db/change-stamp";
 import {
   buildPlayerTable,
   buildTeamTable,
@@ -340,6 +341,12 @@ export class StatsService {
    * 承傷的來源已經是每分鐘，直接平均。
    */
   championPerformance(input: StatsFilter = {}): Map<string, ChampionPerformance> {
+    return memoByStamp(this.db, `championPerformance:${JSON.stringify(input)}`, () =>
+      this.computeChampionPerformance(input),
+    );
+  }
+
+  private computeChampionPerformance(input: StatsFilter): Map<string, ChampionPerformance> {
     const filter = this.withStages(input);
     const { where, args } = scope(filter);
     const inScope = where.join(" AND ");
@@ -398,12 +405,14 @@ export class StatsService {
          FROM game_participant gp
          JOIN game g ON g.id = gp.game_id JOIN series s ON s.id = g.series_id
          JOIN game_participant o ON o.game_id = gp.game_id AND o.role = gp.role AND o.team_id <> gp.team_id
-         JOIN draft_action mine ON mine.game_id = gp.game_id AND mine.type = 'pick' AND mine.champion_id = gp.champion_id
-         JOIN draft_action opp ON opp.game_id = gp.game_id AND opp.type = 'pick' AND opp.champion_id = o.champion_id
+         CROSS JOIN draft_action mine ON mine.game_id = gp.game_id AND mine.type = 'pick' AND mine.champion_id = gp.champion_id
+         CROSS JOIN draft_action opp ON opp.game_id = gp.game_id AND opp.type = 'pick' AND opp.champion_id = o.champion_id
          WHERE ${inScope} AND gp.champion_id IS NOT NULL${picks}
          GROUP BY gp.champion_id`,
       )
       .all(args) as Array<{ c: string; n: number; later: number }>;
+    // CROSS JOIN（使用者 2026-11-23：網站很卡）：SQLite 原本先整張掃 draft_action（38 萬列）再套範圍，約 0.9 秒；
+    // CROSS JOIN 固定先篩出範圍內的局，再用 (game_id, seq) 索引逐局查選角順序。
     const counterOf = new Map(counters.map((r) => [r.c, r]));
     const ratio = (top: number | null, bottom: number | null) =>
       top !== null && bottom ? top / bottom : null;
@@ -792,6 +801,13 @@ export class StatsService {
   }
 
   championStats(input: StatsFilter = {}): StatsResult {
+    // 同一篩選、資料庫沒寫入時沿用（使用者 2026-11-23：網站很卡；英雄頁上週對比會再算一次）。
+    return memoByStamp(this.db, `championStats:${JSON.stringify(input)}`, () =>
+      this.computeChampionStats(input),
+    );
+  }
+
+  private computeChampionStats(input: StatsFilter): StatsResult {
     const filter = this.withStages(input);
     const { where, args } = scope(filter);
     const gameFilter = `FROM game g JOIN series s ON s.id = g.series_id WHERE ${where.join(" AND ")}`;

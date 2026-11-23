@@ -381,9 +381,15 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
                   {p.record.games === 0 ? (
                     <NoteTip className="mt-2" label="此範圍尚無已結束的對局" />
                   ) : (
-                    // 戰績一行小字，勝率環形圖縮小放在最右側（不用紅綠長條）。
+                    // 戰績一行小字（不用紅綠長條）。勝率環形圖放在最前面、與戰績綁成一組不拆行
+                    // （使用者 2026-11-23：放最右側時常被擠到下一行，單獨一個圈又貼太近），顏色同勝率數字。
                     <p className="mt-2 flex flex-wrap items-center gap-x-1 text-[0.8125rem] text-muted tabular-nums">
-                      <span className="whitespace-nowrap text-foreground">
+                      <span className="flex items-center gap-1.5 whitespace-nowrap text-foreground">
+                        <WinRing
+                          rate={p.record.rate}
+                          color={rateColor(p.record.rate)}
+                          size="size-4"
+                        />
                         {p.record.wins}W – {p.record.losses}L
                       </span>
                       <span aria-hidden="true">·</span>
@@ -394,7 +400,6 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
                       />
                       <span aria-hidden="true">·</span>
                       <span className="whitespace-nowrap">{gamesLabel(p.record.games)}</span>
-                      <WinRing rate={p.record.rate} />
                     </p>
                   )}
                 </div>
@@ -468,7 +473,6 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
               完整名單
             </SubTip>
           </h2>
-          <DamageSplit players={p.players} />
           {/* 整張表共用欄線（subgrid，使用者 2026-11-09）：名字欄＝這張表最長的名字，年齡對齊成一欄、前面留間距。 */}
           <ul className="grid grid-cols-[auto_minmax(0,max-content)_auto_minmax(0,1fr)] divide-y divide-border/60 rounded-xl [&>li:first-child>*]:rounded-t-xl [&>li:last-child>*]:rounded-b-xl bg-surface">
             {p.players.map((l) => (
@@ -522,6 +526,8 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
           </ul>
         </section>
       )}
+      {/* 傷害分配獨立成區塊、放在名單下方（使用者 2026-11-23：DMG Split 改成主標＋副標的獨立區塊）。 */}
+      {p.players.length > 0 && <DamageSplit players={p.players} />}
 
       <ViewToggle storageKey="team-history-view">
         <section aria-labelledby="history-heading" className="mt-6">
@@ -1294,25 +1300,29 @@ function DamageSplit({ players }: { players: TeamProfile["players"] }) {
   if (total <= 0) return null;
   const top = Math.max(...picks.map((x) => x!.damageShare!));
   return (
-    <div className="mb-3 px-1">
-      <div className="mb-1.5 flex items-center gap-1.5 text-xs text-muted">
-        <Tip
-          label="各位置主力選手的傷害佔比（以同局本隊總傷害為分母），合計換算成一整條"
-          mode="float"
-        >
-          <span>DMG Split</span>
-        </Tip>
-      </div>
-      <div aria-hidden="true" className="flex h-1.5 gap-0.5 overflow-hidden rounded-full">
-        {picks.map((x, i) => (
-          <span
-            key={x!.role}
-            className={`motion-grow-x h-full ${x!.damageShare === top ? "bg-kw-gold/80" : i % 2 ? "bg-foreground/30" : "bg-foreground/20"}`}
-            style={{ width: `${(x!.damageShare! / total) * 100}%`, ["--i" as string]: i }}
-          />
-        ))}
-      </div>
-      <div className="mt-1.5 flex gap-0.5 text-xs tabular-nums">
+    <section aria-labelledby="dmg-split-heading" className="mt-6">
+      <h2
+        id="dmg-split-heading"
+        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+      >
+        DMG Split
+        <SubTip label="各位置主力選手（該位置出場最多的人）的傷害佔比，以同局本隊總傷害為分母，五人合計換算成一整條；最高的一段暗黃色。">
+          傷害分配
+        </SubTip>
+      </h2>
+      {/* 比例條懸停時有數據的段發光（UI 原則 43）。 */}
+      <span className="mark-track block px-1 py-1">
+        <span className="mark-glow-layer flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full">
+          {picks.map((x, i) => (
+            <span
+              key={x!.role}
+              className={`motion-grow-x h-full ${x!.damageShare === top ? "bg-kw-gold/80" : i % 2 ? "bg-foreground/30" : "bg-foreground/20"}`}
+              style={{ width: `${(x!.damageShare! / total) * 100}%`, ["--i" as string]: i }}
+            />
+          ))}
+        </span>
+      </span>
+      <div className="mt-1.5 flex gap-0.5 px-1 text-xs tabular-nums">
         {picks.map((x) => (
           <span
             key={x!.role}
@@ -1328,7 +1338,7 @@ function DamageSplit({ players }: { players: TeamProfile["players"] }) {
           </span>
         ))}
       </div>
-    </div>
+    </section>
   );
 }
 

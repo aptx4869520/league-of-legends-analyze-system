@@ -201,7 +201,13 @@ export function RadarChart({
                     fill={compare.color}
                     stroke="var(--surface)"
                     strokeWidth={1.25}
-                    style={{ transition: "r 160ms ease" }}
+                    className={i === active ? "mark-glow" : undefined}
+                    style={
+                      {
+                        transition: "r 160ms ease",
+                        "--mark-color": compare.color,
+                      } as React.CSSProperties
+                    }
                   />
                 );
               })}
@@ -248,6 +254,7 @@ export function RadarChart({
                     stroke={a.percentile === null ? "var(--muted)" : "var(--surface)"}
                     strokeWidth={1.25}
                     strokeDasharray={a.percentile === null ? "2 2" : undefined}
+                    className={on ? "mark-glow" : undefined}
                     style={{ transition: "r 160ms ease" }}
                   />
                 )}
