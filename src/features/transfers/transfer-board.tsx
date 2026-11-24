@@ -31,13 +31,14 @@ import {
   type TransferCategory,
   type TransferInsights,
 } from "@/server/services/esports/transfer-insights";
-import { TRANSFER_ROLE_NAMES, TransferRoleIcon } from "@/features/transfers/transfer-role-icon";
+import { TransferRoleIcon, transferRoleName } from "@/features/transfers/transfer-role-icon";
 import {
   normName,
   rowFindKey,
   type TransferSearchEntry,
 } from "@/features/transfers/transfer-search-key";
 import { teamLogoSrc } from "@/server/services/media/media-service";
+import { tr, type Lang } from "@/features/transfers/transfer-i18n";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
@@ -63,7 +64,10 @@ export async function TransferBoard({
   mode = "app",
   year,
   layout = "cards",
+  lang = "zh",
 }: {
+  /** 介面語言（公開站可切中英，使用者 2026-11-24）；站內版一律中文。 */
+  lang?: Lang;
   league: string;
   /** 歷年轉會期的上季年份（ADR-500）；省略為本季。 */
   year?: number;
@@ -75,6 +79,7 @@ export async function TransferBoard({
 }) {
   await connection();
   const linked = mode === "app";
+  const t$ = tr(lang);
   const svc = getTransfersService();
   const years = svc.years(league);
   // 本季不帶年份（網址與按鈕都把本季當成預設）；選到本季年份也一樣。
@@ -96,31 +101,52 @@ export async function TransferBoard({
         logos[r.from.name] = id ? teamLogoSrc(id) : null;
       }
     }
-  // 轉會評分、懸停卡、分類與消息（ADR-512）：只在站內版；公開快照維持原樣（消息內容公開前要另外確認）。
-  const insights = linked && board && board.teams.length > 0 ? transferInsights(board) : null;
+  // 轉會評分、懸停卡、分類與消息（ADR-512）：使用者 2026-11-24 確認後公開版也放（消息只列標題、來源與原文連結）。
+  // 公開版的歷年轉會期不放：每頁會從約 0.3 MB 變成 2 MB，幾十個年份頁讓整站超過 500 MB，每天上傳太重。
+  const insights =
+    board && board.teams.length > 0 && (linked || !historical) ? transferInsights(board) : null;
   const counts = Object.fromEntries(
-    (["new", "stay", "pending", "maybe", "rumor", "left"] as TransferCategory[]).map((c) => [
-      c,
-      Object.values(insights?.categories ?? {}).filter((x) => x.includes(c)).length,
-    ]),
+    (["new", "stay", "expired", "pending", "maybe", "rumor", "left"] as TransferCategory[]).map(
+      (c) => [c, Object.values(insights?.categories ?? {}).filter((x) => x.includes(c)).length],
+    ),
   ) as Record<TransferCategory, number>;
   // 兩種檢視都先在伺服器產生，切換只在瀏覽器換清單，點擊後立即翻轉（使用者 2026-11-06：原本要等伺服器回應）。
   const list = (v: "in" | "out") =>
     !board || board.teams.length === 0 ? (
       <NoteTip
-        label={pastYear ? `這個賽區沒有 ${pastYear} 年的轉會期資料。` : "這個賽區還沒有比賽資料。"}
+        label={
+          pastYear
+            ? t$(
+                `這個賽區沒有 ${pastYear} 年的轉會期資料。`,
+                `No ${pastYear} transfer window data for this league.`,
+              )
+            : t$("這個賽區還沒有比賽資料。", "No match data for this league yet.")
+        }
       />
     ) : (
       <div className="space-y-8">
-        {insights ? <TransferFilters counts={counts}>{grid(v)}</TransferFilters> : grid(v)}
+        {insights ? (
+          <TransferFilters counts={counts} lang={lang}>
+            {grid(v)}
+          </TransferFilters>
+        ) : (
+          grid(v)
+        )}
         {insights && !historical && insights.freeAgents.length > 0 && (
-          <FreeAgentSection agents={insights.freeAgents} href="/transfers/fa" />
+          <FreeAgentSection
+            agents={insights.freeAgents}
+            href={linked ? "/transfers/fa" : undefined}
+            linked={linked}
+            lang={lang}
+          />
         )}
         {insights && !historical && (
           <TransferNewsList
             items={insights.news}
             fetchedAt={insights.newsFetchedAt}
             sources={insights.newsSources}
+            lang={lang}
+            linked={linked}
           />
         )}
       </div>
@@ -129,13 +155,15 @@ export async function TransferBoard({
   const table =
     insights && board && !historical ? (
       <div className="space-y-8">
-        <TransferFilters counts={counts}>
-          <TransferTable teams={board.teams} insights={insights} />
+        <TransferFilters counts={counts} lang={lang}>
+          <TransferTable teams={board.teams} insights={insights} linked={linked} lang={lang} />
         </TransferFilters>
         <TransferNewsList
           items={insights.news}
           fetchedAt={insights.newsFetchedAt}
           sources={insights.newsSources}
+          lang={lang}
+          linked={linked}
         />
       </div>
     ) : null;
@@ -152,6 +180,7 @@ export async function TransferBoard({
           linked={linked}
           historical={historical}
           insights={insights}
+          lang={lang}
         />
       ))}
     </ul>
@@ -181,13 +210,20 @@ export async function TransferBoard({
         board?.historical ? (
           <InfoTip
             align="right"
-            label={`歷年轉會期：左欄為 ${board.previous.year} ${board.previous.split ?? ""} 實際上場最多的選手，右欄為 ${board.next?.year} ${board.next?.split ?? ""} 同一隊實際上場最多的選手（本機比賽資料）。Outgoing 顯示上季選手在下一季開打後 150 天內出場最多的隊伍，查不到為「—」（退休、替補或資料沒收錄的聯賽）。隊名是目前的名稱；教練、合約與傳言只有本季轉會期才有。`}
+            label={t$(
+              `歷年轉會期：左欄為 ${board.previous.year} ${board.previous.split ?? ""} 實際上場最多的選手，右欄為 ${board.next?.year} ${board.next?.split ?? ""} 同一隊實際上場最多的選手（本機比賽資料）。Outgoing 顯示上季選手在下一季開打後 150 天內出場最多的隊伍，查不到為「—」（退休、替補或資料沒收錄的聯賽）。隊名是目前的名稱；教練、合約與傳言只有本季轉會期才有。`,
+              `Past transfer window: the left column is the player who played the most for each team in ${board.previous.year} ${board.previous.split ?? ""}, the right column the one who played the most for the same team in ${board.next?.year} ${board.next?.split ?? ""} (match data). Outgoing shows the team a player appeared for most within 150 days after the next season started; "—" if not found (retired, substitute, or a league not covered). Team names are current names; coaches, contracts and rumors exist only for the current window.`,
+            )}
           />
         ) : (
           board && (
             <InfoTip
               align="right"
-              label={`左欄為上季（${board.previous.year} ${board.previous.split ?? ""}）實際上場最多的選手，右欄為 ${board.since} 之後 Leaguepedia 記錄的官方異動（同一天離隊又加入＝續約，綠色循環圖示）。名字後的小字年份為合約到期年（Leaguepedia Contracts）；沒有異動但合約在 60 天後才到期的選手視為留隊。還沒有官方人選的位置（沒有消息，或上季選手已離隊但還沒補人），若 Leaguepedia 收錄了傳言，以暗黃色省略號圖示＋淡色斜體顯示（未經官方證實，懸停看日期與消息來源）；都沒有顯示「—」。${board.fetchedAt ? `資料取得時間 ${formatDateTime(board.fetchedAt)}${linked ? "（npm run sync:transfers 更新）" : "，每天更新"}。` : linked ? "尚未同步，請執行 npm run sync:transfers。" : "尚未同步。"}`}
+              label={
+                lang === "en"
+                  ? `Left column: the player who played the most last season (${board.previous.year} ${board.previous.split ?? ""}). Right column: official roster changes recorded by Leaguepedia since ${board.since} (leaving and rejoining on the same day = re-signed). The small year after a name is when the contract ends (Leaguepedia Contracts); a player with no change whose contract runs more than 60 days longer is treated as staying. For roles without an official pick, a rumor recorded by Leaguepedia is shown in faded italics (not officially confirmed; hover for date and source); otherwise "—". Hover a player for ratings and news, hover a team for the roster comparison.${board.fetchedAt ? ` Data fetched ${formatDateTime(board.fetchedAt)}, updated daily.` : " Not synced yet."}`
+                  : `左欄為上季（${board.previous.year} ${board.previous.split ?? ""}）實際上場最多的選手，右欄為 ${board.since} 之後 Leaguepedia 記錄的官方異動（同一天離隊又加入＝續約，綠色循環圖示）。名字後的小字年份為合約到期年（Leaguepedia Contracts）；沒有異動但合約在 60 天後才到期的選手視為留隊。還沒有官方人選的位置（沒有消息，或上季選手已離隊但還沒補人），若 Leaguepedia 收錄了傳言，以暗黃色省略號圖示＋淡色斜體顯示（未經官方證實，懸停看日期與消息來源）；都沒有顯示「—」。懸停選手看評分與消息，懸停隊伍看陣容對照。${board.fetchedAt ? `資料取得時間 ${formatDateTime(board.fetchedAt)}${linked ? "（npm run sync:transfers 更新）" : "，每天更新"}。` : linked ? "尚未同步，請執行 npm run sync:transfers。" : "尚未同步。"}`
+              }
             />
           )
         )
@@ -195,6 +231,7 @@ export async function TransferBoard({
       views={{ in: list("in"), out: list("out") }}
       table={table}
       initialLayout={layout}
+      lang={lang}
     />
   );
 }
@@ -208,7 +245,9 @@ function TeamCard({
   linked,
   historical,
   insights,
+  lang,
 }: {
+  lang: Lang;
   t: TransferTeam;
   index: number;
   insights: TransferInsights | null;
@@ -225,7 +264,7 @@ function TeamCard({
       <TeamMark team={t.team} size={26} />
       <span className="truncate font-semibold">{t.team.name}</span>
       {/* 標題整塊已有陣容對照的懸停，這裡只畫圖示（陣容對照卡標題也有同一個勾勾）。 */}
-      {rosterSettled(insights?.teams[t.team.id]) && <RosterSetMark plain />}
+      {rosterSettled(insights?.teams[t.team.id]) && <RosterSetMark plain lang={lang} />}
     </>
   );
   const score = insights?.teams[t.team.id];
@@ -236,7 +275,7 @@ function TeamCard({
       label={`Team transfer score ${signed(score.total)}`}
       mode="float"
       align="right"
-      card={<TeamScoreCard s={score} />}
+      card={<TeamScoreCard s={score} lang={lang} />}
       side="auto"
       className="ml-auto shrink-0 pl-2"
     >
@@ -252,27 +291,36 @@ function TeamCard({
       style={{ "--i": index } as React.CSSProperties}
     >
       <TransferCardGlow src={teamLogoSrc(t.team.id)} />
-      {linked ? (
+      {insights ? (
         <div className="flex items-center border-b border-border/60 pr-4">
-          {/* 懸停顯示今年與明年的陣容對照，點擊照舊進隊伍頁（使用者 2026-11-24，ADR-514）。 */}
+          {/* 懸停顯示今年與明年的陣容對照，點擊照舊進隊伍頁（使用者 2026-11-24，ADR-514）；公開版沒有隊伍頁，只懸停。 */}
           <Tip
-            label={`${t.team.name}：陣容對照`}
+            label={lang === "en" ? `${t.team.name}: roster comparison` : `${t.team.name}：陣容對照`}
             mode="float"
             side="auto"
             card={
-              insights?.rosterCards[t.team.id] ? (
-                <RosterCardBody card={insights.rosterCards[t.team.id]} score={score} />
+              insights.rosterCards[t.team.id] ? (
+                <RosterCardBody
+                  card={insights.rosterCards[t.team.id]}
+                  score={score}
+                  lang={lang}
+                  linked={linked}
+                />
               ) : undefined
             }
             wide
             className="min-w-0"
           >
-            <Link
-              href={`/teams/${t.team.id}`}
-              className="flex min-w-0 items-center gap-2.5 px-4 py-3 hover-glow"
-            >
-              {header}
-            </Link>
+            {linked ? (
+              <Link
+                href={`/teams/${t.team.id}`}
+                className="flex min-w-0 items-center gap-2.5 px-4 py-3 hover-glow"
+              >
+                {header}
+              </Link>
+            ) : (
+              <span className="flex min-w-0 items-center gap-2.5 px-4 py-3">{header}</span>
+            )}
           </Tip>
           {scoreBadge}
         </div>
@@ -300,6 +348,7 @@ function TeamCard({
               linked={linked}
               historical={historical}
               insights={insights}
+              lang={lang}
             />
           ))}
       </ul>
@@ -313,7 +362,9 @@ function Person({
   linked,
   card,
   align = "right",
+  lang,
 }: {
+  lang: Lang;
   p: TransferPerson;
   strong: boolean;
   linked: boolean;
@@ -333,10 +384,10 @@ function Person({
   if (!card) return name;
   return (
     <Tip
-      label={`${p.name}：${card.team.name} ${card.role}`}
+      label={`${p.name}${lang === "en" ? ": " : "："}${card.team.name} ${card.role}`}
       mode="float"
       align={align}
-      card={<RowCardBody card={card} />}
+      card={<RowCardBody card={card} lang={lang} />}
       side="auto"
       className="min-w-0 max-w-full"
     >
@@ -359,7 +410,9 @@ function Row({
   historical,
   rowKey,
   insights,
+  lang,
 }: {
+  lang: Lang;
   /** 懸停卡與分類的鍵（`${隊伍ID}|${列序}`）。 */
   rowKey: string;
   insights: TransferInsights | null;
@@ -382,7 +435,7 @@ function Row({
       data-cat={insights?.categories[rowKey]?.join(" ")}
       className="transition-[opacity,filter] duration-200 grid grid-cols-[1.25rem_minmax(0,0.9fr)_0.75rem_minmax(0,1.6fr)] items-center gap-2 px-4 py-2 text-sm"
     >
-      <Tip label={TRANSFER_ROLE_NAMES[r.role] ?? r.role} mode="float">
+      <Tip label={transferRoleName(r.role, lang)} mode="float">
         <TransferRoleIcon role={r.role} />
       </Tip>
       {/* 左欄選手名通常短，右欄去向（隊名、傳言）較長，比例 0.9：1.6（使用者 2026-11-12：Nongshim RedForce 放不下）。 */}
@@ -395,13 +448,18 @@ function Row({
             linked={false}
             align="left"
             card={insights.rowCards[rowKey]}
+            lang={lang}
           />
         ) : (
           <span className="min-w-0 truncate text-muted">{r.prev?.name ?? "—"}</span>
         )}
         {r.released && (
           <Tip
-            label={`Released：合約內離隊。${r.released.date.slice(5).replace("-", "/")} 離隊，原合約至 ${r.released.contractEnd}。資料分不出是解約、合意解約或被買斷（Leaguepedia）`}
+            label={
+              lang === "en"
+                ? `Released: left before the contract ended. Left on ${r.released.date.slice(5).replace("-", "/")}, contract was until ${r.released.contractEnd}. The data cannot tell a termination, mutual release or buyout apart (Leaguepedia)`
+                : `Released：合約內離隊。${r.released.date.slice(5).replace("-", "/")} 離隊，原合約至 ${r.released.contractEnd}。資料分不出是解約、合意解約或被買斷（Leaguepedia）`
+            }
             mode="float"
             className="shrink-0"
           >
@@ -417,13 +475,13 @@ function Row({
       <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_0.75rem_1.25rem] items-center gap-1.5">
         <span className="flex min-w-0 items-center justify-end gap-1.5 text-right">
           {view === "out" ? (
-            <OutCell r={r} codes={codes} logos={logos} />
+            <OutCell r={r} codes={codes} logos={logos} lang={lang} />
           ) : r.next ? (
             <>
               {/* 已確認簽約的新人：名字前放原本所屬戰隊的 Logo（使用者 2026-11-21，ADR-498）。 */}
               {r.from && logos[r.from.name] && (
                 <Tip
-                  label={`From：原屬 ${r.from.name}`}
+                  label={lang === "en" ? `From: ${r.from.name}` : `From：原屬 ${r.from.name}`}
                   mode="float"
                   align="right"
                   className="shrink-0"
@@ -437,11 +495,12 @@ function Row({
                 strong={r.status === "new"}
                 linked={linked}
                 card={insights?.rowCards[rowKey]}
+                lang={lang}
               />
             </>
           ) : r.rumors.length > 0 ? (
             // 上季選手已離隊、還沒官方補人時也列傳言（ADR-500），懸停說明會註明上季選手已離隊。
-            <RumorCell r={r} card={insights?.rowCards[rowKey]} />
+            <RumorCell r={r} card={insights?.rowCards[rowKey]} lang={lang} />
           ) : r.status === "left" ? (
             <span className="text-xs text-loss">Left</span>
           ) : (
@@ -453,8 +512,9 @@ function Row({
           view={view}
           historical={historical}
           maybe={!!insights?.categories[rowKey]?.includes("maybe")}
+          lang={lang}
         />
-        <Suffix r={r} view={view} />
+        <Suffix r={r} view={view} lang={lang} />
       </span>
     </li>
   );
@@ -466,7 +526,9 @@ function StatusIcon({
   view,
   historical,
   maybe = false,
+  lang,
 }: {
+  lang: Lang;
   r: TransferRow;
   view: "in" | "out";
   historical: boolean;
@@ -476,12 +538,16 @@ function StatusIcon({
   if (maybe && view === "in")
     return (
       <Tip
-        label="May leave：可能轉會。人還在名單上（續留或合約中），但傳出要去其他隊，懸停選手名看消息"
+        label={
+          lang === "en"
+            ? "May leave: still on the roster (stays or under contract), but reported to be moving to another team. Hover the name for news"
+            : "May leave：可能轉會。人還在名單上（續留或合約中），但傳出要去其他隊，懸停選手名看消息"
+        }
         mode="float"
         align="right"
         className="shrink-0 justify-center"
       >
-        <Plane size={12} aria-hidden="true" className="text-kw-mana" />
+        <Plane size={12} aria-hidden="true" className="text-kw-magic" />
         <span className="sr-only">May leave</span>
       </Tip>
     );
@@ -495,13 +561,21 @@ function StatusIcon({
     return (
       <Tip
         label={
-          historical
-            ? view === "out"
-              ? `Joined：下一季效力 ${r.out.team}（比賽資料）`
-              : "Joined：下一季新加入（比賽資料）"
-            : view === "out"
-              ? `Signed：官方宣布加入 ${r.out.team}`
-              : "Signed：新簽約加入"
+          lang === "en"
+            ? historical
+              ? view === "out"
+                ? `Joined: played for ${r.out.team} next season (match data)`
+                : "Joined: new to the team next season (match data)"
+              : view === "out"
+                ? `Signed: officially joined ${r.out.team}`
+                : "Signed: newly signed"
+            : historical
+              ? view === "out"
+                ? `Joined：下一季效力 ${r.out.team}（比賽資料）`
+                : "Joined：下一季新加入（比賽資料）"
+              : view === "out"
+                ? `Signed：官方宣布加入 ${r.out.team}`
+                : "Signed：新簽約加入"
         }
         mode="float"
         align="right"
@@ -525,7 +599,11 @@ function StatusIcon({
   if (underContract)
     return (
       <Tip
-        label={`Under contract：合約中，至 ${r.contractEnd}（Leaguepedia）`}
+        label={
+          lang === "en"
+            ? `Under contract until ${r.contractEnd} (Leaguepedia)`
+            : `Under contract：合約中，至 ${r.contractEnd}（Leaguepedia）`
+        }
         mode="float"
         align="right"
         className="shrink-0 justify-center"
@@ -536,7 +614,12 @@ function StatusIcon({
     );
   if (rumor)
     return (
-      <Tip label="Rumor：傳言，未經官方證實" mode="float" align="right" className="shrink-0">
+      <Tip
+        label={lang === "en" ? "Rumor: not officially confirmed" : "Rumor：傳言，未經官方證實"}
+        mode="float"
+        align="right"
+        className="shrink-0"
+      >
         <CircleEllipsis size={12} aria-hidden="true" className="text-warn/80" />
       </Tip>
     );
@@ -544,7 +627,7 @@ function StatusIcon({
 }
 
 /** 尾端註記：合約到期年（'28，懸停看完整日期）或傳言還有幾筆（+N）；沒有就留空，欄寬不變。 */
-function Suffix({ r, view }: { r: TransferRow; view: "in" | "out" }) {
+function Suffix({ r, view, lang }: { r: TransferRow; view: "in" | "out"; lang: Lang }) {
   const contract =
     view === "out"
       ? r.out.kind === "stay"
@@ -563,7 +646,15 @@ function Suffix({ r, view }: { r: TransferRow; view: "in" | "out" }) {
         : 0;
   if (contract)
     return (
-      <Tip label={`合約至 ${contract}（Leaguepedia）`} mode="float" align="right">
+      <Tip
+        label={
+          lang === "en"
+            ? `Contract until ${contract} (Leaguepedia)`
+            : `合約至 ${contract}（Leaguepedia）`
+        }
+        mode="float"
+        align="right"
+      >
         <span className="text-[0.625rem] text-muted tabular-nums">{`'${contract.slice(2, 4)}`}</span>
       </Tip>
     );
@@ -579,10 +670,12 @@ function OutCell({
   r,
   codes,
   logos,
+  lang,
 }: {
   r: TransferRow;
   codes: Record<string, string>;
   logos: Record<string, string | null>;
+  lang: Lang;
 }) {
   const o = r.out;
   // 隊名前的隊伍 Logo，大小同文字（14px，ADR-495）；查不到 Logo 時只顯示隊名。
@@ -606,15 +699,20 @@ function OutCell({
       </span>
     );
   if (o.kind === "rumor") {
-    const lines = o.rumors.map(
-      (x) =>
-        `${x.date.slice(5).replace("-", "/")} → ${x.self ? "續留" : shortTeam(x.team)}${LEAGUE_CODES[x.team] ? "（隊伍未定）" : ""}${x.site ? `，消息來源：${x.site}` : ""}`,
+    const lines = o.rumors.map((x) =>
+      lang === "en"
+        ? `${x.date.slice(5).replace("-", "/")} → ${x.self ? "stays" : shortTeam(x.team)}${LEAGUE_CODES[x.team] ? " (team undecided)" : ""}${x.site ? `, source: ${x.site}` : ""}`
+        : `${x.date.slice(5).replace("-", "/")} → ${x.self ? "續留" : shortTeam(x.team)}${LEAGUE_CODES[x.team] ? "（隊伍未定）" : ""}${x.site ? `，消息來源：${x.site}` : ""}`,
     );
     // 最新一筆是續留本隊的傳言（ADR-500）：顯示淡色斜體 Stays，不重複本隊隊名與 Logo。
     const self = o.rumors[0]?.self ?? false;
     return (
       <Tip
-        label={`Rumor：傳言，未經官方證實。${lines.join("。")}。${o.contractEnd ? `目前合約至 ${o.contractEnd}。` : ""}來源：Leaguepedia 收錄的傳聞`}
+        label={
+          lang === "en"
+            ? `Rumor: not officially confirmed. ${lines.join(". ")}.${o.contractEnd ? ` Current contract until ${o.contractEnd}.` : ""} Source: rumors recorded by Leaguepedia`
+            : `Rumor：傳言，未經官方證實。${lines.join("。")}。${o.contractEnd ? `目前合約至 ${o.contractEnd}。` : ""}來源：Leaguepedia 收錄的傳聞`
+        }
         mode="float"
         align="right"
         nowrap
@@ -653,21 +751,34 @@ const LEAGUE_CODES: Record<string, string> = {
 const shortTeam = (team: string) => LEAGUE_CODES[team] ?? team;
 
 /** 傳言（未經官方證實）：顯示傳出要加入的最新一人，懸停列出全部（日期、原隊伍、消息來源網站）。 */
-function RumorCell({ r, card }: { r: TransferRow; card?: TransferInsights["rowCards"][string] }) {
+function RumorCell({
+  r,
+  card,
+  lang,
+}: {
+  r: TransferRow;
+  card?: TransferInsights["rowCards"][string];
+  lang: Lang;
+}) {
   const top = r.rumors[0]!;
-  const lines = r.rumors.map(
-    (x) =>
-      `${x.date.slice(5).replace("-", "/")} ${x.name}（自 ${shortTeam(x.team)}）${x.site ? `，消息來源：${x.site}` : ""}`,
+  const lines = r.rumors.map((x) =>
+    lang === "en"
+      ? `${x.date.slice(5).replace("-", "/")} ${x.name} (from ${shortTeam(x.team)})${x.site ? `, source: ${x.site}` : ""}`
+      : `${x.date.slice(5).replace("-", "/")} ${x.name}（自 ${shortTeam(x.team)}）${x.site ? `，消息來源：${x.site}` : ""}`,
   );
   return (
     <Tip
-      label={`Rumor：傳言，未經官方證實。${r.status === "left" && r.prev ? `上季的 ${r.prev.name} 已確定離隊。` : ""}${lines.join("。")}。來源：Leaguepedia 收錄的傳聞`}
+      label={
+        lang === "en"
+          ? `Rumor: not officially confirmed. ${r.status === "left" && r.prev ? `Last season's ${r.prev.name} has left. ` : ""}${lines.join(". ")}. Source: rumors recorded by Leaguepedia`
+          : `Rumor：傳言，未經官方證實。${r.status === "left" && r.prev ? `上季的 ${r.prev.name} 已確定離隊。` : ""}${lines.join("。")}。來源：Leaguepedia 收錄的傳聞`
+      }
       mode="float"
       align="right"
       // 每筆傳言維持一行（使用者 2026-11-06：斷行不好讀），提示放寬到 30rem。
       nowrap
       // 站內版改顯示這個位置的懸停卡（傳言人選、來自哪隊、相關消息，ADR-514）。
-      card={card ? <RowCardBody card={card} /> : undefined}
+      card={card ? <RowCardBody card={card} lang={lang} /> : undefined}
       side={card ? "auto" : "top"}
       className="min-w-0 max-w-full"
     >

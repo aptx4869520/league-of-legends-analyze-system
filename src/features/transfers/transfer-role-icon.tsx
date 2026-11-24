@@ -17,6 +17,18 @@ export const TRANSFER_ROLE_NAMES: Record<string, string> = {
   staff: "Coach：其他教練（一般、助理、定位等）",
 };
 
+/** 英文介面（公開站英文版）的位置名稱。 */
+export const TRANSFER_ROLE_NAMES_EN: Record<string, string> = {
+  ...TRANSFER_ROLE_NAMES,
+  coach: "Head Coach",
+  strategic: "BP Coach (Strategic Coach on Leaguepedia)",
+  staff: "Coach (assistant, positional and other coaches)",
+};
+
+/** 依介面語言取位置名稱。 */
+export const transferRoleName = (role: string, lang: "zh" | "en" = "zh") =>
+  (lang === "en" ? TRANSFER_ROLE_NAMES_EN : TRANSFER_ROLE_NAMES)[role] ?? role;
+
 export function TransferRoleIcon({ role, size = 16 }: { role: string; size?: number }) {
   const cls = "text-muted";
   if (role === "coach") return <Crown size={size} aria-hidden="true" className={cls} />;

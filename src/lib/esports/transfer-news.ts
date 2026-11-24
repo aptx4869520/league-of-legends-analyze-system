@@ -17,6 +17,8 @@ export interface TransferNewsItem {
   at: string;
   /** 原文標題或推文第一句。 */
   title: string;
+  /** 本站自己組的標題（Leaguepedia 官方異動）的英文版，給公開站英文介面用；原文消息沒有。 */
+  titleEn?: string;
   /** 內文摘要（最多約 200 字）。 */
   text: string;
   lang: "zh" | "en";

@@ -10,6 +10,10 @@ import {
   ArrowRight,
   ArrowLeft,
   Newspaper,
+  Moon,
+  Sun,
+  Monitor,
+  Languages,
   CircleEllipsis,
   Archive,
   Asterisk,
@@ -145,6 +149,10 @@ import type { NavIconKey } from "@/lib/config/navigation";
 
 export type { LucideIcon };
 export {
+  Moon,
+  Sun,
+  Monitor,
+  Languages,
   Archive,
   House,
   Plane,

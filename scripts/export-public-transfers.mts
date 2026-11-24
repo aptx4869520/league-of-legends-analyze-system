@@ -9,7 +9,7 @@
  *                                            # 每日排程用（ADR-487）：轉會資料取得時間與上次上傳相同就略過；
  *                                            # 只換資料、不重新建置，未完成的程式改動不會被自動公開
  *
- * 流程：另外建置到 .next-public（不碰開發伺服器的 .next）→ 在 127.0.0.1:3301 啟動 → 抓本季 12 頁與歷年轉會期的 HTML、頁面用到的圖檔
+ * 流程：另外建置到 .next-public（不碰開發伺服器的 .next）→ 在 127.0.0.1:3301 啟動 → 抓本季 12 頁與歷年轉會期的 HTML、頁面用到的圖檔（中文 /transfers/ 與英文 /en/transfers/ 各一組）
  * → 複製 Next 的靜態檔 → 寫入 Cloudflare 的 _redirects、_headers。資料是建置後伺服器讀到的最新 data/roster-changes.json。
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -142,24 +142,26 @@ async function main() {
     mkdirSync(OUT, { recursive: true });
 
     const assets = new Set<string>();
-    // 本季，加上年份選單裡的歷年轉會期（ADR-500，/transfers/<賽區>/<檢視>/<年份>/）。
+    // 本季，加上年份選單裡的歷年轉會期（ADR-500，/transfers/<賽區>/<檢視>/<年份>/）；
+    // 中文與英文兩組（使用者 2026-11-24：公開站中英切換，英文在 /en/transfers/ 底下）。
     const svc = getTransfersService();
-    for (const league of LEAGUES) {
-      const past = svc.years(league).slice(1);
-      for (const year of [null, ...past])
-        for (const view of VIEWS) {
-          const rel = year === null ? `${league}/${view}` : `${league}/${view}/${year}`;
-          const url = `${BASE}/transfers/${rel}`;
-          const res = await fetch(url);
-          if (!res.ok) throw new Error(`${url} 回應 ${res.status}`);
-          const html = await res.text();
-          const dir = path.join(OUT, "transfers", ...rel.split("/"));
-          mkdirSync(dir, { recursive: true });
-          writeFileSync(path.join(dir, "index.html"), html);
-          for (const a of assetPaths(html)) assets.add(a);
-          console.log(`  ${rel}（${(html.length / 1024).toFixed(0)} KB）`);
-        }
-    }
+    for (const prefix of ["transfers", "en/transfers"])
+      for (const league of LEAGUES) {
+        const past = svc.years(league).slice(1);
+        for (const year of [null, ...past])
+          for (const view of VIEWS) {
+            const rel = year === null ? `${league}/${view}` : `${league}/${view}/${year}`;
+            const url = `${BASE}/${prefix}/${rel}`;
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`${url} 回應 ${res.status}`);
+            const html = await res.text();
+            const dir = path.join(OUT, ...prefix.split("/"), ...rel.split("/"));
+            mkdirSync(dir, { recursive: true });
+            writeFileSync(path.join(dir, "index.html"), html);
+            for (const a of assetPaths(html)) assets.add(a);
+            console.log(`  ${prefix}/${rel}（${(html.length / 1024).toFixed(0)} KB）`);
+          }
+      }
 
     // Next 的靜態檔（JS、CSS）整包複製，用戶端載入的分塊都在裡面。
     cpSync(path.join(ROOT, DIST, "static"), path.join(OUT, "_next", "static"), { recursive: true });
@@ -194,13 +196,14 @@ async function main() {
 
     // 首頁與 /transfers 轉到 LCK；Next 靜態檔長期快取，HTML 不快取（每天更新）。
     const first = `/transfers/${LEAGUES[0]}/in/`;
+    const firstEn = `/en${first}`;
     writeFileSync(
       path.join(OUT, "_redirects"),
-      `/ ${first} 302\n/transfers ${first} 302\n/transfers/ ${first} 302\n`,
+      `/ ${first} 302\n/transfers ${first} 302\n/transfers/ ${first} 302\n/en ${firstEn} 302\n/en/ ${firstEn} 302\n/en/transfers ${firstEn} 302\n/en/transfers/ ${firstEn} 302\n`,
     );
     writeFileSync(
       path.join(OUT, "_headers"),
-      "/_next/static/*\n  Cache-Control: public, max-age=31536000, immutable\n/transfers/*\n  Cache-Control: public, max-age=0, must-revalidate\n  X-Robots-Tag: noindex\n",
+      "/_next/static/*\n  Cache-Control: public, max-age=31536000, immutable\n/transfers/*\n  Cache-Control: public, max-age=0, must-revalidate\n  X-Robots-Tag: noindex\n/en/*\n  Cache-Control: public, max-age=0, must-revalidate\n  X-Robots-Tag: noindex\n",
     );
     console.log(`已匯出到 ${path.relative(ROOT, OUT)}`);
   } finally {

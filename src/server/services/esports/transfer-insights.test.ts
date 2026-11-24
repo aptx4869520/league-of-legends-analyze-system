@@ -18,6 +18,7 @@ const row = (p: Partial<TransferRow>): TransferRow =>
     status: "unknown",
     rumors: [],
     contractEnd: null,
+    expiredContract: null,
     out: { kind: "unknown", team: null, contractEnd: null, rumors: [] },
     released: null,
     from: null,

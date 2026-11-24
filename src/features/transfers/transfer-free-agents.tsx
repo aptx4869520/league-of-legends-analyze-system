@@ -10,6 +10,7 @@ import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { PlayerCardBody, transferScoreTone } from "@/features/transfers/transfer-insight-cards";
 import { TRANSFER_ROLE_NAMES, TransferRoleIcon } from "@/features/transfers/transfer-role-icon";
 import type { FreeAgent } from "@/server/services/esports/transfer-insights";
+import type { Lang } from "@/features/transfers/transfer-i18n";
 import { teamLogoSrc } from "@/server/services/media/media-service";
 
 const ROLES = ["top", "jungle", "mid", "bot", "support"] as const;
@@ -17,11 +18,19 @@ const ROLES = ["top", "jungle", "mid", "bot", "support"] as const;
 export const FA_NOTE =
   "自由球員：上季的先發選手還沒有新隊伍。紅點＝已確定離開原隊（官方離隊，或位置已由別人補上）、沒有官方加入他隊；灰點＝還沒有任何官方消息、合約也沒有延到下季之後（到期或 Leaguepedia 查不到），去留未定。依選手評分＋成就（淡金色小字）高到低排列；省略號圖示＝有去向傳言。";
 
+export const FA_NOTE_EN =
+  "Free agents: last season's starters who don't have a new team yet. Red dot = confirmed to have left (officially left, or the role was filled by someone else) without officially joining another team; gray dot = no official news and no contract beyond next season (expired or not found on Leaguepedia). Sorted by player rating + honors (small light-gold number); the ellipsis icon means there are rumors about where they are going.";
+
 export function FreeAgentColumns({
   agents,
   showLeague = false,
   limit,
+  linked = true,
+  lang = "zh",
 }: {
+  /** 站內版名字連到選手頁；公開版不連。 */
+  linked?: boolean;
+  lang?: Lang;
   agents: FreeAgent[];
   /** 全賽區分頁：名字前加賽區 Logo。 */
   showLeague?: boolean;
@@ -52,7 +61,13 @@ export function FreeAgentColumns({
             ) : (
               <ul className="divide-y divide-border/40">
                 {shown.map((a) => (
-                  <FreeAgentRow key={a.key} a={a} showLeague={showLeague} />
+                  <FreeAgentRow
+                    key={a.key}
+                    a={a}
+                    showLeague={showLeague}
+                    linked={linked}
+                    lang={lang}
+                  />
                 ))}
               </ul>
             )}
@@ -68,32 +83,46 @@ export function FreeAgentColumns({
   );
 }
 
-function FreeAgentRow({ a, showLeague }: { a: FreeAgent; showLeague: boolean }) {
+function FreeAgentRow({
+  a,
+  showLeague,
+  linked,
+  lang,
+}: {
+  a: FreeAgent;
+  showLeague: boolean;
+  linked: boolean;
+  lang: Lang;
+}) {
+  const en = lang === "en";
   const logo = teamLogoSrc(a.teamId);
-  const name = a.playerId ? (
-    <Link href={`/players/${a.playerId}`} className="truncate hover:text-warn">
-      {a.name}
-    </Link>
-  ) : (
-    <span className="truncate">{a.name}</span>
-  );
+  const name =
+    linked && a.playerId ? (
+      <Link href={`/players/${a.playerId}`} className="truncate hover:text-warn">
+        {a.name}
+      </Link>
+    ) : (
+      <span className="truncate">{a.name}</span>
+    );
   return (
     <li className="flex min-w-0 items-center gap-1.5 px-4 py-2 text-sm hover-glow">
       <span
         aria-hidden="true"
         className={`h-1.5 w-1.5 shrink-0 rounded-full ${a.kind === "fa" ? "bg-loss" : "bg-muted/60"}`}
       />
-      <span className="sr-only">{a.kind === "fa" ? "已離隊" : "未宣布"}</span>
+      <span className="sr-only">
+        {a.kind === "fa" ? (en ? "Left" : "已離隊") : en ? "Unannounced" : "未宣布"}
+      </span>
       {showLeague && (
         <span className="flex shrink-0">
           <CompetitionMark competition={{ id: a.league }} size={14} />
         </span>
       )}
       <Tip
-        label={`${a.name}，原屬 ${a.teamName}`}
+        label={en ? `${a.name}, formerly ${a.teamName}` : `${a.name}，原屬 ${a.teamName}`}
         mode="float"
         side="auto"
-        card={a.card ? <PlayerCardBody card={a.card} /> : undefined}
+        card={a.card ? <PlayerCardBody card={a.card} lang={lang} /> : undefined}
         className="min-w-0"
       >
         <span className="flex min-w-0 items-center gap-1.5 text-foreground">
@@ -107,7 +136,11 @@ function FreeAgentRow({ a, showLeague }: { a: FreeAgent; showLeague: boolean }) 
       </Tip>
       {(a.rumorTeams.length > 0 || a.rumorNews > 0) && (
         <Tip
-          label={`Rumor：${a.rumorTeams.length > 0 ? `傳出去向 ${a.rumorTeams.slice(0, 3).join("、")}` : ""}${a.rumorTeams.length > 0 && a.rumorNews > 0 ? "；" : ""}${a.rumorNews > 0 ? `${a.rumorNews} 則消息提到` : ""}`}
+          label={
+            en
+              ? `Rumor: ${a.rumorTeams.length > 0 ? `linked to ${a.rumorTeams.slice(0, 3).join(", ")}` : ""}${a.rumorTeams.length > 0 && a.rumorNews > 0 ? "; " : ""}${a.rumorNews > 0 ? `mentioned in ${a.rumorNews} news items` : ""}`
+              : `Rumor：${a.rumorTeams.length > 0 ? `傳出去向 ${a.rumorTeams.slice(0, 3).join("、")}` : ""}${a.rumorTeams.length > 0 && a.rumorNews > 0 ? "；" : ""}${a.rumorNews > 0 ? `${a.rumorNews} 則消息提到` : ""}`
+          }
           mode="float"
           className="shrink-0"
         >
@@ -132,10 +165,14 @@ function FreeAgentRow({ a, showLeague }: { a: FreeAgent; showLeague: boolean }) 
 export function FreeAgentSection({
   agents,
   href,
+  linked = true,
+  lang = "zh",
 }: {
   agents: FreeAgent[];
-  /** 全賽區 FA 分頁連結。 */
-  href: string;
+  /** 全賽區 FA 分頁連結；公開版沒有這一頁，不放連結。 */
+  href?: string;
+  linked?: boolean;
+  lang?: Lang;
 }) {
   return (
     <section aria-labelledby="transfer-fa" className="space-y-4">
@@ -147,18 +184,20 @@ export function FreeAgentSection({
         >
           <UserRound size={14} aria-hidden="true" />
           Free Agents
-          <span className="section-sub">自由球員</span>
+          {lang !== "en" && <span className="section-sub">自由球員</span>}
           <span className="text-[10px] tabular-nums">{agents.length}</span>
-          <InfoTip label={FA_NOTE} />
+          <InfoTip label={lang === "en" ? FA_NOTE_EN : FA_NOTE} />
         </h2>
-        <Link
-          href={href}
-          className="ml-auto rounded-full px-2.5 py-1 text-xs text-muted hover-glow"
-        >
-          All regions
-        </Link>
+        {href && (
+          <Link
+            href={href}
+            className="ml-auto rounded-full px-2.5 py-1 text-xs text-muted hover-glow"
+          >
+            All regions
+          </Link>
+        )}
       </div>
-      <FreeAgentColumns agents={agents} limit={8} />
+      <FreeAgentColumns agents={agents} limit={8} linked={linked} lang={lang} />
     </section>
   );
 }

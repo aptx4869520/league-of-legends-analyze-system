@@ -35,7 +35,9 @@ export function highlightPlayer(name: string, team?: string): boolean {
 export function TransferSearch({
   index,
   onPick,
+  lang = "zh",
 }: {
+  lang?: "zh" | "en";
   index: TransferSearchEntry[];
   onPick: (entry: TransferSearchEntry, view: TransferView) => void;
 }) {
@@ -66,7 +68,8 @@ export function TransferSearch({
       <SearchToggle
         value={q}
         onChange={setQ}
-        label="搜尋選手在哪一隊"
+        label={lang === "en" ? "Find which team a player is on" : "搜尋選手在哪一隊"}
+        clearLabel={lang === "en" ? "Clear search" : "清除搜尋"}
         placeholder="Player"
         width="w-32"
         onEnter={() => matches[0] && choose(matches[0])}

@@ -75,6 +75,11 @@ import {
   type PlayerContract,
 } from "@/server/services/esports/player-birthdates";
 import { pomTallies } from "@/server/services/esports/match-mvps";
+import { playerRating, playerTransferCard } from "@/server/services/esports/player-profile-extras";
+import { PlayerRatingSection } from "@/features/player/player-rating";
+import { STATUS as TRANSFER_STATUS } from "@/features/transfers/transfer-insight-cards";
+import { TRANSFER_ROLE_NAMES } from "@/features/transfers/transfer-role-icon";
+import { monthsBetween } from "@/server/services/esports/player-debuts";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
 
 /** 頁內分頁（使用者 2026-11-04：參考 Sheep Esports，點分頁切換下方內容）。 */
@@ -102,6 +107,7 @@ function playerSections(tab: TabKey): JumpSection[] {
   return [
     { id: "contract-heading", label: "Current Contract", icon: <FileSignature {...JUMP_ICON} /> },
     { id: "teammates-heading", label: "Teammates", icon: <Users {...JUMP_ICON} /> },
+    { id: "rating-heading", label: "Rating", icon: <Award {...JUMP_ICON} /> },
     { id: "highlights-heading", label: "Highlights", icon: <Lightbulb {...JUMP_ICON} /> },
     { id: "averages-heading", label: "Averages", icon: <ChartColumn {...JUMP_ICON} /> },
     { id: "lane-matchups-heading", label: "Lane Matchups", icon: <Swords {...JUMP_ICON} /> },
@@ -184,8 +190,12 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
         })),
       }
     : null;
-  const pomThisYear = pomTally?.byYear[today.slice(0, 4)] ?? 0;
   const contract = playerContracts()[p.player.id] ?? null;
+  // 選手評分（使用者 2026-11-24 選 C：獨立的 Rating 區塊）：今年沒有資料就用去年。
+  const thisYear = Number(today.slice(0, 4));
+  const rating = playerRating(p.player.id, thisYear) ?? playerRating(p.player.id, thisYear - 1);
+  // 本季轉會期的狀態、來自／去向與在隊期間（放在合約區，使用者 2026-11-24）。
+  const transfer = playerTransferCard(p.player.id, p.player.handle);
   // 整年跨賽事的同位置排名（看板雷達與表現列表共用）；只留有資料的軸（例如 2026 年沒有 15 分鐘差距）。
   const ranking = year ? getCompetitionService().playerYearRanking(id, year) : null;
   const known = ranking?.axes.filter((a) => a.percentile !== null) ?? [];
@@ -314,8 +324,7 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
               role && roleName(role, "en"),
               // 年齡（Leaguepedia 生日，npm run sync:birthdates）。
               birthdate && `${ageOn(birthdate, today)} y`,
-              // 今年的 POM 次數（Leaguepedia，npm run sync:poms）；明細在經歷分頁的 Honors。
-              pomThisYear > 0 && `${today.slice(0, 4)} POM ${pomThisYear}`,
+              // POM 移到 Rating 區塊（使用者 2026-11-24）；明細在經歷分頁的 Honors。
             ]
               .filter(Boolean)
               .map((v, i) => (
@@ -444,6 +453,7 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
               team={p.team}
               today={today}
               fetchedAt={playerProfileFetchedAt()}
+              transfer={transfer}
             />
             {teamProfile && (
               <Teammates
@@ -454,8 +464,9 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
               />
             )}
           </div>
-          <Highlights p={p} />
-          <Averages p={p} ranking={tournament ? null : ranking} />
+          {rating && <PlayerRatingSection rating={rating} />}
+          <Highlights p={p} pom={rating?.pom ?? null} pomYear={rating?.year ?? null} />
+          <Averages p={p} ranking={tournament ? null : ranking} rating={rating} />
           {insights && (
             <PlayerInsightsView
               insights={insights}
@@ -482,6 +493,7 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
               scopeLabel={tournament ? tournament.label : year ? `${year} 年` : "歷年"}
               only="history"
               pom={pom}
+              honorsPoints={rating?.intl ?? null}
             />
           )}
         </>
@@ -968,18 +980,32 @@ const formatContractDate = (d: string) =>
     timeZone: "UTC",
   });
 
+/** 月數 → 「13y 7m」。 */
+const monthsText = (m: number) => {
+  const y = Math.floor(m / 12);
+  const r = m % 12;
+  return y === 0 ? `${r}m` : r === 0 ? `${y}y` : `${y}y ${r}m`;
+};
+
 function ContractCard({
   contract,
   team,
   today,
   fetchedAt,
+  transfer,
 }: {
   contract: PlayerContract | null;
   team: PlayerProfile["team"];
   today: string;
   fetchedAt: string | null;
+  /** 本季轉會期的狀態、來自／去向、在隊期間（使用者 2026-11-24：放在合約區）。 */
+  transfer: ReturnType<typeof playerTransferCard>;
 }) {
   const left = contract ? remaining(contract.until, today) : null;
+  // 起點：Leaguepedia 只有合約到期日、沒有簽約日，改用在這隊連續效力的起點（依出賽紀錄，2015 年前以出道日補正）。
+  const since = transfer?.tenure && transfer.tenure.open ? transfer.tenure.from : null;
+  const total = contract && since ? monthsBetween(`${since}-01`, contract.until) : null;
+  const status = transfer ? TRANSFER_STATUS[transfer.status] : null;
   return (
     // 與隊友卡並排時撐滿同一列高度，內容垂直置中，不在卡片下方留一塊空白。
     <section aria-labelledby="contract-heading" className="flex flex-col">
@@ -1015,16 +1041,59 @@ function ContractCard({
                   (contract.team ?? "—")
                 )}
                 <span className="ml-1.5 text-xs text-muted">Player</span>
+                {status && (
+                  <Tip
+                    label={`本季轉會期的狀態（${transfer!.teamName}，與轉會頁相同）`}
+                    mode="float"
+                  >
+                    <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] ${status.cls}`}>
+                      {status.label}
+                    </span>
+                  </Tip>
+                )}
               </p>
               {/* 日期與剩餘時間用文字字型（Geist）＋等寬數字，不用 Fira Code（參考站同樣做法）。 */}
               <p className="mt-0.5 text-muted [font-variant-numeric:tabular-nums]">
+                {/* 日期、期間、剩餘時間各自不斷行，空間不夠時整段換到下一行（使用者 2026-11-24 加了起點後變長）。 */}
                 <span className={left ? "text-win" : "text-muted"}>
                   {left ? "Active" : "Expired"}
                 </span>
                 {" · "}
-                {formatContractDate(contract.until)}
-                {left && ` · ${left} remaining`}
+                <span className="whitespace-nowrap">
+                  {since && (
+                    <Tip
+                      label="起點是在這隊連續效力的開始（依出賽紀錄，2015 年前以出道日補正）；Leaguepedia 沒有簽約日"
+                      mode="float"
+                    >
+                      <span>{since.replace("-", "/")}</span>
+                    </Tip>
+                  )}
+                  {since && " → "}
+                  {formatContractDate(contract.until)}
+                </span>{" "}
+                {(total !== null || left) && (
+                  <span className="whitespace-nowrap">
+                    {total !== null && `· ${monthsText(total)} `}
+                    {left && `· ${left} remaining`}
+                  </span>
+                )}
               </p>
+              {(transfer?.from || transfer?.to) && (
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+                  {transfer.from ? "From" : "Joined"}
+                  <span className="inline-flex items-center gap-1 text-foreground/90">
+                    {(transfer.from ?? transfer.to)!.logo && (
+                      // eslint-disable-next-line @next/next/no-img-element -- 本機快取的隊伍 Logo，小圖
+                      <img
+                        src={(transfer.from ?? transfer.to)!.logo!}
+                        alt=""
+                        className="size-3.5 object-contain"
+                      />
+                    )}
+                    {(transfer.from ?? transfer.to)!.name}
+                  </span>
+                </p>
+              )}
             </div>
           </div>
         ) : (
@@ -1109,7 +1178,16 @@ function Teammates({
   );
 }
 
-function Highlights({ p }: { p: PlayerProfile }) {
+function Highlights({
+  p,
+  pom,
+  pomYear,
+}: {
+  p: PlayerProfile;
+  /** 今年的 POM 次數（使用者 2026-11-24：Highlights 第四格）；沒有評分資料時不顯示。 */
+  pom: number | null;
+  pomYear: number | null;
+}) {
   // 最佳 KDA 英雄：至少 3 局，避免一兩場的極端值。
   const best = p.champions
     .filter((c) => c.kda.games >= 3 && c.kda.ratio !== null)
@@ -1125,7 +1203,9 @@ function Highlights({ p }: { p: PlayerProfile }) {
         <span className="section-sub">亮點</span>
       </h2>
       {/* 參考 Sheep Esports Highlights：英文小標在上（全大寫、字距拉開），大數字在下、說明最下方。 */}
-      <dl className="grid grid-cols-1 divide-y divide-border/70 rounded-xl bg-surface sm:grid-cols-3 sm:divide-y-0 sm:divide-v-rule">
+      <dl
+        className={`grid grid-cols-1 divide-y divide-border/70 rounded-xl bg-surface sm:divide-y-0 sm:divide-v-rule ${pom !== null ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}
+      >
         <HighlightTile
           label="Games Played"
           value={p.record.games}
@@ -1163,6 +1243,14 @@ function Highlights({ p }: { p: PlayerProfile }) {
           }
           note="同一英雄至少 3 局、有賽後統計"
         />
+        {pom !== null && (
+          <HighlightTile
+            label="POM"
+            value={pom}
+            sub={`${pomYear}`}
+            note="Player of the Match：單場最佳選手次數（Leaguepedia），整年合計，不跟範圍篩選"
+          />
+        )}
       </dl>
     </section>
   );
@@ -1272,7 +1360,16 @@ function Participation({
  * 每列右側是整年同位置的名次（前三分之一綠、後三分之一紅，懸停看位置中位數）。
  * 選了單一賽事時，排名是整年資料、範圍對不上，不顯示名次；VS 是每局視野分，排名沒有對應項目，也不顯示。
  */
-function Averages({ p, ranking }: { p: PlayerProfile; ranking: PlayerYearRanking | null }) {
+function Averages({
+  p,
+  ranking,
+  rating,
+}: {
+  p: PlayerProfile;
+  ranking: PlayerYearRanking | null;
+  /** 選手評分與同位置名次（使用者 2026-11-24：標題列右側也標一次，詳見 Rating 區塊）。 */
+  rating: ReturnType<typeof playerRating>;
+}) {
   const metric = (key: string | null) =>
     key ? (ranking?.metrics.find((m) => m.key === key && m.rank !== null) ?? null) : null;
   const roleLabel = ranking ? roleName(ranking.role, "en") : "";
@@ -1417,6 +1514,29 @@ function Averages({ p, ranking }: { p: PlayerProfile; ranking: PlayerYearRanking
         >
           平均數據
         </SubTip>
+        {rating && (
+          <a
+            href="#rating-heading"
+            className="ml-1 text-xs tracking-normal normal-case hover:text-foreground"
+          >
+            Rating{" "}
+            <span className="font-semibold text-foreground tabular-nums">
+              {rating.base.toFixed(1)}
+            </span>
+            {rating.roleRank && (
+              <>
+                {" · "}
+                {TRANSFER_ROLE_NAMES[rating.role] ?? rating.role}{" "}
+                <span
+                  className={`font-semibold tabular-nums ${rating.roleRank.rank <= 3 ? "text-accent" : "text-foreground"}`}
+                >
+                  {rating.roleRank.rank}
+                </span>
+                <span className="text-[10px]">/{rating.roleRank.of}</span>
+              </>
+            )}
+          </a>
+        )}
       </h2>
       {p.averages.csPerMin.games === 0 && p.averages.goldDiff15.games === 0 ? (
         <p className="rounded-xl bg-surface p-6 text-sm text-muted">

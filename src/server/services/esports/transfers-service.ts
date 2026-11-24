@@ -69,6 +69,11 @@ export interface TransferRow {
   rumors: TransferRumor[];
   /** 新賽季選手的合約到期日（YYYY-MM-DD，Leaguepedia Contracts）；查不到時為 null。 */
   contractEnd: string | null;
+  /**
+   * 合約到期、未宣布（使用者 2026-11-24）：新賽季還沒有人選、上季選手也沒確定離隊，而他在本隊的合約已到期
+   * 或 60 天內到期（不算留隊的那種）；值是到期日。其他情況為 null。
+   */
+  expiredContract: string | null;
   /** 上季選手的去向（「去哪」檢視）。 */
   out: TransferOut;
   /**
@@ -180,7 +185,8 @@ export class TransfersService {
     const today = new Date().toISOString().slice(0, 10);
     // 「沒有消息但合約未到期＝留隊」只認 60 天後才到期的合約：休賽季前後到期的舊約（例如 11/16）不算留隊。
     const heldCutoff = new Date(Date.now() + 60 * 24 * 3_600_000).toISOString().slice(0, 10);
-    const contracts = (data?.contracts ?? []).filter((c) => c.end > today);
+    const allContracts = data?.contracts ?? [];
+    const contracts = allContracts.filter((c) => c.end > today);
 
     const group = this.teamService.teamsByLeague().find((g) => g.competitionId === competitionId);
     const teams = (group?.active ?? []).map(({ team }) => {
@@ -277,6 +283,15 @@ export class TransfersService {
           const days = (Date.parse(end) - Date.parse(leave.date)) / 86_400_000;
           return days > 30 ? { date: leave.date, contractEnd: end } : null;
         })();
+        // 合約到期、未宣布：同隊同人最晚的一筆合約（含已到期的）不晚於留隊門檻。
+        const expiredContract = (() => {
+          if (!p || next || status === "left" || elsewhere) return null;
+          const me = nameKey(p.name);
+          const end = allContracts
+            .filter((c) => keys.has(nameKey(c.team)) && nameKey(displayName(c.player)) === me)
+            .reduce<string | null>((m, c) => (!m || c.end > m ? c.end : m), null);
+          return end && end <= heldCutoff ? end : null;
+        })();
         return {
           role,
           prev: p,
@@ -284,6 +299,7 @@ export class TransfersService {
           status,
           rumors: slotRumors,
           contractEnd,
+          expiredContract,
           released,
           from: status === "new" && next ? this.fromTeam(next, keys, n?.date ?? null) : null,
           out: this.outOf(p, keys, { changes, rumors, n, contractOf, heldCutoff }),

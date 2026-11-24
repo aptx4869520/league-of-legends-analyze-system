@@ -7,7 +7,12 @@ import { Fragment } from "react";
 import { CircleCheck, TrendingDown, TrendingUp, Users } from "@/features/common/icons";
 import { Tip } from "@/features/common/tip";
 import { scoreTone } from "@/lib/stats/metric-tone";
-import { TRANSFER_ROLE_NAMES, TransferRoleIcon } from "@/features/transfers/transfer-role-icon";
+import {
+  TRANSFER_ROLE_NAMES,
+  TransferRoleIcon,
+  transferRoleName,
+} from "@/features/transfers/transfer-role-icon";
+import { tr, type Lang } from "@/features/transfers/transfer-i18n";
 import type {
   PersonStatus,
   RosterMember,
@@ -41,11 +46,16 @@ const day = (iso: string) => iso.slice(5, 10).replace("-", "/");
 export const transferScoreTone = (v: number | null) =>
   scoreTone(v === null ? null : Math.min(v, 100));
 
-const STATUS: Record<PersonStatus, { label: string; cls: string; name: string }> = {
+export const STATUS: Record<PersonStatus, { label: string; cls: string; name: string }> = {
   new: { label: "New", cls: "bg-win/15 text-win", name: "text-win" },
   renewed: { label: "Re-signed", cls: "bg-win/10 text-win/90", name: "text-foreground" },
   stay: { label: "Stays", cls: "bg-border/50 text-muted", name: "text-foreground" },
-  maybe: { label: "May leave", cls: "bg-kw-mana/15 text-kw-mana", name: "text-kw-mana" },
+  maybe: { label: "May leave", cls: "bg-kw-magic/15 text-kw-magic", name: "text-kw-magic" },
+  expired: {
+    label: "Contract ended",
+    cls: "bg-kw-mana/15 text-kw-mana",
+    name: "text-foreground/80",
+  },
   rumor: { label: "Rumor", cls: "bg-warn/15 text-warn", name: "text-warn" },
   left: { label: "Left", cls: "bg-loss/15 text-loss", name: "text-muted" },
   pending: { label: "Unannounced", cls: "bg-border/50 text-muted", name: "text-foreground/80" },
@@ -102,7 +112,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 /** 消息完整顯示（使用者 2026-11-24：原本單行截斷看不到重點）：上面一行日期、來源、狀態，下面全文換行。 */
-function NewsBlock({ n }: { n: TransferNewsLite }) {
+function NewsBlock({ n, lang = "zh" }: { n: TransferNewsLite; lang?: Lang }) {
   const s = NEWS_STATUS[n.status];
   return (
     // 左側色線比照選手頁近期對局（使用者 2026-11-24）：1.5px、上下內縮、兩端漸隱收尖、離邊 3px，
@@ -116,16 +126,18 @@ function NewsBlock({ n }: { n: TransferNewsLite }) {
         }}
       />
       <span className="block text-[10px] text-muted tabular-nums">
-        {day(n.at)} · {n.sourceName} · <span className={s.text}>{s.zh}</span>
+        {day(n.at)} · {n.sourceName} ·{" "}
+        <span className={s.text}>{lang === "en" ? s.label : s.zh}</span>
       </span>
       <span className="block text-[12px] leading-snug text-foreground/90">
-        {n.title.replace(/^\[[^\]]+\]\s*/, "")}
+        {(lang === "en" && n.titleEn ? n.titleEn : n.title).replace(/^\[[^\]]+\]\s*/, "")}
       </span>
     </span>
   );
 }
 
-function Entry({ card }: { card: TransferPlayerCard }) {
+function Entry({ card, lang = "zh" }: { card: TransferPlayerCard; lang?: Lang }) {
+  const t$ = tr(lang);
   const st = STATUS[card.status];
   const t = card.tenure;
   return (
@@ -142,16 +154,18 @@ function Entry({ card }: { card: TransferPlayerCard }) {
       </span>
       {card.base !== null && (
         <Field label="Rating">
-          選手評分 {card.base.toFixed(1)}
+          {t$("選手評分", "Player rating")} {card.base.toFixed(1)}
           {card.roleRank && <RankTag role={card.role} rank={card.roleRank} />}
           <span className="text-muted">
-            （{card.games} 場{card.pom > 0 && `，POM ${card.pom}`}）
+            {lang === "en"
+              ? ` (${card.games} games${card.pom > 0 ? `, POM ${card.pom}` : ""})`
+              : `（${card.games} 場${card.pom > 0 ? `，POM ${card.pom}` : ""}）`}
           </span>
         </Field>
       )}
       {card.intl > 0 && (
         <Field label="Honors">
-          成就 +{card.intl}
+          {t$("成就", "Honors")} +{card.intl}
           {card.honors.length > 0 && (
             // 各賽事另起一行、和「成就」左側切齊（使用者 2026-11-24：換行時不再錯位）。
             <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-muted">
@@ -174,7 +188,11 @@ function Entry({ card }: { card: TransferPlayerCard }) {
           )}
         </Field>
       )}
-      {card.contractEnd && <Field label="Contract">到 {ymd(card.contractEnd)}</Field>}
+      {card.contractEnd && (
+        <Field label="Contract">
+          {t$("到", "Until")} {ymd(card.contractEnd)}
+        </Field>
+      )}
       {card.from && (
         <Field label="From">
           <TeamChip t={card.from} />
@@ -187,14 +205,18 @@ function Entry({ card }: { card: TransferPlayerCard }) {
             <>
               {tenureText(t.months)}
               <span className="text-muted tabular-nums">
-                （{ym(t.from)} – {ym(t.to)}）
+                {lang === "en"
+                  ? ` (${ym(t.from)} – ${ym(t.to)})`
+                  : `（${ym(t.from)} – ${ym(t.to)}）`}
               </span>
             </>
           ) : (
             <>
               {tenureText(t.months)}
               {t.capped && "+"}
-              <span className="text-muted">（{ym(t.from)} 起）</span>
+              <span className="text-muted">
+                {lang === "en" ? ` (since ${ym(t.from)})` : `（${ym(t.from)} 起）`}
+              </span>
             </>
           )}
         </Field>
@@ -205,14 +227,14 @@ function Entry({ card }: { card: TransferPlayerCard }) {
         </Field>
       )}
       {card.news.slice(0, 3).map((n) => (
-        <NewsBlock key={n.id} n={n} />
+        <NewsBlock key={n.id} n={n} lang={lang} />
       ))}
     </span>
   );
 }
 
 /** 一個位置的懸停卡：隊伍、位置、賽區，下面是這個位置相關的人。 */
-export function RowCardBody({ card }: { card: TransferRowCard }) {
+export function RowCardBody({ card, lang = "zh" }: { card: TransferRowCard; lang?: Lang }) {
   return (
     <span className="block w-[21rem] space-y-2 py-1">
       <span className="flex items-center gap-2 border-b border-border/60 pb-2 text-sm text-foreground">
@@ -220,7 +242,7 @@ export function RowCardBody({ card }: { card: TransferRowCard }) {
         {/* 位置與賽區改用圖示（使用者 2026-11-24）：路線圖示＋位置名，右側是賽區 Logo。 */}
         <span className="flex items-center gap-1.5 text-muted">
           <TransferRoleIcon role={card.role} size={14} />
-          {TRANSFER_ROLE_NAMES[card.role] ?? card.role}
+          {transferRoleName(card.role, lang)}
         </span>
         {card.leagueLogo ? (
           // eslint-disable-next-line @next/next/no-img-element -- 本機快取的賽區 Logo，小圖
@@ -234,7 +256,7 @@ export function RowCardBody({ card }: { card: TransferRowCard }) {
         )}
       </span>
       {card.entries.map((e, i) => (
-        <Entry key={`${e.name}-${i}`} card={e} />
+        <Entry key={`${e.name}-${i}`} card={e} lang={lang} />
       ))}
     </span>
   );
@@ -539,9 +561,14 @@ function RosterScore({
 export function RosterCardBody({
   card,
   score,
+  lang = "zh",
+  linked = true,
 }: {
   card: TransferRosterCard;
   score?: TeamTransferScore;
+  lang?: Lang;
+  /** 站內版點隊名進隊伍頁；公開版沒有隊伍頁，說明不提點擊。 */
+  linked?: boolean;
 }) {
   // 兩排共用的刻度：賽區各隊今年與明年的分數、這隊兩年的分數與平均，取最小～最大。
   const pool = [
@@ -618,37 +645,48 @@ export function RosterCardBody({
       {row(card.prevYear, card.prev, "prev", score?.rosterPrev)}
       {row(card.nextYear, card.next, "next", score?.rosterNext)}
       <span className="block text-[10px] text-muted">
-        點圖＝賽區各隊的戰隊評分（金色＝這隊，Avg＝今年賽區平均；明年那排其他隊陣容未齊的用今年分數）；名字下方＝選手評分（淡金色為成就加分）；Pool＝今年用過的英雄數；Exp＝職業年資，幾年幾個月（一級聯賽出道至今，Leaguepedia；不含
-        KeSPA Cup
-        等盃賽）；最右是主教練，今年那排是帶隊勝率與今年的名次；斜體黃字＝傳言人選、未經官方證實。點擊進隊伍頁。
+        {lang === "en"
+          ? `Dot plot = Roster score of every team in the league (gold = this team, Avg = this year's league average; next season's row uses this year's score for teams whose rosters are not set yet). Under each name = player rating (light gold = honors bonus). Pool = champions played this year; Exp = career length (since first top-league match, Leaguepedia; cups such as KeSPA Cup excluded). Rightmost is the head coach: win rate and league rank this year. Italic yellow = rumored, not officially confirmed.${linked ? " Click to open the team page." : ""}`
+          : `點圖＝賽區各隊的戰隊評分（金色＝這隊，Avg＝今年賽區平均；明年那排其他隊陣容未齊的用今年分數）；名字下方＝選手評分（淡金色為成就加分）；Pool＝今年用過的英雄數；Exp＝職業年資，幾年幾個月（一級聯賽出道至今，Leaguepedia；不含 KeSPA Cup 等盃賽）；最右是主教練，今年那排是帶隊勝率與今年的名次；斜體黃字＝傳言人選、未經官方證實。${linked ? "點擊進隊伍頁。" : ""}`}
       </span>
     </span>
   );
 }
 
 /** 單一選手的懸停卡（自由球員清單用）。 */
-export function PlayerCardBody({ card }: { card: TransferPlayerCard }) {
+export function PlayerCardBody({ card, lang = "zh" }: { card: TransferPlayerCard; lang?: Lang }) {
   return (
     <span className="block w-[21rem] py-1">
-      <Entry card={card} />
+      <Entry card={card} lang={lang} />
     </span>
   );
 }
 
-export function NewsLine({ n, wrap = false }: { n: TransferNewsLite; wrap?: boolean }) {
+export function NewsLine({
+  n,
+  wrap = false,
+  lang = "zh",
+}: {
+  n: TransferNewsLite;
+  wrap?: boolean;
+  lang?: Lang;
+}) {
   const s = NEWS_STATUS[n.status];
   return (
     <span className="flex items-baseline gap-1.5 text-[11px]">
       <span className={`h-1.5 w-1.5 shrink-0 translate-y-[-1px] rounded-full ${s.dot}`} />
-      <span className={`shrink-0 ${s.text}`}>{s.zh}</span>
+      <span className={`shrink-0 ${s.text}`}>{lang === "en" ? s.label : s.zh}</span>
       <span className="shrink-0 text-muted tabular-nums">{day(n.at)}</span>
-      <span className={`min-w-0 text-foreground/85 ${wrap ? "" : "truncate"}`}>{n.title}</span>
+      <span className={`min-w-0 text-foreground/85 ${wrap ? "" : "truncate"}`}>
+        {lang === "en" && n.titleEn ? n.titleEn : n.title}
+      </span>
     </span>
   );
 }
 
 /** 隊伍轉會評分明細：每路新人−舊人、續約 2／續留 1、留隊人數兩兩一組各 1。 */
-export function TeamScoreCard({ s }: { s: TeamTransferScore }) {
+export function TeamScoreCard({ s, lang = "zh" }: { s: TeamTransferScore; lang?: Lang }) {
+  const t$ = tr(lang);
   return (
     <span className="block w-[20rem] space-y-1.5 py-1 text-[11px]">
       <span className="flex items-baseline">
@@ -659,7 +697,7 @@ export function TeamScoreCard({ s }: { s: TeamTransferScore }) {
       </span>
       {(s.rosterPrev !== null || s.rosterNext !== null) && (
         <span className="flex items-baseline text-muted">
-          <span>Roster 戰隊評分</span>
+          <span>{t$("Roster 戰隊評分", "Roster score")}</span>
           <span className="ml-auto text-foreground tabular-nums">
             {s.rosterPrev?.toFixed(0) ?? "–"} → {s.rosterNext?.toFixed(0) ?? "–"}
           </span>
@@ -683,21 +721,25 @@ export function TeamScoreCard({ s }: { s: TeamTransferScore }) {
             ) : (
               <>
                 {l.next}
-                <span className="text-muted">{l.kind === "renewed" ? " 續約" : " 續留"}</span>
+                <span className="text-muted">
+                  {l.kind === "renewed" ? t$(" 續約", " re-signed") : t$(" 續留", " stays")}
+                </span>
               </>
             )}
           </span>
           <span
             className={`text-right tabular-nums ${l.kind === "unscored" ? "text-muted" : deltaTone(l.delta)}`}
           >
-            {l.kind === "unscored" ? "不計" : signed(l.delta)}
+            {l.kind === "unscored" ? t$("不計", "n/a") : signed(l.delta)}
           </span>
         </span>
       ))}
       {s.pairBonus > 0 && (
         <span className="grid grid-cols-[3.2rem_minmax(0,1fr)_3rem] gap-1.5">
           <span className="text-muted">Core</span>
-          <span className="text-foreground/85">留隊人數兩兩一組各 1</span>
+          <span className="text-foreground/85">
+            {t$("留隊人數兩兩一組各 1", "+1 per pair of returning players")}
+          </span>
           <span className={`text-right tabular-nums ${deltaTone(s.pairBonus)}`}>
             {signed(s.pairBonus)}
           </span>
@@ -705,13 +747,16 @@ export function TeamScoreCard({ s }: { s: TeamTransferScore }) {
       )}
       {s.pending.length > 0 && (
         <span className="block text-muted">
-          未宣布：{s.pending.map((r) => TRANSFER_ROLE_NAMES[r] ?? r).join("、")}（不計分）
+          {lang === "en"
+            ? `Unannounced: ${s.pending.map((r) => TRANSFER_ROLE_NAMES[r] ?? r).join(", ")} (not scored)`
+            : `未宣布：${s.pending.map((r) => TRANSFER_ROLE_NAMES[r] ?? r).join("、")}（不計分）`}
         </span>
       )}
       <span className="block border-t border-border/60 pt-1.5 text-muted">
-        每人的分數＝選手評分（0～100，當年各賽段同位置表現為主、隊伍戰績為輔，已含賽區強度、跨賽區可比）＋成就（近三屆國際賽，最新一屆×1、上一屆×0.4、再上一屆×0.15，連續前四再×1.3）。轉會評分＝每路新人−舊人，續約
-        2、續留 1；沒有評分的一方不計分。
-        5%）與隊伍戰績各半，換賽區依國際賽強度調整，再加國際賽資歷。沒有評分的一方不計分。
+        {t$(
+          "每人的分數＝選手評分（0～100，當年各賽段同位置表現為主、隊伍戰績為輔，已含賽區強度、跨賽區可比）＋成就（近三屆國際賽，最新一屆×1、上一屆×0.4、再上一屆×0.15，連續前四再×1.3）。轉會評分＝每路新人−舊人，續約 2、續留 1；沒有評分的一方不計分。",
+          "Each player's score = player rating (0–100, mainly this year's performance against others in the same role across splits, with team results as a smaller factor; adjusted for league strength so it compares across leagues) + honors (last three international events: latest ×1, previous ×0.4, the one before ×0.15; consecutive top-four finishes ×1.3). Transfer score = new player − old player for each role, +2 for a re-signing and +1 for staying; a side without a rating is not scored.",
+        )}
       </span>
     </span>
   );
@@ -725,13 +770,21 @@ export const rosterSettled = (s: TeamTransferScore | undefined) =>
  * 陣容已確定的標示（使用者 2026-11-24）：隊名右邊的綠色勾勾，懸停說明。
  * 放在懸停卡裡時不能再包提示（卡片不接收滑鼠），用 plain 只畫圖示。
  */
-export function RosterSetMark({ plain = false }: { plain?: boolean }) {
+export function RosterSetMark({ plain = false, lang = "zh" }: { plain?: boolean; lang?: Lang }) {
   const icon = <CircleCheck size={13} aria-hidden="true" className="shrink-0 text-win" />;
   if (plain) return icon;
   return (
-    <Tip label="Roster set：五個先發都已官方確認" mode="float" className="shrink-0">
+    <Tip
+      label={
+        lang === "en"
+          ? "Roster set: all five starters officially confirmed"
+          : "Roster set：五個先發都已官方確認"
+      }
+      mode="float"
+      className="shrink-0"
+    >
       {icon}
-      <span className="sr-only">陣容已確定</span>
+      <span className="sr-only">{lang === "en" ? "Roster set" : "陣容已確定"}</span>
     </Tip>
   );
 }

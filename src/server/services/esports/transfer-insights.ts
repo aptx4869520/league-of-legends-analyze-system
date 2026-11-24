@@ -39,7 +39,7 @@ import {
 } from "./transfers-service";
 
 const CORE: TransferRole[] = ["top", "jungle", "mid", "bot", "support"];
-const INTL_NAMES: Record<string, string> = {
+export const INTL_NAMES: Record<string, string> = {
   worlds: "Worlds",
   msi: "MSI",
   "first-stand": "First Stand",
@@ -49,6 +49,8 @@ export interface TransferNewsLite {
   id: string;
   status: TransferNewsStatus;
   title: string;
+  /** 本站組的標題的英文版（Leaguepedia 官方異動）；原文消息沒有。 */
+  titleEn?: string;
   url: string;
   at: string;
   sourceName: string;
@@ -107,7 +109,8 @@ export interface TeamRef {
  * maybe（可能轉會）：人還在名單上（續留或合約中），但有去其他隊的傳言或消息。
  * rumor：傳出要加入這一隊、未經官方證實。
  */
-export type PersonStatus = "new" | "renewed" | "stay" | "maybe" | "rumor" | "left" | "pending";
+export type PersonStatus =
+  "new" | "renewed" | "stay" | "maybe" | "rumor" | "left" | "expired" | "pending";
 
 /** 陣容對照裡的一個人（今年或明年的某個位置）。 */
 export interface RosterMember {
@@ -175,7 +178,8 @@ export interface TransferRowCard {
 }
 
 /** 篩選分類（UI 上的 chip）。 */
-export type TransferCategory = "new" | "stay" | "pending" | "rumor" | "maybe" | "left";
+/** expired＝合約到期、未宣布（使用者 2026-11-24 從 pending 分出來）。 */
+export type TransferCategory = "new" | "stay" | "expired" | "pending" | "rumor" | "maybe" | "left";
 
 export interface TeamTransferScore {
   total: number;
@@ -242,6 +246,7 @@ const lite = (i: TransferNewsItem): TransferNewsLite => ({
   id: i.id,
   status: i.status,
   title: i.title,
+  ...(i.titleEn ? { titleEn: i.titleEn } : {}),
   url: i.url,
   at: i.at,
   sourceName: i.sourceName,
@@ -405,7 +410,9 @@ export function transferInsights(board: TransferBoard): TransferInsights {
               ? kept
               : r.status === "left" || !!r.next
                 ? "left"
-                : "pending";
+                : r.expiredContract
+                  ? "expired"
+                  : "pending";
         return {
           status,
           from: side === "next" && r.status === "new" ? refOf(r.from?.name, r.from?.teamId) : null,
@@ -692,7 +699,10 @@ function card(
   };
 }
 
-/** 分類：新加入、續約／續留、未宣布（上季選手沒有消息）、傳聞、離隊。可同時屬於多類（例如未宣布＋傳聞）。 */
+/**
+ * 分類：新加入、續約／續留、合約到期未宣布、未宣布（上季選手沒有消息）、傳聞、離隊。
+ * 可同時屬於多類（例如未宣布＋傳聞）。
+ */
 export function categorize(
   r: TransferRow,
   hasRumorNews: (playerId: string) => boolean,
@@ -701,7 +711,7 @@ export function categorize(
   if (r.next && r.status === "new") out.push("new");
   else if (r.next) out.push("stay");
   else if (r.status === "left") out.push("left");
-  else if (r.prev) out.push("pending");
+  else if (r.prev) out.push(r.expiredContract ? "expired" : "pending");
   const ids = [r.prev?.playerId, r.next?.playerId].filter((x): x is string => !!x);
   if (r.rumors.length > 0 || r.out.kind === "rumor" || ids.some(hasRumorNews)) out.push("rumor");
   return out;

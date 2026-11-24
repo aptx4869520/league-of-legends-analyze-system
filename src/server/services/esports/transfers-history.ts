@@ -111,6 +111,7 @@ export class TransferHistory {
           status,
           rumors: [],
           contractEnd: null,
+          expiredContract: null,
           released: null,
           from: status === "new" && n?.playerId ? fromOf(lastTeams.get(n.playerId), teamId) : null,
           out: outOf(p ? outTeams.get(p.playerId!) : undefined, teamId),

@@ -48,8 +48,11 @@ function Section({
   sub,
   note,
   stretch = false,
+  trailing,
   children,
 }: {
+  /** 標題列尾端的補充（例如 Honors 旁的成就分數）。 */
+  trailing?: React.ReactNode;
   id: string;
   label: string;
   /** 淡色中文副標。 */
@@ -70,6 +73,7 @@ function Section({
         {label}
         {sub && <span className="section-sub">{sub}</span>}
         {note && <InfoTip label={note} />}
+        {trailing}
       </h2>
       <div className={`overflow-hidden rounded-sm bg-surface ${stretch ? "flex-1" : ""}`}>
         {children}
@@ -101,7 +105,10 @@ export function PlayerInsightsView({
   overall,
   medians,
   pom,
+  honorsPoints,
 }: {
+  /** 成就分數（選手評分的國際賽加分，近三屆折舊；Honors 標題旁顯示，使用者 2026-11-24）。 */
+  honorsPoints?: number | null;
   /** POM 次數（歷年；Honors 區塊顯示）。 */
   pom?: PomSummary | null;
   insights: PlayerInsights;
@@ -143,7 +150,7 @@ export function PlayerInsightsView({
     return (
       <div className="mt-6 space-y-6">
         <div className="grid gap-6 lg:grid-cols-2">
-          <Honors honors={insights.honors} pom={pom} />
+          <Honors honors={insights.honors} pom={pom} points={honorsPoints} />
           <Timeline stints={insights.timeline} />
         </div>
         <Trend trend={insights.trend} />
@@ -171,7 +178,9 @@ export function PlayerInsightsView({
 function Honors({
   honors,
   pom,
+  points,
 }: {
+  points?: number | null;
   honors: PlayerInsights["honors"];
   /** POM（單場最佳選手）次數；沒有資料時不顯示這一列。 */
   pom?: PomSummary | null;
@@ -186,6 +195,18 @@ function Honors({
       sub="生涯榮譽"
       icon={Award}
       note="Leaguepedia 賽事最終名次（npm run import:results），只算本人在該賽事有上場的；歷年合計。"
+      trailing={
+        points ? (
+          <Tip
+            label="成就：近三屆國際賽的加分（最新一屆×1、上一屆×0.4、再上一屆×0.15），和總覽的 Rating 區塊、轉會頁同一套"
+            mode="float"
+          >
+            <span className="ml-1 text-xs tracking-normal normal-case">
+              成就 <span className="font-semibold text-accent tabular-nums">+{points}</span>
+            </span>
+          </Tip>
+        ) : null
+      }
     >
       {pom && pom.total > 0 && (
         // POM：每場系列賽一位（Leaguepedia），2025 年起各賽區較完整，更早的年份多半只有部分賽事。

@@ -16,7 +16,7 @@ export interface RosterChangesFile {
   changes: RosterChange[];
   /** 未經證實的傳言（RosterRumors，已排除作罷與結束的）；舊檔沒有此欄位。 */
   rumors?: RosterRumor[];
-  /** 合約到期日（Contracts，到期日在同步當天之後的）；舊檔沒有此欄位。 */
+  /** 合約到期日（Contracts，到期日在同步當天 180 天前之後的，含近期已到期的）；舊檔沒有此欄位。 */
   contracts?: PlayerContract[];
   /** 各隊最近一次賽事登錄的教練（TournamentPlayers，ADR-499）；舊檔沒有此欄位。 */
   staff?: TournamentStaff[];

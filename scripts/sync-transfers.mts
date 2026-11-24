@@ -70,8 +70,12 @@ try {
   // 賽季結束得早的聯賽（休賽季超過 120 天）才不會漏掉早期傳言。全區份量不大，不分隊伍查詢。
   const rumorSince = since;
   const rumors = await fetchRosterRumors(client, rumorSince);
-  // 合約只取還沒到期的（到期日在今天之後）。
-  const contracts = await fetchContracts(client, new Date().toISOString().slice(0, 10), [...names]);
+  // 合約取到期日在 180 天前之後的：還沒到期的用來判斷留隊，近期到期的用來標「合約到期、未宣布」（使用者 2026-11-24）。
+  const contracts = await fetchContracts(
+    client,
+    new Date(Date.now() - 180 * 86_400_000).toISOString().slice(0, 10),
+    [...names],
+  );
   // 各隊最近一次賽事登錄的教練（ADR-499）：上季教練以實際登錄為準（長期休假的人 Players.Team 不會更新）。
   const staff = await fetchTournamentStaff(client, since, [...names]);
   writeRosterChanges({
@@ -84,7 +88,7 @@ try {
     staff,
   });
   console.log(
-    `Leaguepedia 請求 ${client.requests} 次：${since} 起的名單異動 ${changes.length} 筆、${rumorSince} 起的傳言 ${rumors.length} 筆、未到期合約 ${contracts.length} 筆、賽事登錄教練 ${staff.length} 隊，已寫入 data/roster-changes.json`,
+    `Leaguepedia 請求 ${client.requests} 次：${since} 起的名單異動 ${changes.length} 筆、${rumorSince} 起的傳言 ${rumors.length} 筆、合約（含近 180 天到期）${contracts.length} 筆、賽事登錄教練 ${staff.length} 隊，已寫入 data/roster-changes.json`,
   );
 } catch (e) {
   if (e instanceof LeaguepediaError) {

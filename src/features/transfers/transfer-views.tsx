@@ -14,6 +14,7 @@ import {
 } from "@/features/common/icons";
 import { Tip } from "@/features/common/tip";
 import { TransferSearch, highlightPlayer, type TransferSearchEntry } from "./transfer-search";
+import { publicBase, type Lang } from "./transfer-i18n";
 
 export type TransferView = "in" | "out";
 
@@ -36,7 +37,10 @@ export function TransferViews({
   nextLabel = null,
   table = null,
   initialLayout = "cards",
+  lang = "zh",
 }: {
+  /** 介面語言（公開站可切中英）；英文版的網址在 /en/transfers/ 底下。 */
+  lang?: Lang;
   /** 表格檢視的內容（ADR-514）；沒有就不顯示切換按鈕。 */
   table?: React.ReactNode;
   initialLayout?: "cards" | "table";
@@ -63,7 +67,8 @@ export function TransferViews({
   const router = useRouter();
   // 年份（ADR-500）：本季不帶年份；公開版是 /transfers/<賽區>/<檢視>/<年份>/ 的靜態路徑。
   const pathOf = (l: string, v: TransferView, y: number | null = year) =>
-    `/transfers/${l}/${v}/${y !== null ? `${y}/` : ""}`;
+    `${publicBase(lang)}/${l}/${v}/${y !== null ? `${y}/` : ""}`;
+  const en = lang === "en";
   const [view, setView] = useState<TransferView>(initial);
   // 卡片／表格（使用者 2026-11-24）：兩種都先在伺服器產生，切換只在瀏覽器換內容，網址用 ?layout=table 記住。
   const [layout, setLayout] = useState<"cards" | "table">(table ? initialLayout : "cards");
@@ -142,7 +147,11 @@ export function TransferViews({
   return (
     <div className="mt-4 space-y-5">
       {/* 賽區分頁：只放 Logo，名稱懸停才出現（UI_DESIGN 原則 21）。 */}
-      <nav aria-label="賽區" data-current-label className="flex flex-wrap items-center gap-1">
+      <nav
+        aria-label={en ? "League" : "賽區"}
+        data-current-label
+        className="flex flex-wrap items-center gap-1"
+      >
         {leagues.map(({ id, code, mark }) => {
           const cls = `inline-flex h-9 items-center rounded-full px-2.5 ${id === league ? "glow-on" : "hover-glow"}`;
           // 公開版：一般連結到靜態路徑（靜態主機沒有 Next 的 RSC 回應，不能用用戶端換頁）；
@@ -181,9 +190,13 @@ export function TransferViews({
         {/* 單一切換按鈕（使用者 2026-11-06）：顯示目前檢視，點一下換到另一種。 */}
         <Tip
           label={
-            view === "in"
-              ? "Incoming：看這個位置換誰（點擊切換為 Outgoing：上季選手去哪）"
-              : "Outgoing：看上季選手去哪（點擊切換為 Incoming：這個位置換誰）"
+            en
+              ? view === "in"
+                ? "Incoming: who fills each role (click for Outgoing: where last season's players went)"
+                : "Outgoing: where last season's players went (click for Incoming: who fills each role)"
+              : view === "in"
+                ? "Incoming：看這個位置換誰（點擊切換為 Outgoing：上季選手去哪）"
+                : "Outgoing：看上季選手去哪（點擊切換為 Incoming：這個位置換誰）"
           }
           mode="float"
         >
@@ -192,7 +205,15 @@ export function TransferViews({
             onClick={toggle}
             // 表格只有新賽季陣容一種，Incoming／Outgoing 切換在表格檢視不作用。
             disabled={layout === "table"}
-            aria-label={view === "in" ? "切換為 Outgoing" : "切換為 Incoming"}
+            aria-label={
+              en
+                ? view === "in"
+                  ? "Switch to Outgoing"
+                  : "Switch to Incoming"
+                : view === "in"
+                  ? "切換為 Outgoing"
+                  : "切換為 Incoming"
+            }
             className="glow-on flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold tracking-wide text-foreground disabled:cursor-default disabled:opacity-40"
           >
             <ArrowLeftRight size={13} aria-hidden="true" className="text-muted" />
@@ -206,7 +227,11 @@ export function TransferViews({
             {/* 歷年轉會期是本機比賽資料比對的結果，資料模式 historical 必須看得到（ADR-001）。 */}
             {year !== null && (
               <Tip
-                label="Historical：歷年轉會期，依本機比賽資料比對兩季實際上場最多的選手，不是當時的官方異動紀錄"
+                label={
+                  en
+                    ? "Historical: a past transfer window, compared from the players who played the most in each season (match data), not the official roster changes at the time"
+                    : "Historical：歷年轉會期，依本機比賽資料比對兩季實際上場最多的選手，不是當時的官方異動紀錄"
+                }
                 mode="float"
               >
                 <Archive size={12} aria-hidden="true" />
@@ -238,9 +263,13 @@ export function TransferViews({
           {table && (
             <Tip
               label={
-                layout === "cards"
-                  ? "Table：切換成表格檢視（一列一隊、一欄一個位置）"
-                  : "Cards：切換回卡片檢視"
+                en
+                  ? layout === "cards"
+                    ? "Table: switch to the table view (one row per team, one column per role)"
+                    : "Cards: switch back to the card view"
+                  : layout === "cards"
+                    ? "Table：切換成表格檢視（一列一隊、一欄一個位置）"
+                    : "Cards：切換回卡片檢視"
               }
               mode="float"
               align="right"
@@ -248,7 +277,15 @@ export function TransferViews({
               <button
                 type="button"
                 onClick={toggleLayout}
-                aria-label={layout === "cards" ? "切換成表格檢視" : "切換回卡片檢視"}
+                aria-label={
+                  en
+                    ? layout === "cards"
+                      ? "Switch to table view"
+                      : "Switch to card view"
+                    : layout === "cards"
+                      ? "切換成表格檢視"
+                      : "切換回卡片檢視"
+                }
                 aria-pressed={layout === "table"}
                 className={`flex size-8 cursor-pointer items-center justify-center rounded-full ${layout === "table" ? "glow-on text-foreground" : "hover-glow text-muted"}`}
               >
@@ -260,7 +297,7 @@ export function TransferViews({
               </button>
             </Tip>
           )}
-          {search.length > 0 && <TransferSearch index={search} onPick={pick} />}
+          {search.length > 0 && <TransferSearch index={search} onPick={pick} lang={lang} />}
         </div>
       </nav>
       {/* key 帶檢視：切換時清單重新掛載，卡片的翻轉動畫（transfer-flip）立即重播。 */}

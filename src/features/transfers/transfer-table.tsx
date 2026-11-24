@@ -25,6 +25,7 @@ import type {
 } from "@/server/services/esports/transfer-insights";
 import type { TransferTeam } from "@/server/services/esports/transfers-service";
 import { teamLogoSrc } from "@/server/services/media/media-service";
+import type { Lang } from "@/features/transfers/transfer-i18n";
 
 /** 表格的欄：後勤欄合併 BP 教練與其他教練。 */
 const COLUMNS: Array<{ key: string; roles: TransferRole[]; label: string }> = [
@@ -37,26 +38,35 @@ const COLUMNS: Array<{ key: string; roles: TransferRole[]; label: string }> = [
   { key: "staff", roles: ["strategic", "staff"], label: "Staff" },
 ];
 
-/** 名字的顏色：新加入綠、續約淡綠、續留白、可能轉會藍、傳言暗黃斜體、未宣布灰。 */
+/** 名字的顏色：新加入綠、續約淡綠、續留白、可能轉會紫、合約到期未宣布藍、傳言暗黃斜體、未宣布灰。 */
 const NAME_TONE: Record<PersonStatus, string> = {
   new: "text-win font-semibold",
   renewed: "text-win/75",
   stay: "text-foreground",
-  maybe: "text-kw-mana",
+  maybe: "text-kw-magic",
+  expired: "text-kw-mana",
   rumor: "text-warn/85 italic",
   left: "text-muted",
   pending: "text-muted",
 };
 
+const TABLE_NOTE_EN =
+  "Name colors: green = new signing, light green = re-signed, white = stays, purple = may leave, blue = contract ended and unannounced, italic yellow = rumored pick (not officially confirmed), gray = last season's player with no news yet. Roster = sum of the five starters' player rating + honors; Transfer = the change from this transfer window.";
+
 const TABLE_NOTE =
-  "名字顏色：綠＝新加入、淡綠＝續約、白＝續留、藍＝可能轉會、暗黃斜體＝傳言人選（未經官方證實）、灰＝上季選手去留未宣布。Roster＝五個先發的選手評分＋成就加總；Transfer＝這次轉會的增減。";
+  "名字顏色：綠＝新加入、淡綠＝續約、白＝續留、紫＝可能轉會、藍＝合約到期未宣布、暗黃斜體＝傳言人選（未經官方證實）、灰＝上季選手去留未宣布。Roster＝五個先發的選手評分＋成就加總；Transfer＝這次轉會的增減。";
 
 export function TransferTable({
   teams,
   insights,
+  linked = true,
+  lang = "zh",
 }: {
   teams: TransferTeam[];
   insights: TransferInsights;
+  /** 站內版連到隊伍、選手頁；公開版不連。 */
+  linked?: boolean;
+  lang?: Lang;
 }) {
   const rosterOf = (id: string) =>
     insights.teams[id]?.rosterNext ?? insights.teams[id]?.rosterPrev ?? -1;
@@ -78,7 +88,12 @@ export function TransferTable({
               </th>
             ))}
             <th scope="col" className="px-2 py-2.5 text-right font-normal">
-              <Tip label={TABLE_NOTE} mode="float" align="right" side="bottom">
+              <Tip
+                label={lang === "en" ? TABLE_NOTE_EN : TABLE_NOTE}
+                mode="float"
+                align="right"
+                side="bottom"
+              >
                 <span>Roster</span>
               </Tip>
             </th>
@@ -89,16 +104,26 @@ export function TransferTable({
         </thead>
         <tbody>
           {sorted.map((t) => (
-            <TeamRow key={t.team.id} t={t} insights={insights} />
+            <TeamRow key={t.team.id} t={t} insights={insights} linked={linked} lang={lang} />
           ))}
-          <FreeAgentRow agents={insights.freeAgents} />
+          <FreeAgentRow agents={insights.freeAgents} linked={linked} />
         </tbody>
       </table>
     </div>
   );
 }
 
-function TeamRow({ t, insights }: { t: TransferTeam; insights: TransferInsights }) {
+function TeamRow({
+  t,
+  insights,
+  linked,
+  lang,
+}: {
+  t: TransferTeam;
+  insights: TransferInsights;
+  linked: boolean;
+  lang: Lang;
+}) {
   const score = insights.teams[t.team.id];
   const roster = insights.rosterCards[t.team.id];
   const logo = teamLogoSrc(t.team.id);
@@ -109,34 +134,47 @@ function TeamRow({ t, insights }: { t: TransferTeam; insights: TransferInsights 
         {/* 陣容已確定的勾號垂直置中、靠格子右側（使用者 2026-11-24），各隊的勾號排成一直欄，好掃。 */}
         <span className="flex items-center justify-between gap-3">
           <Tip
-            label={`${t.team.name}：陣容對照`}
+            label={lang === "en" ? `${t.team.name}: roster comparison` : `${t.team.name}：陣容對照`}
             mode="float"
             side="auto"
-            card={roster ? <RosterCardBody card={roster} score={score} /> : undefined}
+            card={
+              roster ? (
+                <RosterCardBody card={roster} score={score} lang={lang} linked={linked} />
+              ) : undefined
+            }
             wide
           >
-            <Link href={`/teams/${t.team.id}`} className="flex items-center gap-2 hover-glow">
-              {logo && <AdaptiveLogo src={logo} size={20} />}
-              <span className="font-semibold whitespace-nowrap">
-                {roster?.team.code ?? t.team.name}
+            {linked ? (
+              <Link href={`/teams/${t.team.id}`} className="flex items-center gap-2 hover-glow">
+                {logo && <AdaptiveLogo src={logo} size={20} />}
+                <span className="font-semibold whitespace-nowrap">
+                  {roster?.team.code ?? t.team.name}
+                </span>
+              </Link>
+            ) : (
+              <span className="flex items-center gap-2">
+                {logo && <AdaptiveLogo src={logo} size={20} />}
+                <span className="font-semibold whitespace-nowrap">
+                  {roster?.team.code ?? t.team.name}
+                </span>
               </span>
-            </Link>
+            )}
           </Tip>
           {rosterSettled(score) ? (
             <span className="flex shrink-0">
-              <RosterSetMark />
+              <RosterSetMark lang={lang} />
             </span>
           ) : (
             // 沒確定的隊也留同樣寬度，隊名欄寬才不會因為有沒有勾號而不同。
             <span aria-hidden="true" className="invisible flex shrink-0">
-              <RosterSetMark />
+              <RosterSetMark lang={lang} />
             </span>
           )}
         </span>
       </th>
       {COLUMNS.map((c) => (
         <td key={c.key} className="px-2 py-2 text-center">
-          <Cell t={t} roles={c.roles} insights={insights} />
+          <Cell t={t} roles={c.roles} insights={insights} linked={linked} lang={lang} />
         </td>
       ))}
       <td className="px-2 py-2 text-right tabular-nums">
@@ -147,7 +185,7 @@ function TeamRow({ t, insights }: { t: TransferTeam; insights: TransferInsights 
             mode="float"
             align="right"
             side="auto"
-            card={<TeamScoreCard s={score} />}
+            card={<TeamScoreCard s={score} lang={lang} />}
           >
             <span className={complete ? "font-semibold text-foreground" : "text-muted"}>
               {complete ? "" : "("}
@@ -177,10 +215,14 @@ function Cell({
   t,
   roles,
   insights,
+  linked,
+  lang,
 }: {
   t: TransferTeam;
   roles: TransferRole[];
   insights: TransferInsights;
+  linked: boolean;
+  lang: Lang;
 }) {
   const people: Array<{
     key: string;
@@ -217,7 +259,7 @@ function Cell({
         key: `${rowKey}p`,
         name: r.prev.name,
         playerId: r.prev.playerId,
-        status: "pending",
+        status: r.expiredContract ? "expired" : "pending",
         rowKey,
       });
     }
@@ -244,9 +286,9 @@ function Cell({
               label={p.name}
               mode="float"
               side="auto"
-              card={card ? <RowCardBody card={card} /> : undefined}
+              card={card ? <RowCardBody card={card} lang={lang} /> : undefined}
             >
-              {p.playerId ? (
+              {linked && p.playerId ? (
                 <Link href={`/players/${p.playerId}`} className={`${cls} hover:text-warn`}>
                   {p.name}
                 </Link>
@@ -264,14 +306,18 @@ function Cell({
 const FA_ROLES: TransferRole[] = ["top", "jungle", "mid", "bot", "support"];
 
 /** 表格最下面的 FA 列：每個位置評分最高的幾位自由球員（紅＝已離隊為白字、未宣布為灰字），連到 FA 分頁。 */
-function FreeAgentRow({ agents }: { agents: FreeAgent[] }) {
+function FreeAgentRow({ agents, linked }: { agents: FreeAgent[]; linked: boolean }) {
   if (agents.length === 0) return null;
   return (
     <tr className="border-t border-border/60">
       <th scope="row" className="px-4 py-2.5 text-left font-normal">
-        <Link href="/transfers/fa" className="font-semibold text-muted hover-glow">
-          FA
-        </Link>
+        {linked ? (
+          <Link href="/transfers/fa" className="font-semibold text-muted hover-glow">
+            FA
+          </Link>
+        ) : (
+          <span className="font-semibold text-muted">FA</span>
+        )}
       </th>
       {COLUMNS.map((c) => {
         const list = agents.filter((a) => FA_ROLES.includes(c.roles[0]) && a.role === c.roles[0]);

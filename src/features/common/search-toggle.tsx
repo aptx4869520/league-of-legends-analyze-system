@@ -19,7 +19,10 @@ export function SearchToggle({
   onEnter,
   width = "w-44",
   className = "",
+  clearLabel = "清除搜尋",
 }: {
+  /** 清除按鈕的無障礙標籤（英文介面傳 Clear search）。 */
+  clearLabel?: string;
   value: string;
   onChange: (value: string) => void;
   /** 無障礙標籤，例如「搜尋隊伍」；懸停時展開的文字一律是 Search。 */
@@ -89,7 +92,7 @@ export function SearchToggle({
             onChange("");
             inputRef.current?.focus();
           }}
-          aria-label="清除搜尋"
+          aria-label={clearLabel}
           className="text-muted hover:text-foreground"
         >
           <X size={14} aria-hidden="true" />

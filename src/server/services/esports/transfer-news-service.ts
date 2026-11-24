@@ -259,6 +259,12 @@ function leaguepediaItems(since: string, dict: EntityKey[]) {
       joins.length ? `${joins.join("、")} 加入` : "",
       leaves.length ? `${leaves.join("、")} 離隊` : "",
     ].filter(Boolean);
+    const en = (dir: "join" | "leave") =>
+      list.filter((c) => c.direction === dir).map((c) => `${name(c.player)} (${c.role})`);
+    const partsEn = [
+      en("join").length ? `${en("join").join(", ")} joined` : "",
+      en("leave").length ? `${en("leave").join(", ")} left` : "",
+    ].filter(Boolean);
     items.push({
       id: `lp:${k}`,
       source: "leaguepedia",
@@ -266,6 +272,7 @@ function leaguepediaItems(since: string, dict: EntityKey[]) {
       url: `https://lol.fandom.com/wiki/${encodeURIComponent(team.replace(/ /g, "_"))}`,
       at: `${date}T12:00:00.000Z`,
       title: `${team}：${parts.join("；")}`,
+      titleEn: `${team}: ${partsEn.join("; ")}`,
       text: "",
       lang: "zh",
       status: "official",
