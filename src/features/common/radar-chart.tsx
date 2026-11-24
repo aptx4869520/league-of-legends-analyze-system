@@ -113,11 +113,14 @@ export function RadarChart({
   const rankTone = (a: RadarAxis) =>
     a.rank === null || a.total === 0
       ? "bg-surface-raised text-muted"
-      : a.rank <= a.total / 3
-        ? "bg-surface-raised text-win"
-        : a.rank > (a.total * 2) / 3
-          ? "bg-surface-raised text-loss"
-          : "bg-surface-raised text-foreground";
+      : // 前三名金色優先，其餘照三等分（使用者 2026-11-24：和轉會頁的名次同一套）。
+        a.rank <= 3
+        ? "bg-surface-raised text-accent"
+        : a.rank <= a.total / 3
+          ? "bg-surface-raised text-win"
+          : a.rank > (a.total * 2) / 3
+            ? "bg-surface-raised text-loss"
+            : "bg-surface-raised text-foreground";
 
   return (
     <div

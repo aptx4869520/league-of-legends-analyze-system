@@ -86,15 +86,23 @@ export function ColumnDist({
   let card: ReactNode = null;
   if (pos && valid.length >= 3) {
     const vals = valid.map((p) => p.v);
-    const lo = Math.min(...vals);
-    const hi = Math.max(...vals);
-    const pad = (hi - lo) * 0.05 || Math.abs(hi) * 0.1 || 1;
+    // 刻度兩端往外取到整齊的數字、且和最低／最高的點留一點距離（使用者 2026-11-24，比照轉會頁陣容對照的點圖）：
+    // 原本兩端剛好是資料的最低與最高，那兩個點會疊在端點上。
+    // 本來就不會是負的數值（勝率、KDA…）刻度不往 0 以下延伸，百分比不超過 100%。
+    const vmin = Math.min(...vals);
+    const vmax = Math.max(...vals);
+    const [lo, hi] = niceRange(vmin, vmax, {
+      floor: vmin >= 0 ? 0 : undefined,
+      ceil: format === "pct" && vmax <= 1 ? 1 : undefined,
+    });
+    // 端點畫在刻度外側一點點：刻度被 0 或 100% 擋住時，剛好落在端點的點才不會疊在端點上。
+    const CAP = 7;
     const L = rows.length > 1 ? 62 : 8;
     const R = 12;
     const ROW = 40;
     const T = 22;
     const H = T + rows.length * ROW + 26;
-    const x = (v: number) => L + ((v - (lo - pad)) / (hi - lo + pad * 2)) * (W - L - R);
+    const x = (v: number) => L + CAP + ((v - lo) / (hi - lo || 1)) * (W - L - R - CAP * 2);
     const all = median(vals);
     card = createPortal(
       <div
@@ -129,7 +137,23 @@ export function ColumnDist({
                     {row.g}
                   </text>
                 )}
-                <line x1={L} x2={W - R} y1={cy} y2={cy} stroke="var(--border)" />
+                <line
+                  x1={x(lo) - CAP}
+                  x2={x(hi) + CAP}
+                  y1={cy}
+                  y2={cy}
+                  stroke="var(--foreground)"
+                  strokeOpacity={0.25}
+                />
+                {/* 兩端：短的紡錘形，中間粗、上下收細（同轉會頁陣容對照的點圖）。 */}
+                {[x(lo) - CAP, x(hi) + CAP].map((ex) => (
+                  <polygon
+                    key={ex}
+                    points={`${ex},${cy - 6} ${ex + 1},${cy} ${ex},${cy + 6} ${ex - 1},${cy}`}
+                    fill="var(--foreground)"
+                    fillOpacity={0.6}
+                  />
+                ))}
                 {row.pts.map((p, j) => (
                   <circle
                     key={`${p.n}-${j}`}
@@ -160,12 +184,13 @@ export function ColumnDist({
               </g>
             );
           })}
-          {[lo, (lo + hi) / 2, hi].map((v, i) => (
+          {/* 只標兩端的數值，對準端點（同轉會頁陣容對照的點圖）。 */}
+          {[lo, hi].map((v, i) => (
             <text
               key={i}
-              x={x(v)}
+              x={i === 0 ? x(lo) - CAP : x(hi) + CAP}
               y={H - 6}
-              textAnchor={i === 0 ? "start" : i === 2 ? "end" : "middle"}
+              textAnchor="middle"
               fontSize={10}
               fill="var(--muted)"
             >
@@ -197,4 +222,28 @@ export function ColumnDist({
       {card}
     </span>
   );
+}
+
+/**
+ * 刻度兩端：往外取到整齊的數字（1、2、2.5、5 乘 10 的次方為一格），並和資料的最低、最高至少留 3% 的距離，
+ * 兩端的點才不會疊在端點上；bounds 限制不能超過的範圍（例如勝率不低於 0、不高於 100%）。
+ */
+export function niceRange(
+  min: number,
+  max: number,
+  bounds: { floor?: number; ceil?: number } = {},
+): [number, number] {
+  const span = max - min || Math.abs(max) || 1;
+  const raw = span / 6;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((v) => v >= raw) ?? 10 * mag;
+  const gap = span * 0.03;
+  // 修掉浮點誤差（0.7000000000000001 → 0.7）。
+  const clean = (v: number) => Number(v.toPrecision(12));
+  const lo = clean(Math.floor((min - gap) / step) * step);
+  const hi = clean(Math.ceil((max + gap) / step) * step);
+  return [
+    bounds.floor === undefined ? lo : Math.max(lo, bounds.floor),
+    bounds.ceil === undefined ? hi : Math.min(hi, bounds.ceil),
+  ];
 }

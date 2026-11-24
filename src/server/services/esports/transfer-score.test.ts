@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { achievement, probit } from "./transfer-score";
+import { achievement, normalCdf, probit, ratingOf } from "./transfer-score";
 
 const ev = (competitionId: string, year: number, placement: number | null, points: number) => ({
   competitionId,
@@ -35,5 +35,17 @@ describe("probit", () => {
     expect(probit(0.84)).toBeCloseTo(0.994, 2);
     expect(probit(0.16)).toBeCloseTo(-probit(0.84), 6);
     expect(probit(1)).toBeCloseTo(probit(0.98), 6);
+  });
+});
+
+describe("評分刻度", () => {
+  it("線性與百分位各半：平均 50、頂尖落在八九十分、上限 100", () => {
+    expect(normalCdf(0)).toBeCloseTo(0.5, 6);
+    expect(normalCdf(1.96)).toBeCloseTo(0.975, 3);
+    expect(ratingOf(0)).toBeCloseTo(50, 6);
+    expect(ratingOf(1.46)).toBeGreaterThan(80);
+    expect(ratingOf(1.46)).toBeLessThan(90);
+    expect(ratingOf(5)).toBe(100);
+    expect(ratingOf(-5)).toBe(0);
   });
 });

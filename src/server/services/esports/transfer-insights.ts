@@ -67,6 +67,8 @@ export interface TransferPlayerCard {
   score: number | null;
   /** 選手評分（0～100，只看當年表現與戰績）。 */
   base: number | null;
+  /** 同位置名次（全部支援賽區、出賽 20 局以上）。 */
+  roleRank: { rank: number; of: number } | null;
   /** 成就加分（近三屆國際賽，以屆折舊）。 */
   intl: number;
   /** 上季那一年的 POM 次數（Leaguepedia，npm run sync:poms）；沒有資料為 0。 */
@@ -116,6 +118,8 @@ export interface RosterMember {
   /** 明年陣容用：new／renewed／stay／maybe／rumor（傳言人選，未經官方證實）；今年陣容為 null。 */
   status: PersonStatus | null;
   rating: number | null;
+  /** 同位置名次（全部支援賽區、出賽 20 局以上）。 */
+  roleRank: { rank: number; of: number } | null;
   intl: number;
   /** 今年出賽用過幾隻英雄、KDA、POM 次數、最常用的三隻英雄。 */
   pool: number;
@@ -130,7 +134,14 @@ export interface RosterMember {
   careerMonths: number | null;
   careerCapped: boolean;
   /** 主教練才有：今年帶隊的勝率、局數與今年的幾項名次（新到舊，最多 3 項）。 */
-  coach?: { rate: number | null; games: number; results: string[] };
+  /** rank：今年帶隊勝率在這個賽區主教練裡排第幾（勝率相同同名次）。 */
+  coach?: {
+    rate: number | null;
+    games: number;
+    /** 今年最近三項賽事成績：賽事代碼、名次與賽事 Logo（使用者 2026-11-24：Logo＋文字）。 */
+    results: Array<{ event: string; place: string; logo: string | null }>;
+    rank?: { rank: number; of: number };
+  };
 }
 
 /** 懸停隊伍時的陣容對照：今年（上季）與明年（新賽季）五個核心位置。 */
@@ -140,6 +151,8 @@ export interface TransferRosterCard {
   rosterAvg: number | null;
   /** 賽區代碼（名次文字用，例如「LCK」）。 */
   leagueCode: string;
+  /** 賽區 Logo（名次前面用 Logo 取代文字，AGENTS 第 9 條）；查不到時退回 leagueCode 文字。 */
+  leagueLogo: string | null;
   /**
    * 賽區各隊的戰隊評分（點圖用，使用者 2026-11-24 選「點圖＋名次」）：prev＝今年；
    * next＝明年，陣容還沒補齊的隊伍沿用今年的分數當比較對象。
@@ -156,6 +169,8 @@ export interface TransferRowCard {
   team: TeamRef;
   role: TransferRole;
   league: string;
+  /** 賽區 Logo（標題右側，使用者 2026-11-24：用 Logo 取代「LCK」文字）。 */
+  leagueLogo: string | null;
   entries: TransferPlayerCard[];
 }
 
@@ -314,7 +329,11 @@ export function transferInsights(board: TransferBoard): TransferInsights {
       )
       .sort((a, b) => b.dateStart.localeCompare(a.dateStart))
       .slice(0, 3)
-      .map((r) => `${competitionCode(r.competitionId)} #${r.place}`);
+      .map((r) => ({
+        event: competitionCode(r.competitionId),
+        place: `#${r.place}`,
+        logo: competitionLogoSrc(r.competitionId),
+      }));
   };
   const today = new Date().toISOString().slice(0, 10);
   const member = (
@@ -335,6 +354,7 @@ export function transferInsights(board: TransferBoard): TransferInsights {
       photo: pid ? playerPhotoSrc(pid) : null,
       status,
       rating: sc ? round1(sc.base) : null,
+      roleRank: sc?.roleRank ?? null,
       intl: sc?.intl ?? 0,
       pool: st?.pool ?? 0,
       kda: st?.kda ?? null,
@@ -390,7 +410,7 @@ export function transferInsights(board: TransferBoard): TransferInsights {
           status,
           from: side === "next" && r.status === "new" ? refOf(r.from?.name, r.from?.teamId) : null,
           to: left && r.out.kind === "joined" ? refOf(r.out.team) : null,
-          tenure: pid ? tenureOf(spans.get(pid), t.team.id) : null,
+          tenure: pid ? tenureOf(spans.get(pid), t.team.id, debuts[pid], today) : null,
         };
       };
       if (r.prev)
@@ -417,7 +437,13 @@ export function transferInsights(board: TransferBoard): TransferInsights {
               .map(lite),
           });
       if (r.prev && !samePerson) entries.push(cards[`${key}|prev`]);
-      rowCards[key] = { team: refOf(t.team.name, t.team.id)!, role: r.role, league, entries };
+      rowCards[key] = {
+        team: refOf(t.team.name, t.team.id)!,
+        role: r.role,
+        league,
+        leagueLogo: competitionLogoSrc(league),
+        entries,
+      };
       categories[key] = [
         ...categorize(r, (id) => newsOf(id).some((x) => x.status === "rumor")),
         ...(maybe ? (["maybe"] as const) : []),
@@ -482,6 +508,7 @@ export function transferInsights(board: TransferBoard): TransferInsights {
       team: refOf(t.team.name, t.team.id)!,
       rosterAvg: null,
       leagueCode: competitionCode(league),
+      leagueLogo: competitionLogoSrc(league),
       field: [],
       prevYear: board.previous.year,
       nextYear: board.next?.year ?? board.previous.year + 1,
@@ -595,6 +622,12 @@ export function transferInsights(board: TransferBoard): TransferInsights {
     c.rosterAvg = rosterAvg;
     c.field = field;
   }
+  // 主教練名次（使用者 2026-11-24：Win% 下方補教練排第幾）：賽區內今年帶隊勝率由高到低。
+  const coaches = Object.values(rosterCards)
+    .map((c) => c.prev.find((m) => m.coach)?.coach)
+    .filter((c): c is NonNullable<RosterMember["coach"]> => c?.rate != null);
+  for (const c of coaches)
+    c.rank = { rank: coaches.filter((o) => o.rate! > c.rate!).length + 1, of: coaches.length };
 
   const news = items.filter((i) => i.teams.some((id) => teamIds.has(id))).map(lite);
   return {
@@ -633,6 +666,7 @@ function card(
     games: s?.games ?? 0,
     score: s ? round1(s.score) : null,
     base: s ? round1(s.base) : null,
+    roleRank: s?.roleRank ?? null,
     intl: s?.intl ?? 0,
     pom: (id ? pomTallies().get(id)?.byYear[String(scores.year)] : undefined) ?? 0,
     segments: Object.fromEntries(
@@ -712,6 +746,7 @@ function blankCard(name: string, role: TransferRole): TransferPlayerCard {
     games: 0,
     score: null,
     base: null,
+    roleRank: null,
     intl: 0,
     pom: 0,
     segments: {},
@@ -748,6 +783,10 @@ const DATA_FROM_YEAR = 2015;
 export function tenureOf(
   spans: readonly Span[] | undefined,
   teamId: string,
+  /** 一級賽事出道日（Leaguepedia，YYYY-MM-DD）；本機資料從 2015 年開始，被截斷的效力期間用它補回起點。 */
+  debut?: string,
+  /** 今天（YYYY-MM-DD）：還在隊上的算到今天，和陣容對照的 Exp 同一種算法（滿幾個月）。 */
+  today?: string,
 ): TransferPlayerCard["tenure"] {
   if (!spans || spans.length === 0) return null;
   let end = -1;
@@ -759,18 +798,20 @@ export function tenureOf(
   if (end < 0) return null;
   let start = end;
   while (start > 0 && spans[start - 1].teamId === teamId) start--;
-  const from = spans[start].first.slice(0, 7);
-  const to = spans[end].last.slice(0, 7);
-  const months =
-    (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 +
-    (Number(to.slice(5, 7)) - Number(from.slice(5, 7))) +
-    1;
+  const firstInData = Number(spans[start].first.slice(0, 4)) <= DATA_FROM_YEAR && start === 0;
+  // 效力期間從本機資料的第一年就開始（被截斷）、出道日又更早：視為出道就在這隊（使用者 2026-11-24：
+  // Faker 應為 2013 起，和陣容對照的 Exp 一致）。2015 年前在別隊、2015 年起一直待同一隊的現役選手會被多算，實務上幾乎沒有。
+  const extend = firstInData && !!debut && debut.slice(0, 7) < spans[start].first.slice(0, 7);
+  const fromDate = extend ? debut!.slice(0, 10) : spans[start].first.slice(0, 10);
+  const open = end === spans.length - 1;
+  const toDate = open && today ? today : spans[end].last.slice(0, 10);
   return {
-    from,
-    to,
-    months,
-    open: end === spans.length - 1,
-    capped: Number(from.slice(0, 4)) <= DATA_FROM_YEAR && start === 0,
+    from: fromDate.slice(0, 7),
+    to: spans[end].last.slice(0, 7),
+    // 滿幾個月（同 Exp 的 monthsBetween）；至少算 1 個月，避免剛加入的人顯示 0m。
+    months: Math.max(1, monthsBetween(fromDate, toDate)),
+    open,
+    capped: firstInData && !debut,
   };
 }
 

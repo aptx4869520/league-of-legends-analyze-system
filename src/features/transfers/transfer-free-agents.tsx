@@ -4,7 +4,7 @@
  */
 import Link from "next/link";
 import { AdaptiveLogo } from "@/features/common/adaptive-logo";
-import { CircleEllipsis } from "@/features/common/icons";
+import { CircleEllipsis, UserRound } from "@/features/common/icons";
 import { InfoTip, Tip } from "@/features/common/tip";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { PlayerCardBody, transferScoreTone } from "@/features/transfers/transfer-insight-cards";
@@ -29,33 +29,42 @@ export function FreeAgentColumns({
   limit?: number;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-5">
+    // 一個位置一張卡片（使用者 2026-11-24：比照隊伍卡片）：標題列是路線圖示、位置與人數，
+    // 下面一列一位選手，列與列之間細線分隔；排法同轉會看板的隊伍卡片。
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
       {ROLES.map((role) => {
         const list = agents.filter((a) => a.role === role);
         const shown = limit ? list.slice(0, limit) : list;
         return (
-          <section key={role} aria-label={TRANSFER_ROLE_NAMES[role]} className="min-w-0">
-            <h3 className="mb-1.5 flex items-center gap-1.5 text-xs text-muted">
-              <TransferRoleIcon role={role} />
-              {TRANSFER_ROLE_NAMES[role]}
-              <span className="text-[10px] tabular-nums">{list.length}</span>
+          <li
+            key={role}
+            aria-label={TRANSFER_ROLE_NAMES[role]}
+            className="min-w-0 overflow-hidden rounded-xl bg-surface"
+          >
+            {/* 表頭靠左、人數靠右（使用者 2026-11-24 試過置中後改回）：和下面各列「名字左、分數右」同一結構，也同看板隊伍卡的標題。 */}
+            <h3 className="flex items-center gap-2.5 border-b border-border/60 px-4 py-3">
+              <TransferRoleIcon role={role} size={18} />
+              <span className="font-semibold">{TRANSFER_ROLE_NAMES[role]}</span>
+              <span className="ml-auto text-xs text-muted tabular-nums">{list.length}</span>
             </h3>
             {shown.length === 0 ? (
-              <p className="text-xs text-muted/60">—</p>
+              <p className="px-4 py-3 text-center text-xs text-muted/60">—</p>
             ) : (
-              <ul className="space-y-0.5">
+              <ul className="divide-y divide-border/40">
                 {shown.map((a) => (
                   <FreeAgentRow key={a.key} a={a} showLeague={showLeague} />
                 ))}
               </ul>
             )}
             {limit && list.length > limit && (
-              <p className="mt-1 text-[10px] text-muted">+{list.length - limit}</p>
+              <p className="border-t border-border/40 px-4 py-1.5 text-center text-[10px] text-muted tabular-nums">
+                +{list.length - limit} more
+              </p>
             )}
-          </section>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 
@@ -69,7 +78,7 @@ function FreeAgentRow({ a, showLeague }: { a: FreeAgent; showLeague: boolean }) 
     <span className="truncate">{a.name}</span>
   );
   return (
-    <li className="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-sm hover-glow">
+    <li className="flex min-w-0 items-center gap-1.5 px-4 py-2 text-sm hover-glow">
       <span
         aria-hidden="true"
         className={`h-1.5 w-1.5 shrink-0 rounded-full ${a.kind === "fa" ? "bg-loss" : "bg-muted/60"}`}
@@ -110,8 +119,9 @@ function FreeAgentRow({ a, showLeague }: { a: FreeAgent; showLeague: boolean }) 
         <span className={transferScoreTone(a.card?.base ?? null)}>
           {a.card?.base == null ? "–" : a.card.base.toFixed(0)}
         </span>
-        {!!a.card?.intl && (
-          <span className="ml-1 text-[10px] text-accent">+{a.card.intl.toFixed(0)}</span>
+        {/* 四捨五入是 0 的成就不顯示（原本會出現「+0」）。 */}
+        {(a.card?.intl ?? 0) >= 0.5 && (
+          <span className="ml-1 text-[10px] text-accent">+{(a.card?.intl ?? 0).toFixed(0)}</span>
         )}
       </span>
     </li>
@@ -128,13 +138,19 @@ export function FreeAgentSection({
   href: string;
 }) {
   return (
-    <section aria-labelledby="transfer-fa" className="space-y-3">
+    <section aria-labelledby="transfer-fa" className="space-y-4">
+      {/* 標題比照站內區塊標題：圖示＋英文主標＋淡色中文副標，後面一條漸淡細線（使用者 2026-11-24）。 */}
       <div className="flex items-center gap-2">
-        <h2 id="transfer-fa" className="text-sm font-semibold">
-          Free Agents <span className="ml-1 text-xs font-normal text-muted">自由球員</span>
+        <h2
+          id="transfer-fa"
+          className="section-label flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted"
+        >
+          <UserRound size={14} aria-hidden="true" />
+          Free Agents
+          <span className="section-sub">自由球員</span>
+          <span className="text-[10px] tabular-nums">{agents.length}</span>
+          <InfoTip label={FA_NOTE} />
         </h2>
-        <span className="text-[10px] text-muted tabular-nums">{agents.length}</span>
-        <InfoTip label={FA_NOTE} />
         <Link
           href={href}
           className="ml-auto rounded-full px-2.5 py-1 text-xs text-muted hover-glow"

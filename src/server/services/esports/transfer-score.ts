@@ -9,7 +9,9 @@
  * 3. 加權：S1 15%、S2 25%、S3 40%、FST 8%、MSI 15%、世界賽 25%，只計有上場的賽段再重新分配
  *    （沒打不算 0 分，年中才上場的新秀不會被低估）。
  * 4. 與隊伍戰績 7：3（戰績＝S3 勝率×60＋成績分，進世界賽 40、否則季後賽名次，同樣加賽區強度）。
- * 5. 場數少往平均拉：z×局數/(局數＋12)。rating＝50＋18×z，夾在 0～100。
+ * 5. 場數少往平均拉：z×局數/(局數＋12)。
+ * 6. 換成分數：線性（50＋18×z）與百分位（100×Φ(z)）各半（使用者 2026-11-24：Zeus 是上路第 2 名卻只有 76，
+ *    頂尖選手應該在八九十分）。只用線性時第 2 名看起來偏低；只用百分位時前幾名又擠在一起分不出高下。
  *
  * 成就（achievement）另外算、不混進選手評分（使用者 2026-11-24：過去輝煌不代表現在實力）：
  * - 以「屆」折舊：每項國際賽最新一屆×1、上一屆×0.4、再上一屆×0.15，更早不計；新的一屆打完，舊的自動降級。
@@ -53,14 +55,27 @@ const INTL_POINTS: Record<string, { top: number[]; join: number }> = {
 export const EDITION_WEIGHTS = [1, 0.4, 0.15];
 /** 同一項賽事最新兩屆都進前四的連續加成。 */
 export const STREAK_BONUS = 1.3;
-/** 選手評分的刻度：50＋RATING_SCALE×z。 */
+/** 選手評分線性部分的刻度：50＋RATING_SCALE×z。 */
 const RATING_SCALE = 18;
+/** 標準常態分布的累積機率 Φ(z)（Abramowitz–Stegun 7.1.26，誤差約 1e-7）。 */
+export function normalCdf(z: number): number {
+  const t = 1 / (1 + 0.3275911 * (Math.abs(z) / Math.SQRT2));
+  const y =
+    1 -
+    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) *
+      t *
+      Math.exp(-(z * z) / 2);
+  return z >= 0 ? (1 + y) / 2 : (1 - y) / 2;
+}
+/** 標準分數 → 選手評分（0～100）：線性與百分位各半。 */
+export const ratingOf = (z: number) => clamp((50 + RATING_SCALE * z + 100 * normalCdf(z)) / 2);
 /** 賽區強度換成 z 的係數、國際賽賽段的水準加成。 */
 const STRENGTH_Z = 1;
 const INTL_Z = 0.5;
 /** 場數少往平均拉的虛擬局數。 */
 const PRIOR_GAMES = 12;
 const TEAM_WEIGHT = 0.3;
+const RANK_MIN_GAMES = 20;
 /** 附屬分段（季後賽、Road to MSI…）併進前一個常規分段。 */
 const ATTACHED = /playoff|road to|final|regional|qualif|promotion|play-?in|tiebreak/i;
 const ROLES: Role[] = ["top", "jungle", "mid", "bot", "support"];
@@ -78,6 +93,8 @@ export interface PlayerTransferScore {
   segments: Partial<Record<Segment, number>>;
   /** 選手評分 rating（0～100，跨賽區可比）。 */
   base: number;
+  /** 同位置名次（全部支援賽區、出賽 20 局以上的人裡）；場數不足為 null。 */
+  roleRank: { rank: number; of: number } | null;
   /** 成就加分（折舊後）與明細；points 是折舊前的分數，weight 是屆次權重（含連續加成）。 */
   intl: number;
   intlEvents: Array<{
@@ -103,7 +120,7 @@ export function transferScores(
   db: Database.Database = getDatabase(),
 ): TransferScoreBoard {
   // 鍵帶算法版本：改算法後開發伺服器記憶體裡的舊結果不會被沿用。
-  return memoByStamp(db, `transferScores:v3:${year}`, () => compute(year, db));
+  return memoByStamp(db, `transferScores:v4:${year}`, () => compute(year, db));
 }
 
 function compute(year: number, db: Database.Database): TransferScoreBoard {
@@ -252,9 +269,7 @@ function compute(year: number, db: Database.Database): TransferScoreBoard {
     const z = teamZ === null ? perf : (1 - TEAM_WEIGHT) * perf + TEAM_WEIGHT * teamZ;
     zOf.set(id, {
       z: (z * i.games) / (i.games + PRIOR_GAMES),
-      segs: Object.fromEntries(
-        played.map((s) => [s, clamp(50 + RATING_SCALE * ((segs[s] ?? 0) + level(s)))]),
-      ),
+      segs: Object.fromEntries(played.map((s) => [s, ratingOf((segs[s] ?? 0) + level(s))])),
     });
   }
 
@@ -296,7 +311,7 @@ function compute(year: number, db: Database.Database): TransferScoreBoard {
   const players = new Map<string, PlayerTransferScore>();
   for (const [id, { z, segs }] of zOf) {
     const i = info.get(id)!;
-    const base = clamp(50 + RATING_SCALE * z);
+    const base = ratingOf(z);
     const events = (participations.get(id) ?? []).map((e) => {
       const pl = placeOf(e.competitionId, e.year, e.teamId);
       const rule = INTL_POINTS[e.competitionId];
@@ -316,12 +331,20 @@ function compute(year: number, db: Database.Database): TransferScoreBoard {
       games: i.games,
       segments: segs,
       base,
+      roleRank: null,
       intl,
       intlEvents,
       score: base + intl,
     });
   }
 
+  // 同位置名次：出賽 20 局以上才排（場數太少的評分已往平均拉，排進去會擠掉別人）。
+  for (const role of ROLES) {
+    const ranked = [...players.values()]
+      .filter((p) => p.role === role && p.games >= RANK_MIN_GAMES)
+      .sort((a, b) => b.base - a.base);
+    ranked.forEach((p, i) => (p.roleRank = { rank: i + 1, of: ranked.length }));
+  }
   return { year, players, leagueStrength: strength };
 }
 

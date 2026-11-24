@@ -3,6 +3,7 @@
  * 與隊伍轉會評分明細。只負責呈現，資料由 `transfer-insights.ts` 在伺服器組好；放進 `Tip` 的 card。
  * 隊伍與選手原則上不做懸停卡（UI_DESIGN 原則），轉會頁是使用者指定的例外（ADR-512）。
  */
+import { Fragment } from "react";
 import { CircleCheck, TrendingDown, TrendingUp, Users } from "@/features/common/icons";
 import { Tip } from "@/features/common/tip";
 import { scoreTone } from "@/lib/stats/metric-tone";
@@ -20,12 +21,18 @@ import type {
 
 export const NEWS_STATUS: Record<
   TransferNewsLite["status"],
-  { label: string; zh: string; text: string; dot: string }
+  { label: string; zh: string; text: string; dot: string; color: string }
 > = {
-  official: { label: "Official", zh: "官方", text: "text-win", dot: "bg-win" },
-  confirmed: { label: "Confirmed", zh: "證實", text: "text-accent", dot: "bg-accent" },
-  rumor: { label: "Rumor", zh: "傳聞", text: "text-warn", dot: "bg-warn" },
-  denied: { label: "Denied", zh: "謠言", text: "text-loss", dot: "bg-loss" },
+  official: { label: "Official", zh: "官方", text: "text-win", dot: "bg-win", color: "var(--win)" },
+  confirmed: {
+    label: "Confirmed",
+    zh: "證實",
+    text: "text-accent",
+    dot: "bg-accent",
+    color: "var(--accent)",
+  },
+  rumor: { label: "Rumor", zh: "傳聞", text: "text-warn", dot: "bg-warn", color: "var(--warn)" },
+  denied: { label: "Denied", zh: "謠言", text: "text-loss", dot: "bg-loss", color: "var(--loss)" },
 };
 
 const day = (iso: string) => iso.slice(5, 10).replace("-", "/");
@@ -38,7 +45,7 @@ const STATUS: Record<PersonStatus, { label: string; cls: string; name: string }>
   new: { label: "New", cls: "bg-win/15 text-win", name: "text-win" },
   renewed: { label: "Re-signed", cls: "bg-win/10 text-win/90", name: "text-foreground" },
   stay: { label: "Stays", cls: "bg-border/50 text-muted", name: "text-foreground" },
-  maybe: { label: "May leave", cls: "bg-warn/15 text-warn", name: "text-warn" },
+  maybe: { label: "May leave", cls: "bg-kw-mana/15 text-kw-mana", name: "text-kw-mana" },
   rumor: { label: "Rumor", cls: "bg-warn/15 text-warn", name: "text-warn" },
   left: { label: "Left", cls: "bg-loss/15 text-loss", name: "text-muted" },
   pending: { label: "Unannounced", cls: "bg-border/50 text-muted", name: "text-foreground/80" },
@@ -47,12 +54,12 @@ const STATUS: Record<PersonStatus, { label: string; cls: string; name: string }>
 const ym = (v: string) => v.slice(0, 7).replace("-", "/");
 const ymd = (v: string) => v.slice(0, 10).replaceAll("-", "/");
 
-/** 效力多久：未滿一年用月，滿一年用「N 年 M 個月」。 */
+/** 效力多久，比照陣容對照的年資寫法「2y 10m」（使用者 2026-11-24）。 */
 export function tenureText(months: number): string {
   const y = Math.floor(months / 12);
   const m = months % 12;
-  if (y === 0) return `${months} 個月`;
-  return m === 0 ? `${y} 年` : `${y} 年 ${m} 個月`;
+  if (y === 0) return `${m}m`;
+  return m === 0 ? `${y}y` : `${y}y ${m}m`;
 }
 
 function TeamChip({ t }: { t: TeamRef }) {
@@ -61,6 +68,26 @@ function TeamChip({ t }: { t: TeamRef }) {
       {/* eslint-disable-next-line @next/next/no-img-element -- 本機快取的隊伍 Logo，小圖 */}
       {t.logo && <img src={t.logo} alt="" className="size-3.5 object-contain" />}
       {t.code ?? t.name}
+    </span>
+  );
+}
+
+/**
+ * 同位置名次標籤（使用者 2026-11-24）：評分是「和平均差多少」，名次補上「在同位置排第幾」。
+ * 前三名用金色。名次的母體是全部支援賽區、出賽 20 局以上的同位置選手。
+ */
+function RankTag({ role, rank }: { role: string; rank: { rank: number; of: number } }) {
+  return (
+    // 位置名改成路線圖示（使用者 2026-11-24）：卡片標題已寫位置，這裡只要標出「同位置」名次。
+    <span className="ml-1.5 inline-flex items-baseline gap-1 text-muted tabular-nums">
+      ·
+      <span className="self-center" aria-label={TRANSFER_ROLE_NAMES[role] ?? role}>
+        <TransferRoleIcon role={role} size={11} />
+      </span>
+      <span>
+        <span className={rank.rank <= 3 ? "text-accent" : "text-foreground/85"}>{rank.rank}</span>
+        <span className="text-[10px]">/{rank.of}</span>
+      </span>
     </span>
   );
 }
@@ -78,7 +105,16 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function NewsBlock({ n }: { n: TransferNewsLite }) {
   const s = NEWS_STATUS[n.status];
   return (
-    <span className="block rounded-r-md border-l-2 border-warn/60 bg-surface/70 px-2 py-1.5">
+    // 左側色線比照選手頁近期對局（使用者 2026-11-24）：1.5px、上下內縮、兩端漸隱收尖、離邊 3px，
+    // 顏色跟著消息狀態（官方綠、證實金、傳聞橘、謠言紅），不再是粗的實心邊框。
+    <span className="relative block rounded-md bg-surface/70 py-1.5 pr-2 pl-3">
+      <span
+        aria-hidden="true"
+        className="absolute top-1.5 bottom-1.5 left-[3px] w-[1.5px] rounded-full"
+        style={{
+          background: `linear-gradient(to bottom, transparent, ${s.color} 30%, ${s.color} 70%, transparent)`,
+        }}
+      />
       <span className="block text-[10px] text-muted tabular-nums">
         {day(n.at)} · {n.sourceName} · <span className={s.text}>{s.zh}</span>
       </span>
@@ -107,6 +143,7 @@ function Entry({ card }: { card: TransferPlayerCard }) {
       {card.base !== null && (
         <Field label="Rating">
           選手評分 {card.base.toFixed(1)}
+          {card.roleRank && <RankTag role={card.role} rank={card.roleRank} />}
           <span className="text-muted">
             （{card.games} 場{card.pom > 0 && `，POM ${card.pom}`}）
           </span>
@@ -116,7 +153,8 @@ function Entry({ card }: { card: TransferPlayerCard }) {
         <Field label="Honors">
           成就 +{card.intl}
           {card.honors.length > 0 && (
-            <span className="ml-2 inline-flex flex-wrap items-center gap-x-2.5 gap-y-0.5 align-middle text-muted">
+            // 各賽事另起一行、和「成就」左側切齊（使用者 2026-11-24：換行時不再錯位）。
+            <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-muted">
               {card.honors.map((h) => (
                 <span key={h.label} className="inline-flex items-center gap-1" title={h.label}>
                   {h.logo ? (
@@ -145,13 +183,17 @@ function Entry({ card }: { card: TransferPlayerCard }) {
       {t && (
         <Field label="Tenure">
           {card.status === "left" || !t.open ? (
+            // 年資在前、期間淡色在後（使用者 2026-11-24），和還在隊上的「4y 11m（2022/01 起）」同一種讀法。
             <>
-              {ym(t.from)} – {ym(t.to)}
+              {tenureText(t.months)}
+              <span className="text-muted tabular-nums">
+                （{ym(t.from)} – {ym(t.to)}）
+              </span>
             </>
           ) : (
             <>
               {tenureText(t.months)}
-              {t.capped && "以上"}
+              {t.capped && "+"}
               <span className="text-muted">（{ym(t.from)} 起）</span>
             </>
           )}
@@ -175,10 +217,21 @@ export function RowCardBody({ card }: { card: TransferRowCard }) {
     <span className="block w-[21rem] space-y-2 py-1">
       <span className="flex items-center gap-2 border-b border-border/60 pb-2 text-sm text-foreground">
         <TeamChip t={card.team} />
-        <span className="text-muted">{TRANSFER_ROLE_NAMES[card.role] ?? card.role}</span>
-        <span className="ml-auto rounded-full px-2 py-0.5 text-[10px] text-muted ring-1 ring-border">
-          {card.league.toUpperCase()}
+        {/* 位置與賽區改用圖示（使用者 2026-11-24）：路線圖示＋位置名，右側是賽區 Logo。 */}
+        <span className="flex items-center gap-1.5 text-muted">
+          <TransferRoleIcon role={card.role} size={14} />
+          {TRANSFER_ROLE_NAMES[card.role] ?? card.role}
         </span>
+        {card.leagueLogo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- 本機快取的賽區 Logo，小圖
+          <img
+            src={card.leagueLogo}
+            alt={card.league.toUpperCase()}
+            className="ml-auto h-4 w-auto object-contain"
+          />
+        ) : (
+          <span className="ml-auto text-[10px] text-muted">{card.league.toUpperCase()}</span>
+        )}
       </span>
       {card.entries.map((e, i) => (
         <Entry key={`${e.name}-${i}`} card={e} />
@@ -209,7 +262,8 @@ function Member({ m, year }: { m: RosterMember; year: "prev" | "next" }) {
             {m.name ? m.name.slice(0, 1) : "–"}
           </span>
         )}
-        <span className="absolute top-1 left-1 rounded bg-black/55 p-0.5">
+        {/* 路線圖示不加底色（使用者 2026-11-24：要透明），只加一點陰影，疊在照片上也看得清楚。 */}
+        <span className="absolute top-1.5 left-1.5 flex drop-shadow-[0_1px_1.5px_rgb(0_0_0/0.8)]">
           <TransferRoleIcon role={m.role} size={11} />
         </span>
       </span>
@@ -220,7 +274,42 @@ function Member({ m, year }: { m: RosterMember; year: "prev" | "next" }) {
       </span>
       {m.name && (
         <>
-          {/* 評分置中、不放標籤（六欄時每欄很窄，標籤會和數字疊在一起）；教練沒有評分，不顯示。 */}
+          {m.role === "coach" && (
+            // 主教練（使用者 2026-11-24）：Win% 放在選手評分的位置、下一行是賽區主教練名次；
+            // 沒有資料（明年那排、沒帶過隊）也留兩行空位，下面的 Age、Exp 才和選手切齊。
+            <>
+              <span className="text-center text-xs leading-normal tabular-nums">
+                {m.coach && m.coach.rate !== null ? (
+                  <>
+                    <span className="mr-1 text-[10px] text-muted">Win%</span>
+                    <span className={m.coach.rate >= 0.5 ? "text-win" : "text-loss"}>
+                      {Math.round(m.coach.rate * 100)}%
+                    </span>
+                  </>
+                ) : (
+                  <span aria-hidden="true" className="invisible">
+                    –
+                  </span>
+                )}
+              </span>
+              <span className="-mt-1 text-center text-[10px] text-muted tabular-nums">
+                {m.coach?.rank ? (
+                  <>
+                    Coach{" "}
+                    <span className={m.coach.rank.rank <= 3 ? "text-accent" : "text-foreground/80"}>
+                      {m.coach.rank.rank}
+                    </span>
+                    <span className="text-[9px]">/{m.coach.rank.of}</span>
+                  </>
+                ) : (
+                  <span aria-hidden="true" className="invisible">
+                    –
+                  </span>
+                )}
+              </span>
+            </>
+          )}
+          {/* 評分置中、不放標籤（六欄時每欄很窄，標籤會和數字疊在一起）。 */}
           {m.role !== "coach" && (
             <span className="text-center text-xs leading-normal tabular-nums">
               {m.rating === null ? (
@@ -233,18 +322,43 @@ function Member({ m, year }: { m: RosterMember; year: "prev" | "next" }) {
               )}
             </span>
           )}
-          {m.coach ? (
-            // 主教練（今年）：帶隊勝率與今年的名次。
-            <>
-              <Stat label="Win%">
-                {m.coach.rate === null ? "–" : `${Math.round(m.coach.rate * 100)}%`}
-              </Stat>
-              {m.coach.results.map((r) => (
-                <span key={r} className="text-right text-[11px] leading-normal text-foreground/85">
-                  {r}
+          {m.role !== "coach" && (
+            // 同位置名次（全部支援賽區）：分數之外再告訴你他在同位置排第幾。
+            // 沒有名次的人（今年沒出賽、場數不足）也留同樣高度的空行，下面的 Age、Exp 才和其他人對齊。
+            <span className="-mt-1 text-center text-[10px] text-muted tabular-nums">
+              {m.roleRank ? (
+                <>
+                  {TRANSFER_ROLE_NAMES[m.role] ?? m.role}{" "}
+                  <span className={m.roleRank.rank <= 3 ? "text-accent" : "text-foreground/80"}>
+                    {m.roleRank.rank}
+                  </span>
+                  <span className="text-[9px]">/{m.roleRank.of}</span>
+                </>
+              ) : (
+                <span aria-hidden="true" className="invisible">
+                  –
                 </span>
+              )}
+            </span>
+          )}
+          {m.coach ? (
+            // 主教練（今年）：今年各賽事的名次，從 Pool 那一行開始對齊。
+            // 賽事 Logo＋淡色賽事名靠左（在 Pool、KDA 標籤的位置），名次一欄靠在右側、欄內靠左讓「#」上下對齊
+            // （使用者 2026-11-24 試過只留 Logo 後加回文字）。
+            <span className="grid grid-cols-[1fr_auto] items-center gap-x-1 gap-y-1.5 text-[11px] leading-normal">
+              {m.coach.results.map((r) => (
+                <Fragment key={`${r.event}${r.place}`}>
+                  <span className="flex min-w-0 items-center gap-1 text-muted">
+                    {r.logo && (
+                      // eslint-disable-next-line @next/next/no-img-element -- 本機快取的賽事 Logo，小圖
+                      <img src={r.logo} alt="" className="size-3.5 shrink-0 object-contain" />
+                    )}
+                    <span className="truncate">{r.event}</span>
+                  </span>
+                  <span className="text-foreground/90 tabular-nums">{r.place}</span>
+                </Fragment>
               ))}
-            </>
+            </span>
           ) : year === "prev" ? (
             <>
               <Stat label="Pool">{m.pool || "–"}</Stat>
@@ -286,6 +400,7 @@ function RosterScore({
   others,
   avg,
   leagueCode,
+  leagueLogo,
   delta,
   scale,
 }: {
@@ -296,6 +411,7 @@ function RosterScore({
   others: number[];
   avg?: number | null;
   leagueCode: string;
+  leagueLogo: string | null;
   /** 明年那排和今年相比的增減；今年那排為 null。 */
   delta: number | null;
 }) {
@@ -308,8 +424,30 @@ function RosterScore({
   return (
     <>
       <span className="relative mx-3 h-6 min-w-0 flex-1">
-        {/* 線用前景色的淡色（原本的邊框色和卡片背景太接近，使用者 2026-11-24）。 */}
-        <span aria-hidden="true" className="absolute inset-x-0 top-1/2 h-px bg-foreground/25" />
+        {/*
+          線用前景色的淡色（原本的邊框色和卡片背景太接近）；線的兩端剛好是刻度的最低與最高分，
+          端點各一條短直線、上方寫出分數（使用者 2026-11-24 選「端點細直線＋端點數值」）。
+        */}
+        <span
+          aria-hidden="true"
+          className="absolute top-1/2 h-px bg-foreground/25"
+          style={{ left: `${x(lo)}%`, right: `${100 - x(hi)}%` }}
+        />
+        {[lo, hi].map((v, i) => (
+          <span
+            key={i}
+            aria-hidden="true"
+            className="absolute top-1/2 flex -translate-x-1/2 flex-col items-center"
+            style={{ left: `${x(v)}%`, transform: "translate(-50%, -50%)" }}
+          >
+            {/* 分數放在形狀外面（形狀用 clip-path 裁切，放裡面會被一起裁掉）。 */}
+            <span className="absolute bottom-full mb-1 text-[9px] leading-none text-muted tabular-nums">
+              {v.toFixed(0)}
+            </span>
+            {/* 端點：短的紡錘形，中間粗、上下收細（使用者 2026-11-24）。 */}
+            <span className="block h-3 w-[2px] bg-foreground/60 [clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]" />
+          </span>
+        ))}
         {avg != null && (
           <span
             aria-hidden="true"
@@ -324,27 +462,45 @@ function RosterScore({
           <span
             key={i}
             aria-hidden="true"
-            className="absolute top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted/70"
+            // 其他隊伍的點淡一點、小一點，主角是這隊的金球（使用者 2026-11-24）。
+            className="absolute top-1/2 size-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted/40"
             style={{ left: `${x(v)}%` }}
           />
         ))}
         <span
           aria-hidden="true"
-          className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[0_0_0_2px_var(--surface),0_0_8px_color-mix(in_oklab,var(--accent)_55%,transparent)]"
+          // 立體金球（使用者 2026-11-24：不要黑框、要立體）：左上高光、往右下轉深金的球面漸層，
+          // 下緣一道內陰影做出球體底部，外面只留很淡的金色光暈與落在下方的小投影。
+          className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[inset_-1px_-1px_1.5px_rgb(0_0_0/0.45),0_1px_2px_rgb(0_0_0/0.5),0_0_5px_color-mix(in_oklab,var(--accent)_45%,transparent)]"
           style={{
             left: `${x(total)}%`,
-            // 金屬光澤：左上一點高光、往右下轉深金（使用者 2026-11-24）。
             background:
-              "radial-gradient(circle at 32% 28%, #fff6d8 0%, #f3d27a 22%, var(--accent) 55%, color-mix(in oklab, var(--accent) 55%, #3a2a08) 100%)",
+              "radial-gradient(circle at 34% 30%, #fffbe8 0%, #f6dc8c 18%, var(--accent) 48%, color-mix(in oklab, var(--accent) 60%, #2e2006) 88%, #2e2006 100%)",
           }}
         />
       </span>
-      {/* 名次：賽區代碼、大字名次、小字總隊數，各自留白；比平均高多少用紅綠。 */}
-      {/* 名次與數字區固定寬度：兩排的點圖一樣長，刻度才對得起來。 */}
-      <span className="flex w-36 shrink-0 items-baseline gap-1 text-muted">
-        <span className="text-[10px] tracking-wide">{leagueCode}</span>
-        <span className="ml-0.5 text-sm font-semibold text-foreground tabular-nums">{rank}</span>
-        <span className="text-[10px] tabular-nums">of {all.length}</span>
+      {/*
+        名次（使用者 2026-11-24 比較五種寫法後選 D）：賽區代碼做成小標籤、大字名次、緊貼的小字「/總隊數」，
+        不用「#」也不用序數（字尾寬度會跳、上標太小）；比平均高多少用紅綠。
+        名次與數字區固定寬度：兩排的點圖一樣長，刻度才對得起來。
+      */}
+      <span className="flex w-36 shrink-0 items-center gap-1 leading-none text-muted">
+        {/* 賽區用 Logo（使用者 2026-11-24），查不到才用文字標籤。 */}
+        {leagueLogo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- 本機快取的賽區 Logo，小圖
+          <img src={leagueLogo} alt={leagueCode} className="h-3.5 w-auto object-contain" />
+        ) : (
+          <span className="rounded-[3px] bg-foreground/[0.07] px-1 py-0.5 text-[9px] tracking-wider text-foreground/70">
+            {leagueCode}
+          </span>
+        )}
+        {/* 前三名金色，和選手、教練的名次同一套（使用者 2026-11-24）。 */}
+        <span
+          className={`ml-1 text-sm font-semibold tabular-nums ${rank <= 3 ? "text-accent" : "text-foreground"}`}
+        >
+          {rank}
+        </span>
+        <span className="-ml-0.5 self-end pb-px text-[9px] tabular-nums">/{all.length}</span>
         {vsAvg !== null && (
           <span className="ml-2.5 text-[10px]">
             Avg{" "}
@@ -394,7 +550,13 @@ export function RosterCardBody({
     score?.rosterNext,
     card.rosterAvg,
   ].filter((v): v is number => v != null);
-  const scale: [number, number] = [Math.min(...pool), Math.max(...pool)];
+  // 兩端往外取到 50 的倍數、且至少留 10 分（使用者 2026-11-24：原本兩端剛好是最低與最高的隊伍，
+  // 那兩隊的點會疊在端點上）。LCK 275～502 → 250～550。
+  const STEP = 50;
+  const scale: [number, number] = [
+    Math.floor((Math.min(...pool) - 10) / STEP) * STEP,
+    Math.ceil((Math.max(...pool) + 10) / STEP) * STEP,
+  ];
   const row = (
     label: number,
     list: RosterMember[],
@@ -419,6 +581,7 @@ export function RosterCardBody({
             avg={card.rosterAvg}
             scale={scale}
             leagueCode={card.leagueCode}
+            leagueLogo={card.leagueLogo}
             delta={
               year === "next" && score?.rosterPrev != null
                 ? Number(total.toFixed(0)) - Number(score.rosterPrev.toFixed(0))

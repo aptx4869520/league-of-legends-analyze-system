@@ -110,7 +110,7 @@ describe("效力期間", () => {
     expect(tenureOf(spans, "a")).toEqual({
       from: "2021-01",
       to: "2022-11",
-      months: 23,
+      months: 22,
       open: true,
       capped: false,
     });
@@ -120,6 +120,19 @@ describe("效力期間", () => {
   });
   it("從資料最早那年就在隊上的標為 capped（實際可能更早）", () => {
     expect(tenureOf([span("a", "2015-05-07", "2015-10-31")], "a")?.capped).toBe(true);
+  });
+  it("被截斷的效力期間用出道日補回起點（Faker 2013 出道、本機資料 2015 起）", () => {
+    const spans = [span("a", "2015-05-07", "2026-11-01")];
+    expect(tenureOf(spans, "a", "2013-04-03")).toMatchObject({
+      from: "2013-04",
+      months: 162,
+      capped: false,
+    });
+    // 中途才加入的隊伍不受出道日影響。
+    const moved = [span("b", "2015-05-07", "2016-10-01"), span("a", "2017-01-10", "2026-11-01")];
+    expect(tenureOf(moved, "a", "2013-04-03")?.from).toBe("2017-01");
+    // 出道日不早於資料起點：照原本的起點，也不再標示可能更早。
+    expect(tenureOf(spans, "a", "2015-05-07")).toMatchObject({ from: "2015-05", capped: false });
   });
 });
 

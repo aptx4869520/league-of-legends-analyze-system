@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Tags } from "@/features/common/icons";
 import { Tip } from "@/features/common/tip";
 import type { TransferCategory } from "@/server/services/esports/transfer-insights";
 
@@ -12,11 +13,13 @@ import type { TransferCategory } from "@/server/services/esports/transfer-insigh
 export const CATEGORY_META: Record<TransferCategory, { label: string; tip: string; dot: string }> =
   {
     new: { label: "New", tip: "新加入：官方宣布簽下的新人", dot: "bg-win" },
-    stay: { label: "Stays", tip: "續約或續留：官方續約，或合約中留隊", dot: "bg-foreground/70" },
+    // 分類配色（使用者 2026-11-24 選 D、May leave 改藍）：Stays 亮白實心、Unannounced 灰色空心（還沒確定），
+    // May leave 藍（原本淡橘和 Rumor 分不出來）。
+    stay: { label: "Stays", tip: "續約或續留：官方續約，或合約中留隊", dot: "bg-foreground" },
     pending: {
       label: "Unannounced",
       tip: "未宣布：上季選手還沒有任何官方消息（合約到期或去留未定）",
-      dot: "bg-muted",
+      dot: "bg-transparent shadow-[inset_0_0_0_1.2px_var(--muted)]",
     },
     rumor: {
       label: "Rumor",
@@ -26,7 +29,7 @@ export const CATEGORY_META: Record<TransferCategory, { label: string; tip: strin
     maybe: {
       label: "May leave",
       tip: "可能轉會：人還在名單上（續留或合約中），但傳出要去其他隊",
-      dot: "bg-warn/70",
+      dot: "bg-kw-mana",
     },
     left: { label: "Left", tip: "離隊：官方宣布離隊、還沒補人（含退役）", dot: "bg-loss" },
   };
@@ -44,6 +47,23 @@ export function TransferFilters({
   return (
     <div data-tfilter={on ?? undefined} className="space-y-3">
       <div role="group" aria-label="分類" className="flex flex-wrap items-center gap-1">
+        {/*
+          All tags（使用者 2026-11-24）：平常只有標籤圖示，懸停才展開文字（圖示優先，UI 原則）；
+          點了取消篩選，沒有選任何分類時亮著，表示目前顯示全部。
+        */}
+        <Tip label="All tags" className="mr-1">
+          <button
+            type="button"
+            aria-pressed={on === null}
+            aria-label="All tags：顯示全部狀態"
+            onClick={() => setOn(null)}
+            className={`flex size-7 cursor-pointer items-center justify-center rounded-full ${
+              on === null ? "glow-on text-foreground" : "hover-glow text-muted"
+            }`}
+          >
+            <Tags size={14} aria-hidden="true" />
+          </button>
+        </Tip>
         {ORDER.map((c) => {
           const m = CATEGORY_META[c];
           const active = on === c;

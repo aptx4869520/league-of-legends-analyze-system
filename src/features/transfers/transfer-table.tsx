@@ -37,19 +37,19 @@ const COLUMNS: Array<{ key: string; roles: TransferRole[]; label: string }> = [
   { key: "staff", roles: ["strategic", "staff"], label: "Staff" },
 ];
 
-/** 名字的顏色：新加入綠、續約淡綠、續留白、可能轉會與傳言暗黃（傳言另加斜體）、未宣布灰。 */
+/** 名字的顏色：新加入綠、續約淡綠、續留白、可能轉會藍、傳言暗黃斜體、未宣布灰。 */
 const NAME_TONE: Record<PersonStatus, string> = {
   new: "text-win font-semibold",
   renewed: "text-win/75",
   stay: "text-foreground",
-  maybe: "text-warn",
+  maybe: "text-kw-mana",
   rumor: "text-warn/85 italic",
   left: "text-muted",
   pending: "text-muted",
 };
 
 const TABLE_NOTE =
-  "名字顏色：綠＝新加入、淡綠＝續約、白＝續留、暗黃＝可能轉會、暗黃斜體＝傳言人選（未經官方證實）、灰＝上季選手去留未宣布。Roster＝五個先發的選手評分＋成就加總；Transfer＝這次轉會的增減。";
+  "名字顏色：綠＝新加入、淡綠＝續約、白＝續留、藍＝可能轉會、暗黃斜體＝傳言人選（未經官方證實）、灰＝上季選手去留未宣布。Roster＝五個先發的選手評分＋成就加總；Transfer＝這次轉會的增減。";
 
 export function TransferTable({
   teams,
@@ -106,25 +106,33 @@ function TeamRow({ t, insights }: { t: TransferTeam; insights: TransferInsights 
   return (
     <tr className="border-t border-border/40">
       <th scope="row" className="px-4 py-2 text-left font-normal">
-        <Tip
-          label={`${t.team.name}：陣容對照`}
-          mode="float"
-          side="auto"
-          card={roster ? <RosterCardBody card={roster} score={score} /> : undefined}
-          wide
-        >
-          <Link href={`/teams/${t.team.id}`} className="flex items-center gap-2 hover-glow">
-            {logo && <AdaptiveLogo src={logo} size={20} />}
-            <span className="font-semibold whitespace-nowrap">
-              {roster?.team.code ?? t.team.name}
+        {/* 陣容已確定的勾號垂直置中、靠格子右側（使用者 2026-11-24），各隊的勾號排成一直欄，好掃。 */}
+        <span className="flex items-center justify-between gap-3">
+          <Tip
+            label={`${t.team.name}：陣容對照`}
+            mode="float"
+            side="auto"
+            card={roster ? <RosterCardBody card={roster} score={score} /> : undefined}
+            wide
+          >
+            <Link href={`/teams/${t.team.id}`} className="flex items-center gap-2 hover-glow">
+              {logo && <AdaptiveLogo src={logo} size={20} />}
+              <span className="font-semibold whitespace-nowrap">
+                {roster?.team.code ?? t.team.name}
+              </span>
+            </Link>
+          </Tip>
+          {rosterSettled(score) ? (
+            <span className="flex shrink-0">
+              <RosterSetMark />
             </span>
-          </Link>
-        </Tip>
-        {rosterSettled(score) && (
-          <span className="ml-1.5 inline-flex align-middle">
-            <RosterSetMark />
-          </span>
-        )}
+          ) : (
+            // 沒確定的隊也留同樣寬度，隊名欄寬才不會因為有沒有勾號而不同。
+            <span aria-hidden="true" className="invisible flex shrink-0">
+              <RosterSetMark />
+            </span>
+          )}
+        </span>
       </th>
       {COLUMNS.map((c) => (
         <td key={c.key} className="px-2 py-2 text-center">

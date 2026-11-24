@@ -481,7 +481,7 @@ function StatusIcon({
         align="right"
         className="shrink-0 justify-center"
       >
-        <Plane size={12} aria-hidden="true" className="text-warn" />
+        <Plane size={12} aria-hidden="true" className="text-kw-mana" />
         <span className="sr-only">May leave</span>
       </Tip>
     );

@@ -1439,11 +1439,14 @@ function Averages({ p, ranking }: { p: PlayerProfile; ranking: PlayerYearRanking
                     const m = metric(r.rankKey);
                     const tier =
                       m && m.rank !== null
-                        ? m.rank <= m.total / 3
-                          ? "text-win"
-                          : m.rank > (m.total * 2) / 3
-                            ? "text-loss"
-                            : "text-foreground/80"
+                        ? // 前三名金色優先，其餘照三等分（使用者 2026-11-24）。
+                          m.rank <= 3
+                          ? "text-accent"
+                          : m.rank <= m.total / 3
+                            ? "text-win"
+                            : m.rank > (m.total * 2) / 3
+                              ? "text-loss"
+                              : "text-foreground/80"
                         : "";
                     return (
                       <li key={r.label} className="flex items-center gap-3 px-4 py-2">
