@@ -6,12 +6,31 @@ import {
   CircleEllipsis,
   FileSignature,
   FileText,
+  Plane,
   TornContract,
 } from "@/features/common/icons";
 import { AdaptiveLogo } from "@/features/common/adaptive-logo";
 import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
 import { TransferCardGlow } from "@/features/transfers/transfer-card-glow";
 import { TransferViews } from "@/features/transfers/transfer-views";
+import { TransferFilters } from "@/features/transfers/transfer-filters";
+import { TransferNewsList } from "@/features/transfers/transfer-news-list";
+import { TransferTable } from "@/features/transfers/transfer-table";
+import { FreeAgentSection } from "@/features/transfers/transfer-free-agents";
+import {
+  RosterCardBody,
+  RosterSetMark,
+  RowCardBody,
+  rosterSettled,
+  TeamScoreCard,
+  deltaTone,
+  signed,
+} from "@/features/transfers/transfer-insight-cards";
+import {
+  transferInsights,
+  type TransferCategory,
+  type TransferInsights,
+} from "@/server/services/esports/transfer-insights";
 import { TRANSFER_ROLE_NAMES, TransferRoleIcon } from "@/features/transfers/transfer-role-icon";
 import {
   normName,
@@ -43,6 +62,7 @@ export async function TransferBoard({
   view,
   mode = "app",
   year,
+  layout = "cards",
 }: {
   league: string;
   /** 歷年轉會期的上季年份（ADR-500）；省略為本季。 */
@@ -50,6 +70,8 @@ export async function TransferBoard({
   /** 整頁切換（使用者 2026-11-06）：in＝看位置換誰（預設）；out＝看上季選手去哪。 */
   view: "in" | "out";
   mode?: "app" | "public";
+  /** 卡片或表格檢視（ADR-514，`?layout=table`）；表格只在站內版本季轉會期。 */
+  layout?: "cards" | "table";
 }) {
   await connection();
   const linked = mode === "app";
@@ -74,6 +96,14 @@ export async function TransferBoard({
         logos[r.from.name] = id ? teamLogoSrc(id) : null;
       }
     }
+  // 轉會評分、懸停卡、分類與消息（ADR-512）：只在站內版；公開快照維持原樣（消息內容公開前要另外確認）。
+  const insights = linked && board && board.teams.length > 0 ? transferInsights(board) : null;
+  const counts = Object.fromEntries(
+    (["new", "stay", "pending", "maybe", "rumor", "left"] as TransferCategory[]).map((c) => [
+      c,
+      Object.values(insights?.categories ?? {}).filter((x) => x.includes(c)).length,
+    ]),
+  ) as Record<TransferCategory, number>;
   // 兩種檢視都先在伺服器產生，切換只在瀏覽器換清單，點擊後立即翻轉（使用者 2026-11-06：原本要等伺服器回應）。
   const list = (v: "in" | "out") =>
     !board || board.teams.length === 0 ? (
@@ -81,21 +111,51 @@ export async function TransferBoard({
         label={pastYear ? `這個賽區沒有 ${pastYear} 年的轉會期資料。` : "這個賽區還沒有比賽資料。"}
       />
     ) : (
-      <ul className="transfer-grid grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
-        {board.teams.map((t, i) => (
-          <TeamCard
-            key={t.team.id}
-            t={t}
-            index={i}
-            view={v}
-            codes={codes}
-            logos={logos}
-            linked={linked}
-            historical={historical}
+      <div className="space-y-8">
+        {insights ? <TransferFilters counts={counts}>{grid(v)}</TransferFilters> : grid(v)}
+        {insights && !historical && insights.freeAgents.length > 0 && (
+          <FreeAgentSection agents={insights.freeAgents} href="/transfers/fa" />
+        )}
+        {insights && !historical && (
+          <TransferNewsList
+            items={insights.news}
+            fetchedAt={insights.newsFetchedAt}
+            sources={insights.newsSources}
           />
-        ))}
-      </ul>
+        )}
+      </div>
     );
+  // 表格檢視（ADR-514）：同樣包在分類篩選裡，下面接消息清單（FA 已是表格最後一列）。
+  const table =
+    insights && board && !historical ? (
+      <div className="space-y-8">
+        <TransferFilters counts={counts}>
+          <TransferTable teams={board.teams} insights={insights} />
+        </TransferFilters>
+        <TransferNewsList
+          items={insights.news}
+          fetchedAt={insights.newsFetchedAt}
+          sources={insights.newsSources}
+        />
+      </div>
+    ) : null;
+  const grid = (v: "in" | "out") => (
+    <ul className="transfer-grid grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3">
+      {(board?.teams ?? []).map((t, i) => (
+        <TeamCard
+          key={t.team.id}
+          t={t}
+          index={i}
+          view={v}
+          codes={codes}
+          logos={logos}
+          linked={linked}
+          historical={historical}
+          insights={insights}
+        />
+      ))}
+    </ul>
+  );
   return (
     // key 帶賽區與檢視：站內版用 router.push 換賽區或檢視（搜尋跳轉）時重新建立，檢視狀態跟著網址（ADR-495）。
     <TransferViews
@@ -133,6 +193,8 @@ export async function TransferBoard({
         )
       }
       views={{ in: list("in"), out: list("out") }}
+      table={table}
+      initialLayout={layout}
     />
   );
 }
@@ -145,9 +207,11 @@ function TeamCard({
   logos,
   linked,
   historical,
+  insights,
 }: {
   t: TransferTeam;
   index: number;
+  insights: TransferInsights | null;
   view: "in" | "out";
   codes: Record<string, string>;
   logos: Record<string, string | null>;
@@ -160,7 +224,26 @@ function TeamCard({
     <>
       <TeamMark team={t.team} size={26} />
       <span className="truncate font-semibold">{t.team.name}</span>
+      {/* 標題整塊已有陣容對照的懸停，這裡只畫圖示（陣容對照卡標題也有同一個勾勾）。 */}
+      {rosterSettled(insights?.teams[t.team.id]) && <RosterSetMark plain />}
     </>
+  );
+  const score = insights?.teams[t.team.id];
+  // 隊伍轉會評分（ADR-512）：卡片標題右側，懸停看每路的新人−舊人與續留加分。
+  // 全部位置都還沒宣布時不顯示（0 分會誤以為已經算過）。
+  const scoreBadge = score && score.lines.length > 0 && (
+    <Tip
+      label={`Team transfer score ${signed(score.total)}`}
+      mode="float"
+      align="right"
+      card={<TeamScoreCard s={score} />}
+      side="auto"
+      className="ml-auto shrink-0 pl-2"
+    >
+      <span className={`text-sm font-semibold tabular-nums ${deltaTone(score.total)}`}>
+        {signed(score.total)}
+      </span>
+    </Tip>
   );
   return (
     <li
@@ -170,12 +253,29 @@ function TeamCard({
     >
       <TransferCardGlow src={teamLogoSrc(t.team.id)} />
       {linked ? (
-        <Link
-          href={`/teams/${t.team.id}`}
-          className="flex items-center gap-2.5 border-b border-border/60 px-4 py-3 hover-glow"
-        >
-          {header}
-        </Link>
+        <div className="flex items-center border-b border-border/60 pr-4">
+          {/* 懸停顯示今年與明年的陣容對照，點擊照舊進隊伍頁（使用者 2026-11-24，ADR-514）。 */}
+          <Tip
+            label={`${t.team.name}：陣容對照`}
+            mode="float"
+            side="auto"
+            card={
+              insights?.rosterCards[t.team.id] ? (
+                <RosterCardBody card={insights.rosterCards[t.team.id]} score={score} />
+              ) : undefined
+            }
+            wide
+            className="min-w-0"
+          >
+            <Link
+              href={`/teams/${t.team.id}`}
+              className="flex min-w-0 items-center gap-2.5 px-4 py-3 hover-glow"
+            >
+              {header}
+            </Link>
+          </Tip>
+          {scoreBadge}
+        </div>
       ) : (
         <div className="flex items-center gap-2.5 border-b border-border/60 px-4 py-3">
           {header}
@@ -184,12 +284,14 @@ function TeamCard({
       <ul className="divide-y divide-border/40">
         {/* 「去哪」只看上季的人：沒有上季人員的 BP／其他教練列（新加入、傳言）在這裡只會是「— → —」，不顯示（ADR-499）。 */}
         {t.rows
+          .map((r, i) => ({ r, i }))
           .filter(
-            (r) => view === "in" || !!r.prev || (r.role !== "strategic" && r.role !== "staff"),
+            ({ r }) => view === "in" || !!r.prev || (r.role !== "strategic" && r.role !== "staff"),
           )
-          .map((r) => (
+          .map(({ r, i }) => (
             <Row
-              key={r.role}
+              key={`${r.role}-${i}`}
+              rowKey={`${t.team.id}|${i}`}
               r={r}
               view={view}
               team={t.team.name}
@@ -197,6 +299,7 @@ function TeamCard({
               logos={logos}
               linked={linked}
               historical={historical}
+              insights={insights}
             />
           ))}
       </ul>
@@ -204,14 +307,41 @@ function TeamCard({
   );
 }
 
-function Person({ p, strong, linked }: { p: TransferPerson; strong: boolean; linked: boolean }) {
+function Person({
+  p,
+  strong,
+  linked,
+  card,
+  align = "right",
+}: {
+  p: TransferPerson;
+  strong: boolean;
+  linked: boolean;
+  /** 選手懸停卡（ADR-512，轉會頁例外）；沒有就只顯示名字。 */
+  card?: TransferInsights["rowCards"][string];
+  align?: "left" | "right";
+}) {
   const cls = strong ? "font-semibold text-foreground" : "text-muted";
-  return linked && p.playerId ? (
-    <Link href={`/players/${p.playerId}`} className={`truncate hover:text-warn ${cls}`}>
-      {p.name}
-    </Link>
-  ) : (
-    <span className={`truncate ${cls}`}>{p.name}</span>
+  const name =
+    linked && p.playerId ? (
+      <Link href={`/players/${p.playerId}`} className={`truncate hover:text-warn ${cls}`}>
+        {p.name}
+      </Link>
+    ) : (
+      <span className={`truncate ${cls}`}>{p.name}</span>
+    );
+  if (!card) return name;
+  return (
+    <Tip
+      label={`${p.name}：${card.team.name} ${card.role}`}
+      mode="float"
+      align={align}
+      card={<RowCardBody card={card} />}
+      side="auto"
+      className="min-w-0 max-w-full"
+    >
+      {name}
+    </Tip>
   );
 }
 
@@ -227,7 +357,12 @@ function Row({
   logos,
   linked,
   historical,
+  rowKey,
+  insights,
 }: {
+  /** 懸停卡與分類的鍵（`${隊伍ID}|${列序}`）。 */
+  rowKey: string;
+  insights: TransferInsights | null;
   r: TransferRow;
   view: "in" | "out";
   /** 這張卡的正式隊名（搜尋時只標選中隊伍的列）。 */
@@ -244,7 +379,8 @@ function Row({
     <li
       data-find={rowFindKey([r.prev?.name, r.next?.name, r.rumors[0]?.name])}
       data-team={normName(team)}
-      className="grid grid-cols-[1.25rem_minmax(0,0.9fr)_0.75rem_minmax(0,1.6fr)] items-center gap-2 px-4 py-2 text-sm"
+      data-cat={insights?.categories[rowKey]?.join(" ")}
+      className="transition-[opacity,filter] duration-200 grid grid-cols-[1.25rem_minmax(0,0.9fr)_0.75rem_minmax(0,1.6fr)] items-center gap-2 px-4 py-2 text-sm"
     >
       <Tip label={TRANSFER_ROLE_NAMES[r.role] ?? r.role} mode="float">
         <TransferRoleIcon role={r.role} />
@@ -252,7 +388,17 @@ function Row({
       {/* 左欄選手名通常短，右欄去向（隊名、傳言）較長，比例 0.9：1.6（使用者 2026-11-12：Nongshim RedForce 放不下）。 */}
       {/* 合約內離隊（ADR-495）：上季選手名字後加撕開的合約圖示。 */}
       <span className="flex min-w-0 items-center gap-1.5">
-        <span className="min-w-0 truncate text-muted">{r.prev?.name ?? "—"}</span>
+        {r.prev && insights?.rowCards[rowKey] ? (
+          <Person
+            p={r.prev}
+            strong={false}
+            linked={false}
+            align="left"
+            card={insights.rowCards[rowKey]}
+          />
+        ) : (
+          <span className="min-w-0 truncate text-muted">{r.prev?.name ?? "—"}</span>
+        )}
         {r.released && (
           <Tip
             label={`Released：合約內離隊。${r.released.date.slice(5).replace("-", "/")} 離隊，原合約至 ${r.released.contractEnd}。資料分不出是解約、合意解約或被買斷（Leaguepedia）`}
@@ -286,18 +432,28 @@ function Row({
                   <span className="sr-only">From {r.from.name}</span>
                 </Tip>
               )}
-              <Person p={r.next} strong={r.status === "new"} linked={linked} />
+              <Person
+                p={r.next}
+                strong={r.status === "new"}
+                linked={linked}
+                card={insights?.rowCards[rowKey]}
+              />
             </>
           ) : r.rumors.length > 0 ? (
             // 上季選手已離隊、還沒官方補人時也列傳言（ADR-500），懸停說明會註明上季選手已離隊。
-            <RumorCell r={r} />
+            <RumorCell r={r} card={insights?.rowCards[rowKey]} />
           ) : r.status === "left" ? (
             <span className="text-xs text-loss">Left</span>
           ) : (
             <span className="text-muted/60">—</span>
           )}
         </span>
-        <StatusIcon r={r} view={view} historical={historical} />
+        <StatusIcon
+          r={r}
+          view={view}
+          historical={historical}
+          maybe={!!insights?.categories[rowKey]?.includes("maybe")}
+        />
         <Suffix r={r} view={view} />
       </span>
     </li>
@@ -309,11 +465,26 @@ function StatusIcon({
   r,
   view,
   historical,
+  maybe = false,
 }: {
   r: TransferRow;
   view: "in" | "out";
   historical: boolean;
+  /** 可能轉會（ADR-514）：人還在名單上，但傳出要去其他隊。 */
+  maybe?: boolean;
 }) {
+  if (maybe && view === "in")
+    return (
+      <Tip
+        label="May leave：可能轉會。人還在名單上（續留或合約中），但傳出要去其他隊，懸停選手名看消息"
+        mode="float"
+        align="right"
+        className="shrink-0 justify-center"
+      >
+        <Plane size={12} aria-hidden="true" className="text-warn" />
+        <span className="sr-only">May leave</span>
+      </Tip>
+    );
   const renewed = view === "in" && !!r.next && r.status === "renewed";
   const rumor = view === "out" ? r.out.kind === "rumor" : !r.next && r.rumors.length > 0;
   // 簽約（ADR-495）：「去哪」檢視中官方加入他隊、「換誰」檢視中新簽入的選手；與續約同一個綠色簽約圖示，說明不同。
@@ -482,7 +653,7 @@ const LEAGUE_CODES: Record<string, string> = {
 const shortTeam = (team: string) => LEAGUE_CODES[team] ?? team;
 
 /** 傳言（未經官方證實）：顯示傳出要加入的最新一人，懸停列出全部（日期、原隊伍、消息來源網站）。 */
-function RumorCell({ r }: { r: TransferRow }) {
+function RumorCell({ r, card }: { r: TransferRow; card?: TransferInsights["rowCards"][string] }) {
   const top = r.rumors[0]!;
   const lines = r.rumors.map(
     (x) =>
@@ -495,6 +666,9 @@ function RumorCell({ r }: { r: TransferRow }) {
       align="right"
       // 每筆傳言維持一行（使用者 2026-11-06：斷行不好讀），提示放寬到 30rem。
       nowrap
+      // 站內版改顯示這個位置的懸停卡（傳言人選、來自哪隊、相關消息，ADR-514）。
+      card={card ? <RowCardBody card={card} /> : undefined}
+      side={card ? "auto" : "top"}
       className="min-w-0 max-w-full"
     >
       <span className="flex min-w-0 items-center justify-end text-muted italic">

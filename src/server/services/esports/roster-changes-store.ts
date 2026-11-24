@@ -22,7 +22,8 @@ export interface RosterChangesFile {
   staff?: TournamentStaff[];
 }
 
-const defaultFile = () => path.join(process.cwd(), "data", "roster-changes.json");
+export const rosterChangesFile = () => path.join(process.cwd(), "data", "roster-changes.json");
+const defaultFile = rosterChangesFile;
 
 let cache: { mtime: number; data: RosterChangesFile } | null = null;
 

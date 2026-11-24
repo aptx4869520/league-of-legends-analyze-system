@@ -551,6 +551,23 @@ export class CompetitionService {
     };
   }
 
+  /**
+   * 指定期間（from ≤ 開賽 < to）某賽事的選手與隊伍數據列；轉會評分依賽段（S1／S2／S3、FST、MSI、世界賽）取樣用（ADR-512）。
+   */
+  rowsBetween(
+    competitionId: string,
+    from: string,
+    to: string,
+  ): Pick<CompetitionDetail, "players" | "teams"> {
+    const teamCache = new Map<string, Team | null>();
+    const teamOf = (id: string) => {
+      if (!teamCache.has(id)) teamCache.set(id, this.esports.team(id));
+      return teamCache.get(id) ?? null;
+    };
+    const { players, teams } = this.stats(competitionId, from, to, teamOf);
+    return { players, teams };
+  }
+
   private stats(
     competitionId: string,
     from: string,

@@ -28,5 +28,12 @@ async function Board({ searchParams }: Pick<PageProps<"/transfers">, "searchPara
     typeof sp.league === "string" && TRANSFER_LEAGUES.includes(sp.league) ? sp.league : "lck";
   // 寫在網址，可分享、重新整理不變。year：歷年轉會期的上季年份（ADR-500），沒有就是本季。
   const year = typeof sp.year === "string" && /^\d{4}$/.test(sp.year) ? Number(sp.year) : undefined;
-  return <TransferBoard league={league} view={sp.view === "out" ? "out" : "in"} year={year} />;
+  return (
+    <TransferBoard
+      league={league}
+      view={sp.view === "out" ? "out" : "in"}
+      year={year}
+      layout={sp.layout === "table" ? "table" : "cards"}
+    />
+  );
 }

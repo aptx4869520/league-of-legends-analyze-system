@@ -24,6 +24,8 @@ export interface CargoQuery {
   where?: string;
   joinOn?: string;
   orderBy?: string;
+  /** Cargo 的 group_by（搭配 MIN／MAX／COUNT 彙總欄位）。 */
+  groupBy?: string;
 }
 
 export interface LeaguepediaClientOptions {
@@ -85,6 +87,7 @@ export class LeaguepediaClient {
         ...(q.where ? { where: q.where } : {}),
         ...(q.joinOn ? { join_on: q.joinOn } : {}),
         ...(q.orderBy ? { order_by: q.orderBy } : {}),
+        ...(q.groupBy ? { group_by: q.groupBy } : {}),
         limit: String(PAGE_SIZE),
         offset: String(offset),
       });

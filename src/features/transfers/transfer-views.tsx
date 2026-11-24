@@ -4,7 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FilterMenu } from "@/features/common/filter-menu";
-import { Archive, ArrowLeftRight, ArrowRight, CalendarRange } from "@/features/common/icons";
+import {
+  Archive,
+  ArrowLeftRight,
+  ArrowRight,
+  CalendarRange,
+  LayoutGrid,
+  Table2,
+} from "@/features/common/icons";
 import { Tip } from "@/features/common/tip";
 import { TransferSearch, highlightPlayer, type TransferSearchEntry } from "./transfer-search";
 
@@ -27,7 +34,12 @@ export function TransferViews({
   year = null,
   years = [],
   nextLabel = null,
+  table = null,
+  initialLayout = "cards",
 }: {
+  /** 表格檢視的內容（ADR-514）；沒有就不顯示切換按鈕。 */
+  table?: React.ReactNode;
+  initialLayout?: "cards" | "table";
   initial: TransferView;
   league: string;
   /** years：該賽區可選的轉會期（換賽區時，對方沒有同一年就回到本季）。 */
@@ -53,11 +65,22 @@ export function TransferViews({
   const pathOf = (l: string, v: TransferView, y: number | null = year) =>
     `/transfers/${l}/${v}/${y !== null ? `${y}/` : ""}`;
   const [view, setView] = useState<TransferView>(initial);
+  // 卡片／表格（使用者 2026-11-24）：兩種都先在伺服器產生，切換只在瀏覽器換內容，網址用 ?layout=table 記住。
+  const [layout, setLayout] = useState<"cards" | "table">(table ? initialLayout : "cards");
+  const toggleLayout = () => {
+    const next = layout === "cards" ? "table" : "cards";
+    setLayout(next);
+    const url = new URL(window.location.href);
+    if (next === "table") url.searchParams.set("layout", "table");
+    else url.searchParams.delete("layout");
+    window.history.replaceState(window.history.state, "", url);
+  };
 
   const hrefOf = (l: string, v: TransferView, y: number | null = year) =>
     pub
       ? pathOf(l, v, y)
-      : `/transfers?league=${l}${v === "out" ? "&view=out" : ""}${y !== null ? `&year=${y}` : ""}`;
+      : // 表格檢視時換賽區、換年份也維持表格。
+        `/transfers?league=${l}${v === "out" ? "&view=out" : ""}${y !== null ? `&year=${y}` : ""}${layout === "table" ? "&layout=table" : ""}`;
   /** 換賽區時保留年份，對方賽區沒有同一年的資料就回到本季。 */
   const yearFor = (l: string) =>
     year !== null &&
@@ -167,8 +190,10 @@ export function TransferViews({
           <button
             type="button"
             onClick={toggle}
+            // 表格只有新賽季陣容一種，Incoming／Outgoing 切換在表格檢視不作用。
+            disabled={layout === "table"}
             aria-label={view === "in" ? "切換為 Outgoing" : "切換為 Incoming"}
-            className="glow-on flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold tracking-wide text-foreground"
+            className="glow-on flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold tracking-wide text-foreground disabled:cursor-default disabled:opacity-40"
           >
             <ArrowLeftRight size={13} aria-hidden="true" className="text-muted" />
             {/* 小寫為主的字視覺中心偏低，比旁邊的圖示低約 1px（使用者 2026-11-22：上下高度歪），往上提 1px。 */}
@@ -210,11 +235,40 @@ export function TransferViews({
               }))}
             />
           )}
+          {table && (
+            <Tip
+              label={
+                layout === "cards"
+                  ? "Table：切換成表格檢視（一列一隊、一欄一個位置）"
+                  : "Cards：切換回卡片檢視"
+              }
+              mode="float"
+              align="right"
+            >
+              <button
+                type="button"
+                onClick={toggleLayout}
+                aria-label={layout === "cards" ? "切換成表格檢視" : "切換回卡片檢視"}
+                aria-pressed={layout === "table"}
+                className={`flex size-8 cursor-pointer items-center justify-center rounded-full ${layout === "table" ? "glow-on text-foreground" : "hover-glow text-muted"}`}
+              >
+                {layout === "cards" ? (
+                  <Table2 size={14} aria-hidden="true" />
+                ) : (
+                  <LayoutGrid size={14} aria-hidden="true" />
+                )}
+              </button>
+            </Tip>
+          )}
           {search.length > 0 && <TransferSearch index={search} onPick={pick} />}
         </div>
       </nav>
       {/* key 帶檢視：切換時清單重新掛載，卡片的翻轉動畫（transfer-flip）立即重播。 */}
-      <div key={view}>{views[view]}</div>
+      {layout === "table" && table ? (
+        <div key="table">{table}</div>
+      ) : (
+        <div key={view}>{views[view]}</div>
+      )}
     </div>
   );
 }

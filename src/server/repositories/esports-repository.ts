@@ -802,6 +802,137 @@ export class EsportsRepository {
       .map((r) => this.view(toSeries(r)));
   }
 
+  /**
+   * 指定賽事中、某日之後出賽過的選手與隊伍（轉會消息比對選手與隊伍名稱用，ADR-512）。
+   */
+  activeEntities(
+    competitionIds: readonly string[],
+    since: string,
+  ): { players: Player[]; teams: Team[] } {
+    const marks = competitionIds.map(() => "?").join(", ");
+    const players = this.db
+      .prepare(
+        `SELECT DISTINCT p.* FROM player p
+           JOIN game_participant gp ON gp.player_id = p.id JOIN game g ON g.id = gp.game_id
+           JOIN series s ON s.id = g.series_id
+          WHERE s.competition_id IN (${marks}) AND s.scheduled_at >= ?`,
+      )
+      .all(...competitionIds, since)
+      .map(toPlayer);
+    const teams = this.db
+      .prepare(
+        `SELECT DISTINCT t.* FROM team t JOIN series s ON s.team1_id = t.id OR s.team2_id = t.id
+          WHERE s.competition_id IN (${marks}) AND s.scheduled_at >= ?`,
+      )
+      .all(...competitionIds, since)
+      .map(toTeam);
+    return { players, teams };
+  }
+
+  /** 某一年每支隊伍的出賽局數與勝場（轉會頁陣容對照的主教練勝率用，ADR-514）。 */
+  teamYearRecords(year: number): Array<{ teamId: string; games: number; wins: number }> {
+    return this.db
+      .prepare(
+        `SELECT t.id AS teamId, COUNT(*) AS games,
+                SUM(CASE WHEN g.winner_team_id = t.id THEN 1 ELSE 0 END) AS wins
+           FROM game g JOIN team t ON t.id IN (g.blue_team_id, g.red_team_id)
+          WHERE g.status = 'completed' AND g.started_at >= ? AND g.started_at < ?
+          GROUP BY t.id`,
+      )
+      .all(`${year}-01-01`, `${year + 1}-01-01`) as Array<{
+      teamId: string;
+      games: number;
+      wins: number;
+    }>;
+  }
+
+  /**
+   * 某一年每位選手各英雄的出場數與 KDA 合計（轉會頁陣容對照的英雄池、KDA、常用英雄用，ADR-514）。
+   */
+  yearPlayerChampions(year: number): Array<{
+    playerId: string;
+    championId: string;
+    games: number;
+    k: number;
+    d: number;
+    a: number;
+  }> {
+    return this.db
+      .prepare(
+        `SELECT gp.player_id AS playerId, gp.champion_id AS championId, COUNT(*) AS games,
+                COALESCE(SUM(gp.kills), 0) AS k, COALESCE(SUM(gp.deaths), 0) AS d,
+                COALESCE(SUM(gp.assists), 0) AS a
+           FROM game_participant gp JOIN game g ON g.id = gp.game_id
+          WHERE g.started_at >= ? AND g.started_at < ? AND gp.champion_id IS NOT NULL
+          GROUP BY gp.player_id, gp.champion_id`,
+      )
+      .all(`${year}-01-01`, `${year + 1}-01-01`) as Array<{
+      playerId: string;
+      championId: string;
+      games: number;
+      k: number;
+      d: number;
+      a: number;
+    }>;
+  }
+
+  /**
+   * 選手各年效力的隊伍（每人每隊每年一筆，含當年第一場與最後一場的日期）；轉會頁懸停卡的效力期間用，
+   * 一次查完所有選手（ADR-514）。
+   */
+  teamSpans(): Array<{ playerId: string; teamId: string; first: string; last: string }> {
+    return this.db
+      .prepare(
+        `SELECT gp.player_id AS playerId, gp.team_id AS teamId,
+                MIN(g.started_at) AS first, MAX(g.started_at) AS last
+           FROM game_participant gp JOIN game g ON g.id = gp.game_id
+          WHERE g.started_at IS NOT NULL
+          GROUP BY gp.player_id, gp.team_id, substr(g.started_at, 1, 4)
+          ORDER BY first`,
+      )
+      .all() as Array<{ playerId: string; teamId: string; first: string; last: string }>;
+  }
+
+  /**
+   * 選手參加過的國際賽（每人每屆一筆：賽事、年份、代表隊伍，取該屆出場最多的隊）；轉會評分的國際賽資歷用，
+   * 一次查完所有選手（逐人 playerGames 約 30ms×數百人，ADR-512）。
+   */
+  eventParticipations(
+    competitionIds: readonly string[],
+  ): Array<{ playerId: string; competitionId: string; year: number; teamId: string }> {
+    const marks = competitionIds.map(() => "?").join(", ");
+    const rows = this.db
+      .prepare(
+        `SELECT gp.player_id AS playerId, s.competition_id AS competitionId,
+                CAST(substr(s.scheduled_at, 1, 4) AS INTEGER) AS year, gp.team_id AS teamId, COUNT(*) AS n
+           FROM game_participant gp JOIN game g ON g.id = gp.game_id JOIN series s ON s.id = g.series_id
+          WHERE s.competition_id IN (${marks}) AND gp.player_id IS NOT NULL
+          GROUP BY gp.player_id, s.competition_id, year, gp.team_id
+          ORDER BY n DESC`,
+      )
+      .all(...competitionIds) as Array<{
+      playerId: string;
+      competitionId: string;
+      year: number;
+      teamId: string;
+      n: number;
+    }>;
+    const seen = new Set<string>();
+    return rows
+      .filter((r) => {
+        const k = `${r.playerId}|${r.competitionId}|${r.year}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .map(({ playerId, competitionId, year, teamId }) => ({
+        playerId,
+        competitionId,
+        year,
+        teamId,
+      }));
+  }
+
   /** 賽事有比賽的年份（依排定時間的 UTC 年份），新到舊。 */
   competitionYears(competitionId: string): number[] {
     return (

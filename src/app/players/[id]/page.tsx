@@ -27,6 +27,7 @@ import {
   ChampionPatches,
   PlayerInsightsView,
   type ChampionPatchLine,
+  type PomSummary,
 } from "@/features/player/player-insights";
 import { KdaTrend } from "@/features/player/kda-trend";
 import { patchVerdict } from "@/lib/catalog/patch-tone";
@@ -73,6 +74,8 @@ import {
   playerProfileFetchedAt,
   type PlayerContract,
 } from "@/server/services/esports/player-birthdates";
+import { pomTallies } from "@/server/services/esports/match-mvps";
+import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
 
 /** 頁內分頁（使用者 2026-11-04：參考 Sheep Esports，點分頁切換下方內容）。 */
 const TABS = [
@@ -163,6 +166,25 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
   const teamProfile = p.team ? service.profile(p.team.id) : null;
   const today = new Date().toISOString().slice(0, 10);
   const birthdate = playerBirthdates()[p.player.id] ?? null;
+  const pomTally = pomTallies().get(p.player.id) ?? null;
+  const pomYears = Object.keys(pomTally?.byYear ?? {}).sort((a, b) => b.localeCompare(a));
+  const pom: PomSummary | null = pomTally
+    ? {
+        total: pomTally.total,
+        years: pomYears.map((y) => ({
+          year: y,
+          count: pomTally.byYear[y],
+          events: Object.entries(pomTally.byEvent)
+            .filter(([k]) => k.startsWith(`${y}|`))
+            .map(([k, count]) => {
+              const id = k.split("|")[1];
+              return { code: SUPPORTED_COMPETITIONS.find((c) => c.id === id)?.code ?? id, count };
+            })
+            .sort((a, b) => b.count - a.count),
+        })),
+      }
+    : null;
+  const pomThisYear = pomTally?.byYear[today.slice(0, 4)] ?? 0;
   const contract = playerContracts()[p.player.id] ?? null;
   // 整年跨賽事的同位置排名（看板雷達與表現列表共用）；只留有資料的軸（例如 2026 年沒有 15 分鐘差距）。
   const ranking = year ? getCompetitionService().playerYearRanking(id, year) : null;
@@ -292,6 +314,8 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
               role && roleName(role, "en"),
               // 年齡（Leaguepedia 生日，npm run sync:birthdates）。
               birthdate && `${ageOn(birthdate, today)} y`,
+              // 今年的 POM 次數（Leaguepedia，npm run sync:poms）；明細在經歷分頁的 Honors。
+              pomThisYear > 0 && `${today.slice(0, 4)} POM ${pomThisYear}`,
             ]
               .filter(Boolean)
               .map((v, i) => (
@@ -457,6 +481,7 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
               champions={championPatches}
               scopeLabel={tournament ? tournament.label : year ? `${year} 年` : "歷年"}
               only="history"
+              pom={pom}
             />
           )}
         </>

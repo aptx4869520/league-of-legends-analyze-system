@@ -86,6 +86,12 @@ const Empty = ({ text }: { text: string }) => (
  * 選手頁總覽下方的分析（使用者 2026-11-05「都做」）：生涯榮譽、隊伍生涯、對位紀錄、對戰隊伍、
  * 年度趨勢、比賽型態、常用英雄的近期改版。榮譽、生涯、趨勢為歷年；其他跟著上方的年份／賽事分段。
  */
+/** POM 次數：歷年合計與各年、各賽事的明細（新到舊）。 */
+export interface PomSummary {
+  total: number;
+  years: Array<{ year: string; count: number; events: Array<{ code: string; count: number }> }>;
+}
+
 export function PlayerInsightsView({
   insights,
   champions,
@@ -94,7 +100,10 @@ export function PlayerInsightsView({
   winLoss,
   overall,
   medians,
+  pom,
 }: {
+  /** POM 次數（歷年；Honors 區塊顯示）。 */
+  pom?: PomSummary | null;
   insights: PlayerInsights;
   champions: ChampionPatchLine[];
   /** 目前範圍的名稱（例如「2026」「LCK Cup」），標在跟著範圍的區塊旁。 */
@@ -134,7 +143,7 @@ export function PlayerInsightsView({
     return (
       <div className="mt-6 space-y-6">
         <div className="grid gap-6 lg:grid-cols-2">
-          <Honors honors={insights.honors} />
+          <Honors honors={insights.honors} pom={pom} />
           <Timeline stints={insights.timeline} />
         </div>
         <Trend trend={insights.trend} />
@@ -143,7 +152,7 @@ export function PlayerInsightsView({
   return (
     <div className="mt-6 space-y-6">
       <div className="grid gap-6 lg:grid-cols-2">
-        <Honors honors={insights.honors} />
+        <Honors honors={insights.honors} pom={pom} />
         <Timeline stints={insights.timeline} />
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
@@ -159,7 +168,14 @@ export function PlayerInsightsView({
   );
 }
 
-function Honors({ honors }: { honors: PlayerInsights["honors"] }) {
+function Honors({
+  honors,
+  pom,
+}: {
+  honors: PlayerInsights["honors"];
+  /** POM（單場最佳選手）次數；沒有資料時不顯示這一列。 */
+  pom?: PomSummary | null;
+}) {
   const byCompetition = new Map<string, PlayerInsights["honors"]>();
   for (const h of honors)
     byCompetition.set(h.competition.id, [...(byCompetition.get(h.competition.id) ?? []), h]);
@@ -171,6 +187,32 @@ function Honors({ honors }: { honors: PlayerInsights["honors"] }) {
       icon={Award}
       note="Leaguepedia 賽事最終名次（npm run import:results），只算本人在該賽事有上場的；歷年合計。"
     >
+      {pom && pom.total > 0 && (
+        // POM：每場系列賽一位（Leaguepedia），2025 年起各賽區較完整，更早的年份多半只有部分賽事。
+        <div className="flex items-center gap-3 border-b border-border/60 px-4 py-2.5 text-sm">
+          <Tip label="POM：Player of the Match，單場最佳選手" mode="float">
+            <Award size={20} aria-hidden="true" className="text-warn" />
+          </Tip>
+          <span className="font-semibold">POM</span>
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            {pom.years.map((y) => (
+              <Tip
+                key={y.year}
+                label={`${y.year}：${y.events.map((e) => `${e.code} ${e.count}`).join("、")}`}
+                mode="float"
+              >
+                <span className="inline-flex items-baseline gap-1 tabular-nums">
+                  <span className="text-xs text-muted">{y.year}</span>
+                  <span className="font-semibold">×{y.count}</span>
+                </span>
+              </Tip>
+            ))}
+          </span>
+          <span className="ml-auto text-xs text-muted tabular-nums">
+            Total <span className="font-semibold text-foreground">{pom.total}</span>
+          </span>
+        </div>
+      )}
       {honors.length === 0 ? (
         <Empty text="尚無冠亞季軍紀錄（或名次資料尚未匯入）。" />
       ) : (

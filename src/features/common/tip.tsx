@@ -95,6 +95,7 @@ export function Tip({
   side = "top",
   className = "",
   card,
+  wide = false,
 }: {
   label: string;
   children: React.ReactNode;
@@ -104,11 +105,14 @@ export function Tip({
   nowrap?: boolean;
   /** float 說明對齊圖示的左緣或右緣；靠頁面右側的圖示用 right，避免超出畫面。 */
   align?: "left" | "right";
-  /** float 說明在元素上方或下方；放在會裁切溢出的容器頂端（例如可橫向捲動的表格表頭）時用 bottom。 */
-  side?: "top" | "bottom";
+  /** float 說明在元素上方或下方；放在會裁切溢出的容器頂端（例如可橫向捲動的表格表頭）時用 bottom；
+   * auto：元素在視窗上半部就放下方（高的自訂卡片用，避免往上放不下被推回來蓋住元素）。 */
+  side?: "top" | "bottom" | "auto";
   className?: string;
   /** float 時改顯示自訂內容（例如表格）；label 仍是螢幕閱讀器讀到的文字。 */
   card?: React.ReactNode;
+  /** 自訂內容較寬時（例如轉會頁的陣容對照）把寬度上限從 30rem 放到 46rem。 */
+  wide?: boolean;
 }) {
   // float 說明掛在 body（portal）、固定定位：放在會裁切的捲動區（overflow-auto）裡也不會被切掉（使用者 2026-11-05）。
   // 懸停或鍵盤聚焦（:focus-visible）時記下元素位置並顯示；移開、失焦或按下（pointerdown）就關閉，點擊後不殘留。
@@ -145,6 +149,7 @@ export function Tip({
             align={align}
             side={side}
             card={card}
+            wide={wide}
           />
         )
       )}
@@ -194,12 +199,14 @@ function FloatTip({
   align,
   side,
   card,
+  wide = false,
 }: {
+  wide?: boolean;
   label: string;
   anchor: DOMRect;
   nowrap: boolean;
   align: "left" | "right";
-  side: "top" | "bottom";
+  side: "top" | "bottom" | "auto";
   card?: React.ReactNode;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -235,7 +242,10 @@ function FloatTip({
     );
     el.style.translate = `${x}px ${y}px`;
   }, [anchor]);
-  const below = side === "bottom" || anchor.top < 160;
+  const below =
+    side === "bottom" ||
+    anchor.top < 160 ||
+    (side === "auto" && anchor.top < window.innerHeight / 2);
   const gap = 8;
   const vw = window.innerWidth;
   const style: React.CSSProperties = below
@@ -248,7 +258,7 @@ function FloatTip({
       ref={ref}
       aria-hidden="true"
       style={style}
-      className={`motion-card pointer-events-none fixed z-[60] flex w-max rounded-lg bg-surface-raised/95 px-3 py-1.5 text-left text-xs leading-relaxed font-normal tracking-normal text-foreground/90 shadow-xl shadow-black/50 ring-1 ring-border backdrop-blur-sm ${nowrap || card ? "max-w-[min(30rem,calc(100vw-2rem))]" : "max-w-[min(26rem,calc(100vw-2rem))]"} whitespace-normal`}
+      className={`motion-card pointer-events-none fixed z-[60] flex w-max rounded-lg bg-surface-raised/95 px-3 py-1.5 text-left text-xs leading-relaxed font-normal tracking-normal text-foreground/90 shadow-xl shadow-black/50 ring-1 ring-border backdrop-blur-sm ${wide ? "max-w-[min(46rem,calc(100vw-2rem))]" : nowrap || card ? "max-w-[min(30rem,calc(100vw-2rem))]" : "max-w-[min(26rem,calc(100vw-2rem))]"} whitespace-normal`}
     >
       {card ?? (
         <span ref={textRef} className="min-w-0 space-y-0.5">

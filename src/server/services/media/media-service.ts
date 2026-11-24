@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
+import { readRosterChanges } from "@/server/services/esports/roster-changes-store";
 import { LEAGUEPEDIA_PROVIDER_ID } from "@/server/providers/leaguepedia/adapter";
 import type { LeaguepediaClient } from "@/server/providers/leaguepedia/client";
 
@@ -93,6 +94,28 @@ function mappings(db: Database.Database, entityType: "team" | "player", prefix: 
   return rows
     .filter((r) => r.ext.startsWith(prefix))
     .map((r) => ({ name: r.ext.slice(prefix.length), id: r.id }));
+}
+
+/**
+ * 轉會資料（Leaguepedia 的名單異動與傳言）裡出現、但沒有 Leaguepedia 對應的人（ADR-514）：
+ * 比賽資料來自 Oracle's Elixir 的老選手或教練，例如傳聞回鍋 T1 當教練的 Roach。
+ * 用他的名稱當 Leaguepedia 頁名查照片；本站同名多人時不查。同名的人在 Leaguepedia 會是消歧義頁、沒有照片，
+ * 所以查不到就是沒有，不會抓到別人。
+ */
+function transferPeopleWithoutLeaguepedia(db: Database.Database) {
+  const data = readRosterChanges();
+  const names = new Set(
+    [...(data?.changes ?? []), ...(data?.rumors ?? [])].map((c) => c.player.toLowerCase()),
+  );
+  const rows = db
+    .prepare(
+      `SELECT p.id AS id, p.handle AS name FROM player p
+        WHERE NOT EXISTS (SELECT 1 FROM external_identity e
+                           WHERE e.internal_id = p.id AND e.entity_type = 'player' AND e.provider_id = ?)
+          AND (SELECT COUNT(*) FROM player q WHERE lower(q.handle) = lower(p.handle)) = 1`,
+    )
+    .all(LEAGUEPEDIA_PROVIDER_ID) as Array<{ id: string; name: string }>;
+  return rows.filter((r) => names.has(r.name.toLowerCase()) && /^[\x20-\x7e]+$/.test(r.name));
 }
 
 const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;
@@ -272,7 +295,14 @@ export async function syncMedia(options: {
   };
 
   const teams = await run("teams", mappings(options.db, "team", "lp:team:"), teamFiles);
-  const players = await run("players", mappings(options.db, "player", "lp:player:"), playerFiles);
+  const players = await run(
+    "players",
+    [
+      ...mappings(options.db, "player", "lp:player:"),
+      ...transferPeopleWithoutLeaguepedia(options.db),
+    ],
+    playerFiles,
+  );
   mkdirSync(dir, { recursive: true });
   const indexFile = path.join(dir, "index.json");
   writeFileSync(`${indexFile}.tmp`, JSON.stringify(index));

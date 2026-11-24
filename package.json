@@ -20,6 +20,8 @@
     "sync:media": "tsx scripts/sync-media.mts",
     "sync:staff": "tsx scripts/sync-staff.mts",
     "sync:birthdates": "tsx scripts/sync-birthdates.mts",
+    "sync:poms": "tsx scripts/sync-poms.mts",
+    "sync:debuts": "tsx scripts/sync-debuts.mts",
     "sync:cutouts": "tsx scripts/sync-cutouts.mts",
     "sync:skins": "tsx scripts/sync-skin-tiles.mts",
     "sync:images": "tsx scripts/sync-images.mts",
@@ -56,6 +58,7 @@
     "learn:bp-refs": "tsx scripts/learn-broadcast-refs.mts",
     "settle:draft": "tsx scripts/settle-draft-predictions.mts",
     "sync:transfers": "tsx scripts/sync-transfers.mts",
+    "sync:transfer-news": "tsx scripts/sync-transfer-news.mts",
     "export:transfers": "tsx scripts/export-public-transfers.mts",
     "sync:patches": "tsx scripts/sync-patches.mts",
     "sync:event-info": "tsx scripts/sync-event-info.mts"

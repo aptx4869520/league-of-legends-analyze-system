@@ -4,7 +4,9 @@
  * - 新賽季陣容：Leaguepedia 名單異動（`npm run sync:transfers`）中，該聯賽最後一場比賽之後的加入／離隊／續約。
  * - 官方確認的異動優先；沒有官方消息的位置若有傳言（RosterRumors），附上傳言並標示 Rumor 與來源；都沒有顯示「—」。
  */
-import { coachRank, readStaffTitles, staffTitleKey } from "./staff-titles";
+import { statSync } from "node:fs";
+import { coachRank, readStaffTitles, staffTitleKey, staffTitlesFile } from "./staff-titles";
+import { memoByStamp } from "@/server/db/change-stamp";
 import type Database from "better-sqlite3";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
 import type { Competition, Team } from "@/lib/domain/esports";
@@ -26,7 +28,7 @@ import { EsportsRepository } from "@/server/repositories/esports-repository";
 import { ProvenanceRepository } from "@/server/repositories/provenance-repository";
 import type { RosterChange } from "@/server/providers/leaguepedia/roster-changes";
 import type { RosterRumor } from "@/server/providers/leaguepedia/roster-rumors";
-import { readRosterChanges } from "./roster-changes-store";
+import { readRosterChanges, rosterChangesFile } from "./roster-changes-store";
 import { TeamService } from "./team-service";
 import { TransferHistory } from "./transfers-history";
 
@@ -134,8 +136,31 @@ export class TransfersService {
     return this.history.years(competitionId);
   }
 
-  /** year：上季年份；省略或為本季時回傳本季轉會期，過去的年份改用本機比賽資料比對兩季陣容（ADR-500）。 */
+  /**
+   * year：上季年份；省略或為本季時回傳本季轉會期，過去的年份改用本機比賽資料比對兩季陣容（ADR-500）。
+   * 結果快取（每個賽區約 1 秒，頁面的選手搜尋要算全部六個賽區）：資料庫寫入、名單異動檔或教練職稱檔更新、
+   * 換日（合約到期判斷用今天）都會失效。回傳值唯讀使用。
+   */
   board(competitionId: string, year?: number): TransferBoard | null {
+    const mtime = (file: string) => {
+      try {
+        return statSync(file).mtimeMs;
+      } catch {
+        return 0;
+      }
+    };
+    const key = [
+      "transferBoard",
+      competitionId,
+      year ?? "",
+      mtime(rosterChangesFile()),
+      mtime(staffTitlesFile()),
+      new Date().toISOString().slice(0, 10),
+    ].join("|");
+    return memoByStamp(this.db, key, () => this.computeBoard(competitionId, year));
+  }
+
+  private computeBoard(competitionId: string, year?: number): TransferBoard | null {
     const competition = this.esports.competition(competitionId);
     if (!competition) return null;
     if (year !== undefined) {

@@ -161,6 +161,7 @@ export {
   Play,
   SquareDashed,
   ArrowLeft,
+  TrendingDown,
   TrendingUp,
   ChartCandlestick,
   ImageIcon,
