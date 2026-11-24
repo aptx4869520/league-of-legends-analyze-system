@@ -6,11 +6,11 @@ import { Tip } from "@/features/common/tip";
 import {
   getServerTheme,
   getTheme,
-  setTheme,
+  setThemeAnimated,
   subscribe,
 } from "@/features/shell/display-settings-store";
 import { THEME_LABELS, type Theme } from "@/lib/config/display-settings";
-import { LANG_STORAGE_KEY, counterpartPath, type Lang } from "./transfer-i18n";
+import { LANG_STORAGE_KEY, baseLang, counterpartPath, type Lang } from "./transfer-i18n";
 
 const THEME_ICON: Record<Theme, typeof Moon> = { dark: Moon, light: Sun, system: Monitor };
 const THEME_TIP: Record<Theme, { zh: string; en: string }> = {
@@ -24,7 +24,8 @@ const THEME_TIP: Record<Theme, { zh: string; en: string }> = {
  * 語言是兩組靜態網址，切換＝整頁換到對應語言的網址，並記住選擇（下次進站自動換過去，見 PUBLIC_LANG_BOOT_SCRIPT）。
  * 主題沿用站內的顯示設定（localStorage `lol.theme`，繪製前由根版面的 boot script 套用，不會閃爍）。
  */
-export function PublicControls({ lang }: { lang: Lang }) {
+export function PublicControls({ lang: full }: { lang: Lang }) {
+  const lang = baseLang(full);
   const theme = useSyncExternalStore(subscribe, getTheme, getServerTheme);
   const en = lang === "en";
   const switchLang = (to: Lang) => {
@@ -71,7 +72,7 @@ export function PublicControls({ lang }: { lang: Lang }) {
                 type="button"
                 aria-pressed={theme === t}
                 aria-label={THEME_LABELS[t]}
-                onClick={() => setTheme(t)}
+                onClick={(e) => setThemeAnimated(t, { x: e.clientX, y: e.clientY })}
                 className={`flex size-7 cursor-pointer items-center justify-center rounded-full ${
                   theme === t ? "glow-on text-foreground" : "hover-glow text-muted"
                 }`}

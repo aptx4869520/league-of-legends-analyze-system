@@ -1,5 +1,7 @@
 "use client";
 
+import { lab, moreLabel } from "@/features/transfers/transfer-i18n";
+import type { Lang } from "@/features/transfers/transfer-i18n";
 import { useState } from "react";
 import { Newspaper } from "@/features/common/icons";
 import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
@@ -37,7 +39,7 @@ export function TransferNewsList({
   lang = "zh",
   linked = true,
 }: {
-  lang?: "zh" | "en";
+  lang?: Lang;
   /** 站內版說明附同步指令；公開版不提站內指令。 */
   linked?: boolean;
   items: TransferNewsLite[];
@@ -67,8 +69,8 @@ export function TransferNewsList({
       */}
       <h2 id="transfer-news" className="section-label flex items-center gap-1.5 text-sm text-muted">
         <Newspaper size={14} aria-hidden="true" />
-        News
-        {!en && <span className="section-sub">轉會消息</span>}
+        {lab("News", lang)}
+        {lang === "zh" && <span className="section-sub">轉會消息</span>}
         {failed.length > 0 && (
           <NoteTip
             label={
@@ -113,7 +115,7 @@ export function TransferNewsList({
                 } ${on.size > 0 && !active ? "opacity-50" : ""}`}
               >
                 <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${m.dot}`} />
-                {m.label}
+                {lab(m.label, lang)}
                 <span className="text-[10px] text-muted tabular-nums">{count(s)}</span>
               </button>
             </Tip>
@@ -150,9 +152,9 @@ export function TransferNewsList({
           className="mx-auto flex cursor-pointer items-center justify-center rounded-full px-3 py-1.5 text-xs text-muted hover-glow hover:text-foreground"
         >
           {expanded ? (
-            "Show less"
+            lab("Show less", lang)
           ) : (
-            <span className="tabular-nums">+{shown.length - PAGE} more</span>
+            <span className="tabular-nums">{moreLabel(shown.length - PAGE, lang)}</span>
           )}
         </button>
       )}

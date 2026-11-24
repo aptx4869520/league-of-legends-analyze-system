@@ -21,7 +21,8 @@ export type PublicTransfersParams = Promise<{ league: string; view: string; year
  * 公開版轉會頁的版面（ADR-485）：本季與歷年轉會期（ADR-500）兩個路由共用。
  */
 export function PublicTransfers(props: { params: PublicTransfersParams; lang?: Lang }) {
-  const lang = props.lang ?? "zh";
+  // 公開站中文版連標籤都翻成中文（zh-all，使用者 2026-11-24）；站內版的 zh 是中文說明＋英文標籤。
+  const lang: Lang = props.lang ?? "zh-all";
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6">
       {/* 語言：設定 <html lang>，記住的語言和網址不同時換過去（使用者 2026-11-24，公開站中英切換）。 */}

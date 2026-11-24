@@ -9,11 +9,13 @@ import {
   getServerTheme,
   getTheme,
   setFontScale,
-  setTheme,
+  setThemeAnimated,
   subscribe,
 } from "./display-settings-store";
 import { popIn } from "@/features/common/pop-motion";
-import { Settings } from "lucide-react";
+import { Monitor, Moon, Settings, Sun } from "lucide-react";
+
+const THEME_ICONS = { dark: Moon, light: Sun, system: Monitor } as const;
 
 /** 擁有者才看得到的設定分類（朋友會被 Proxy 擋下，就不列出來，ADR-267、272）。 */
 const OWNER_LINKS = [
@@ -72,11 +74,25 @@ export function SettingsMenu({ owner = false }: { owner?: boolean }) {
           <fieldset>
             <legend className="mb-2 text-xs text-muted">Theme</legend>
             <div className="grid grid-cols-3 gap-1">
-              {THEMES.map((t) => (
-                <OptionButton key={t} selected={theme === t} onClick={() => setTheme(t)}>
-                  {THEME_LABELS[t]}
-                </OptionButton>
-              ))}
+              {/* 圖示優先（使用者 2026-11-24）：月亮、太陽、螢幕，名稱懸停才展開；切換時從點擊處圓形擴散。 */}
+              {THEMES.map((t) => {
+                const Icon = THEME_ICONS[t];
+                return (
+                  <OptionButton
+                    key={t}
+                    selected={theme === t}
+                    label={THEME_LABELS[t]}
+                    onClick={(e) => setThemeAnimated(t, { x: e.clientX, y: e.clientY })}
+                  >
+                    <span className="inline-flex items-center justify-center">
+                      <Icon size={14} aria-hidden="true" />
+                      <span aria-hidden="true" className="tip-label">
+                        <span>{THEME_LABELS[t]}</span>
+                      </span>
+                    </span>
+                  </OptionButton>
+                );
+              })}
             </div>
           </fieldset>
           <fieldset className="mt-4">
@@ -113,15 +129,19 @@ function OptionButton({
   selected,
   onClick,
   children,
+  label,
 }: {
   selected: boolean;
-  onClick: () => void;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   children: React.ReactNode;
+  /** 只有圖示時的無障礙名稱。 */
+  label?: string;
 }) {
   return (
     <button
       type="button"
       aria-pressed={selected}
+      aria-label={label}
       onClick={onClick}
       className={`rounded-md px-1 py-1.5 text-xs tabular-nums ${
         selected ? "glow-on" : "bg-surface-raised text-muted hover:text-foreground"

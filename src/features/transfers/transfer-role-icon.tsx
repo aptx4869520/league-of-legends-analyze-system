@@ -26,8 +26,31 @@ export const TRANSFER_ROLE_NAMES_EN: Record<string, string> = {
 };
 
 /** 依介面語言取位置名稱。 */
-export const transferRoleName = (role: string, lang: "zh" | "en" = "zh") =>
-  (lang === "en" ? TRANSFER_ROLE_NAMES_EN : TRANSFER_ROLE_NAMES)[role] ?? role;
+/** 公開站中文版的位置名稱（使用者 2026-11-24：標籤也翻成中文）。 */
+export const TRANSFER_ROLE_NAMES_ZH: Record<string, string> = {
+  top: "上路",
+  jungle: "打野",
+  mid: "中路",
+  bot: "下路",
+  support: "輔助",
+  coach: "主教練",
+  strategic: "BP 教練（Leaguepedia 職稱 Strategic Coach）",
+  staff: "其他教練（一般、助理、定位等）",
+};
+
+/** 依介面語言取位置名稱：en 英文、zh-all（公開站中文版）中文、zh（站內版）維持原本的英文＋中文說明。 */
+export const transferRoleName = (role: string, lang: "zh" | "zh-all" | "en" = "zh") =>
+  (lang === "en"
+    ? TRANSFER_ROLE_NAMES_EN
+    : lang === "zh-all"
+      ? TRANSFER_ROLE_NAMES_ZH
+      : TRANSFER_ROLE_NAMES)[role] ?? role;
+
+/** 短的位置名稱（表頭、名次前），站內版與英文版是 Top／Jungle…，公開站中文版是上路／打野…。 */
+export const roleShort = (role: string, lang: "zh" | "zh-all" | "en" = "zh") =>
+  lang === "zh-all"
+    ? (TRANSFER_ROLE_NAMES_ZH[role]?.split("（")[0] ?? role)
+    : (TRANSFER_ROLE_NAMES[role]?.split("：")[0] ?? role);
 
 export function TransferRoleIcon({ role, size = 16 }: { role: string; size?: number }) {
   const cls = "text-muted";

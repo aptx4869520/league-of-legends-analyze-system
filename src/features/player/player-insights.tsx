@@ -105,10 +105,7 @@ export function PlayerInsightsView({
   overall,
   medians,
   pom,
-  honorsPoints,
 }: {
-  /** 成就分數（選手評分的國際賽加分，近三屆折舊；Honors 標題旁顯示，使用者 2026-11-24）。 */
-  honorsPoints?: number | null;
   /** POM 次數（歷年；Honors 區塊顯示）。 */
   pom?: PomSummary | null;
   insights: PlayerInsights;
@@ -150,7 +147,7 @@ export function PlayerInsightsView({
     return (
       <div className="mt-6 space-y-6">
         <div className="grid gap-6 lg:grid-cols-2">
-          <Honors honors={insights.honors} pom={pom} points={honorsPoints} />
+          <Honors honors={insights.honors} pom={pom} />
           <Timeline stints={insights.timeline} />
         </div>
         <Trend trend={insights.trend} />
@@ -178,16 +175,19 @@ export function PlayerInsightsView({
 function Honors({
   honors,
   pom,
-  points,
 }: {
-  points?: number | null;
   honors: PlayerInsights["honors"];
   /** POM（單場最佳選手）次數；沒有資料時不顯示這一列。 */
   pom?: PomSummary | null;
 }) {
+  // 只讓第一名變金色（使用者 2026-11-24）：冠軍次數最多的賽事、POM 最多的年份；同數並列都標。
+  const titles = (list: PlayerInsights["honors"]) =>
+    list.find((h) => h.place === 1)?.items.length ?? 0;
   const byCompetition = new Map<string, PlayerInsights["honors"]>();
   for (const h of honors)
     byCompetition.set(h.competition.id, [...(byCompetition.get(h.competition.id) ?? []), h]);
+  const mostTitles = Math.max(0, ...[...byCompetition.values()].map(titles));
+  const bestPomYear = Math.max(0, ...(pom?.years.map((y) => y.count) ?? []));
   return (
     <Section
       id="career-honors-heading"
@@ -195,42 +195,36 @@ function Honors({
       sub="生涯榮譽"
       icon={Award}
       note="Leaguepedia 賽事最終名次（npm run import:results），只算本人在該賽事有上場的；歷年合計。"
-      trailing={
-        points ? (
-          <Tip
-            label="成就：近三屆國際賽的加分（最新一屆×1、上一屆×0.4、再上一屆×0.15），和總覽的 Rating 區塊、轉會頁同一套"
-            mode="float"
-          >
-            <span className="ml-1 text-xs tracking-normal normal-case">
-              成就 <span className="font-semibold text-accent tabular-nums">+{points}</span>
-            </span>
-          </Tip>
-        ) : null
-      }
     >
       {pom && pom.total > 0 && (
         // POM：每場系列賽一位（Leaguepedia），2025 年起各賽區較完整，更早的年份多半只有部分賽事。
+        // 排法比照下面的獎盃列（使用者 2026-11-24：原本年份換行、Total 擠在右邊很怪）：
+        // 左邊圖示對齊賽事 Logo，接著總次數（同獎盃的 ×N），各年份改成一排淡色小字。
         <div className="flex items-center gap-3 border-b border-border/60 px-4 py-2.5 text-sm">
           <Tip label="POM：Player of the Match，單場最佳選手" mode="float">
-            <Award size={20} aria-hidden="true" className="text-warn" />
+            <span className="flex size-[22px] items-center justify-center">
+              <Award size={18} aria-hidden="true" className="text-warn" />
+            </span>
           </Tip>
-          <span className="font-semibold">POM</span>
-          <span className="flex flex-wrap gap-x-4 gap-y-1">
+          <span className="inline-flex shrink-0 items-baseline gap-1 tabular-nums">
+            <span className="text-xs text-muted">POM</span>
+            <span className="font-semibold">×{pom.total}</span>
+          </span>
+          <span className="ml-auto flex min-w-0 flex-wrap justify-end gap-x-2.5 gap-y-0.5 text-xs text-muted tabular-nums">
             {pom.years.map((y) => (
               <Tip
                 key={y.year}
                 label={`${y.year}：${y.events.map((e) => `${e.code} ${e.count}`).join("、")}`}
                 mode="float"
               >
-                <span className="inline-flex items-baseline gap-1 tabular-nums">
-                  <span className="text-xs text-muted">{y.year}</span>
-                  <span className="font-semibold">×{y.count}</span>
+                <span className="whitespace-nowrap">
+                  &apos;{y.year.slice(2)}{" "}
+                  <span className={y.count === bestPomYear ? "text-accent" : "text-foreground/85"}>
+                    ×{y.count}
+                  </span>
                 </span>
               </Tip>
             ))}
-          </span>
-          <span className="ml-auto text-xs text-muted tabular-nums">
-            Total <span className="font-semibold text-foreground">{pom.total}</span>
           </span>
         </div>
       )}
@@ -252,7 +246,11 @@ function Honors({
                   >
                     <span className="inline-flex items-center gap-1 tabular-nums">
                       <MedalTrophy place={h.place} />
-                      <span className="font-semibold">×{h.items.length}</span>
+                      <span
+                        className={`font-semibold ${h.place === 1 && mostTitles > 0 && h.items.length === mostTitles ? "text-accent" : ""}`}
+                      >
+                        ×{h.items.length}
+                      </span>
                     </span>
                   </Tip>
                 ))}
@@ -272,7 +270,7 @@ function Timeline({ stints }: { stints: PlayerInsights["timeline"] }) {
       label="Team History"
       sub="隊伍生涯"
       icon={History}
-      note="依出賽紀錄整理；歷年合計。"
+      note="依出賽紀錄整理；歷年合計。本機比賽資料從 2015 年開始，2015 年前的隊伍與場數來自 Leaguepedia（沒有勝負紀錄，不算進勝率）。"
     >
       {stints.length === 0 ? (
         <Empty text="尚無出賽紀錄。" />
@@ -287,16 +285,37 @@ function Timeline({ stints }: { stints: PlayerInsights["timeline"] }) {
                     {s.team.name}
                   </Link>
                 ) : (
-                  <span className="text-muted">未知隊伍</span>
+                  <span className={s.teamName ? "font-medium" : "text-muted"}>
+                    {s.teamName ?? "未知隊伍"}
+                  </span>
                 )}
                 <span className="block text-xs text-muted tabular-nums">
                   {s.from.slice(0, 4)}
                   {s.to.slice(0, 4) !== s.from.slice(0, 4) && `–${s.to.slice(0, 4)}`}
                 </span>
               </span>
-              <span className="text-xs text-muted tabular-nums">{gamesLabel(s.games)}</span>
+              {s.earlyGames ? (
+                <Tip
+                  label={
+                    s.games > 0
+                      ? `其中 ${s.earlyGames} 場在 2015 年前（Leaguepedia，沒有勝負紀錄，勝率只算 2015 年起的 ${s.games} 場）`
+                      : "2015 年前的一級賽事場數（Leaguepedia，沒有勝負紀錄）"
+                  }
+                  mode="float"
+                >
+                  <span className="text-xs text-muted tabular-nums">
+                    {gamesLabel(s.games + s.earlyGames)}
+                  </span>
+                </Tip>
+              ) : (
+                <span className="text-xs text-muted tabular-nums">{gamesLabel(s.games)}</span>
+              )}
               <span className="w-14 text-right">
-                <RateValue rate={s.rate} games={s.games} />
+                {s.games > 0 ? (
+                  <RateValue rate={s.rate} games={s.games} />
+                ) : (
+                  <span className="text-xs text-muted">—</span>
+                )}
               </span>
             </li>
           ))}
@@ -563,7 +582,7 @@ function WinLoss({
       label="Wins vs Losses"
       sub="勝敗對比"
       icon={Scale}
-      note={`${scopeLabel}：贏的局與輸的局各自的平均。比例條長度為數值的絕對值相對大小，細刻度為同位置中位數（整年範圍才有），較好的一側數字加粗。`}
+      note={`${scopeLabel}：贏的局與輸的局各自的平均。比例條長度為數值的絕對值相對大小（外側端點＝最大），條上方的小箭頭是同位置中位數（整年範圍才有），較好的一側數字加粗。`}
     >
       {split.win.games === 0 || split.loss.games === 0 ? (
         <Empty text="需要同時有勝場與敗場才能比較。" />
@@ -597,14 +616,34 @@ function WinLoss({
               const max = Math.max(Math.abs(w ?? 0), Math.abs(l ?? 0), Math.abs(med ?? 0)) || 1;
               const medAt = med === undefined ? null : (Math.abs(med) / max) * 100;
               const better = w !== null && l !== null ? (w > l ? "w" : w < l ? "l" : null) : null;
-              const tick = (side: "left" | "right") =>
-                medAt === null ? null : (
+              // 使用者 2026-11-24 選 B：中位數改成條上方懸空的小箭頭（不畫刻度線），
+              // 外側端點是紡錘形（同 Averages 區間條、Rating），條改 3px 細條。
+              const tick = (side: "left" | "right") => (
+                <>
+                  {medAt !== null && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-3 translate-x-1/2 text-[9px] leading-none text-foreground/65"
+                      style={
+                        side === "left"
+                          ? { right: `${medAt}%` }
+                          : { left: `${medAt}%`, transform: "translateX(-50%)" }
+                      }
+                    >
+                      ▾
+                    </span>
+                  )}
                   <span
                     aria-hidden="true"
-                    className="absolute top-1/2 h-2.5 w-px -translate-y-1/2 bg-foreground/70"
-                    style={side === "left" ? { right: `${medAt}%` } : { left: `${medAt}%` }}
+                    className="absolute top-1/2 block h-2.5 w-[2px] -translate-y-1/2 bg-foreground/45 [clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]"
+                    style={
+                      side === "left"
+                        ? { left: 0, transform: "translate(-50%, -50%)" }
+                        : { right: 0, transform: "translate(50%, -50%)" }
+                    }
                   />
-                );
+                </>
+              );
               return (
                 <li
                   key={r.key}
@@ -628,7 +667,7 @@ function WinLoss({
                       className="flex-1 py-1.5 [&>span:first-child]:w-full"
                     >
                       <span
-                        className="mark-track relative flex h-1 w-full justify-end rounded-l-full bg-foreground/10"
+                        className="mark-track relative flex h-[3px] w-full justify-end rounded-l-full bg-foreground/10"
                         style={{ "--mark-color": "var(--win)" } as React.CSSProperties}
                       >
                         <span className="mark-glow-layer flex w-full justify-end">
@@ -659,7 +698,7 @@ function WinLoss({
                       className="flex-1 py-1.5 [&>span:first-child]:w-full"
                     >
                       <span
-                        className="mark-track relative flex h-1 w-full rounded-r-full bg-foreground/10"
+                        className="mark-track relative flex h-[3px] w-full rounded-r-full bg-foreground/10"
                         style={{ "--mark-color": "var(--loss)" } as React.CSSProperties}
                       >
                         <span className="mark-glow-layer flex w-full">
@@ -802,7 +841,14 @@ function Style({ style, scopeLabel }: { style: PlayerInsights["style"]; scopeLab
   );
 }
 
-export function ChampionPatches({ rows }: { rows: ChampionPatchLine[] }) {
+export function ChampionPatches({
+  rows,
+  more,
+}: {
+  rows: ChampionPatchLine[];
+  /** 還有幾隻沒列出與連結（使用者 2026-11-24：最多列五隻，其他用 +N more）。 */
+  more?: { count: number; href: string };
+}) {
   return (
     <Section
       id="champion-patches-heading"
@@ -852,6 +898,15 @@ export function ChampionPatches({ rows }: { rows: ChampionPatchLine[] }) {
             );
           })}
         </ul>
+      )}
+      {more && more.count > 0 && (
+        <Link
+          href={more.href}
+          scroll={false}
+          className="block border-t border-border/60 py-2.5 text-center text-xs text-muted hover:text-foreground"
+        >
+          +{more.count} more
+        </Link>
       )}
     </Section>
   );

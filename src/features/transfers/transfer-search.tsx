@@ -1,5 +1,6 @@
 "use client";
 
+import type { Lang } from "@/features/transfers/transfer-i18n";
 import { useEffect, useRef, useState } from "react";
 import { AdaptiveLogo } from "@/features/common/adaptive-logo";
 import { popIn } from "@/features/common/pop-motion";
@@ -37,7 +38,7 @@ export function TransferSearch({
   onPick,
   lang = "zh",
 }: {
-  lang?: "zh" | "en";
+  lang?: Lang;
   index: TransferSearchEntry[];
   onPick: (entry: TransferSearchEntry, view: TransferView) => void;
 }) {

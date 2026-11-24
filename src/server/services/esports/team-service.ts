@@ -46,6 +46,7 @@ import {
   type YearTrend,
 } from "@/lib/esports/player-insights";
 import { expandTeamNames, readResults, resultsForTeam } from "./tournament-results";
+import { playerEarlyStints } from "./player-debuts";
 import { playerMeetings, type PlayerMeetings } from "@/lib/esports/compare";
 
 /** 比率與其樣本數；樣本為 0 時 rate 為 null（不可顯示 0%）。 */
@@ -77,6 +78,8 @@ export interface CompetitionRecord extends Rate {
   kda?: KdaSummary;
   /** 選手頁使用：當時效力隊伍。 */
   teamCode?: string | null;
+  /** 選手頁使用：當時效力隊伍的 ID（畫隊伍 Logo，使用者 2026-11-24）。 */
+  teamId?: string | null;
 }
 
 export interface HeadToHead {
@@ -272,7 +275,15 @@ export interface PlayerHonor {
 
 export interface PlayerInsights {
   honors: PlayerHonor[];
-  timeline: Array<CareerStint & { team: Team | null }>;
+  timeline: Array<
+    CareerStint & {
+      team: Team | null;
+      /** 沒對到本站隊伍時的 Leaguepedia 隊名（2015 年前的早期隊伍）。 */
+      teamName?: string;
+      /** 2015 年前在這隊打的一級賽事場數（Leaguepedia；本機比賽資料從 2015 年開始，沒有勝負，不算進勝率）。 */
+      earlyGames?: number;
+    }
+  >;
   trend: YearTrend[];
   vsTeams: Array<VsTeam & { team: Team | null }>;
   lanes: Array<LaneMatchup & { team: Team | null }>;
@@ -919,7 +930,10 @@ export class TeamService {
     };
     return {
       honors: this.playerHonors(all),
-      timeline: careerTimeline(all).map((x) => ({ ...x, team: teamOf(x.teamId) })),
+      timeline: this.withEarlyStints(
+        playerId,
+        careerTimeline(all).map((x) => ({ ...x, team: teamOf(x.teamId) })),
+      ),
       trend: yearTrend(all),
       vsTeams: vsTeams(scoped).map((x) => ({ ...x, team: teamOf(x.teamId) })),
       lanes: laneMatchups(scoped, this.esports.laneOpponents(playerId)).map((x) => ({
@@ -934,6 +948,55 @@ export class TeamService {
    * 選手的冠亞季：對每支待過的隊伍整理賽事分段與名次（同隊伍頁榮譽，ADR-053），
    * 只算選手本人在該分段替這隊出賽過的（替補沒上場的不算）。
    */
+  /**
+   * 隊伍生涯補上 2015 年前的經歷（使用者 2026-11-24：Faker 的 SKT T1 2013–2014 沒算到）：
+   * 本機比賽資料從 2015 年開始，2015 年前出道的人另外用 Leaguepedia 的早期隊伍（`sync:debuts`）。
+   * 同一組織的分隊（SK Telecom T1 2、SK Telecom T1 K）合成一段；和本機第一段是同一隊（名稱或別名相同）就把起點往前延，
+   * 否則另外加一段。早期場數沒有勝負紀錄，只標場數、不算進勝率。
+   */
+  private withEarlyStints(playerId: string, timeline: PlayerInsights["timeline"]) {
+    const early = playerEarlyStints(playerId);
+    if (early.length === 0) return timeline;
+    const org = (name: string) => name.replace(/\s+(K|S|2|#\d+|Academy)$/i, "").trim();
+    const groups: Array<{ name: string; first: string; last: string; games: number }> = [];
+    for (const e of early) {
+      const g = groups.find((x) => x.name === org(e.team));
+      if (g) {
+        g.first = e.first < g.first ? e.first : g.first;
+        g.last = e.last > g.last ? e.last : g.last;
+        g.games += e.games;
+      } else groups.push({ name: org(e.team), first: e.first, last: e.last, games: e.games });
+    }
+    groups.sort((a, b) => a.first.localeCompare(b.first));
+    const out = [...timeline];
+    const oldest = out.at(-1);
+    // 隊名比對含 Leaguepedia 的改名紀錄（SK Telecom T1 → T1），舊隊名也對得到。
+    const renames = readResults().renames;
+    const names = (t: Team | null) =>
+      t ? new Set(expandTeamNames([t.name, ...t.aliases], renames)) : new Set<string>();
+    // 由新到舊處理：最後一段早期隊伍和本機第一段同隊就合併，其餘依序接在後面。
+    for (const g of [...groups].reverse()) {
+      const last = out.at(-1);
+      if (last && last === oldest && names(last.team).has(teamNameKey(g.name))) {
+        out[out.length - 1] = { ...last, from: g.first, earlyGames: g.games };
+        continue;
+      }
+      const team = this.esports.teams().find((t) => names(t).has(teamNameKey(g.name))) ?? null;
+      out.push({
+        teamId: team?.id ?? "",
+        team,
+        teamName: g.name,
+        from: g.first,
+        to: g.last,
+        games: 0,
+        wins: 0,
+        rate: null,
+        earlyGames: g.games,
+      });
+    }
+    return out;
+  }
+
   private playerHonors(games: ReturnType<EsportsRepository["playerGames"]>): PlayerHonor[] {
     const honors = new Map<string, PlayerHonor>();
     for (const teamId of new Set(games.map((g) => g.teamId))) {
@@ -1144,6 +1207,7 @@ export class TeamService {
       return {
         competition: competitionOf(null, competitionId),
         teamCode: teamOf(teamId)?.code ?? null,
+        teamId: teamOf(teamId)?.id ?? null,
         kda: toKdaSummary(
           sumKda(
             games

@@ -16,6 +16,7 @@ import {
   gamesLabel,
 } from "@/features/common/viz";
 import { TeamMark } from "@/features/schedule/team-mark";
+import { AdaptiveLogo } from "@/features/common/adaptive-logo";
 import { LogoGlow } from "@/features/common/logo-glow";
 import { teamLogoSrc } from "@/server/services/media/media-service";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
@@ -106,6 +107,7 @@ function playerSections(tab: TabKey): JumpSection[] {
   if (tab === "champions") return [];
   return [
     { id: "contract-heading", label: "Current Contract", icon: <FileSignature {...JUMP_ICON} /> },
+    { id: "tenure-heading", label: "Tenure", icon: <History {...JUMP_ICON} /> },
     { id: "teammates-heading", label: "Teammates", icon: <Users {...JUMP_ICON} /> },
     { id: "rating-heading", label: "Rating", icon: <Award {...JUMP_ICON} /> },
     { id: "highlights-heading", label: "Highlights", icon: <Lightbulb {...JUMP_ICON} /> },
@@ -448,13 +450,16 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
       {tab === "overview" && (
         <>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <ContractCard
-              contract={contract}
-              team={p.team}
-              today={today}
-              fetchedAt={playerProfileFetchedAt()}
-              transfer={transfer}
-            />
+            {/* 左欄：合約卡＋在隊卡（使用者 2026-11-24 選 H2），合起來和右邊隊友卡同高。 */}
+            <div className="flex flex-col gap-4">
+              <ContractCard
+                contract={contract}
+                team={p.team}
+                today={today}
+                fetchedAt={playerProfileFetchedAt()}
+              />
+              <TenureCard contract={contract} today={today} transfer={transfer} />
+            </div>
             {teamProfile && (
               <Teammates
                 roster={teamProfile.roster.filter(
@@ -493,7 +498,6 @@ async function PlayerView({ params, searchParams }: PageProps<"/players/[id]">) 
               scopeLabel={tournament ? tournament.label : year ? `${year} 年` : "歷年"}
               only="history"
               pom={pom}
-              honorsPoints={rating?.intl ?? null}
             />
           )}
         </>
@@ -855,8 +859,13 @@ function RightColumn({
           </div>
         )}
       </Panel>
-      {/* 英雄改版緊接英雄池（使用者 2026-11-23：與新聞對調）；只列最常用的 3 隻，右欄才不會比中間欄長太多。 */}
-      {patches && <ChampionPatches rows={patches.slice(0, 3)} />}
+      {/* 英雄改版緊接英雄池（使用者 2026-11-23：與新聞對調）；最多列 5 隻，其他用 +N more 連到英雄分頁（使用者 2026-11-24）。 */}
+      {patches && (
+        <ChampionPatches
+          rows={patches.slice(0, 5)}
+          more={{ count: p.champions.filter((c) => c.slug).length - 5, href }}
+        />
+      )}
       {/* 相關新聞（ADR-054 同一管線，以選手 ID 搜尋 Sheep Esports）：另外載入，不拖慢整頁。 */}
       <Suspense fallback={null}>
         <TeamNews
@@ -864,6 +873,7 @@ function RightColumn({
           keywords={[p.player.handle]}
           subject="選手 ID"
           shown={newsShown}
+          playerId={id}
         />
       </Suspense>
     </div>
@@ -980,6 +990,14 @@ const formatContractDate = (d: string) =>
     timeZone: "UTC",
   });
 
+/** 2013-04 或 2013-04-06 → Apr 2013。 */
+const monthYear = (d: string) =>
+  new Date(`${d.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString("en-US", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
 /** 月數 → 「13y 7m」。 */
 const monthsText = (m: number) => {
   const y = Math.floor(m / 12);
@@ -987,27 +1005,23 @@ const monthsText = (m: number) => {
   return y === 0 ? `${r}m` : r === 0 ? `${y}y` : `${y}y ${r}m`;
 };
 
+/**
+ * 合約卡（使用者 2026-11-24 選 H2）：維持最初的「Logo＋兩行字」，只放合約本身（隊名、Active、到期日、剩餘）；
+ * 在隊起點、期間與轉會期狀態移到下方的 Tenure 卡。高度依內容，和 Tenure 卡合起來與右邊隊友卡同高。
+ */
 function ContractCard({
   contract,
   team,
   today,
   fetchedAt,
-  transfer,
 }: {
   contract: PlayerContract | null;
   team: PlayerProfile["team"];
   today: string;
   fetchedAt: string | null;
-  /** 本季轉會期的狀態、來自／去向、在隊期間（使用者 2026-11-24：放在合約區）。 */
-  transfer: ReturnType<typeof playerTransferCard>;
 }) {
   const left = contract ? remaining(contract.until, today) : null;
-  // 起點：Leaguepedia 只有合約到期日、沒有簽約日，改用在這隊連續效力的起點（依出賽紀錄，2015 年前以出道日補正）。
-  const since = transfer?.tenure && transfer.tenure.open ? transfer.tenure.from : null;
-  const total = contract && since ? monthsBetween(`${since}-01`, contract.until) : null;
-  const status = transfer ? TRANSFER_STATUS[transfer.status] : null;
   return (
-    // 與隊友卡並排時撐滿同一列高度，內容垂直置中，不在卡片下方留一塊空白。
     <section aria-labelledby="contract-heading" className="flex flex-col">
       {/* 英文小標：全大寫、字距拉開（參考 Sheep Esports 的 CURRENT CONTRACT）。 */}
       <h2
@@ -1022,9 +1036,9 @@ function ContractCard({
           合約
         </SubTip>
       </h2>
-      <div className="flex flex-1 flex-col justify-center rounded-xl bg-surface p-4">
+      <div className="rounded-xl bg-surface px-4 py-3.5">
         {contract ? (
-          <div className="mt-3 flex items-center gap-3">
+          <div className="flex items-center gap-3">
             {/* Logo 與隊名點擊進入隊伍頁（UI_DESIGN 原則 22：隊伍只保留點擊，不做懸停卡片）。 */}
             {team && (
               <Link href={`/teams/${team.id}`} aria-label={team.name} className="shrink-0">
@@ -1041,63 +1055,125 @@ function ContractCard({
                   (contract.team ?? "—")
                 )}
                 <span className="ml-1.5 text-xs text-muted">Player</span>
-                {status && (
-                  <Tip
-                    label={`本季轉會期的狀態（${transfer!.teamName}，與轉會頁相同）`}
-                    mode="float"
-                  >
-                    <span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] ${status.cls}`}>
-                      {status.label}
-                    </span>
-                  </Tip>
-                )}
               </p>
               {/* 日期與剩餘時間用文字字型（Geist）＋等寬數字，不用 Fira Code（參考站同樣做法）。 */}
               <p className="mt-0.5 text-muted [font-variant-numeric:tabular-nums]">
-                {/* 日期、期間、剩餘時間各自不斷行，空間不夠時整段換到下一行（使用者 2026-11-24 加了起點後變長）。 */}
                 <span className={left ? "text-win" : "text-muted"}>
                   {left ? "Active" : "Expired"}
                 </span>
                 {" · "}
-                <span className="whitespace-nowrap">
-                  {since && (
-                    <Tip
-                      label="起點是在這隊連續效力的開始（依出賽紀錄，2015 年前以出道日補正）；Leaguepedia 沒有簽約日"
-                      mode="float"
-                    >
-                      <span>{since.replace("-", "/")}</span>
-                    </Tip>
-                  )}
-                  {since && " → "}
-                  {formatContractDate(contract.until)}
-                </span>{" "}
-                {(total !== null || left) && (
-                  <span className="whitespace-nowrap">
-                    {total !== null && `· ${monthsText(total)} `}
-                    {left && `· ${left} remaining`}
-                  </span>
-                )}
+                {formatContractDate(contract.until)}
+                {left && ` · ${left} remaining`}
               </p>
-              {(transfer?.from || transfer?.to) && (
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-                  {transfer.from ? "From" : "Joined"}
-                  <span className="inline-flex items-center gap-1 text-foreground/90">
-                    {(transfer.from ?? transfer.to)!.logo && (
-                      // eslint-disable-next-line @next/next/no-img-element -- 本機快取的隊伍 Logo，小圖
-                      <img
-                        src={(transfer.from ?? transfer.to)!.logo!}
-                        alt=""
-                        className="size-3.5 object-contain"
-                      />
-                    )}
-                    {(transfer.from ?? transfer.to)!.name}
-                  </span>
-                </p>
-              )}
             </div>
           </div>
         ) : (
-          <p className="mt-2 text-sm text-muted">No contract end date on Leaguepedia</p>
+          <p className="text-sm text-muted">No contract end date on Leaguepedia</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * 在隊卡（使用者 2026-11-24 選 H2「時間軸版」）：在這隊多久與本季轉會期狀態，
+ * 下面一條細時間軸從在隊起點到合約到期，綠色是已經過的部分、白點是今天；有來自／去向的隊伍時另起一行。
+ * 起點是在這隊連續效力的開始（依出賽紀錄，2015 年前以出道日補正）；Leaguepedia 沒有簽約日。
+ */
+function TenureCard({
+  contract,
+  today,
+  transfer,
+}: {
+  contract: PlayerContract | null;
+  today: string;
+  transfer: ReturnType<typeof playerTransferCard>;
+}) {
+  const tenure = transfer?.tenure ?? null;
+  const status = transfer ? TRANSFER_STATUS[transfer.status] : null;
+  if (!tenure && !status) return null;
+  const since = tenure ? tenure.from : null;
+  const teamName = transfer?.teamName ?? "";
+  // 已在隊多久：還在隊上算到今天；已離開算到最後一場。
+  const served = tenure ? tenure.months : null;
+  const until = contract && tenure?.open ? contract.until : null;
+  const total = since && until ? monthsBetween(`${since}-01`, until) : null;
+  const done =
+    since && until && total
+      ? Math.max(0, Math.min(1, monthsBetween(`${since}-01`, today) / total))
+      : null;
+  const other = transfer?.from ?? transfer?.to ?? null;
+  return (
+    <section aria-labelledby="tenure-heading" className="flex flex-1 flex-col">
+      <h2
+        id="tenure-heading"
+        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+      >
+        <History size={14} aria-hidden="true" />
+        Tenure
+        <SubTip label="起點是在這隊連續效力的開始（依出賽紀錄，2015 年前以出道日補正）；Leaguepedia 沒有簽約日，所以時間軸畫到合約到期日。右上是本季轉會期的狀態，與轉會頁相同。">
+          在隊
+        </SubTip>
+      </h2>
+      <div className="flex flex-1 flex-col justify-center gap-2 rounded-xl bg-surface px-4 py-3.5 text-sm [font-variant-numeric:tabular-nums]">
+        <p className="flex items-center gap-2">
+          {served !== null ? (
+            <span>
+              {monthsText(served)}
+              {tenure?.capped ? "+" : ""}{" "}
+              <span className="text-muted">
+                {tenure?.open ? "with" : "at"} {teamName}
+              </span>
+            </span>
+          ) : (
+            <span className="text-muted">{teamName}</span>
+          )}
+          {status && (
+            <span className={`ml-auto rounded-full px-2 py-0.5 text-[10px] ${status.cls}`}>
+              {status.label}
+            </span>
+          )}
+        </p>
+        {done !== null && (
+          <span
+            aria-hidden="true"
+            className="relative block h-[3px] rounded-full bg-foreground/[0.08]"
+          >
+            <span
+              className="absolute inset-y-0 left-0 rounded-full bg-[linear-gradient(90deg,color-mix(in_oklab,var(--win)_35%,transparent),var(--win))]"
+              style={{ width: `${done * 100}%` }}
+            />
+            <span
+              className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground shadow-[0_0_0_3px_var(--surface)]"
+              style={{ left: `${done * 100}%` }}
+            />
+          </span>
+        )}
+        {since && (
+          // 兩端同一種寫法（使用者 2026-11-24：一邊 2013/04、一邊 Nov 19, 2029 很怪）：都寫「Apr 2013」到月；
+          // 合約的確切到期日在上面的合約卡。
+          <p className="flex justify-between text-xs text-muted">
+            <span>{monthYear(since)}</span>
+            <span>
+              {until
+                ? `${monthYear(until)}${total !== null ? ` · ${monthsText(total)}` : ""}`
+                : tenure && !tenure.open
+                  ? monthYear(tenure.to)
+                  : ""}
+            </span>
+          </p>
+        )}
+        {other && (
+          <p className="flex items-center gap-1.5 text-xs text-muted">
+            {transfer?.from ? "From" : "Joined"}
+            <span className="inline-flex items-center gap-1 text-foreground/90">
+              {other.logo && (
+                // eslint-disable-next-line @next/next/no-img-element -- 本機快取的隊伍 Logo，小圖
+                <img src={other.logo} alt="" className="size-3.5 object-contain" />
+              )}
+              {other.name}
+            </span>
+          </p>
         )}
       </div>
     </section>
@@ -1300,6 +1376,8 @@ function Participation({
   more?: string;
 }) {
   const list = limit ? p.competitions.slice(0, limit) : p.competitions;
+  // 隊伍改用 Logo（使用者 2026-11-24）；全部都是同一隊就不放，只要有一筆不同就每列都標。
+  const oneTeam = new Set(p.competitions.map((c) => c.teamId ?? c.teamCode)).size <= 1;
   return (
     <section aria-labelledby="history-heading" className="mt-6">
       <h2
@@ -1325,7 +1403,20 @@ function Participation({
                   <span className="text-muted tabular-nums">
                     {year ?? c.competition.season ?? ""}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-muted">· {c.teamCode ?? "—"}</span>
+                  <span className="flex min-w-0 flex-1 items-center">
+                    {!oneTeam &&
+                      (c.teamId ? (
+                        <Tip label={c.teamCode ?? ""} mode="float">
+                          {teamLogoSrc(c.teamId) ? (
+                            <AdaptiveLogo src={teamLogoSrc(c.teamId)!} size={18} />
+                          ) : (
+                            <span className="text-muted">{c.teamCode ?? "—"}</span>
+                          )}
+                        </Tip>
+                      ) : (
+                        <span className="truncate text-muted">{c.teamCode ?? "—"}</span>
+                      ))}
+                  </span>
                   <span className="w-20 text-right whitespace-nowrap text-muted tabular-nums">
                     {gamesLabel(c.games)}
                   </span>
@@ -1643,7 +1734,7 @@ function Averages({
 
 /**
  * 同位置的區間條（使用者 2026-11-23：中間用線條圖標位置與中位數，頭尾標最高與最低，中位數放箭頭）：
- * 細線是同位置最低到最高，兩端寫數值；線上方的小箭頭是中位數（懸停看數值）；圓點是本人，顏色同名次色階。
+ * 細線是同位置最低到最高，兩端是紡錘形端點並寫數值；線上方懸空的小箭頭是中位數（懸停看數值）；圓點是本人，顏色同名次色階。
  */
 function RangeBar({
   value,
@@ -1662,12 +1753,16 @@ function RangeBar({
     <span className="relative block h-8 text-[10px] text-muted tabular-nums">
       {/* 線放在上半部，數值標在線下方兩端。 */}
       <span aria-hidden="true" className="absolute inset-x-0 top-3 h-px bg-foreground/20" />
-      {/* 中位數：線上一道短刻度，上方箭頭（圓點在前面，箭頭放在線上方才不會被蓋住）。 */}
-      <span
-        aria-hidden="true"
-        className="absolute top-[7px] h-2.5 w-px -translate-x-1/2 bg-foreground/50"
-        style={{ left: pos(range.median) }}
-      />
+      {/* 兩端：短的紡錘形端點（中間粗、上下收細），和陣容對照、Rating 同一套（使用者 2026-11-24）。 */}
+      {[0, 100].map((x) => (
+        <span
+          key={x}
+          aria-hidden="true"
+          className="absolute top-3 block h-3 w-[2px] -translate-x-1/2 -translate-y-1/2 bg-foreground/60 [clip-path:polygon(50%_0,100%_50%,50%_100%,0_50%)]"
+          style={{ left: `${x}%` }}
+        />
+      ))}
+      {/* 中位數只用線上方懸空的小箭頭，不畫刻度線（使用者 2026-11-24）。 */}
       <span className="absolute -top-1.5 -translate-x-1/2" style={{ left: pos(range.median) }}>
         <Tip label={medianLabel} mode="float">
           <span aria-hidden="true" className="text-xs leading-none text-foreground/70">

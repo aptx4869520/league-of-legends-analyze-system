@@ -12,6 +12,10 @@ export interface NewsListView {
     image: string | null;
     /** 已格式化的日期（MM/DD）。 */
     date: string | null;
+    /** 來源標示（PTT、X 等，和主來源不同時才有）。 */
+    source?: string;
+    /** 排序用的 ISO 時間（合併多個來源時）。 */
+    at?: string;
   }>;
   /** 來源說明（懸停）。 */
   note: string;
@@ -20,10 +24,14 @@ export interface NewsListView {
 }
 
 const DEFAULT_SHOWN = 5;
+/** 分頁（使用者 2026-11-24：EN、中、PTT、X 分成四類）；PTT、X 只有選手頁有，沒有資料的分頁不顯示。 */
 const LANGS = [
-  { key: "en", label: "EN", title: "英文新聞（Sheep Esports）" },
-  { key: "zh", label: "中", title: "中文新聞（虎撲）" },
+  { key: "en", label: "EN", title: "英文新聞（Sheep Esports）", empty: "近期沒有相關的英文新聞" },
+  { key: "zh", label: "中", title: "中文新聞（虎撲）", empty: "近期沒有提到這裡的虎撲新聞" },
+  { key: "ptt", label: "PTT", title: "PTT LoL 板", empty: "近期沒有提到這裡的 PTT 文章" },
+  { key: "x", label: "X", title: "X（Sheep Esports）", empty: "近期沒有提到這裡的 X 貼文" },
 ] as const;
+type NewsKey = (typeof LANGS)[number]["key"];
 
 /**
  * 新聞清單與中英切換（ADR-074）：預設英文；英文沒有文章時直接顯示中文。
@@ -32,15 +40,25 @@ const LANGS = [
 export function NewsSwitch({
   english,
   chinese,
+  ptt = null,
+  x = null,
   shown: SHOWN = DEFAULT_SHOWN,
 }: {
   english: NewsListView | null;
   chinese: NewsListView | null;
+  /** PTT LoL 板（選手頁，轉會消息管線）；沒有資料時不顯示這個分頁。 */
+  ptt?: NewsListView | null;
+  /** X 貼文（選手頁，轉會消息管線）；沒有資料時不顯示這個分頁。 */
+  x?: NewsListView | null;
   /** 先顯示幾則（選手頁出賽歷程分頁 3 則，讓右欄底部與左、中欄切齊）。 */
   shown?: number;
 }) {
-  const [lang, setLang] = useState<"en" | "zh">(english?.items.length ? "en" : "zh");
-  const list = lang === "en" ? english : chinese;
+  const lists: Record<NewsKey, NewsListView | null> = { en: english, zh: chinese, ptt, x };
+  const tabs = LANGS.filter((l) => l.key === "en" || l.key === "zh" || lists[l.key]?.items.length);
+  const [lang, setLang] = useState<NewsKey>(
+    tabs.find((l) => lists[l.key]?.items.length)?.key ?? "en",
+  );
+  const list = lists[lang];
   return (
     <section aria-labelledby="news-heading" className="motion-rise">
       <h2
@@ -58,7 +76,7 @@ export function NewsSwitch({
         )}
         {list?.stale && <NoteTip align="right" label={list.note} />}
         <span role="group" aria-label="新聞語言" className="ml-auto flex items-center gap-0.5">
-          {LANGS.map((l) => {
+          {tabs.map((l) => {
             const on = lang === l.key;
             return (
               <Tip key={l.key} label={l.title} mode="float">
@@ -78,7 +96,7 @@ export function NewsSwitch({
       </h2>
       {!list || list.items.length === 0 ? (
         <p className="rounded-xl bg-surface px-4 py-3 text-xs text-muted">
-          {lang === "zh" ? "近期沒有提到這裡的虎撲新聞" : "近期沒有相關的英文新聞"}
+          {LANGS.find((l) => l.key === lang)?.empty}
         </p>
       ) : (
         <div className="rounded-xl bg-surface">
@@ -132,7 +150,12 @@ function NewsRow({ item: i }: { item: NewsListView["items"][number] }) {
         )}
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 leading-snug">{i.title}</span>
-          {i.date && <span className="mt-1 block text-xs text-muted tabular-nums">{i.date}</span>}
+          {(i.date || i.source) && (
+            <span className="mt-1 block text-xs text-muted tabular-nums">
+              {i.date}
+              {i.source && `${i.date ? " · " : ""}${i.source}`}
+            </span>
+          )}
         </span>
       </a>
     </li>

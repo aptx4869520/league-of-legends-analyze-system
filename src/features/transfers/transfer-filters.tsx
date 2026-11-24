@@ -1,5 +1,7 @@
 "use client";
 
+import { lab } from "@/features/transfers/transfer-i18n";
+import type { Lang } from "@/features/transfers/transfer-i18n";
 import { useState } from "react";
 import { Tags } from "@/features/common/icons";
 import { Tip } from "@/features/common/tip";
@@ -62,14 +64,15 @@ export const CATEGORY_META: Record<
   },
 };
 
-const ORDER: TransferCategory[] = ["new", "stay", "expired", "pending", "maybe", "rumor", "left"];
+// 未宣布排在合約到期前面（使用者 2026-11-24）。
+const ORDER: TransferCategory[] = ["new", "stay", "pending", "expired", "maybe", "rumor", "left"];
 
 export function TransferFilters({
   counts,
   children,
   lang = "zh",
 }: {
-  lang?: "zh" | "en";
+  lang?: Lang;
   counts: Record<TransferCategory, number>;
   children: React.ReactNode;
 }) {
@@ -86,7 +89,7 @@ export function TransferFilters({
           All tags（使用者 2026-11-24）：平常只有標籤圖示，懸停才展開文字（圖示優先，UI 原則）；
           點了取消篩選，沒有選任何分類時亮著，表示目前顯示全部。
         */}
-        <Tip label="All tags" className="mr-1">
+        <Tip label={lab("All tags", lang)} className="mr-1">
           <button
             type="button"
             aria-pressed={on === null}
@@ -121,7 +124,7 @@ export function TransferFilters({
                 } ${on && !active ? "opacity-50" : ""}`}
               >
                 <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${m.dot}`} />
-                {m.label}
+                {lab(m.label, lang)}
                 <span className="text-[10px] text-muted tabular-nums">{counts[c]}</span>
               </button>
             </Tip>

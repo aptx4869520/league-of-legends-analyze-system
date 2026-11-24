@@ -10,9 +10,10 @@ import { scoreTone } from "@/lib/stats/metric-tone";
 import {
   TRANSFER_ROLE_NAMES,
   TransferRoleIcon,
+  roleShort,
   transferRoleName,
 } from "@/features/transfers/transfer-role-icon";
-import { tr, type Lang } from "@/features/transfers/transfer-i18n";
+import { lab, tr, type Lang } from "@/features/transfers/transfer-i18n";
 import type {
   PersonStatus,
   RosterMember,
@@ -150,10 +151,12 @@ function Entry({ card, lang = "zh" }: { card: TransferPlayerCard; lang?: Lang })
             {card.intl > 0 && <span className="ml-1 text-xs text-accent">+{card.intl}</span>}
           </span>
         )}
-        <span className={`ml-auto rounded-full px-2 py-0.5 text-[10px] ${st.cls}`}>{st.label}</span>
+        <span className={`ml-auto rounded-full px-2 py-0.5 text-[10px] ${st.cls}`}>
+          {lab(st.label, lang)}
+        </span>
       </span>
       {card.base !== null && (
-        <Field label="Rating">
+        <Field label={lab("Rating", lang)}>
           {t$("選手評分", "Player rating")} {card.base.toFixed(1)}
           {card.roleRank && <RankTag role={card.role} rank={card.roleRank} />}
           <span className="text-muted">
@@ -164,7 +167,7 @@ function Entry({ card, lang = "zh" }: { card: TransferPlayerCard; lang?: Lang })
         </Field>
       )}
       {card.intl > 0 && (
-        <Field label="Honors">
+        <Field label={lab("Honors", lang)}>
           {t$("成就", "Honors")} +{card.intl}
           {card.honors.length > 0 && (
             // 各賽事另起一行、和「成就」左側切齊（使用者 2026-11-24：換行時不再錯位）。
@@ -189,17 +192,17 @@ function Entry({ card, lang = "zh" }: { card: TransferPlayerCard; lang?: Lang })
         </Field>
       )}
       {card.contractEnd && (
-        <Field label="Contract">
+        <Field label={lab("Contract", lang)}>
           {t$("到", "Until")} {ymd(card.contractEnd)}
         </Field>
       )}
       {card.from && (
-        <Field label="From">
+        <Field label={lab("From", lang)}>
           <TeamChip t={card.from} />
         </Field>
       )}
       {t && (
-        <Field label="Tenure">
+        <Field label={lab("Tenure", lang)}>
           {card.status === "left" || !t.open ? (
             // 年資在前、期間淡色在後（使用者 2026-11-24），和還在隊上的「4y 11m（2022/01 起）」同一種讀法。
             <>
@@ -222,7 +225,7 @@ function Entry({ card, lang = "zh" }: { card: TransferPlayerCard; lang?: Lang })
         </Field>
       )}
       {card.to && (
-        <Field label="Joined">
+        <Field label={lab("Joined", lang)}>
           <TeamChip t={card.to} />
         </Field>
       )}
@@ -271,7 +274,7 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function Member({ m, year }: { m: RosterMember; year: "prev" | "next" }) {
+function Member({ m, year, lang = "zh" }: { m: RosterMember; year: "prev" | "next"; lang?: Lang }) {
   const nameCls = m.status ? STATUS[m.status].name : "text-foreground";
   return (
     <span className="flex min-w-0 flex-col gap-1.5">
@@ -303,7 +306,7 @@ function Member({ m, year }: { m: RosterMember; year: "prev" | "next" }) {
               <span className="text-center text-xs leading-normal tabular-nums">
                 {m.coach && m.coach.rate !== null ? (
                   <>
-                    <span className="mr-1 text-[10px] text-muted">Win%</span>
+                    <span className="mr-1 text-[10px] text-muted">{lab("Win%", lang)}</span>
                     <span className={m.coach.rate >= 0.5 ? "text-win" : "text-loss"}>
                       {Math.round(m.coach.rate * 100)}%
                     </span>
@@ -317,7 +320,7 @@ function Member({ m, year }: { m: RosterMember; year: "prev" | "next" }) {
               <span className="-mt-1 text-center text-[10px] text-muted tabular-nums">
                 {m.coach?.rank ? (
                   <>
-                    Coach{" "}
+                    {lab("Coach", lang)}{" "}
                     <span className={m.coach.rank.rank <= 3 ? "text-accent" : "text-foreground/80"}>
                       {m.coach.rank.rank}
                     </span>
@@ -350,7 +353,7 @@ function Member({ m, year }: { m: RosterMember; year: "prev" | "next" }) {
             <span className="-mt-1 text-center text-[10px] text-muted tabular-nums">
               {m.roleRank ? (
                 <>
-                  {TRANSFER_ROLE_NAMES[m.role] ?? m.role}{" "}
+                  {roleShort(m.role, lang)}{" "}
                   <span className={m.roleRank.rank <= 3 ? "text-accent" : "text-foreground/80"}>
                     {m.roleRank.rank}
                   </span>
@@ -383,14 +386,14 @@ function Member({ m, year }: { m: RosterMember; year: "prev" | "next" }) {
             </span>
           ) : year === "prev" ? (
             <>
-              <Stat label="Pool">{m.pool || "–"}</Stat>
+              <Stat label={lab("Pool", lang)}>{m.pool || "–"}</Stat>
               <Stat label="KDA">{m.kda === null ? "–" : m.kda.toFixed(1)}</Stat>
               <Stat label="POM">{m.pom}</Stat>
             </>
           ) : (
             <>
-              <Stat label="Age">{m.age ?? "–"}</Stat>
-              <Stat label="Exp">
+              <Stat label={lab("Age", lang)}>{m.age ?? "–"}</Stat>
+              <Stat label={lab("Exp", lang)}>
                 <span className="whitespace-nowrap">
                   {m.careerMonths === null
                     ? "–"
@@ -425,7 +428,9 @@ function RosterScore({
   leagueLogo,
   delta,
   scale,
+  lang = "zh",
 }: {
+  lang?: Lang;
   /** 兩排共用的刻度（最小～最大），換人後金點的移動才看得出來。 */
   scale: [number, number];
   total: number;
@@ -525,7 +530,7 @@ function RosterScore({
         <span className="-ml-0.5 self-end pb-px text-[9px] tabular-nums">/{all.length}</span>
         {vsAvg !== null && (
           <span className="ml-2.5 text-[10px]">
-            Avg{" "}
+            {lab("Avg", lang)}{" "}
             <span className={`tabular-nums ${vsAvg >= 0 ? "text-win" : "text-loss"}`}>
               {vsAvg >= 0 ? "+" : ""}
               {vsAvg}
@@ -535,7 +540,7 @@ function RosterScore({
       </span>
       <span className="flex w-40 shrink-0 items-center justify-end gap-1.5 text-muted">
         <Users size={12} aria-hidden="true" />
-        <span>Roster</span>
+        <span>{lab("Roster", lang)}</span>
         <span className="text-sm font-semibold text-foreground tabular-nums">
           {total.toFixed(0)}
         </span>
@@ -609,6 +614,7 @@ export function RosterCardBody({
             scale={scale}
             leagueCode={card.leagueCode}
             leagueLogo={card.leagueLogo}
+            lang={lang}
             delta={
               year === "next" && score?.rosterPrev != null
                 ? Number(total.toFixed(0)) - Number(score.rosterPrev.toFixed(0))
@@ -622,7 +628,7 @@ export function RosterCardBody({
         style={{ gridTemplateColumns: `repeat(${Math.max(5, list.length)}, minmax(0, 1fr))` }}
       >
         {list.map((m) => (
-          <Member key={m.role} m={m} year={year} />
+          <Member key={m.role} m={m} year={year} lang={lang} />
         ))}
       </span>
     </span>
@@ -635,7 +641,7 @@ export function RosterCardBody({
         {rosterSettled(score) && <RosterSetMark plain />}
         {score && score.lines.length > 0 && (
           <span className="ml-auto shrink-0 text-[11px] text-muted">
-            Transfer{" "}
+            {lab("Transfer", lang)}{" "}
             <span className={`text-sm font-semibold tabular-nums ${deltaTone(score.total)}`}>
               {signed(score.total)}
             </span>
@@ -690,14 +696,16 @@ export function TeamScoreCard({ s, lang = "zh" }: { s: TeamTransferScore; lang?:
   return (
     <span className="block w-[20rem] space-y-1.5 py-1 text-[11px]">
       <span className="flex items-baseline">
-        <span className="text-xs font-semibold text-foreground">Team transfer score</span>
+        <span className="text-xs font-semibold text-foreground">
+          {lab("Team transfer score", lang)}
+        </span>
         <span className={`ml-auto text-sm tabular-nums ${deltaTone(s.total)}`}>
           {signed(s.total)}
         </span>
       </span>
       {(s.rosterPrev !== null || s.rosterNext !== null) && (
         <span className="flex items-baseline text-muted">
-          <span>{t$("Roster 戰隊評分", "Roster score")}</span>
+          <span>{lang === "zh-all" ? "戰隊評分" : t$("Roster 戰隊評分", "Roster score")}</span>
           <span className="ml-auto text-foreground tabular-nums">
             {s.rosterPrev?.toFixed(0) ?? "–"} → {s.rosterNext?.toFixed(0) ?? "–"}
           </span>
@@ -708,7 +716,7 @@ export function TeamScoreCard({ s, lang = "zh" }: { s: TeamTransferScore; lang?:
           key={l.role}
           className="grid grid-cols-[3.2rem_minmax(0,1fr)_3rem] items-baseline gap-1.5"
         >
-          <span className="text-muted">{TRANSFER_ROLE_NAMES[l.role] ?? l.role}</span>
+          <span className="text-muted">{roleShort(l.role, lang)}</span>
           <span className="min-w-0 truncate text-foreground/85">
             {l.kind === "change" || l.kind === "unscored" ? (
               <>
@@ -778,7 +786,9 @@ export function RosterSetMark({ plain = false, lang = "zh" }: { plain?: boolean;
       label={
         lang === "en"
           ? "Roster set: all five starters officially confirmed"
-          : "Roster set：五個先發都已官方確認"
+          : lang === "zh-all"
+            ? "陣容已確定：五個先發都已官方確認"
+            : "Roster set：五個先發都已官方確認"
       }
       mode="float"
       className="shrink-0"

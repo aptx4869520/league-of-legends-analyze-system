@@ -25,7 +25,7 @@ import type {
 } from "@/server/services/esports/transfer-insights";
 import type { TransferTeam } from "@/server/services/esports/transfers-service";
 import { teamLogoSrc } from "@/server/services/media/media-service";
-import type { Lang } from "@/features/transfers/transfer-i18n";
+import { lab, type Lang } from "@/features/transfers/transfer-i18n";
 
 /** 表格的欄：後勤欄合併 BP 教練與其他教練。 */
 const COLUMNS: Array<{ key: string; roles: TransferRole[]; label: string }> = [
@@ -83,7 +83,7 @@ export function TransferTable({
               <th key={c.key} scope="col" className="px-2 py-2.5 text-center font-normal">
                 <span className="inline-flex items-center gap-1.5">
                   <TransferRoleIcon role={c.roles[0]} />
-                  {c.label}
+                  {lab(c.label, lang)}
                 </span>
               </th>
             ))}
@@ -94,11 +94,11 @@ export function TransferTable({
                 align="right"
                 side="bottom"
               >
-                <span>Roster</span>
+                <span>{lab("Roster", lang)}</span>
               </Tip>
             </th>
             <th scope="col" className="px-4 py-2.5 text-right font-normal">
-              Transfer
+              {lab("Transfer", lang)}
             </th>
           </tr>
         </thead>

@@ -14,7 +14,23 @@ export interface PlayerDebutFile {
   meta: { source: "leaguepedia"; fetchedAt: string; basis: "personal-noncommercial" };
   /** 本站選手 ID → 出道日（YYYY-MM-DD）。 */
   debuts: Record<string, string>;
+  /**
+   * 2015 年前出道的選手在 2015 年前效力過的隊伍（使用者 2026-11-24：本機比賽資料從 2015 年開始，
+   * Team History 缺 Faker 的 SKT T1 2013–2014）：Leaguepedia 隊名、第一場與最後一場日期、一級賽事場數，舊到新。
+   */
+  early?: Record<string, EarlyStint[]>;
 }
+
+export interface EarlyStint {
+  /** Leaguepedia 隊名（例如「SK Telecom T1 K」）。 */
+  team: string;
+  first: string;
+  last: string;
+  games: number;
+}
+
+/** 本機比賽資料的起始年；早於這年的隊伍經歷另外向 Leaguepedia 查。 */
+export const LOCAL_DATA_FROM = "2015-01-01";
 
 /** 不算出道的盃賽（Leagues.League_Short）。 */
 export const DEBUT_EXCLUDED_LEAGUES = ["KeSPA Cup", "DC"];
@@ -68,6 +84,29 @@ export async function syncPlayerDebuts(options: {
   }
   // 一筆都沒查到多半是來源出問題，保留上一份（AGENTS 第 10 條）。
   if (Object.keys(debuts).length === 0) return { players: players.length, found: 0 };
+  // 2015 年前出道的人：再查 2015 年前每支隊伍的第一場、最後一場與場數（同一組一級賽事條件）。
+  const veterans = players.filter((p) => debuts[p.id] && debuts[p.id] < LOCAL_DATA_FROM);
+  const early: Record<string, EarlyStint[]> = {};
+  for (let i = 0; i < veterans.length; i += 40) {
+    const batch = veterans.slice(i, i + 40);
+    const rows = await options.client.query({
+      tables: "ScoreboardPlayers=SP,Tournaments=T,Leagues=L",
+      joinOn: "SP.OverviewPage=T.OverviewPage,T.League=L.League",
+      fields:
+        "SP.Link=Link,SP.Team=Team,MIN(SP.DateTime_UTC)=First,MAX(SP.DateTime_UTC)=Last,COUNT(*)=Games",
+      where: `SP.Link IN (${batch.map((p) => quote(p.page)).join(",")}) AND SP.DateTime_UTC < ${quote(LOCAL_DATA_FROM)} AND T.TournamentLevel='Primary' AND (L.League_Short IS NULL OR L.League_Short NOT IN (${excluded}))`,
+      groupBy: "SP.Link,SP.Team",
+    });
+    for (const r of rows) {
+      const id = idByPage.get((r.Link ?? "").toLowerCase());
+      const first = (r.First ?? "").slice(0, 10);
+      const last = (r.Last ?? "").slice(0, 10);
+      if (!id || !r.Team || !/^\d{4}-\d{2}-\d{2}$/.test(first)) continue;
+      (early[id] ??= []).push({ team: r.Team.trim(), first, last, games: Number(r.Games) || 0 });
+    }
+  }
+  for (const list of Object.values(early)) list.sort((a, b) => a.first.localeCompare(b.first));
+  log(`2015 年前出道：${veterans.length} 位，查到早期隊伍 ${Object.keys(early).length} 位`);
   const data: PlayerDebutFile = {
     meta: {
       source: "leaguepedia",
@@ -75,6 +114,7 @@ export async function syncPlayerDebuts(options: {
       basis: "personal-noncommercial",
     },
     debuts,
+    early,
   };
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(`${file}.tmp`, `${JSON.stringify(data)}\n`);
@@ -97,6 +137,12 @@ export function playerDebuts(file = defaultFile()): Record<string, string> {
   } catch {
     return {};
   }
+}
+
+/** 選手 ID → 2015 年前的隊伍經歷（舊到新）；沒有資料回傳空陣列。 */
+export function playerEarlyStints(playerId: string, file = defaultFile()): EarlyStint[] {
+  playerDebuts(file);
+  return cache?.data.early?.[playerId] ?? [];
 }
 
 /** 兩個日期（YYYY-MM-DD）之間的整月數。 */

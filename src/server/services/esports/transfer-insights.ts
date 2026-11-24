@@ -347,7 +347,13 @@ export function transferInsights(board: TransferBoard): TransferInsights {
     status: PersonStatus | null,
   ): RosterMember => {
     const sc = person ? find(person) : undefined;
-    const pid = person?.playerId ?? sc?.playerId ?? null;
+    // 沒有 Leaguepedia 代號的人（比賽資料來自 Oracle's Elixir 的老選手或教練，例如回鍋 T1 的 Roach）用名字比對本站選手；
+    // 原本只有傳聞人選有這一步，官方確定後就查不到照片（使用者 2026-11-24：Roach 的照片又不見了）。
+    const pid =
+      person?.playerId ??
+      sc?.playerId ??
+      (person ? idByName.get(person.name.toLowerCase()) : undefined) ??
+      null;
     const st = pid ? yearStats.get(pid) : undefined;
     const debut = pid ? debuts[pid] : undefined;
     const first = debut ?? (pid ? spans.get(pid)?.[0]?.first : undefined);

@@ -14,7 +14,7 @@ import {
 } from "@/features/common/icons";
 import { Tip } from "@/features/common/tip";
 import { TransferSearch, highlightPlayer, type TransferSearchEntry } from "./transfer-search";
-import { publicBase, type Lang } from "./transfer-i18n";
+import { lab, publicBase, zhTip, type Lang } from "./transfer-i18n";
 
 export type TransferView = "in" | "out";
 
@@ -194,9 +194,12 @@ export function TransferViews({
               ? view === "in"
                 ? "Incoming: who fills each role (click for Outgoing: where last season's players went)"
                 : "Outgoing: where last season's players went (click for Incoming: who fills each role)"
-              : view === "in"
-                ? "Incoming：看這個位置換誰（點擊切換為 Outgoing：上季選手去哪）"
-                : "Outgoing：看上季選手去哪（點擊切換為 Incoming：這個位置換誰）"
+              : zhTip(
+                  view === "in"
+                    ? "Incoming：看這個位置換誰（點擊切換為 Outgoing：上季選手去哪）"
+                    : "Outgoing：看上季選手去哪（點擊切換為 Incoming：這個位置換誰）",
+                  lang,
+                )
           }
           mode="float"
         >
@@ -218,7 +221,9 @@ export function TransferViews({
           >
             <ArrowLeftRight size={13} aria-hidden="true" className="text-muted" />
             {/* 小寫為主的字視覺中心偏低，比旁邊的圖示低約 1px（使用者 2026-11-22：上下高度歪），往上提 1px。 */}
-            <span className="-translate-y-px">{view === "in" ? "Incoming" : "Outgoing"}</span>
+            <span className="-translate-y-px">
+              {lab(view === "in" ? "Incoming" : "Outgoing", lang)}
+            </span>
           </button>
         </Tip>
         {period !== null && (
@@ -230,7 +235,10 @@ export function TransferViews({
                 label={
                   en
                     ? "Historical: a past transfer window, compared from the players who played the most in each season (match data), not the official roster changes at the time"
-                    : "Historical：歷年轉會期，依本機比賽資料比對兩季實際上場最多的選手，不是當時的官方異動紀錄"
+                    : zhTip(
+                        "Historical：歷年轉會期，依本機比賽資料比對兩季實際上場最多的選手，不是當時的官方異動紀錄",
+                        lang,
+                      )
                 }
                 mode="float"
               >
@@ -240,7 +248,7 @@ export function TransferViews({
             )}
             {period}
             <ArrowRight size={12} aria-hidden="true" />
-            {view === "out" ? "Destination" : (nextLabel ?? "Next Season")}
+            {view === "out" ? lab("Destination", lang) : (nextLabel ?? lab("Next Season", lang))}
             {note}
           </span>
         )}
@@ -248,7 +256,7 @@ export function TransferViews({
         <div className={`ml-auto flex items-center gap-1 ${period !== null ? "sm:ml-2" : ""}`}>
           {years.length > 1 && (
             <FilterMenu
-              label="Transfer window"
+              label={lab("Transfer window", lang)}
               icon={<CalendarRange size={14} aria-hidden="true" />}
               native={pub}
               align="right"

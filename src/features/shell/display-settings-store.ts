@@ -50,6 +50,33 @@ export function setTheme(theme: Theme) {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
+/**
+ * 切換主題並播過場動畫（使用者 2026-11-24：全站 Dark／Light／System 切換時有動畫）：
+ * 用 View Transitions，新主題從點擊的位置以圓形擴散蓋過舊畫面（`globals.css` 的 theme-reveal）；
+ * 瀏覽器不支援時直接切換。origin 是點擊位置（視窗座標）。
+ */
+export function setThemeAnimated(theme: Theme, origin?: { x: number; y: number }) {
+  const doc = document as Document & {
+    startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+  };
+  if (!doc.startViewTransition || theme === getTheme()) {
+    setTheme(theme);
+    return;
+  }
+  const root = document.documentElement;
+  const x = origin?.x ?? window.innerWidth - 40;
+  const y = origin?.y ?? 20;
+  // 圓的半徑要蓋到離點擊位置最遠的角。
+  const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  root.style.setProperty("--theme-x", `${x}px`);
+  root.style.setProperty("--theme-y", `${y}px`);
+  root.style.setProperty("--theme-r", `${r}px`);
+  root.classList.add("theme-switching");
+  doc
+    .startViewTransition(() => setTheme(theme))
+    .finished.finally(() => root.classList.remove("theme-switching"));
+}
+
 export function setFontScale(scale: FontScale) {
   write(STORAGE_KEYS.fontScale, String(scale));
   document.documentElement.style.setProperty("--font-scale", String(scale));

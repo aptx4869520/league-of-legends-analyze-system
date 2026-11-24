@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { formatDateTime } from "@/lib/format";
 import { getHupuNewsService } from "@/server/services/news/hupu-news-service";
 import { getTeamNewsService } from "@/server/services/news/team-news-service";
+import { readTransferNews } from "@/server/services/esports/transfer-news-service";
 import { NewsSwitch, type NewsListView } from "./news-switch";
 
 /**
@@ -23,7 +24,10 @@ export async function TeamNews({
   keywords,
   subject = "隊名或現役選手",
   shown,
+  playerId,
 }: {
+  /** 選手頁：另外併入轉會消息管線裡提到這位選手的 PTT（中）與 X（英）貼文（使用者 2026-11-24）。 */
+  playerId?: string;
   team: { id: string; name: string; code?: string };
   /** 隊名、代號、別名與現役選手 ID：只列標題提到本隊的文章。 */
   keywords: string[];
@@ -53,6 +57,7 @@ export async function TeamNews({
           link: i.link,
           image: null,
           date: i.publishedAt ? formatDateTime(i.publishedAt).slice(0, 5) : null,
+          at: i.publishedAt ?? undefined,
         })),
         stale: en.stale,
         note: `來源：${en.source}（經 Google News 搜尋，個人非商用）。${en.stale ? "目前連不上，顯示較早取得的資料；" : ""}取得時間 ${formatDateTime(en.fetchedAt)}。只列標題提到${subject}的文章；點標題在新分頁開原文。`,
@@ -66,11 +71,42 @@ export async function TeamNews({
           link: i.link,
           image: i.image,
           date: i.publishedAt ? formatDateTime(i.publishedAt).slice(0, 5) : null,
+          at: i.publishedAt ?? undefined,
         })),
         stale: zh.stale,
         note: `來源：虎撲英雄聯盟新聞（個人非商用）。虎撲一次只給最新 35 則，本站持續累積${zh.since ? `（目前從 ${formatDateTime(zh.since).slice(0, 5)} 起）` : ""}，所以較早的新聞可能沒有。${zh.stale ? "目前連不上，顯示較早取得的資料；" : ""}取得時間 ${formatDateTime(zh.fetchedAt)}。只列標題提到${subject}的文章；點標題在新分頁開虎撲原帖。`,
       }
     : null;
-  if (!english?.items.length && !chinese?.items.length) return null;
-  return <NewsSwitch english={english} chinese={chinese} shown={shown} />;
+  // PTT 與 X（轉會消息管線，`sync:transfer-news`）：標題提到這位選手的，各自一個分頁（使用者 2026-11-24：分成四類）。
+  let ptt: NewsListView | null = null;
+  let x: NewsListView | null = null;
+  if (playerId) {
+    const name = keywords[0]?.toLowerCase() ?? "";
+    const extra = (readTransferNews()?.items ?? []).filter(
+      (i) =>
+        (i.source === "ptt" || i.source === "x") &&
+        i.players.includes(playerId) &&
+        (!name || i.title.toLowerCase().includes(name)),
+    );
+    const toItem = (i: (typeof extra)[number]) => ({
+      key: i.id,
+      title: i.title,
+      link: i.url,
+      image: null,
+      date: formatDateTime(i.at).slice(0, 5),
+      at: i.at,
+    });
+    const view = (items: ReturnType<typeof toItem>[], note: string): NewsListView | null =>
+      items.length > 0 ? { items, note } : null;
+    ptt = view(
+      extra.filter((i) => i.source === "ptt").map(toItem),
+      `來源：PTT LoL 板（轉會消息管線，npm run sync:transfer-news），只列標題提到${subject}的文章；點標題在新分頁開原文。`,
+    );
+    x = view(
+      extra.filter((i) => i.source === "x").map(toItem),
+      `來源：Sheep Esports 在 X 上的貼文（轉會消息管線），只列提到${subject}的貼文；點標題在新分頁開原文。`,
+    );
+  }
+  if (!english?.items.length && !chinese?.items.length && !ptt && !x) return null;
+  return <NewsSwitch english={english} chinese={chinese} ptt={ptt} x={x} shown={shown} />;
 }

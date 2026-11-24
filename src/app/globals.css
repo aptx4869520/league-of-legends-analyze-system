@@ -4163,3 +4163,24 @@ html[data-theme="light"]
     filter: brightness(0) opacity(0.78);
   }
 }
+
+/*
+ * 主題切換的過場（使用者 2026-11-24）：新主題從點擊位置以圓形擴散蓋過舊畫面（View Transitions，
+ * `setThemeAnimated` 設定 --theme-x／y／r）。只在切換主題時套用，不影響其他頁面轉場。
+ */
+html.theme-switching::view-transition-old(root),
+html.theme-switching::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-switching::view-transition-new(root) {
+  animation: theme-reveal 600ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--theme-x) var(--theme-y));
+  }
+  to {
+    clip-path: circle(var(--theme-r) at var(--theme-x) var(--theme-y));
+  }
+}

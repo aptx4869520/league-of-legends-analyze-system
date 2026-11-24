@@ -8,9 +8,13 @@ import { CircleEllipsis, UserRound } from "@/features/common/icons";
 import { InfoTip, Tip } from "@/features/common/tip";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { PlayerCardBody, transferScoreTone } from "@/features/transfers/transfer-insight-cards";
-import { TRANSFER_ROLE_NAMES, TransferRoleIcon } from "@/features/transfers/transfer-role-icon";
+import {
+  TRANSFER_ROLE_NAMES,
+  TransferRoleIcon,
+  roleShort,
+} from "@/features/transfers/transfer-role-icon";
 import type { FreeAgent } from "@/server/services/esports/transfer-insights";
-import type { Lang } from "@/features/transfers/transfer-i18n";
+import { lab, moreLabel, type Lang } from "@/features/transfers/transfer-i18n";
 import { teamLogoSrc } from "@/server/services/media/media-service";
 
 const ROLES = ["top", "jungle", "mid", "bot", "support"] as const;
@@ -53,7 +57,7 @@ export function FreeAgentColumns({
             {/* 表頭靠左、人數靠右（使用者 2026-11-24 試過置中後改回）：和下面各列「名字左、分數右」同一結構，也同看板隊伍卡的標題。 */}
             <h3 className="flex items-center gap-2.5 border-b border-border/60 px-4 py-3">
               <TransferRoleIcon role={role} size={18} />
-              <span className="font-semibold">{TRANSFER_ROLE_NAMES[role]}</span>
+              <span className="font-semibold">{roleShort(role, lang)}</span>
               <span className="ml-auto text-xs text-muted tabular-nums">{list.length}</span>
             </h3>
             {shown.length === 0 ? (
@@ -73,7 +77,7 @@ export function FreeAgentColumns({
             )}
             {limit && list.length > limit && (
               <p className="border-t border-border/40 px-4 py-1.5 text-center text-[10px] text-muted tabular-nums">
-                +{list.length - limit} more
+                {moreLabel(list.length - limit, lang)}
               </p>
             )}
           </li>
@@ -183,8 +187,8 @@ export function FreeAgentSection({
           className="section-label flex min-w-0 flex-1 items-center gap-1.5 text-sm text-muted"
         >
           <UserRound size={14} aria-hidden="true" />
-          Free Agents
-          {lang !== "en" && <span className="section-sub">自由球員</span>}
+          {lab("Free Agents", lang)}
+          {lang === "zh" && <span className="section-sub">自由球員</span>}
           <span className="text-[10px] tabular-nums">{agents.length}</span>
           <InfoTip label={lang === "en" ? FA_NOTE_EN : FA_NOTE} />
         </h2>

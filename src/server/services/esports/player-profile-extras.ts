@@ -34,6 +34,11 @@ export interface PlayerRating {
   segments: Array<{ key: Segment; label: string; weight: number; score: number | null }>;
   /** 成就加分（折舊後）與各賽事。 */
   intl: number;
+  /**
+   * 成就換算成滿分 100（使用者 2026-11-24：選手頁用 100 分制）：以同一年成就最高的選手為 100，按比例換算。
+   * 原始加分（intl）仍是轉會頁戰隊評分用的數字。
+   */
+  honorsScore: number;
   honors: Array<{
     event: string;
     logo: string | null;
@@ -66,6 +71,10 @@ export function playerRating(playerId: string, year: number): PlayerRating | nul
     roleRank: me.roleRank,
     segments,
     intl: round1(me.intl),
+    honorsScore: (() => {
+      const top = Math.max(0, ...[...board.players.values()].map((p) => p.intl));
+      return top > 0 ? Math.round((me.intl / top) * 100) : 0;
+    })(),
     honors: me.intlEvents
       .filter((e) => e.points * e.weight >= 1)
       .slice(0, 3)

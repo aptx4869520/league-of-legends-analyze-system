@@ -38,7 +38,7 @@ import {
   type TransferSearchEntry,
 } from "@/features/transfers/transfer-search-key";
 import { teamLogoSrc } from "@/server/services/media/media-service";
-import { tr, type Lang } from "@/features/transfers/transfer-i18n";
+import { lab, tr, zhTip, type Lang } from "@/features/transfers/transfer-i18n";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
@@ -435,7 +435,7 @@ function Row({
       data-cat={insights?.categories[rowKey]?.join(" ")}
       className="transition-[opacity,filter] duration-200 grid grid-cols-[1.25rem_minmax(0,0.9fr)_0.75rem_minmax(0,1.6fr)] items-center gap-2 px-4 py-2 text-sm"
     >
-      <Tip label={transferRoleName(r.role, lang)} mode="float">
+      <Tip label={zhTip(transferRoleName(r.role, lang), lang)} mode="float">
         <TransferRoleIcon role={r.role} />
       </Tip>
       {/* 左欄選手名通常短，右欄去向（隊名、傳言）較長，比例 0.9：1.6（使用者 2026-11-12：Nongshim RedForce 放不下）。 */}
@@ -455,11 +455,12 @@ function Row({
         )}
         {r.released && (
           <Tip
-            label={
+            label={zhTip(
               lang === "en"
                 ? `Released: left before the contract ended. Left on ${r.released.date.slice(5).replace("-", "/")}, contract was until ${r.released.contractEnd}. The data cannot tell a termination, mutual release or buyout apart (Leaguepedia)`
-                : `Released：合約內離隊。${r.released.date.slice(5).replace("-", "/")} 離隊，原合約至 ${r.released.contractEnd}。資料分不出是解約、合意解約或被買斷（Leaguepedia）`
-            }
+                : `Released：合約內離隊。${r.released.date.slice(5).replace("-", "/")} 離隊，原合約至 ${r.released.contractEnd}。資料分不出是解約、合意解約或被買斷（Leaguepedia）`,
+              lang,
+            )}
             mode="float"
             className="shrink-0"
           >
@@ -481,7 +482,10 @@ function Row({
               {/* 已確認簽約的新人：名字前放原本所屬戰隊的 Logo（使用者 2026-11-21，ADR-498）。 */}
               {r.from && logos[r.from.name] && (
                 <Tip
-                  label={lang === "en" ? `From: ${r.from.name}` : `From：原屬 ${r.from.name}`}
+                  label={zhTip(
+                    lang === "en" ? `From: ${r.from.name}` : `From：原屬 ${r.from.name}`,
+                    lang,
+                  )}
                   mode="float"
                   align="right"
                   className="shrink-0"
@@ -502,7 +506,7 @@ function Row({
             // 上季選手已離隊、還沒官方補人時也列傳言（ADR-500），懸停說明會註明上季選手已離隊。
             <RumorCell r={r} card={insights?.rowCards[rowKey]} lang={lang} />
           ) : r.status === "left" ? (
-            <span className="text-xs text-loss">Left</span>
+            <span className="text-xs text-loss">{lab("Left", lang)}</span>
           ) : (
             <span className="text-muted/60">—</span>
           )}
@@ -538,11 +542,12 @@ function StatusIcon({
   if (maybe && view === "in")
     return (
       <Tip
-        label={
+        label={zhTip(
           lang === "en"
             ? "May leave: still on the roster (stays or under contract), but reported to be moving to another team. Hover the name for news"
-            : "May leave：可能轉會。人還在名單上（續留或合約中），但傳出要去其他隊，懸停選手名看消息"
-        }
+            : "May leave：可能轉會。人還在名單上（續留或合約中），但傳出要去其他隊，懸停選手名看消息",
+          lang,
+        )}
         mode="float"
         align="right"
         className="shrink-0 justify-center"
@@ -560,7 +565,7 @@ function StatusIcon({
   if (signed)
     return (
       <Tip
-        label={
+        label={zhTip(
           lang === "en"
             ? historical
               ? view === "out"
@@ -575,8 +580,9 @@ function StatusIcon({
                 : "Joined：下一季新加入（比賽資料）"
               : view === "out"
                 ? `Signed：官方宣布加入 ${r.out.team}`
-                : "Signed：新簽約加入"
-        }
+                : "Signed：新簽約加入",
+          lang,
+        )}
         mode="float"
         align="right"
         className="shrink-0 justify-center"
@@ -599,11 +605,12 @@ function StatusIcon({
   if (underContract)
     return (
       <Tip
-        label={
+        label={zhTip(
           lang === "en"
             ? `Under contract until ${r.contractEnd} (Leaguepedia)`
-            : `Under contract：合約中，至 ${r.contractEnd}（Leaguepedia）`
-        }
+            : `Under contract：合約中，至 ${r.contractEnd}（Leaguepedia）`,
+          lang,
+        )}
         mode="float"
         align="right"
         className="shrink-0 justify-center"
@@ -615,7 +622,10 @@ function StatusIcon({
   if (rumor)
     return (
       <Tip
-        label={lang === "en" ? "Rumor: not officially confirmed" : "Rumor：傳言，未經官方證實"}
+        label={zhTip(
+          lang === "en" ? "Rumor: not officially confirmed" : "Rumor：傳言，未經官方證實",
+          lang,
+        )}
         mode="float"
         align="right"
         className="shrink-0"
@@ -647,11 +657,12 @@ function Suffix({ r, view, lang }: { r: TransferRow; view: "in" | "out"; lang: L
   if (contract)
     return (
       <Tip
-        label={
+        label={zhTip(
           lang === "en"
             ? `Contract until ${contract} (Leaguepedia)`
-            : `合約至 ${contract}（Leaguepedia）`
-        }
+            : `合約至 ${contract}（Leaguepedia）`,
+          lang,
+        )}
         mode="float"
         align="right"
       >
@@ -685,7 +696,7 @@ function OutCell({
       <AdaptiveLogo src={logo} size={14} />
     </span>
   ) : null;
-  if (o.kind === "stay") return <span className="text-xs text-win">Stays</span>;
+  if (o.kind === "stay") return <span className="text-xs text-win">{lab("Stays", lang)}</span>;
   if (o.kind === "joined")
     return (
       <span className="flex min-w-0 items-center justify-end gap-1.5">
@@ -708,11 +719,12 @@ function OutCell({
     const self = o.rumors[0]?.self ?? false;
     return (
       <Tip
-        label={
+        label={zhTip(
           lang === "en"
             ? `Rumor: not officially confirmed. ${lines.join(". ")}.${o.contractEnd ? ` Current contract until ${o.contractEnd}.` : ""} Source: rumors recorded by Leaguepedia`
-            : `Rumor：傳言，未經官方證實。${lines.join("。")}。${o.contractEnd ? `目前合約至 ${o.contractEnd}。` : ""}來源：Leaguepedia 收錄的傳聞`
-        }
+            : `Rumor：傳言，未經官方證實。${lines.join("。")}。${o.contractEnd ? `目前合約至 ${o.contractEnd}。` : ""}來源：Leaguepedia 收錄的傳聞`,
+          lang,
+        )}
         mode="float"
         align="right"
         nowrap
@@ -720,9 +732,9 @@ function OutCell({
       >
         <span className="flex min-w-0 items-center justify-end gap-1.5 text-muted italic">
           {!self && mark}
-          <span className="sr-only">Rumor</span>
+          <span className="sr-only">{lab("Rumor", lang)}</span>
           {self ? (
-            <span className="text-xs">Stays</span>
+            <span className="text-xs">{lab("Stays", lang)}</span>
           ) : (
             // 放不下先縮小字級，最小 11px 才截斷（使用者 2026-11-12：Nongshim RedForce 衝出卡片）。
             <FitText className="min-w-0 text-right" fallback={codes[o.team ?? ""]}>
@@ -733,7 +745,7 @@ function OutCell({
       </Tip>
     );
   }
-  if (o.kind === "left") return <span className="text-xs text-loss">Left</span>;
+  if (o.kind === "left") return <span className="text-xs text-loss">{lab("Left", lang)}</span>;
   return <span className="text-muted/60">—</span>;
 }
 
@@ -768,11 +780,12 @@ function RumorCell({
   );
   return (
     <Tip
-      label={
+      label={zhTip(
         lang === "en"
           ? `Rumor: not officially confirmed. ${r.status === "left" && r.prev ? `Last season's ${r.prev.name} has left. ` : ""}${lines.join(". ")}. Source: rumors recorded by Leaguepedia`
-          : `Rumor：傳言，未經官方證實。${r.status === "left" && r.prev ? `上季的 ${r.prev.name} 已確定離隊。` : ""}${lines.join("。")}。來源：Leaguepedia 收錄的傳聞`
-      }
+          : `Rumor：傳言，未經官方證實。${r.status === "left" && r.prev ? `上季的 ${r.prev.name} 已確定離隊。` : ""}${lines.join("。")}。來源：Leaguepedia 收錄的傳聞`,
+        lang,
+      )}
       mode="float"
       align="right"
       // 每筆傳言維持一行（使用者 2026-11-06：斷行不好讀），提示放寬到 30rem。
@@ -783,7 +796,7 @@ function RumorCell({
       className="min-w-0 max-w-full"
     >
       <span className="flex min-w-0 items-center justify-end text-muted italic">
-        <span className="sr-only">Rumor</span>
+        <span className="sr-only">{lab("Rumor", lang)}</span>
         <FitText className="min-w-0 text-right">{top.name}</FitText>
       </span>
     </Tip>
