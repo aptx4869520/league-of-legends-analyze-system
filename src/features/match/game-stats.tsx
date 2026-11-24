@@ -1,13 +1,8 @@
 import Link from "next/link";
 import { GameImage } from "@/features/catalog/game-image";
-import {
-  ObjectiveCount,
-  ObjectiveIcon,
-  RoleIcon,
-  SplitBar,
-  roleShort,
-} from "@/features/common/viz";
-import { ROLE_LABELS, ROLES, type Team } from "@/lib/domain/esports";
+import { ChampionHover } from "@/features/catalog/champion-icon";
+import { ObjectiveCount, ObjectiveIcon, RoleBadge, SplitBar } from "@/features/common/viz";
+import { ROLES, type Team } from "@/lib/domain/esports";
 import { damageShares, formatKda, formatThousands, kdaRatio } from "@/lib/stats/kda";
 import type { GameDetail } from "@/server/services/esports/schedule-service";
 
@@ -54,6 +49,12 @@ function teamGold(side: Side): number | null {
   return gs.some((g) => g === null) ? null : (gs as number[]).reduce((a, b) => a + b, 0);
 }
 
+/** 藍方、紅方擊殺（收合列用）；未知時為 null。 */
+export function gameKills(game: GameDetail): [number | null, number | null] {
+  const [blue, red] = sides(game, new Map());
+  return [teamKills(blue), teamKills(red)];
+}
+
 export function hasPostGameStats(game: GameDetail): boolean {
   return game.teamStats.length > 0 || game.participants.some((p) => p.stats);
 }
@@ -62,7 +63,7 @@ export function hasPostGameStats(game: GameDetail): boolean {
 export function GameStats({ game, teams }: { game: GameDetail; teams: Map<string, Team> }) {
   const [blue, red] = sides(game, teams);
   return (
-    <div className="mt-3 space-y-4">
+    <div className="mt-1 space-y-6">
       <Summary blue={blue} red={red} />
       {[blue, red]
         .sort((a, b) => Number(b.won) - Number(a.won))
@@ -77,7 +78,7 @@ export function GameStats({ game, teams }: { game: GameDetail; teams: Map<string
 function SideName({ side }: { side: Side }) {
   return (
     <span className={`font-semibold ${side.color === "blue" ? "text-blue-side" : "text-red-side"}`}>
-      {side.team?.code ?? "待定"}
+      {side.team?.code ?? "TBD"}
     </span>
   );
 }
@@ -89,15 +90,22 @@ function Summary({ blue, red }: { blue: Side; red: Side }) {
   const rg = teamGold(red);
   const objective = (side: Side, reverse: boolean) => (
     <div className={`flex flex-wrap gap-x-4 gap-y-2 ${reverse ? "justify-end" : ""}`}>
-      <ObjectiveCount kind="tower" value={side.stat?.towers ?? null} reverse={reverse} />
-      <ObjectiveCount kind="dragon" value={side.stat?.dragons ?? null} reverse={reverse} />
-      <ObjectiveCount kind="baron" value={side.stat?.barons ?? null} reverse={reverse} />
-      <ObjectiveCount kind="inhibitor" value={side.stat?.inhibitors ?? null} reverse={reverse} />
+      <ObjectiveCount kind="tower" value={side.stat?.towers ?? null} reverse={reverse} dimZero />
+      <ObjectiveCount
+        kind="inhibitor"
+        value={side.stat?.inhibitors ?? null}
+        reverse={reverse}
+        dimZero
+      />
+      <ObjectiveCount kind="dragon" value={side.stat?.dragons ?? null} reverse={reverse} dimZero />
+      <ObjectiveCount kind="grubs" value={side.stat?.grubs ?? null} reverse={reverse} dimZero />
+      <ObjectiveCount kind="herald" value={side.stat?.heralds ?? null} reverse={reverse} dimZero />
+      <ObjectiveCount kind="baron" value={side.stat?.barons ?? null} reverse={reverse} dimZero />
     </div>
   );
   return (
-    <div className="overflow-hidden rounded-md border border-border text-sm">
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-border px-3 py-3">
+    <div className="text-sm">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-border py-3">
         <p className="flex items-center gap-2">
           <SideName side={blue} />
           <ObjectiveIcon kind="kill" className={blue.won ? "text-win" : "text-muted"} />
@@ -105,7 +113,7 @@ function Summary({ blue, red }: { blue: Side; red: Side }) {
             {bk ?? "–"}
           </span>
         </p>
-        <span className="text-xs text-muted">擊殺</span>
+        <span className="text-xs text-muted">Kills</span>
         <p className="flex items-center justify-end gap-2">
           <span className={`text-2xl font-bold tabular-nums ${red.won ? "text-win" : ""}`}>
             {rk ?? "–"}
@@ -115,21 +123,21 @@ function Summary({ blue, red }: { blue: Side; red: Side }) {
         </p>
       </div>
       {blue.stat?.bans.length || red.stat?.bans.length ? (
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-border px-3 py-2">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-border py-2">
           <BanList bans={blue.stat?.bans ?? []} />
-          <span className="text-xs text-muted">禁用</span>
+          <span className="text-xs text-muted">Bans</span>
           <BanList bans={red.stat?.bans ?? []} reverse />
         </div>
       ) : null}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-border px-3 py-3">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-border py-3">
         {objective(blue, false)}
-        <span className="text-xs text-muted">物件</span>
+        <span className="text-xs text-muted">Objectives</span>
         {objective(red, true)}
       </div>
-      <div className="px-3 py-3">
+      <div className="py-3">
         <div className="flex items-baseline justify-between tabular-nums">
           <span className="font-semibold">{formatThousands(bg)}</span>
-          <span className="text-xs text-muted">經濟</span>
+          <span className="text-xs text-muted">Gold</span>
           <span className="font-semibold">{formatThousands(rg)}</span>
         </div>
         <div className="mt-2">
@@ -148,7 +156,9 @@ function BanList({ bans, reverse = false }: { bans: TeamStat["bans"]; reverse?: 
       {bans.map((b, i) => (
         <li key={`${b.id}-${i}`} className="opacity-60 grayscale" title={b.name ?? b.id}>
           {b.image ? (
-            <GameImage src={b.image} alt={b.name ?? b.id} label={b.name ?? "?"} size={24} />
+            <ChampionHover src={b.image}>
+              <GameImage src={b.image} alt={b.name ?? b.id} label={b.name ?? "?"} size={24} />
+            </ChampionHover>
           ) : (
             <span className="text-xs text-muted">{b.name ?? b.id}</span>
           )}
@@ -160,32 +170,47 @@ function BanList({ bans, reverse = false }: { bans: TeamStat["bans"]; reverse?: 
 
 function PlayerTable({ side }: { side: Side }) {
   if (side.players.length === 0) return null;
+  // 同隊最高暗黃色（UI_DESIGN 第 9 條）。
+  const best = (pick: (s: NonNullable<Participant["stats"]>) => number | null | undefined) => {
+    const top = Math.max(0, ...side.players.map((p) => (p.stats ? (pick(p.stats) ?? 0) : 0)));
+    return (value: number | null | undefined) =>
+      top > 0 && value === top ? "font-semibold text-warn/85" : "";
+  };
+  const bestCs = best((s) => s.cs);
+  const bestGold = best((s) => s.gold);
+  const bestDamage = best((s) => s.damage);
   return (
-    <div className="overflow-x-auto rounded-md border border-border">
-      <table className="w-full min-w-[34rem] text-sm">
-        <caption
-          className={`border-b border-border px-3 py-2 text-left ${side.won ? "bg-win/10" : ""}`}
-        >
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[34rem] table-fixed text-sm">
+        <caption className="border-b border-border pb-2 text-left">
           <SideName side={side} />
           <span className="ml-2 text-muted">{side.team?.name}</span>
-          {side.won && <span className="ml-2 text-xs font-semibold text-win">勝利</span>}
+          {side.won && <span className="ml-2 text-xs font-semibold text-win">Victory</span>}
         </caption>
+        {/* 固定欄寬：兩隊的表才會上下對齊。 */}
+        <colgroup>
+          <col />
+          <col className="w-32" />
+          <col className="w-20" />
+          <col className="w-24" />
+          <col className="w-24" />
+        </colgroup>
         <thead>
           <tr className="text-xs text-muted">
-            <th scope="col" className="px-3 py-1.5 text-left font-normal">
-              選手
+            <th scope="col" className="py-1.5 pr-3 text-left font-normal">
+              Player
             </th>
             <th scope="col" className="px-2 py-1.5 text-center font-normal">
               K / D / A
             </th>
             <th scope="col" className="px-2 py-1.5 text-right font-normal">
-              補刀
+              CS
             </th>
             <th scope="col" className="px-2 py-1.5 text-right font-normal">
-              經濟
+              Gold
             </th>
-            <th scope="col" className="px-3 py-1.5 text-right font-normal">
-              傷害
+            <th scope="col" className="py-1.5 pl-2 text-right font-normal">
+              Damage
             </th>
           </tr>
         </thead>
@@ -198,26 +223,25 @@ function PlayerTable({ side }: { side: Side }) {
                 : null;
             return (
               <tr key={p.playerId} className="border-t border-border">
-                <td className="px-3 py-1.5">
+                <td className="py-1.5 pr-3">
                   <span className="flex items-center gap-2">
-                    <span title={ROLE_LABELS[p.role]}>
-                      <RoleIcon role={p.role} />
-                      <span className="sr-only">{ROLE_LABELS[p.role]}</span>
-                    </span>
+                    <RoleBadge role={p.role} />
                     {p.championImage ? (
-                      <GameImage
-                        src={p.championImage}
-                        alt=""
-                        label={p.championName ?? "?"}
-                        size={28}
-                      />
+                      <ChampionHover src={p.championImage}>
+                        <GameImage
+                          src={p.championImage}
+                          alt=""
+                          label={p.championName ?? "?"}
+                          size={28}
+                        />
+                      </ChampionHover>
                     ) : (
                       <span className="h-7 w-7 shrink-0 rounded bg-surface-raised" />
                     )}
                     <span className="min-w-0">
                       <Link
                         href={`/players/${p.playerId}`}
-                        className="block truncate font-medium hover:underline"
+                        className="block truncate font-medium hover:text-warn"
                       >
                         {p.handle}
                       </Link>
@@ -243,11 +267,13 @@ function PlayerTable({ side }: { side: Side }) {
                     <span className="text-muted">–</span>
                   )}
                 </td>
-                <td className="px-2 py-1.5 text-right tabular-nums">{st?.cs ?? "–"}</td>
-                <td className="px-2 py-1.5 text-right tabular-nums">
+                <td className={`px-2 py-1.5 text-right tabular-nums ${bestCs(st?.cs)}`}>
+                  {st?.cs ?? "–"}
+                </td>
+                <td className={`px-2 py-1.5 text-right tabular-nums ${bestGold(st?.gold)}`}>
                   {formatThousands(st?.gold ?? null)}
                 </td>
-                <td className="px-3 py-1.5 text-right tabular-nums">
+                <td className={`py-1.5 pl-2 text-right tabular-nums ${bestDamage(st?.damage)}`}>
                   {formatThousands(st?.damage ?? null)}
                 </td>
               </tr>
@@ -272,15 +298,13 @@ function DamageDistribution({ blue, red }: { blue: Side; red: Side }) {
   const pct = (v: number | null | undefined) =>
     v === null || v === undefined ? "–" : `${Math.round(v * 1000) / 10}%`;
   return (
-    <div className="rounded-md border border-border text-sm">
-      <p className="border-b border-border px-3 py-2 text-xs text-muted">
-        傷害分布（佔隊伍總傷害）
-      </p>
+    <div className="text-sm">
+      <p className="border-b border-border pb-2 text-xs text-muted">傷害分布（佔隊伍總傷害）</p>
       <ul className="divide-y divide-border">
         {ROLES.map((role) => (
           <li
             key={role}
-            className="grid grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,1fr)] items-center gap-2 px-3 py-1.5"
+            className="grid grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,1fr)] items-center gap-2 py-1.5"
           >
             <span className="flex items-center justify-end gap-2">
               <span className="shrink-0 tabular-nums">{pct(b.get(role))}</span>
@@ -289,14 +313,13 @@ function DamageDistribution({ blue, red }: { blue: Side; red: Side }) {
                 aria-hidden="true"
               >
                 <span
-                  className="ml-auto block h-2 rounded-full bg-blue-side"
+                  className="bar-grad-rev ml-auto block h-1 rounded-full bg-blue-side"
                   style={{ width: `${((b.get(role) ?? 0) / max) * 100}%` }}
                 />
               </span>
             </span>
-            <span className="flex items-center justify-center gap-1 text-xs text-muted">
-              <RoleIcon role={role} size={14} />
-              {roleShort(role)}
+            <span className="flex items-center justify-center">
+              <RoleBadge role={role} size={14} />
             </span>
             <span className="flex items-center gap-2">
               <span
@@ -304,7 +327,7 @@ function DamageDistribution({ blue, red }: { blue: Side; red: Side }) {
                 aria-hidden="true"
               >
                 <span
-                  className="block h-2 rounded-full bg-red-side"
+                  className="bar-grad block h-1 rounded-full bg-red-side"
                   style={{ width: `${((r.get(role) ?? 0) / max) * 100}%` }}
                 />
               </span>
@@ -313,7 +336,7 @@ function DamageDistribution({ blue, red }: { blue: Side; red: Side }) {
           </li>
         ))}
       </ul>
-      <p className="flex justify-between px-3 py-1.5 text-xs text-muted">
+      <p className="flex justify-between py-1.5 text-xs text-muted">
         <SideName side={blue} />
         <SideName side={red} />
       </p>

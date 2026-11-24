@@ -52,23 +52,28 @@ export function normalizeChampions(res: ChampionFullResponse, locale: string): C
 }
 
 export function normalizeItems(res: ItemResponse, locale: string): Item[] {
-  return Object.entries(res.data)
-    .map(([id, it]): Item => ({
-      id,
-      version: res.version,
-      locale,
-      name: it.name,
-      description: stripMarkup(it.description),
-      plaintext: it.plaintext ?? "",
-      gold: it.gold,
-      stats: it.stats ?? {},
-      tags: it.tags ?? [],
-      from: it.from ?? [],
-      into: it.into ?? [],
-      maps: Object.entries(it.maps ?? {})
-        .filter(([, enabled]) => enabled)
-        .map(([map]) => map),
-      image: it.image.full,
-    }))
-    .sort((a, b) => Number(a.id) - Number(b.id));
+  return (
+    Object.entries(res.data)
+      // hideFromAll：不出現在任何商店的轉換物品（例如 2421 破碎的護腕，2026-11-03 實測），不收錄。
+      .filter(([, it]) => it.name.trim() !== "" && !it.hideFromAll)
+      .map(([id, it]): Item => ({
+        id,
+        version: res.version,
+        locale,
+        name: it.name,
+        // 保留原始語意標記，顯示時由 parseItemText 拆解上色（I-20）。
+        description: it.description,
+        plaintext: it.plaintext ?? "",
+        gold: it.gold,
+        stats: it.stats ?? {},
+        tags: it.tags ?? [],
+        from: it.from ?? [],
+        into: it.into ?? [],
+        maps: Object.entries(it.maps ?? {})
+          .filter(([, enabled]) => enabled)
+          .map(([map]) => map),
+        image: it.image.full,
+      }))
+      .sort((a, b) => Number(a.id) - Number(b.id))
+  );
 }

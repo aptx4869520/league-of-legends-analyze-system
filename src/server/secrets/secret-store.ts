@@ -10,7 +10,12 @@ import { z } from "zod";
  * - 本模組不記錄 log、不丟出含金鑰的錯誤訊息；對外只提供遮罩後的狀態。
  * - 只有 server services 可以使用（eslint 邊界規則禁止 UI 與 provider 匯入）。
  */
-export const SECRET_NAMES = ["RIOT_API_KEY", "ANTHROPIC_API_KEY"] as const;
+export const SECRET_NAMES = [
+  "RIOT_API_KEY",
+  "ANTHROPIC_API_KEY",
+  "LEAGUEPEDIA_BOT_USER",
+  "LEAGUEPEDIA_BOT_PASSWORD",
+] as const;
 export type SecretName = (typeof SECRET_NAMES)[number];
 
 const fileSchema = z.object({

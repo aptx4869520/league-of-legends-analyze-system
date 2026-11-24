@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2.1 4.46 26.8 26.8">
+  <!-- 分頁圖示（ADR-479、480）：Poro（魄羅）45 度側面（使用者 2026-11-16：不要正面、抓 45 度、不需背景），自繪簡化，非 Riot 素材。
+       朝右前方：近側（左）大角往後捲、遠側小角藏在毛後；兩眼偏右、遠側眼較小做透視；舌頭從右下垂出；
+       毛色亮面在右前、暗面在左後；三隻小爪。毛邊由 24 個長短略不同的弧形毛簇組成。背景透明、畫布裁到剛好包住 Poro（使用者 2026-11-16：整個 ICON 變大），毛邊加極淡棕色細線，淺色分頁列上輪廓也分得出來。 -->
+  <defs>
+    <radialGradient id="fur" cx="64%" cy="36%" r="72%">
+      <stop offset="0%" stop-color="#fffaf0"/>
+      <stop offset="60%" stop-color="#f0e4cf"/>
+      <stop offset="100%" stop-color="#cdbb9b"/>
+    </radialGradient>
+    <linearGradient id="horn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6b4632"/>
+      <stop offset="100%" stop-color="#2a1810"/>
+    </linearGradient>
+    <linearGradient id="tongue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff9fb0"/>
+      <stop offset="100%" stop-color="#e5607d"/>
+    </linearGradient>
+  </defs>
+  <!-- 遠側的角：小、在身體後面 -->
+  <path d="M21.6 8.6c2-1.9 4.9-1.7 6 .4.6 1.1.5 2.3-.1 3.1-.4-1.6-1.6-2.6-3.2-2.6-.9.1-1.7.4-2.3.9Z" fill="url(#horn)"/>
+  <!-- 小爪子 -->
+  <ellipse cx="9.4" cy="27.4" rx="1.6" ry="1" fill="#3a2418"/>
+  <ellipse cx="15.6" cy="28.4" rx="1.7" ry="1.05" fill="#3a2418"/>
+  <ellipse cx="22.4" cy="27.6" rx="1.7" ry="1.05" fill="#3a2418"/>
+  <!-- 蓬鬆身體 -->
+  <path d="M27.40 17.60Q29.88 19.15 26.99 20.24Q28.48 22.88 25.79 22.70Q26.99 25.18 23.89 24.81Q24.68 27.11 21.40 26.43Q20.88 29.35 18.51 27.45Q17.95 29.55 15.40 27.80Q14.18 30.22 12.29 27.45Q9.76 28.46 9.40 26.43Q5.54 27.30 6.91 24.81Q3.61 25.00 5.01 22.70Q2.75 22.58 3.81 20.24Q1.52 19.11 3.40 17.60Q1.25 16.47 3.81 14.96Q1.73 13.54 5.01 12.50Q3.49 9.95 6.91 10.39Q6.49 7.68 9.40 8.77Q9.77 6.04 12.29 7.75Q13.47 5.60 15.40 7.40Q18.26 4.99 18.51 7.75Q21.60 6.21 21.40 8.77Q23.79 7.87 23.89 10.39Q26.29 10.12 25.79 12.50Q28.87 13.28 26.99 14.96Q29.73 16.51 27.40 17.60Z" fill="url(#fur)" stroke="#a88d66" stroke-width="0.5" stroke-linejoin="round"/>
+  <!-- 毛流細線（左後側較多，表現暗面的毛） -->
+  <g fill="none" stroke="#bfa985" stroke-width="0.35" stroke-linecap="round" stroke-opacity="0.85">
+    <path d="M5.2 15.6q1-.5 2-.2M4.8 20.4q1.1 0 2 .6M7 24.4q1.2.8 2.5.9M12.6 9q.9-.6 1.9-.5M24.6 23.6q-1 .9-2.3 1.2"/>
+  </g>
+  <!-- 近側的角：大、從頭頂往左後捲下 -->
+  <path d="M15.2 9.4C11 7 6.2 8.4 5.4 12.6c-.4 2 .3 3.7 1.6 4.6-.1-2.7 1.4-4.9 4-5.4 1.4-.1 2.6.3 3.6 1Z" fill="url(#horn)"/>
+  <path d="M6.6 11.6c1.1-2 3.4-2.9 5.8-2.4" fill="none" stroke="#a8795c" stroke-width="0.45" stroke-linecap="round"/>
+  <!-- 腮紅 -->
+  <ellipse cx="15.6" cy="19.8" rx="1.6" ry="0.9" fill="#ff8fa3" fill-opacity="0.45"/>
+  <!-- 眼睛：瞪大（使用者 2026-11-16：瞪大一點、更），近側大、遠側小（透視），大小兩個亮點 -->
+  <ellipse cx="17.4" cy="15.4" rx="2.5" ry="2.9" fill="#16120f"/>
+  <ellipse cx="24.2" cy="15" rx="1.8" ry="2.5" fill="#16120f"/>
+  <circle cx="18.3" cy="14.3" r="0.85" fill="#fff"/><circle cx="16.6" cy="16.6" r="0.35" fill="#fff" fill-opacity="0.7"/>
+  <circle cx="24.8" cy="14" r="0.62" fill="#fff"/>
+  <!-- 嘴（偏右）與垂下的長舌頭 -->
+  <path d="M19.2 19.2q2.4 1.6 4.8-.2q-.3 1.4-2.4 1.6q-2.1-.1-2.4-1.4Z" fill="#3a1f1a"/>
+  <path d="M19.9 19.9l3.3-.3.5 4.4a1.75 1.75 0 0 1-3.5.4Z" fill="url(#tongue)"/>
+  <path d="M21.6 20.3l.3 3.4" stroke="#c94a68" stroke-width="0.4" stroke-linecap="round"/>
+  <!-- 鬍鬚狀毛束 -->
+  <path d="M18.8 19q-1.4.8-2.7.4M24.4 18.8q1 .6 1.9.4" fill="none" stroke="#fffaf0" stroke-width="0.7" stroke-linecap="round"/>
+</svg>

@@ -4,21 +4,19 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { RIOT_PLATFORMS } from "@/lib/config/riot";
-import {
-  getApiKeyService,
-  isLocalHost,
-  SECRET_NAMES,
-} from "@/server/services/settings/api-key-service";
+import { resolveIdentity } from "@/server/access/access";
+import { getApiKeyService, SECRET_NAMES } from "@/server/services/settings/api-key-service";
 
 const PAGE = "/settings/api-keys";
 const nameSchema = z.enum(SECRET_NAMES);
 const platformSchema = z.enum(RIOT_PLATFORMS.map((p) => p.id) as [string, ...string[]]);
 
-/** Server Action 可被直接 POST，因此每個 action 都重新檢查來源與輸入（ADR-018）。 */
+/** Server Action 可被直接 POST，因此每個 action 都重新檢查身分與輸入（ADR-018；ADR-267 改看身分，只有擁有者）。 */
 async function requireLocal() {
-  const h = await headers();
-  if (!isLocalHost(h.get("host")))
-    redirect(`${PAGE}?error=${encodeURIComponent("只能在本機設定金鑰")}`);
+  const who = resolveIdentity(await headers());
+  // 金鑰只能在執行本程式的電腦上設定（ADR-018），經由 Tailscale 的擁有者也不行。
+  if (who.role !== "owner" || who.via !== "local")
+    redirect(`${PAGE}?error=${encodeURIComponent("只能在執行本程式的電腦上設定金鑰")}`);
 }
 
 function done(result: { ok: true } | { ok: false; error: string }, okMessage: string): never {

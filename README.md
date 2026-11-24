@@ -26,6 +26,7 @@
 
 ## 文件索引
 
+- [功能介紹](docs/INTRO.md)
 - [產品需求](docs/PRD.md)
 - [系統架構](docs/ARCHITECTURE.md)
 - [資料來源](docs/DATA_SOURCES.md)
@@ -48,7 +49,17 @@ npm install
 npm run dev        # http://localhost:3200
 ```
 
-預設埠為 3200（避免與其他常用 3000 的專案衝突）。要改用其他埠：`npx next dev -p 4000`。
+預設埠為 3200（避免與其他常用 3000 的專案衝突）。要改用其他埠：`npx next dev -H 127.0.0.1 -p 4000`。
+
+只聽本機（`127.0.0.1`），同一個 Wi-Fi 的其他裝置連不到（ADR-267）。
+
+### 給朋友唯讀使用（Tailscale，ADR-267）
+
+1. 安裝 Tailscale 並登入，在管理後台把這台電腦分享給朋友（朋友也要裝 Tailscale）。
+2. `tailscale serve --bg 3200`：朋友用 `https://<這台電腦>.<tailnet>.ts.net` 開網站，Tailscale 會附上他的身分。不要開 Funnel。
+3. 在 `data/access.json`（不進 git）列出名單：`{ "owners": ["你的 Tailscale 帳號"], "friends": [{ "login": "朋友的帳號", "name": "顯示名稱" }] }`。改檔立即生效，不在名單內的人一律 403。
+4. 朋友可以瀏覽所有分析分頁，不能修改任何資料、不能存畫面、不能進 `/settings` 與 `/admin`。API 金鑰只能在這台電腦上直接開 `localhost` 設定。
+5. 誰在用：右上角齒輪 → Access（`/settings/access`，只有你能進）列出每個人最後使用時間與頁面。停用某人：從名單移除，或在 Tailscale 取消分享。
 
 | 指令 | 用途 |
 |---|---|
@@ -102,7 +113,7 @@ npm run sync:catalog -- --version 16.21    # 指定 patch
 npm run sync:catalog -- --source fixture   # 離線示範資料（自製，ADR-016）
 ```
 
-資料庫預設在 `data/app.sqlite`（不入庫），啟動時自動套用 migration；可用環境變數 `DATABASE_PATH` 改位置。健康檢查：`GET /api/v1/health`。
+資料庫預設在 `data/app.sqlite`（不入庫），啟動時自動套用 migration；可用環境變數 `DATABASE_PATH` 改位置。開發時實體檔要放在專案資料夾外，`data/app.sqlite` 只放連結，否則開發伺服器執行中其他程序寫入會造成 `SQLITE_CORRUPT`（ADR-076）：`mkdir -p ~/.lol-as/data && ln -s ~/.lol-as/data/app.sqlite data/app.sqlite`（已有資料庫時先把 `app.sqlite*` 搬過去）。健康檢查：`GET /api/v1/health`。
 
 ## 開發啟動門檻
 

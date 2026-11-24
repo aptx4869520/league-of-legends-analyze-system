@@ -21,10 +21,11 @@ beforeEach(async () => {
 describe("CompetitionService.list", () => {
   it("lists supported competitions in config order with years and ongoing flag", () => {
     const list = service().list();
-    expect(list.map((c) => c.competition.id)).toEqual(["lck", "lpl", "worlds"]);
+    expect(list.map((c) => c.competition.id)).toEqual(["worlds", "lck", "lpl"]);
     const worlds = list.find((c) => c.competition.id === "worlds")!;
     expect(worlds.years).toEqual([2026]);
     expect(worlds.seriesCount).toBe(3);
+    expect(worlds.completedCount).toBe(1);
     expect(worlds.ongoing).toBe(true);
   });
 });
@@ -79,5 +80,66 @@ describe("CompetitionService.detail", () => {
     expect(ashe.picks).toBe(2);
     expect(ashe.players).toBe(2);
     expect(ashe.roles).toEqual(["mid"]);
+  });
+});
+
+describe("CompetitionService.playerYearRanking", () => {
+  it("ranks a player against same-role peers across the whole year", () => {
+    const r = service().playerYearRanking("scm-cinder")!;
+    expect(r.role).toBe("mid");
+    expect(r.games).toBeGreaterThan(0);
+    expect(r.peers).toBeGreaterThanOrEqual(1);
+    expect(r.axes.map((a) => a.key)).toContain("gpm");
+    for (const a of r.axes) if (a.rank !== null) expect(a.rank).toBeLessThanOrEqual(a.total);
+  });
+
+  it("表現列表比雷達多，雷達是列表的子集", () => {
+    const r = service().playerYearRanking("scm-cinder")!;
+    const keys = r.metrics.map((a) => a.key);
+    expect(r.axes.length).toBe(8);
+    expect(r.axes.map((a) => a.key)).not.toContain("kp");
+    expect(keys).toContain("kp");
+    expect(keys.length).toBeGreaterThanOrEqual(11);
+    for (const a of r.axes) expect(keys).toContain(a.key);
+  });
+
+  it("死亡數越少名次越前，但顯示正數", () => {
+    const deaths = service()
+      .playerYearRanking("scm-cinder")!
+      .metrics.find((a) => a.key === "deaths")!;
+    expect(deaths.display).not.toContain("-");
+  });
+
+  it("returns null for players without games", () => {
+    expect(service().playerYearRanking("nobody")).toBeNull();
+  });
+});
+
+describe("CompetitionService.playerRadar", () => {
+  it("compares a player with same-role peers in their main competition", () => {
+    const r = service().playerRadar("scm-cinder")!;
+    expect(r.competition.id).toBe("worlds");
+    expect(r.role).toBe("mid");
+    expect(r.axes.map((a) => a.key)).toEqual([
+      "kda",
+      "csm",
+      "gpm",
+      "dpm",
+      "vspm",
+      "csd15",
+      "xpd15",
+      "gd15",
+    ]);
+    for (const a of r.axes) {
+      if (a.percentile !== null) {
+        expect(a.percentile).toBeGreaterThan(0);
+        expect(a.percentile).toBeLessThanOrEqual(1);
+      }
+    }
+    expect(r.peers).toBeGreaterThanOrEqual(1);
+  });
+
+  it("returns null for players without games", () => {
+    expect(service().playerRadar("nobody")).toBeNull();
   });
 });

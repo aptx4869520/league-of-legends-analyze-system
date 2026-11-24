@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { findSecrets, isForbiddenFile } from "./secret-scan.mjs";
 
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -18,13 +18,14 @@ for (const file of files) {
     problems.push(`${file}: 此類檔案不得提交（.env、私鑰、資料庫）`);
     continue;
   }
-  let size;
+  let stat;
   try {
-    size = statSync(file).size;
+    stat = lstatSync(file);
   } catch {
     continue; // 已刪除但尚未暫存
   }
-  if (size > MAX_BYTES) continue;
+  // 只掃一般檔案：符號連結（例如 public/ddragon/cdn → data/cache）本身只存路徑，不跟著讀目標。
+  if (!stat.isFile() || stat.size > MAX_BYTES) continue;
   const content = readFileSync(file, "utf8");
   if (content.includes("\u0000")) continue; // 二進位檔
   for (const { name, line } of findSecrets(content)) {

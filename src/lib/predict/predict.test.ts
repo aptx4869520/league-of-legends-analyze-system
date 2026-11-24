@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backtest, expectedScore, ratingsAsOf, type EloGame } from "./elo";
+import { backtest, expectedScore, ratingHistory, ratingsAsOf, type EloGame } from "./elo";
 import { seriesDistribution, seriesWinProbability } from "./series";
 
 describe("series probabilities", () => {
@@ -44,6 +44,21 @@ describe("elo", () => {
       ratingsAsOf(history, asOf).ratings.get("B"),
     );
   });
+
+  it("pulls ratings 40% back toward 1500 at the first game of a new year", () => {
+    const last = g("1", "2025-12-01", "A", "B", "A"); // A 1516、B 1484
+    // 預測時間在新一年：回傳值已套用回歸（1500 + 16 × 0.6）。
+    const s = ratingsAsOf([last], "2026-01-10");
+    expect(s.ratings.get("A")).toBeCloseTo(1509.6, 6);
+    expect(s.ratings.get("B")).toBeCloseTo(1490.4, 6);
+    // 同年內不回歸。
+    expect(ratingsAsOf([last], "2025-12-31").ratings.get("A")).toBe(1516);
+    // 新一年第一局以回歸後的評分計算期望值，走勢也一致。
+    const next = g("2", "2026-01-15", "A", "B", "B");
+    const history = ratingHistory([last, next]).get("A")!;
+    const exp = expectedScore(1509.6, 1490.4);
+    expect(history[1].rating).toBeCloseTo(1509.6 - 32 * exp, 6);
+  });
 });
 
 describe("backtest", () => {
@@ -70,5 +85,21 @@ describe("backtest", () => {
       logLoss: null,
       brier: null,
     });
+  });
+});
+
+describe("ratingHistory", () => {
+  it("records one point per team per game and ends at ratingsAsOf", () => {
+    const games = [
+      g("2", "2026-01-02", "a", "b", "b"),
+      g("1", "2026-01-01", "a", "b", "a"),
+      g("3", "2026-01-03", "b", "c", "b"),
+    ];
+    const h = ratingHistory(games);
+    expect(h.get("a")!.map((p) => p.gameId)).toEqual(["1", "2"]);
+    expect(h.get("b")!).toHaveLength(3);
+    const final = ratingsAsOf(games, null);
+    for (const [team, points] of h)
+      expect(points.at(-1)!.rating).toBeCloseTo(final.ratings.get(team)!);
   });
 });

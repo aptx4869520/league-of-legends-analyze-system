@@ -1,0 +1,282 @@
+{
+ "iron": {
+  "w": 414,
+  "h": 740,
+  "band": {
+   "top": 46,
+   "bottom": 18,
+   "side": 19
+  },
+  "cut": {
+   "top": [
+    83,
+    331
+   ],
+   "bottom": [
+    104,
+    311
+   ]
+  },
+  "bar": {
+   "top": 12,
+   "bottom": 17,
+   "below": 6
+  },
+  "sideMetal": {
+   "x": 7,
+   "w": 5
+  }
+ },
+ "bronze": {
+  "w": 410,
+  "h": 741,
+  "band": {
+   "top": 54,
+   "bottom": 17,
+   "side": 17
+  },
+  "cut": {
+   "top": [
+    82,
+    328
+   ],
+   "bottom": [
+    103,
+    308
+   ]
+  },
+  "bar": {
+   "top": 14,
+   "bottom": 19,
+   "below": 5
+  },
+  "sideMetal": {
+   "x": 5,
+   "w": 6
+  }
+ },
+ "silver": {
+  "w": 410,
+  "h": 743,
+  "band": {
+   "top": 57,
+   "bottom": 23,
+   "side": 17
+  },
+  "cut": {
+   "top": [
+    82,
+    328
+   ],
+   "bottom": [
+    103,
+    308
+   ]
+  },
+  "bar": {
+   "top": 16,
+   "bottom": 21,
+   "below": 5
+  },
+  "sideMetal": {
+   "x": 5,
+   "w": 6
+  }
+ },
+ "gold": {
+  "w": 410,
+  "h": 744,
+  "band": {
+   "top": 61,
+   "bottom": 32,
+   "side": 16
+  },
+  "cut": {
+   "top": [
+    82,
+    328
+   ],
+   "bottom": [
+    103,
+    308
+   ]
+  },
+  "bar": {
+   "top": 16,
+   "bottom": 21,
+   "below": 6
+  },
+  "sideMetal": {
+   "x": 5,
+   "w": 5
+  }
+ },
+ "platinum": {
+  "w": 424,
+  "h": 745,
+  "band": {
+   "top": 62,
+   "bottom": 23,
+   "side": 24
+  },
+  "cut": {
+   "top": [
+    85,
+    339
+   ],
+   "bottom": [
+    106,
+    318
+   ]
+  },
+  "bar": {
+   "top": 18,
+   "bottom": 26,
+   "below": 5
+  },
+  "sideMetal": {
+   "x": 12,
+   "w": 6
+  }
+ },
+ "emerald": {
+  "w": 424,
+  "h": 746,
+  "band": {
+   "top": 63,
+   "bottom": 23,
+   "side": 24
+  },
+  "cut": {
+   "top": [
+    85,
+    339
+   ],
+   "bottom": [
+    106,
+    318
+   ]
+  },
+  "bar": {
+   "top": 19,
+   "bottom": 20,
+   "below": 8
+  },
+  "sideMetal": {
+   "x": 13,
+   "w": 5
+  }
+ },
+ "diamond": {
+  "w": 428,
+  "h": 747,
+  "band": {
+   "top": 60,
+   "bottom": 31,
+   "side": 26
+  },
+  "cut": {
+   "top": [
+    86,
+    342
+   ],
+   "bottom": [
+    107,
+    321
+   ]
+  },
+  "bar": {
+   "top": 19,
+   "bottom": 28,
+   "below": 6
+  },
+  "sideMetal": {
+   "x": 14,
+   "w": 6
+  }
+ },
+ "master": {
+  "w": 440,
+  "h": 745,
+  "band": {
+   "top": 67,
+   "bottom": 48,
+   "side": 32
+  },
+  "cut": {
+   "top": [
+    88,
+    352
+   ],
+   "bottom": [
+    110,
+    330
+   ]
+  },
+  "bar": {
+   "top": 17,
+   "bottom": 20,
+   "below": 5
+  },
+  "sideMetal": {
+   "x": 20,
+   "w": 6
+  }
+ },
+ "grandmaster": {
+  "w": 440,
+  "h": 748,
+  "band": {
+   "top": 72,
+   "bottom": 50,
+   "side": 32
+  },
+  "cut": {
+   "top": [
+    88,
+    352
+   ],
+   "bottom": [
+    110,
+    330
+   ]
+  },
+  "bar": {
+   "top": 16,
+   "bottom": 19,
+   "below": 6
+  },
+  "sideMetal": {
+   "x": 21,
+   "w": 4
+  }
+ },
+ "challenger": {
+  "w": 448,
+  "h": 760,
+  "band": {
+   "top": 86,
+   "bottom": 70,
+   "side": 36
+  },
+  "cut": {
+   "top": [
+    90,
+    358
+   ],
+   "bottom": [
+    112,
+    336
+   ]
+  },
+  "bar": {
+   "top": 16,
+   "bottom": 29,
+   "below": 20
+  },
+  "sideMetal": {
+   "x": 25,
+   "w": 4
+  }
+ }
+}

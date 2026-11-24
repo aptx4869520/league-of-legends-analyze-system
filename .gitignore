@@ -15,6 +15,7 @@ data/*
 # 依賴與建置
 node_modules/
 .next/
+.next-public/
 dist/
 build/
 coverage/

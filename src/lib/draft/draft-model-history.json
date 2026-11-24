@@ -1,0 +1,167 @@
+[
+  {
+    "version": "draft-logit-v1-2026-11-07",
+    "fittedAt": "2026-11-07T00:00:00.000Z",
+    "testFrom": "2026-09-01",
+    "testGames": 290,
+    "phases": {
+      "ban1": {
+        "before": {
+          "logLoss": 3.218,
+          "top5": 0.501
+        },
+        "after": {
+          "logLoss": 3.218,
+          "top5": 0.501
+        },
+        "kept": true
+      },
+      "ban2": {
+        "before": {
+          "logLoss": 3.4497,
+          "top5": 0.372
+        },
+        "after": {
+          "logLoss": 3.4401,
+          "top5": 0.374
+        },
+        "kept": false
+      },
+      "pick": {
+        "before": {
+          "logLoss": 3.3245,
+          "top5": 0.44
+        },
+        "after": {
+          "logLoss": 3.281,
+          "top5": 0.444
+        },
+        "kept": false
+      }
+    },
+    "note": "這筆的評估還沒有排除 Fearless 用過的英雄，數字偏低，不能和之後的比（ADR-139）。"
+  },
+  {
+    "version": "draft-logit-v1-2026-11-07",
+    "fittedAt": "2026-11-07T08:59:59.169Z",
+    "testFrom": "2026-09-01",
+    "testGames": 290,
+    "phases": {
+      "ban1": {
+        "before": {
+          "logLoss": 2.8939,
+          "top5": 0.58218
+        },
+        "after": {
+          "logLoss": 2.87238,
+          "top5": 0.58793
+        },
+        "kept": false
+      },
+      "ban2": {
+        "before": {
+          "logLoss": 3.14054,
+          "top5": 0.48097
+        },
+        "after": {
+          "logLoss": 3.09569,
+          "top5": 0.4827
+        },
+        "kept": false
+      },
+      "pick": {
+        "before": {
+          "logLoss": 2.94376,
+          "top5": 0.5651
+        },
+        "after": {
+          "logLoss": 2.90481,
+          "top5": 0.56856
+        },
+        "kept": false
+      }
+    }
+  },
+  {
+    "version": "draft-logit-v1-2026-11-08",
+    "fittedAt": "2026-11-08T12:54:08.489Z",
+    "testFrom": "2026-09-02",
+    "testGames": 290,
+    "phases": {
+      "ban1": {
+        "before": {
+          "logLoss": 2.88164,
+          "top5": 0.58506
+        },
+        "after": {
+          "logLoss": 2.88164,
+          "top5": 0.58506
+        },
+        "kept": true
+      },
+      "ban2": {
+        "before": {
+          "logLoss": 3.1172,
+          "top5": 0.4801
+        },
+        "after": {
+          "logLoss": 3.1172,
+          "top5": 0.4801
+        },
+        "kept": true
+      },
+      "pick": {
+        "before": {
+          "logLoss": 2.89985,
+          "top5": 0.56752
+        },
+        "after": {
+          "logLoss": 2.89744,
+          "top5": 0.56821
+        },
+        "kept": false
+      }
+    }
+  },
+  {
+    "version": "draft-logit-v1-2026-11-09",
+    "fittedAt": "2026-11-09T14:52:11.278Z",
+    "testFrom": "2026-10-20",
+    "testGames": 72,
+    "phases": {
+      "ban1": {
+        "before": {
+          "logLoss": 2.86174,
+          "top5": 0.56481
+        },
+        "after": {
+          "logLoss": 2.86174,
+          "top5": 0.56481
+        },
+        "kept": true
+      },
+      "ban2": {
+        "before": {
+          "logLoss": 2.91583,
+          "top5": 0.53125
+        },
+        "after": {
+          "logLoss": 2.91583,
+          "top5": 0.53125
+        },
+        "kept": true
+      },
+      "pick": {
+        "before": {
+          "logLoss": 2.80561,
+          "top5": 0.5758
+        },
+        "after": {
+          "logLoss": 2.79068,
+          "top5": 0.57302
+        },
+        "kept": false
+      }
+    }
+  }
+]

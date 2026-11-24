@@ -25,6 +25,18 @@ export const SECRET_INFO: Record<
     pattern: ANTHROPIC_KEY_PATTERN,
     example: "sk-ant-…",
   },
+  LEAGUEPEDIA_BOT_USER: {
+    label: "Leaguepedia Bot Password 名稱",
+    hint: "在 lol.fandom.com 登入後到 Special:BotPasswords 建立（只需勾選基本讀取權限）。匿名查詢常被限流，登入後額度較高（F-03、ADR-020）。",
+    pattern: /^[^@\s]{1,85}@[A-Za-z0-9_ .-]{1,40}$/,
+    example: "你的帳號@lolas",
+  },
+  LEAGUEPEDIA_BOT_PASSWORD: {
+    label: "Leaguepedia Bot Password 密碼",
+    hint: "建立 Bot Password 時頁面顯示一次的 32 碼密碼；遺失需重新產生。",
+    pattern: /^[a-z0-9]{32}$/,
+    example: "32 碼小寫英數字",
+  },
 };
 
 export type SaveResult = { ok: true } | { ok: false; error: string };

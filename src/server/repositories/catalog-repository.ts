@@ -1,3 +1,4 @@
+import { shortChampionName } from "@/lib/catalog/labels";
 import type Database from "better-sqlite3";
 import type { Ability, Champion, Item, PatchInfo } from "@/lib/domain/catalog";
 
@@ -39,7 +40,8 @@ function toChampion(r: ChampionRow): Champion {
     slug: r.slug,
     version: r.version,
     locale: r.locale,
-    name: r.name,
+    name: shortChampionName(r.name),
+    fullName: r.name,
     title: r.title,
     tags: JSON.parse(r.tags_json) as string[],
     stats: JSON.parse(r.stats_json) as Record<string, number>,
@@ -229,8 +231,29 @@ export class CatalogRepository {
       image: string;
     }>;
     return new Map(
-      rows.map((r) => [r.champion_id, { name: r.name, slug: r.slug, image: r.image }]),
+      rows.map((r) => [
+        r.champion_id,
+        { name: shortChampionName(r.name), slug: r.slug, image: r.image },
+      ]),
     );
+  }
+
+  /**
+   * 統計頁用的英雄名稱（使用者 2026-11-05：選手、賽事、對戰等統計頁的英雄名改英文，英雄頁與 BP 不變）：
+   * 圖片與代稱仍取 locale 版，名稱換成英文（en_US 同版本，沒有時用 en_US 目前版本）；英文資料缺漏時保留原名稱。
+   * 英文資料由 `npm run sync:catalog -- --locale en_US` 同步。
+   */
+  championNamesEnglish(
+    version: string,
+    locale: string,
+  ): Map<string, { name: string; slug: string; image: string }> {
+    const names = this.championNames(version, locale);
+    const enVersion = this.hasPatch(version, "en_US")
+      ? version
+      : (this.activePatch("en_US")?.version ?? null);
+    if (!enVersion) return names;
+    const en = this.championNames(enVersion, "en_US");
+    return new Map([...names].map(([id, c]) => [id, { ...c, name: en.get(id)?.name ?? c.name }]));
   }
 
   items(version: string, locale: string): Item[] {

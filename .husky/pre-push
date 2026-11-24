@@ -1,0 +1,4 @@
+# push 前檢查（ADR-504）：GitHub 免費私人倉庫無法設分支保護，改在本機擋。
+# 型別檢查與單元測試沒過就不推送；build 較慢，交給 CI。
+npm run -s typecheck
+npm run -s test

@@ -67,7 +67,7 @@ function num(r: Record<string, string>, col: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-const POSITION_ROLE: Record<string, "top" | "jungle" | "mid" | "bot" | "support"> = {
+export const POSITION_ROLE: Record<string, "top" | "jungle" | "mid" | "bot" | "support"> = {
   top: "top",
   jng: "jungle",
   jungle: "jungle",
@@ -102,7 +102,13 @@ export interface OeConvertResult {
   missingColumns: string[];
   /** 不影響匯入、但需讓使用者知道的事項（例如推定 BO、無法對應的英雄）。 */
   warnings: string[];
-  stats: { rowsRead: number; rowsKept: number; games: number; series: number };
+  stats: {
+    rowsRead: number;
+    rowsKept: number;
+    games: number;
+    series: number;
+    excludedGames: number;
+  };
 }
 
 interface GameRows {
@@ -112,6 +118,7 @@ interface GameRows {
   ordinal: number;
   patch: string | null;
   playoffs: boolean;
+  split: string;
   lengthSec: number | null;
   sides: Partial<
     Record<"Blue" | "Red", { teamId: string; teamName: string; win: boolean; stats?: TeamValues }>
@@ -148,26 +155,35 @@ export function convertOracleCsv(
     >;
     /** 隊名 → 英文縮寫（ADR-012）；未指定者以規則推定並提示。 */
     teamCodes?: Record<string, string>;
+    /** 只保留回傳 true 的對局（歷史匯入用：本機已有該賽事資料的時段不重複匯入，ADR-031）。 */
+    include?: (competitionId: string, iso: string) => boolean;
+    /** 名單以最後一次出賽為結束日（歷史匯入用，避免舊選手被當成現役）。 */
+    closeRosters?: boolean;
   },
 ): OeConvertResult {
   const missingColumns = REQUIRED_COLUMNS.filter((c) => !headers.includes(c));
-  const stats = { rowsRead: rows.length, rowsKept: 0, games: 0, series: 0 };
+  const stats = { rowsRead: rows.length, rowsKept: 0, games: 0, series: 0, excludedGames: 0 };
   if (missingColumns.length > 0) return { bundle: null, missingColumns, warnings: [], stats };
 
   const warnings: string[] = [];
   const games = new Map<string, GameRows>();
   const unmapped = new Set<string>();
   const badDates = new Set<string>();
+  const excluded = new Set<string>();
 
   for (const r of rows) {
     const competitionId = options.leagues[r.league];
     if (!competitionId) continue;
-    stats.rowsKept++;
     const date = toIso(r.date);
     if (!date) {
       badDates.add(r.gameid);
       continue;
     }
+    if (options.include && !options.include(competitionId, date)) {
+      excluded.add(r.gameid);
+      continue;
+    }
+    stats.rowsKept++;
     const teamId = r.teamid || `team:${r.teamname}`;
     const side = r.side === "Blue" || r.side === "Red" ? r.side : null;
     if (!side) continue;
@@ -180,6 +196,7 @@ export function convertOracleCsv(
         ordinal: Number(r.game) || 1,
         patch: r.patch || null,
         playoffs: r.playoffs === "1",
+        split: r.split?.trim() ?? "",
         lengthSec: r.gamelength ? Number(r.gamelength) : null,
         sides: {},
         players: [],
@@ -257,7 +274,7 @@ export function convertOracleCsv(
   const players = new Map<string, { handle: string }>();
   const roster = new Map<
     string,
-    { team: string; player: string; roles: Map<string, number>; first: string }
+    { team: string; player: string; roles: Map<string, number>; first: string; last: string }
   >();
   let inferred = 0;
   const series: ImportBundle["series"] = [];
@@ -271,12 +288,19 @@ export function convertOracleCsv(
       list.filter((g) => (g.sides.Blue?.teamId === team ? g.sides.Blue.win : g.sides.Red?.win))
         .length;
     const maxOrdinal = Math.max(...list.map((g) => g.ordinal));
-    // 原始資料沒有 BO 欄位：依局數與是否季後賽推定，並在預覽中提示。
-    const bestOf: 1 | 3 | 5 =
-      maxOrdinal >= 4 ? 5 : maxOrdinal === 1 && list.length === 1 ? 1 : first.playoffs ? 5 : 3;
-    if (!(maxOrdinal >= 4)) inferred++;
     const w1 = wins(t1);
     const w2 = wins(t2);
+    // 原始資料沒有 BO 欄位：依局數、比分與是否季後賽推定，並在預覽中提示。
+    // 任一方贏 3 局必為 BO5（國際賽的 BO5 不一定標成季後賽）。
+    const decided = maxOrdinal >= 4 || Math.max(w1, w2) >= 3;
+    const bestOf: 1 | 3 | 5 = decided
+      ? 5
+      : maxOrdinal === 1 && list.length === 1
+        ? 1
+        : first.playoffs
+          ? 5
+          : 3;
+    if (!decided) inferred++;
 
     for (const g of list) {
       for (const s of ["Blue", "Red"] as const)
@@ -289,9 +313,11 @@ export function convertOracleCsv(
           player: p.playerId,
           roles: new Map(),
           first: g.date.slice(0, 10),
+          last: g.date.slice(0, 10),
         };
         entry.roles.set(p.role, (entry.roles.get(p.role) ?? 0) + 1);
         if (g.date.slice(0, 10) < entry.first) entry.first = g.date.slice(0, 10);
+        if (g.date.slice(0, 10) > entry.last) entry.last = g.date.slice(0, 10);
         roster.set(rk, entry);
       }
     }
@@ -299,7 +325,12 @@ export function convertOracleCsv(
     series.push({
       externalId: `${league}-${day}-${[t1, t2].sort().join("-vs-")}`,
       competition: league,
-      stage: first.playoffs ? "Playoffs" : null,
+      // 「分段 · 階段」，與 Leaguepedia 匯入的階段格式一致，賽事分段（splitOf）才切得出來。
+      stage: first.split
+        ? `${first.split} · ${first.playoffs ? "Playoffs" : "Regular Season"}`
+        : first.playoffs
+          ? "Playoffs"
+          : null,
       scheduledAt: first.date,
       bestOf,
       team1: t1,
@@ -344,6 +375,7 @@ export function convertOracleCsv(
   if (inferred > 0) warnings.push(`${inferred} 個系列賽的 BO 數為推定值（原始資料沒有 BO 欄位）`);
 
   stats.games = [...seriesMap.values()].reduce((n, l) => n + l.length, 0);
+  stats.excludedGames = excluded.size;
   stats.series = series.length;
   const usedCompetitions = [...new Set(series.map((s) => s.competition))];
 
@@ -390,6 +422,7 @@ export function convertOracleCsv(
         player: r.player,
         role: [...r.roles.entries()].sort((a, b) => b[1] - a[1])[0][0] as "top",
         startDate: r.first,
+        ...(options.closeRosters ? { endDate: r.last } : {}),
       })),
       series,
     },

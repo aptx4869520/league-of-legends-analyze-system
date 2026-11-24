@@ -4,3 +4,6 @@ out
 data
 package-lock.json
 *.md
+# 同步腳本產生的檔案（sync:rank-emblems、sync:rank-frames），格式由腳本決定
+src/lib/ranked/emblem-outlines.json
+src/lib/ranked/rank-frames.json

@@ -13,6 +13,16 @@ import { ProvenanceRepository } from "@/server/repositories/provenance-repositor
 
 export const LOCAL_OPERATOR = "local-operator";
 
+/**
+ * 第一局最早在預定開賽前 30 分鐘才能開始手動記錄（使用者 2026-11-10：點到手動記錄，還沒打就變成 LIVE）。
+ * 實際開打常晚於預定時間，所以只擋太早，不擋晚開。
+ */
+export const MANUAL_START_LEAD_MS = 30 * 60_000;
+
+export function manualStartOpen(scheduledAt: string, now: Date): boolean {
+  return now.getTime() >= Date.parse(scheduledAt) - MANUAL_START_LEAD_MS;
+}
+
 export interface GameState {
   gameId: string;
   scoreboard: Scoreboard;
@@ -176,6 +186,8 @@ export class MatchService {
     const games = this.esports.games(seriesId);
     if (games.some((g) => g.status !== "completed")) return { ok: false, error: "上一局尚未結束" };
     const ordinal = games.length + 1;
+    if (ordinal === 1 && !manualStartOpen(series.scheduledAt, this.now()))
+      return { ok: false, error: "還沒開賽：預定開賽前 30 分鐘內才能開始手動記錄" };
     if (ordinal > series.bestOf)
       return { ok: false, error: `BO${series.bestOf} 沒有第 ${ordinal} 局` };
     const redTeamId = blueTeamId === series.team1Id ? series.team2Id : series.team1Id;
@@ -197,6 +209,32 @@ export class MatchService {
       this.esports.upsertSeries({ ...series, status: "in_progress", dataMode: "manual" });
     })();
     return { ok: true, ordinal, gameId };
+  }
+
+  /** 可以放棄的局：手動、進行中、還沒有任何事件（誤按開始時用）；沒有為 null。 */
+  cancellableGame(seriesId: string): { gameId: string; ordinal: number } | null {
+    const g = this.esports
+      .games(seriesId)
+      .find((x) => x.dataMode === "manual" && x.status === "in_progress");
+    if (!g || this.events.list(g.id).length > 0) return null;
+    return { gameId: g.id, ordinal: g.ordinal };
+  }
+
+  /**
+   * 放棄還沒記錄的手動局：刪掉這一局；系列賽沒有其他局時改回未開打（資料模式回到匯入時的 historical），
+   * 不讓誤按的「開始」把整個系列賽標成 LIVE。有事件就拒絕，避免刪掉記錄。
+   */
+  cancelEmptyGame(seriesId: string): { ok: true } | { ok: false; error: string } {
+    const target = this.cancellableGame(seriesId);
+    if (!target) return { ok: false, error: "沒有可以放棄的局（已有記錄或不是手動局）" };
+    const series = this.esports.series(seriesId);
+    if (!series) return { ok: false, error: "找不到系列賽" };
+    this.db.transaction(() => {
+      this.esports.deleteGame(target.gameId);
+      if (this.esports.games(seriesId).length === 0)
+        this.esports.upsertSeries({ ...series, status: "scheduled", dataMode: "historical" });
+    })();
+    return { ok: true };
   }
 
   history(eventId: number) {

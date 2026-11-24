@@ -282,6 +282,191 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX game_team_stat_team ON game_team_stat (team_id);
     `,
   },
+  {
+    version: 5,
+    name: "participant_items",
+    // 選手最終出裝（Data Dragon 裝備 ID 的 JSON 陣列）；NULL＝來源沒有（未知），不可補空陣列。
+    sql: `
+      ALTER TABLE game_participant ADD COLUMN items_json TEXT;
+    `,
+  },
+  {
+    version: 6,
+    name: "soloq",
+    // ADR-026 單排爬取：只存統計需要的欄位，不存 puuid／召喚師名稱等玩家識別資料。
+    sql: `
+      CREATE TABLE soloq_match (
+        id TEXT PRIMARY KEY,
+        platform TEXT NOT NULL,
+        queue_id INTEGER NOT NULL,
+        game_start TEXT NOT NULL,
+        duration_s INTEGER,
+        patch TEXT,
+        bans_json TEXT NOT NULL DEFAULT '[]',
+        fetched_at TEXT NOT NULL
+      );
+      CREATE INDEX soloq_match_start ON soloq_match (game_start);
+
+      CREATE TABLE soloq_participant (
+        match_id TEXT NOT NULL REFERENCES soloq_match(id) ON DELETE CASCADE,
+        slot INTEGER NOT NULL CHECK (slot BETWEEN 0 AND 9),
+        team_id INTEGER NOT NULL CHECK (team_id IN (100, 200)),
+        position TEXT,
+        champion_id TEXT NOT NULL,
+        win INTEGER NOT NULL CHECK (win IN (0, 1)),
+        items_json TEXT NOT NULL DEFAULT '[]',
+        PRIMARY KEY (match_id, slot)
+      );
+      CREATE INDEX soloq_participant_champion ON soloq_participant (champion_id);
+    `,
+  },
+  {
+    version: 7,
+    name: "soloq_details",
+    // 單排細節（ADR-027）：KDA／經濟／傷害、符文、召喚師技能，以及時間軸的購買紀錄與技能加點。
+    // detail_version：1＝只有基本欄位（舊爬取），2＝含細節；爬蟲會重抓 1 的對局。
+    sql: `
+      ALTER TABLE soloq_match ADD COLUMN detail_version INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE soloq_participant ADD COLUMN kills INTEGER;
+      ALTER TABLE soloq_participant ADD COLUMN deaths INTEGER;
+      ALTER TABLE soloq_participant ADD COLUMN assists INTEGER;
+      ALTER TABLE soloq_participant ADD COLUMN gold INTEGER;
+      ALTER TABLE soloq_participant ADD COLUMN damage INTEGER;
+      ALTER TABLE soloq_participant ADD COLUMN runes_json TEXT;
+      ALTER TABLE soloq_participant ADD COLUMN spells_json TEXT;
+      ALTER TABLE soloq_participant ADD COLUMN purchases_json TEXT;
+      ALTER TABLE soloq_participant ADD COLUMN skills TEXT;
+    `,
+  },
+  {
+    version: 8,
+    name: "participant_spells",
+    // ADR-041：選手召喚師技能（Data Dragon 數字 key 的 JSON 陣列）；NULL＝來源沒有（未知），不可補空陣列。
+    sql: `
+      ALTER TABLE game_participant ADD COLUMN spells_json TEXT;
+    `,
+  },
+  {
+    version: 9,
+    name: "void_grubs_unknown_before_2024",
+    // ADR-102：巢蟲 2024 年才有，更早的 0 是來源填的預設值，改回未知。
+    sql: `
+      UPDATE game_team_stat SET grubs = NULL
+      WHERE grubs = 0 AND game_id IN (
+        SELECT g.id FROM game g JOIN series s ON s.id = g.series_id
+        WHERE s.scheduled_at < '2024'
+      );
+    `,
+  },
+  {
+    version: 10,
+    name: "draft_prediction",
+    // ADR-109：賽前存下的 BP 勝率。開賽前本機常還沒有對局列，用賽事 ID＋局數當鍵，賽後才填 game_id。
+    sql: `
+      CREATE TABLE draft_prediction (
+        id TEXT PRIMARY KEY,
+        event_id TEXT NOT NULL,
+        game_number INTEGER NOT NULL,
+        blue_team_id TEXT NOT NULL REFERENCES team(id),
+        red_team_id TEXT NOT NULL REFERENCES team(id),
+        blue_picks_json TEXT NOT NULL,
+        red_picks_json TEXT NOT NULL,
+        predicted_at TEXT NOT NULL,
+        blue_win_probability REAL NOT NULL,
+        elo_probability REAL NOT NULL,
+        model_version TEXT NOT NULL,
+        game_id TEXT REFERENCES game(id) ON DELETE SET NULL,
+        blue_won INTEGER CHECK (blue_won IN (0, 1)),
+        settled_at TEXT
+      );
+      CREATE INDEX draft_prediction_unsettled ON draft_prediction (game_id) WHERE game_id IS NULL;
+    `,
+  },
+  {
+    version: 11,
+    name: "participant_dtpm",
+    // ADR-153：每分鐘承受傷害，來源是 Oracle's Elixir（Leaguepedia 匯入沒有）。
+    sql: `
+      ALTER TABLE game_participant ADD COLUMN dtpm REAL;
+    `,
+  },
+  {
+    version: 12,
+    name: "early_mid_game_stats",
+    // ADR-170：隊伍與選手數據表要的 10、25 分鐘數值與首殺，來源是 Oracle's Elixir。
+    sql: `
+      ALTER TABLE game_participant ADD COLUMN gold_diff_10 INTEGER;
+      ALTER TABLE game_participant ADD COLUMN gold_diff_25 INTEGER;
+      ALTER TABLE game_participant ADD COLUMN kills_10 INTEGER;
+      ALTER TABLE game_participant ADD COLUMN deaths_10 INTEGER;
+      ALTER TABLE game_participant ADD COLUMN assists_10 INTEGER;
+      ALTER TABLE game_participant ADD COLUMN first_blood_kill INTEGER;
+      ALTER TABLE game_participant ADD COLUMN first_blood_assist INTEGER;
+      ALTER TABLE game_participant ADD COLUMN first_blood_victim INTEGER;
+      ALTER TABLE game_team_stat ADD COLUMN gold_diff_10 INTEGER;
+      ALTER TABLE game_team_stat ADD COLUMN gold_diff_25 INTEGER;
+    `,
+  },
+  {
+    version: 13,
+    name: "pro_soloq",
+    // ADR-181：職業選手的個人單排帳號（只限 OP.GG 公開登記的職業選手，修訂 ADR-026 的資料最小化）。
+    // 匿名的 soloq_match／soloq_participant 不變；職業選手的對局另存，不混進英雄統計。
+    sql: `
+      CREATE TABLE pro_soloq_account (
+        puuid TEXT PRIMARY KEY,
+        game_name TEXT NOT NULL,
+        tagline TEXT NOT NULL,
+        platform TEXT NOT NULL,
+        player_name TEXT NOT NULL,
+        team_name TEXT NOT NULL,
+        -- 本機選手與隊伍（用今年出賽名單核對過的才有）；連到選手頁與顯示 Logo 用。
+        player_id TEXT,
+        team_id TEXT,
+        gpr_team_id TEXT,
+        league_slug TEXT,
+        position TEXT,
+        tier TEXT,
+        division TEXT,
+        lp INTEGER,
+        wins INTEGER,
+        losses INTEGER,
+        source TEXT NOT NULL,
+        listed_at TEXT NOT NULL,
+        rank_fetched_at TEXT
+      );
+      CREATE INDEX pro_soloq_account_player ON pro_soloq_account (team_name, player_name);
+
+      CREATE TABLE pro_soloq_game (
+        match_id TEXT NOT NULL,
+        puuid TEXT NOT NULL REFERENCES pro_soloq_account(puuid) ON DELETE CASCADE,
+        platform TEXT NOT NULL,
+        game_start TEXT NOT NULL,
+        duration_s INTEGER,
+        champion_id TEXT NOT NULL,
+        position TEXT,
+        win INTEGER NOT NULL CHECK (win IN (0, 1)),
+        kills INTEGER,
+        deaths INTEGER,
+        assists INTEGER,
+        fetched_at TEXT NOT NULL,
+        PRIMARY KEY (match_id, puuid)
+      );
+      CREATE INDEX pro_soloq_game_puuid ON pro_soloq_game (puuid, game_start);
+    `,
+  },
+  {
+    version: 14,
+    name: "pro_soloq_game_detail",
+    // ADR-218：排行頁每日戰況的懸停明細——對位英雄、基石與副系符文、15 分鐘對位金差。
+    // 只新增欄位；舊的局為 NULL，之後同步或回補的局才有。
+    sql: `
+      ALTER TABLE pro_soloq_game ADD COLUMN opponent_champion_id TEXT;
+      ALTER TABLE pro_soloq_game ADD COLUMN keystone INTEGER;
+      ALTER TABLE pro_soloq_game ADD COLUMN sub_style INTEGER;
+      ALTER TABLE pro_soloq_game ADD COLUMN gold_diff_15 INTEGER;
+    `,
+  },
 ];
 
 const BOOKKEEPING_SQL = `

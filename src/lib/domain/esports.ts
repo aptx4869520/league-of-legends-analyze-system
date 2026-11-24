@@ -4,11 +4,11 @@ import type { DataMode } from "./data-mode";
 export type Role = "top" | "jungle" | "mid" | "bot" | "support";
 export const ROLES: readonly Role[] = ["top", "jungle", "mid", "bot", "support"];
 export const ROLE_LABELS: Record<Role, string> = {
-  top: "上路",
-  jungle: "打野",
-  mid: "中路",
-  bot: "下路",
-  support: "輔助",
+  top: "Top",
+  jungle: "Jungle",
+  mid: "Mid",
+  bot: "Bot",
+  support: "Support",
 };
 
 export type SeriesStatus = "scheduled" | "in_progress" | "completed" | "cancelled";
@@ -94,6 +94,11 @@ export interface ParticipantStats {
   goldDiff15: number | null;
   csDiff15: number | null;
   xpDiff15: number | null;
+  /**
+   * 10 分鐘時與對位的經濟差（使用者 2026-11-23，ADR-507：對線補到四項）。只有 enrich:oracles 會寫入，
+   * 所以只讀不寫：不在 PARTICIPANT_STAT_KEYS（那份清單也用於匯入寫入，加進去會在重新匯入時被蓋成 null）。
+   */
+  goldDiff10?: number | null;
 }
 
 export const PARTICIPANT_STAT_KEYS = [
@@ -117,6 +122,14 @@ export interface GameParticipant {
   championId: string | null;
   /** 沒有賽後統計時為 null（或省略）。 */
   stats?: ParticipantStats | null;
+  /** 最終出裝（Data Dragon 裝備 ID，不含飾品）；來源沒有時為 null（或省略）。 */
+  items?: string[] | null;
+  /** 召喚師技能（Data Dragon 數字 key，例如 "4" 閃現）；來源沒有時為 null（或省略）。 */
+  spells?: string[] | null;
+  /** 首殺：拿下、助攻、被首殺或都沒有（Oracle's Elixir 匯入後才有）。 */
+  firstBlood?: "kill" | "assist" | "victim" | "none" | null;
+  /** 每分鐘承受傷害（Oracle's Elixir 匯入後才有，通常隔天；Leaguepedia 沒有這項）。 */
+  dtpm?: number | null;
 }
 
 /** 隊伍單局賽後數據（H-10）。 */
@@ -141,9 +154,21 @@ export interface TeamGameStats {
   bans: string[];
 }
 
+/**
+ * 顯示時覆蓋的延遲比分（ADR-034）：來自 LoL Esports 網站的公開查詢，不寫入資料庫。
+ * 有此欄位時，系列賽的 status、team1Score、team2Score 已換成這裡的值，dataMode 為 delayed。
+ */
+export interface LiveScore {
+  source: "lolesports-web";
+  fetchedAt: string;
+  /** 進行中的局數（第幾局）；不在比賽中為 null。 */
+  currentGame: number | null;
+}
+
 /** 頁面用的組合檢視。 */
 export interface SeriesView extends Series {
   competition: Competition;
   team1: Team | null;
   team2: Team | null;
+  live?: LiveScore;
 }

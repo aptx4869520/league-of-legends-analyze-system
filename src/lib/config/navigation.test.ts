@@ -10,10 +10,27 @@ describe("navigation", () => {
 
   it("shows feature tabs when enabled", () => {
     const items = visibleNavItems(NAV_ITEMS, (key) => key === "catalog");
-    expect(items.map((i) => i.href)).toEqual(["/", "/champions", "/items"]);
-    expect(visibleNavItems(NAV_ITEMS, (k) => k === "draftBoard").map((i) => i.href)).toEqual([
+    expect(items.map((i) => i.href)).toEqual(["/", "/champions", "/items", "/rift", "/patches"]);
+    expect(visibleNavItems(NAV_ITEMS, (k) => k === "liveAnalysis").map((i) => i.href)).toEqual([
       "/",
-      "/draft",
+      "/live",
+    ]);
+    // 依用途分組（ADR-312、313）：看比賽 → 職業圈 → 遊戲資料（英雄、裝備、Tier、BP、地圖、改版）→ 模型。
+    expect(NAV_ITEMS.map((i) => i.href)).toEqual([
+      "/",
+      "/live",
+      "/competitions",
+      "/rankings",
+      "/teams",
+      "/players",
+      "/transfers",
+      "/champions",
+      "/items",
+      "/tier",
+      "/bp",
+      "/rift",
+      "/patches",
+      "/predictions",
     ]);
   });
 

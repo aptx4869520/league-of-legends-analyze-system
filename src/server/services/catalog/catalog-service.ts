@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
-import { diffChampion, type ChampionDiff } from "@/lib/catalog/diff";
+import { diffChampion, diffItem, type ChampionDiff, type ItemDiff } from "@/lib/catalog/diff";
+import { parseItemText } from "@/lib/catalog/item-text";
 import type { Champion, Item, PatchInfo } from "@/lib/domain/catalog";
 import { getDatabase } from "@/server/db/client";
 import { CatalogRepository } from "@/server/repositories/catalog-repository";
@@ -69,6 +70,13 @@ export class CatalogService {
     return this.catalog.champions(version, this.locale);
   }
 
+  /** 英雄 ID → 英文名稱等（統計頁一律用英文名稱，同選手頁、賽事頁；使用者 2026-11-08）。 */
+  championNamesEnglish(
+    version: string,
+  ): Map<string, { name: string; slug: string; image: string }> {
+    return this.catalog.championNamesEnglish(version, this.locale);
+  }
+
   champion(slug: string, version: string): Champion | null {
     return this.catalog.championBySlug(slug, version, this.locale);
   }
@@ -86,6 +94,22 @@ export class CatalogService {
     const curr = this.catalog.championBySlug(slug, version, this.locale);
     if (!prev || !curr) return null;
     return { fromVersion, diff: diffChampion(prev, curr) };
+  }
+
+  /** 裝備與前一個已同步版本比較；沒有前一版或任一版沒有這件裝備時回傳 null。 */
+  itemChanges(id: string, version: string): { fromVersion: string; diff: ItemDiff } | null {
+    const patches = this.catalog.patches(this.locale).map((p) => p.version);
+    const older = patches.filter((v) => v.localeCompare(version, undefined, { numeric: true }) < 0);
+    const fromVersion = older[0];
+    if (!fromVersion) return null;
+    const prev = this.catalog.itemById(id, fromVersion, this.locale);
+    const curr = this.catalog.itemById(id, version, this.locale);
+    if (!prev || !curr) return null;
+    const shape = (i: Item) => {
+      const t = parseItemText(i.description);
+      return { gold: i.gold, from: i.from, stats: t.stats, effects: JSON.stringify(t.effects) };
+    };
+    return { fromVersion, diff: diffItem(shape(prev), shape(curr)) };
   }
 
   items(version: string): Item[] {

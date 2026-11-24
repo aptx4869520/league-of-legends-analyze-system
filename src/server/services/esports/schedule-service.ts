@@ -1,5 +1,5 @@
 import type Database from "better-sqlite3";
-import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
+import { FEATURED_COMPETITION_IDS, SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
 import { championImageUrl } from "@/lib/catalog/images";
 import type {
   Competition,
@@ -9,6 +9,7 @@ import type {
   Team,
   TeamGameStats,
 } from "@/lib/domain/esports";
+import { STAGE_PHASES, splitOf, stagePhase } from "@/lib/esports/tournament";
 import { getDatabase } from "@/server/db/client";
 import { CatalogRepository } from "@/server/repositories/catalog-repository";
 import { EsportsRepository } from "@/server/repositories/esports-repository";
@@ -74,6 +75,15 @@ export function groupByDay(series: SeriesView[]): DayGroup[] {
 }
 
 /** 依已匯入的已結束系列賽計算勝敗（不是官方積分榜）。 */
+export interface CurrentStandings {
+  competition: Competition;
+  year: number;
+  split: string | null;
+  phases: Array<{ key: string; label: string }>;
+  phase: string | null;
+  rows: StandingRow[];
+}
+
 export function computeStandings(series: SeriesView[]): StandingRow[] {
   const rows = new Map<string, StandingRow>();
   const row = (team: Team) => {
@@ -106,21 +116,68 @@ export class ScheduleService {
     this.provenance = new ProvenanceRepository(db);
   }
 
-  /** 首版支援的賽事（設定檔順序）中，資料庫已有者。 */
+  /** 首頁賽程的賽事：常看的賽事（ADR-024，設定檔順序）中，資料庫已有者。 */
   competitions(): Competition[] {
     const known = new Map(this.esports.competitions().map((c) => [c.id, c]));
-    return SUPPORTED_COMPETITIONS.map((c) => known.get(c.id)).filter((c): c is Competition => !!c);
+    return SUPPORTED_COMPETITIONS.filter((c) => c.featured)
+      .map((c) => known.get(c.id))
+      .filter((c): c is Competition => !!c);
   }
 
-  schedule(view: ScheduleView, competitionId: string | null): DayGroup[] {
-    const ids = competitionId ? [competitionId] : SUPPORTED_COMPETITIONS.map((c) => c.id);
-    return groupByDay(
-      this.esports.listSeries({ competitionIds: ids, finished: view === "results" }),
+  schedule(view: ScheduleView, competitionId: string | null, limit?: number): DayGroup[] {
+    const ids = competitionId ? [competitionId] : [...FEATURED_COMPETITION_IDS];
+    const series = this.esports.listSeries({ competitionIds: ids, finished: view === "results" });
+    return groupByDay(limit === undefined ? series : series.slice(0, limit));
+  }
+
+  /**
+   * 首頁側欄戰績：只算該賽事「當屆」（最近一場系列賽的年份與分段），不是歷年總和。
+   * 國際賽依階段分開（入圍賽、小組／瑞士輪、淘汰賽），預設為最近一場已結束系列賽的階段。
+   */
+  standings(competitionId: string, phase?: string | null): CurrentStandings | null {
+    const all = this.esports.listSeries({ competitionIds: [competitionId] });
+    if (all.length === 0) return null;
+    const latest = all.reduce((a, b) => (b.scheduledAt > a.scheduledAt ? b : a));
+    const year = latest.scheduledAt.slice(0, 4);
+    const split = splitOf(latest.stage, latest.competition.kind);
+    const edition = all.filter(
+      (s) => s.scheduledAt.slice(0, 4) === year && splitOf(s.stage, s.competition.kind) === split,
     );
+    const phaseOf = (s: SeriesView) =>
+      s.competition.kind === "international" ? stagePhase(s.stage) : null;
+    const present = new Set(edition.map(phaseOf).filter((x): x is string => x !== null));
+    const phases = STAGE_PHASES.filter((ph) => present.has(ph.key));
+    const lastDone = edition
+      .filter((s) => s.status === "completed")
+      .sort((a, b) => b.scheduledAt.localeCompare(a.scheduledAt))
+      .map(phaseOf)
+      .find((x) => x !== null);
+    const current =
+      phases.length > 1
+        ? (phases.find((ph) => ph.key === phase)?.key ?? lastDone ?? phases[0].key)
+        : null;
+    return {
+      competition: latest.competition,
+      year: Number(year),
+      split,
+      phases: phases.length > 1 ? [...phases] : [],
+      phase: current,
+      rows: computeStandings(current ? edition.filter((s) => phaseOf(s) === current) : edition),
+    };
   }
 
-  standings(competitionId: string): StandingRow[] {
-    return computeStandings(this.esports.listSeries({ competitionIds: [competitionId] }));
+  /**
+   * 首頁賽事清單的狀態：live＝有進行中的系列賽；active＝當屆還有未打完的系列賽；finished＝當屆已全部結束。
+   */
+  competitionStatus(): Map<string, "live" | "active" | "finished"> {
+    const out = new Map<string, "live" | "active" | "finished">();
+    for (const c of this.competitions()) {
+      const all = this.esports.listSeries({ competitionIds: [c.id] });
+      if (all.some((s) => s.status === "in_progress")) out.set(c.id, "live");
+      else if (all.some((s) => s.status !== "completed")) out.set(c.id, "active");
+      else out.set(c.id, "finished");
+    }
+    return out;
   }
 
   /** 進行中的賽事（有進行中的系列賽）。 */
@@ -133,8 +190,10 @@ export class ScheduleService {
     );
   }
 
+  /** english：系列賽與單局統計頁傳 true，英雄名稱改用英文；即時頁維持原語系。 */
   seriesDetail(
     id: string,
+    { english = false }: { english?: boolean } = {},
   ): { series: SeriesView; games: GameDetail[]; updatedAt: string | null } | null {
     const s = this.esports.series(id);
     if (!s) return null;
@@ -145,7 +204,11 @@ export class ScheduleService {
         g.patchVersion && this.catalog.hasPatch(g.patchVersion, this.locale)
           ? g.patchVersion
           : active;
-      const names = version ? this.catalog.championNames(version, this.locale) : new Map();
+      const names = version
+        ? english
+          ? this.catalog.championNamesEnglish(version, this.locale)
+          : this.catalog.championNames(version, this.locale)
+        : new Map();
       const champion = (id: string): ChampionRef => {
         const c = names.get(id);
         return {

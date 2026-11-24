@@ -1,3 +1,4 @@
+import { probabilityTone } from "@/features/common/viz";
 import { pct, type RateWithInterval } from "@/lib/stats/rates";
 
 /** 勝率：樣本不足時只顯示勝敗場數（AI_ANALYSIS §2.4）。 */
@@ -14,7 +15,7 @@ export function WinRate({ value }: { value: RateWithInterval }) {
   }
   return (
     <span className="tabular-nums">
-      {pct(value.rate!)}
+      <span className={probabilityTone(value.rate!)}>{pct(value.rate!)}</span>
       <span className="ml-1 text-xs text-muted">
         （{record}，95% 區間 {pct(value.interval!.low, 0)}–{pct(value.interval!.high, 0)}）
       </span>

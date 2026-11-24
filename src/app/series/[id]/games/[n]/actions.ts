@@ -1,5 +1,6 @@
 "use server";
 
+import { requireOwner } from "@/server/access/access";
 import { getMatchService } from "@/server/services/match/match-service";
 
 /*
@@ -11,6 +12,7 @@ export async function recordEventAction(input: {
   payload: unknown;
   gameTimeMs: number | null;
 }) {
+  await requireOwner();
   return getMatchService().record({
     gameId: String(input?.gameId ?? ""),
     clientEventId: String(input?.clientEventId ?? ""),
@@ -20,6 +22,7 @@ export async function recordEventAction(input: {
 }
 
 export async function voidEventAction(gameId: string, eventId: number, reason: string) {
+  await requireOwner();
   return getMatchService().void(String(gameId), Number(eventId), String(reason ?? ""));
 }
 
@@ -30,6 +33,7 @@ export async function correctEventAction(
   gameTimeMs: number | null,
   reason: string,
 ) {
+  await requireOwner();
   return getMatchService().correct(
     String(gameId),
     Number(eventId),

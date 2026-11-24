@@ -126,6 +126,10 @@ export const importBundleSchema = z.object({
                     role,
                     champion: z.string().nullish(),
                     stats: participantStatsSchema.nullish(),
+                    /** 最終出裝的 Data Dragon 裝備 ID（不含飾品）；省略代表未知。 */
+                    items: z.array(z.string().regex(/^\d+$/)).max(7).nullish(),
+                    /** 召喚師技能的 Data Dragon 數字 key；省略代表未知。 */
+                    spells: z.array(z.string().regex(/^\d+$/)).max(2).nullish(),
                   }),
                 )
                 .default([]),

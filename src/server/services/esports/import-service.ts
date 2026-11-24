@@ -16,6 +16,7 @@ import {
 import { EsportsRepository } from "@/server/repositories/esports-repository";
 import { ProvenanceRepository } from "@/server/repositories/provenance-repository";
 import { importBundleSchema, type ImportBundle } from "@/lib/esports/import-schema";
+import { knownVoidGrubs } from "@/lib/esports/void-grubs";
 
 /**
  * 賽事匯入（AGENTS：parse → map → preview → validate → confirm → write）。
@@ -62,6 +63,11 @@ function slug(value: string): string {
 
 const emptyCounts = () => ({ create: 0, update: 0, unchanged: 0 });
 
+/** 既有別名在前、新別名附加在後，去除重複。 */
+function mergeAliases(existing: readonly string[] | undefined, incoming: readonly string[]) {
+  return [...new Set([...(existing ?? []), ...incoming])];
+}
+
 export function parseImportFile(text: string): {
   bundle: ImportBundle | null;
   errors: ImportIssue[];
@@ -92,6 +98,11 @@ export function previewImport(
   db: Database.Database,
   bundle: ImportBundle,
   providerId = "manual-import",
+  /**
+   * 預先對好的外部 ID（`類型|外部 ID` → 內部 ID），例如歷史匯入時 OE 隊伍對到本機既有隊伍。
+   * 參照時優先使用，並在寫入時建立對應；這些實體不必出現在匯入檔的 teams／players 中。
+   */
+  knownLinks: ReadonlyMap<string, string> = new Map(),
 ): ImportPreview {
   const repo = new EsportsRepository(db);
   const provenance = new ProvenanceRepository(db);
@@ -137,7 +148,23 @@ export function previewImport(
 
   // 外部 ID → 內部 ID：已映射者沿用，否則產生新的穩定 ID（避免與既有不同來源的 ID 衝突）。
   const taken = new Map<EntityType, Set<string>>();
+  for (const [key, internalId] of knownLinks) {
+    const [entityType, externalId] = [
+      key.slice(0, key.indexOf("|")),
+      key.slice(key.indexOf("|") + 1),
+    ];
+    const existing = provenance.resolveExternalId(providerId, entityType, externalId);
+    if (existing === null)
+      links.push({ entityType: entityType as EntityType, externalId, internalId });
+    else if (existing !== internalId)
+      errors.push({
+        path: `links.${entityType}.${externalId}`,
+        message: `已對應到 ${existing}，與預先對應的 ${internalId} 不同`,
+      });
+  }
   const resolve = (entityType: EntityType, externalId: string, exists: (id: string) => boolean) => {
+    const known = knownLinks.get(`${entityType}|${externalId}`);
+    if (known) return { id: known, isNew: false };
     const mapped = provenance.resolveExternalId(providerId, entityType, externalId);
     if (mapped) return { id: mapped, isNew: false };
     const used = taken.get(entityType) ?? new Set<string>();
@@ -184,14 +211,16 @@ export function previewImport(
   const teams = bundle.teams.map((t) => {
     const { id } = resolve("team", t.externalId, (x) => !!repo.team(x));
     teamIds.set(t.externalId, id);
+    const existing = repo.team(id);
     const next: Team = {
       id,
       name: t.name,
       code: t.code,
-      aliases: t.aliases,
-      logoRef: t.logoRef ?? null,
+      // 別名只增不減：合併隊伍、改名留下的舊名不會因重新匯入而消失。
+      aliases: mergeAliases(existing?.aliases, t.aliases),
+      logoRef: t.logoRef ?? existing?.logoRef ?? null,
     };
-    tally("team", repo.team(id), next);
+    tally("team", existing, next);
     return next;
   });
 
@@ -199,14 +228,15 @@ export function previewImport(
   const players = bundle.players.map((p) => {
     const { id } = resolve("player", p.externalId, (x) => !!repo.player(x));
     playerIds.set(p.externalId, id);
+    const existing = repo.player(id);
     const next: Player = {
       id,
       handle: p.handle,
-      realName: p.realName ?? null,
-      nationality: p.nationality ?? null,
-      aliases: p.aliases,
+      realName: p.realName ?? existing?.realName ?? null,
+      nationality: p.nationality ?? existing?.nationality ?? null,
+      aliases: mergeAliases(existing?.aliases, p.aliases),
     };
-    tally("player", repo.player(id), next);
+    tally("player", existing, next);
     return next;
   });
 
@@ -218,7 +248,10 @@ export function previewImport(
     path: string,
   ): string | null => {
     if (!externalId) return null;
-    const id = map.get(externalId) ?? provenance.resolveExternalId(providerId, type, externalId);
+    const id =
+      map.get(externalId) ??
+      knownLinks.get(`${type}|${externalId}`) ??
+      provenance.resolveExternalId(providerId, type, externalId);
     if (!id) errors.push({ path, message: `找不到 ${type}：${externalId}` });
     return id;
   };
@@ -297,6 +330,8 @@ export function previewImport(
           role: x.role,
           championId: x.champion ?? null,
           stats: x.stats ? toParticipantStats(x.stats) : null,
+          items: x.items ?? null,
+          spells: x.spells ?? null,
         })),
         teamStats: (g.teamStats ?? []).map((t, k) => {
           const teamId = ref(teamIds, "team", t.team, `${gp}.teamStats.${k}.team`) ?? "";
@@ -315,7 +350,7 @@ export function previewImport(
             dragons: t.dragons ?? null,
             barons: t.barons ?? null,
             heralds: t.heralds ?? null,
-            grubs: t.grubs ?? null,
+            grubs: knownVoidGrubs(t.grubs ?? null, s.scheduledAt),
             gold: t.gold ?? null,
             goldDiff15: t.goldDiff15 ?? null,
             firstBlood: t.firstBlood ?? null,

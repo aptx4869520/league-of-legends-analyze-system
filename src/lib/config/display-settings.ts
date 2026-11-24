@@ -2,10 +2,11 @@
 export const THEMES = ["dark", "light", "system"] as const;
 export type Theme = (typeof THEMES)[number];
 
+/** 設定選單的標籤用英文（UI_DESIGN 第 36 條，使用者 2026-11-08）。 */
 export const THEME_LABELS: Record<Theme, string> = {
-  dark: "深色",
-  light: "淺色",
-  system: "跟隨系統",
+  dark: "Dark",
+  light: "Light",
+  system: "System",
 };
 
 export const FONT_SCALES = [0.9, 1, 1.1, 1.25, 1.5] as const;

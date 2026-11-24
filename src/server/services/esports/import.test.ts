@@ -110,6 +110,53 @@ describe("previewImport (AC-08)", () => {
     expect(messages).toMatch(/BO3 沒有第 4 局/);
   });
 
+  it("stores void grubs as unknown before 2024 and keeps later zeros", () => {
+    const series = (externalId: string, scheduledAt: string): ImportBundle["series"][number] => ({
+      externalId,
+      competition: "lck",
+      scheduledAt,
+      bestOf: 1,
+      team1: "a",
+      team2: "b",
+      status: "completed",
+      games: [
+        {
+          ordinal: 1,
+          status: "completed",
+          blue: "a",
+          red: "b",
+          participants: [],
+          teamStats: [
+            { team: "a", grubs: 0, bans: [] },
+            { team: "b", grubs: 3, bans: [] },
+          ],
+        },
+      ],
+    });
+    applyImport(
+      db,
+      previewImport(
+        db,
+        minimal({
+          series: [
+            series("old", "2023-06-01T08:00:00+00:00"),
+            series("new", "2024-06-01T08:00:00+00:00"),
+          ],
+        }),
+      ),
+    );
+    const grubs = (year: string) =>
+      db
+        .prepare(
+          `SELECT t.grubs FROM game_team_stat t JOIN game g ON g.id = t.game_id
+           JOIN series s ON s.id = g.series_id WHERE s.scheduled_at LIKE ? ORDER BY t.grubs`,
+        )
+        .all(`${year}%`)
+        .map((r) => (r as { grubs: number | null }).grubs);
+    expect(grubs("2023")).toEqual([null, null]);
+    expect(grubs("2024")).toEqual([0, 3]);
+  });
+
   it("refuses to apply a preview with errors", () => {
     const preview = previewImport(
       db,
@@ -128,6 +175,26 @@ describe("previewImport (AC-08)", () => {
       }),
     );
     expect(() => applyImport(db, preview)).toThrow(/預覽有錯誤/);
+  });
+});
+
+describe("aliases", () => {
+  it("keeps existing aliases when a source re-imports a team without them", () => {
+    applyImport(db, previewImport(db, minimal()));
+    db.prepare(`UPDATE team SET aliases_json = '["Old Alpha"]' WHERE name = 'Alpha'`).run();
+    const again = previewImport(
+      db,
+      minimal({ teams: [{ externalId: "a", name: "Alpha", code: "ALP", aliases: ["A1"] }] }),
+    );
+    applyImport(db, again);
+    const team = new EsportsRepository(db).team(again.plan!.teams[0].id);
+    expect(team?.aliases).toEqual(["Old Alpha", "A1"]);
+    // 再匯入一次相同內容 → 未變。
+    const third = previewImport(
+      db,
+      minimal({ teams: [{ externalId: "a", name: "Alpha", code: "ALP", aliases: [] }] }),
+    );
+    expect(third.counts.team.unchanged).toBe(1);
   });
 });
 
