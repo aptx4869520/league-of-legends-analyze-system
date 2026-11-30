@@ -114,9 +114,10 @@ async function get(
 }
 
 function build(dist: string): boolean {
-  const keep = ["next-env.d.ts", "tsconfig.json"].map(
-    (f) => [f, fs.readFileSync(path.join(ROOT, f), "utf8")] as const,
-  );
+  // next-env.d.ts 不進 git，剛 clone 的主機上不存在；只還原原本就有的檔案。
+  const keep = ["next-env.d.ts", "tsconfig.json"]
+    .filter((f) => fs.existsSync(path.join(ROOT, f)))
+    .map((f) => [f, fs.readFileSync(path.join(ROOT, f), "utf8")] as const);
   try {
     for (let attempt = 1; attempt <= 2; attempt++) {
       // Next 16 第一次執行有時會顯示安全公告後中止（ADR-485 已知問題），失敗重試一次。
