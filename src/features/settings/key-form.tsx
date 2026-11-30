@@ -12,14 +12,17 @@ export function SubmitIcon({
   label,
   icon,
   className = "",
+  float = false,
 }: {
   label: string;
   icon: React.ReactNode;
   className?: string;
+  /** 放在會裁切的捲動區（例如表格最右欄）時，名稱改成浮出說明，不在右側展開（使用者名單頁，2026-11-30）。 */
+  float?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
-    <Tip label={label}>
+    <Tip label={label} mode={float ? "float" : "expand"} align="right" nowrap>
       <button
         type="submit"
         disabled={pending}
@@ -79,10 +82,12 @@ export function RemoveKey({
   action,
   name,
   label,
+  float = false,
 }: {
   action: Action;
   name: string;
   label: string;
+  float?: boolean;
 }) {
   const [armed, setArmed] = useState(false);
   return (
@@ -98,6 +103,7 @@ export function RemoveKey({
     >
       <input type="hidden" name="name" value={name} />
       <SubmitIcon
+        float={float}
         label={armed ? `再按一次移除 ${label}` : "Remove"}
         icon={<Trash2 size={16} aria-hidden="true" className={armed ? "text-loss" : ""} />}
       />

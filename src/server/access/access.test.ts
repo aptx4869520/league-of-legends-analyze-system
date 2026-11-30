@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { decideAccess, pageOf, parseAccess, resolveIdentity, type AccessConfig } from "./access";
+import {
+  VERIFIED_EMAIL_HEADER,
+  decideAccess,
+  pageOf,
+  parseAccess,
+  resolveIdentity,
+  type AccessConfig,
+} from "./access";
 
 const config: AccessConfig = parseAccess({
   owners: ["Me@Example.com"],
@@ -90,5 +97,33 @@ describe("pageOf", () => {
     expect(pageOf("/api/v1/live/1")).toBeNull();
     expect(pageOf("/ddragon/cdn/img/x.jpg")).toBeNull();
     expect(pageOf("/robots.txt")).toBeNull();
+  });
+});
+
+describe("resolveIdentity（雲端 Cloudflare Access 模式，2026-11-30）", () => {
+  const cf = (email?: string, extra: Record<string, string> = {}) =>
+    h({ host: "lol.example.com", ...(email ? { [VERIFIED_EMAIL_HEADER]: email } : {}), ...extra });
+
+  it("驗證過的 email 依名單判斷擁有者、朋友、名單外", () => {
+    expect(resolveIdentity(cf("me@example.com"), config, "cloudflare").role).toBe("owner");
+    const friend = resolveIdentity(cf("friend@example.com"), config, "cloudflare");
+    expect(friend).toMatchObject({ role: "friend", name: "阿明", via: "cloudflare" });
+    expect(resolveIdentity(cf("stranger@example.com"), config, "cloudflare").role).toBe("denied");
+  });
+
+  it("沒有驗證過的 email 就是沒登入；本機位址與 Tailscale 標頭都不算數", () => {
+    expect(resolveIdentity(cf(), config, "cloudflare").role).toBe("denied");
+    expect(resolveIdentity(h(local), config, "cloudflare").role).toBe("denied");
+    expect(
+      resolveIdentity(
+        cf(undefined, { "tailscale-user-login": "me@example.com" }),
+        config,
+        "cloudflare",
+      ).role,
+    ).toBe("denied");
+  });
+
+  it("Tailscale 模式不看雲端的內部標頭", () => {
+    expect(resolveIdentity(cf("me@example.com"), config, "tailscale").role).toBe("denied");
   });
 });

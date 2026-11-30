@@ -5,6 +5,7 @@ import { isLocalHost } from "@/server/services/settings/api-key-service";
 /**
  * 給少數朋友唯讀使用（ADR-267）：網站只聽 127.0.0.1，外部只能經由 `tailscale serve` 進來，
  * 由它附上的 `Tailscale-User-Login` 判斷是誰；名單在 data/access.json（不進 git，含朋友 email）。
+ * 雲端主機（ACCESS_MODE=cloudflare）改由 Cloudflare Access 登入，見 cf-access.ts 與 src/proxy.ts。
  */
 
 export type Role = "owner" | "friend" | "denied";
@@ -20,7 +21,7 @@ export interface Identity {
   /** Tailscale 登入帳號；本機直接開的為 null。 */
   login: string | null;
   name: string | null;
-  via: "local" | "tailscale" | "unknown";
+  via: "local" | "tailscale" | "cloudflare" | "unknown";
 }
 
 interface HeaderSource {
@@ -66,10 +67,38 @@ export function parseAccess(raw: unknown): AccessConfig {
 const LOOPBACK = new Set(["::1", "127.0.0.1", "::ffff:127.0.0.1"]);
 
 /**
+ * 身分來源（雲端部署，使用者 2026-11-30）：`tailscale`（預設，本機與 Tailscale）或 `cloudflare`
+ * （雲端主機，Cloudflare Access 登入；Proxy 驗簽通過後才把 email 放進 `VERIFIED_EMAIL_HEADER`）。
+ */
+export type AccessMode = "tailscale" | "cloudflare";
+export function accessMode(env: NodeJS.ProcessEnv = process.env): AccessMode {
+  return env.ACCESS_MODE?.trim() === "cloudflare" ? "cloudflare" : "tailscale";
+}
+/** Proxy 驗簽通過後設定的內部標頭；外部送進來的同名標頭一律先刪掉，所以不能偽造。 */
+export const VERIFIED_EMAIL_HEADER = "x-lolas-verified-email";
+
+function roleOf(login: string, config: AccessConfig): Role {
+  if (config.owners.includes(login)) return "owner";
+  return config.friends.some((f) => f.login === login) ? "friend" : "denied";
+}
+
+/**
  * 判斷這個請求是誰。有 Tailscale 身分就照名單；沒有身分時，只有「直接在本機開」（x-forwarded-for 是本機、
  * Host 是 localhost；Next 會自動補 x-forwarded-for）才算擁有者。經過代理卻沒有身分的（tagged 裝置、Funnel）一律拒絕。
  */
-export function resolveIdentity(h: HeaderSource, config: AccessConfig = loadAccess()): Identity {
+export function resolveIdentity(
+  h: HeaderSource,
+  config: AccessConfig = loadAccess(),
+  mode: AccessMode = accessMode(),
+): Identity {
+  if (mode === "cloudflare") {
+    // 雲端：只認 Proxy 驗簽後放的 email；沒有就是沒登入。沒有「本機開就是擁有者」。
+    const email = h.get(VERIFIED_EMAIL_HEADER)?.trim().toLowerCase() || null;
+    if (!email) return { role: "denied", login: null, name: null, via: "unknown" };
+    const role = roleOf(email, config);
+    const name = config.friends.find((f) => f.login === email)?.name ?? null;
+    return { role, login: email, name, via: "cloudflare" };
+  }
   const login = h.get("tailscale-user-login")?.trim().toLowerCase() || null;
   if (login) {
     const name = h.get("tailscale-user-name");
@@ -108,7 +137,11 @@ export function decideAccess(req: AccessRequest, config?: AccessConfig): AccessD
     return {
       allowed: false,
       identity,
-      reason: identity.login ? "這個帳號沒有使用權限" : "只能經由 Tailscale 使用",
+      reason: identity.login
+        ? "這個帳號沒有使用權限"
+        : accessMode() === "cloudflare"
+          ? "請先登入"
+          : "只能經由 Tailscale 使用",
     };
   if (OWNER_ONLY_PAGES.some((p) => under(req.path, p)))
     return { allowed: false, identity, reason: "這一頁只有擁有者能看" };

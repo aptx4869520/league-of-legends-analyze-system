@@ -5,6 +5,7 @@
 建立個人自用《英雄聯盟（League of Legends）觀賽分析系統》的可查證文件基線；先確認資料、授權與限制，再進入正式應用程式開發。
 
 ## 目前狀態
+- 2026-11-30 雲端部署（進行中，分支 `feat/cloud-deploy`，未提交）：主機改用 OVHcloud 新加坡 VPS-2（約 9 美元／月）＋Cloudflare Tunnel＋Access 登入頁（完整版），備份與資料互通用 Cloudflare R2；計畫、操作速查與費用在 `docs/CLOUD_DEPLOY_PLAN.md`。程式端階段 1 全部完成（Access 驗簽、名單管理＋同步、`scripts/cron/*.sh`、`server:systemd`、`backup:db`／`pull:db`／`push:media`／`pull:media`）。AWS 抵用金已因啟用 Identity Center 建立 Organizations 而失效（見 DECISIONS）；AWS 上為 EC2 建的 S3 桶、IAM 角色、安全群組待使用者確認後刪除。下一步：使用者開 OVH 帳號訂 VPS-2 並給 IP、開 Cloudflare 網域／Zero Trust／R2；我接著做階段 2 主機設定。
 - 2026-11-30 快取失效修正（已驗證，未提交；決策見 DECISIONS.md 最後一條）：`src/server/db/change-stamp.ts` 外部寫入節流 5 分鐘＋腳本結束標記 `data/cache/db-flush.json`（`client.ts` 的 `openDatabase` 掛上）。
 - 2026-11-30 本機正式版＋藍綠切換（已驗證，未提交；見 DECISIONS.md 最後一條、AGENTS.md 第 12 條）：3200＝大門（`npm run front`），正式版 3201／3202 輪流（`npm run deploy:local`，目前上線 b／3202），開發伺服器改 3210。三個由 launchd 管理（`npm run autostart -- install` 已安裝，`-- status` 查看）：開機自動啟動、大門當掉自動重開、正式版沿用上次建置恢復。Tailscale 目前是停止狀態（朋友連不進來，與此改動無關）。部署規劃剩下：重頁面在排程後預先算好存快照。
 - 2026-11-28 Coach Rating 與懸停（已驗證，未提交）：排行頁 `?view=coach`（Season／Career、右欄各賽區前五，數字欄置中、W-L／W% 分欄、局數併在 Rating 長條右端）；教練頁與 Career Honors 卡懸停改卡片；全站懸停的賽事名稱自動加 Logo、分數與成就加分自動上色（共用 `TipLine`，`event-logo-text.tsx`、`metricKind` 的 bonus 類別），決策見 DECISIONS.md 最後一條。賽事 Logo 認主要賽事與四個盃賽，表演賽名稱不加；盃賽 Logo 只驗證過網址，頁面上目前沒有含盃賽名稱的懸停可截圖。

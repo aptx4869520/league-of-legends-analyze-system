@@ -1,13 +1,35 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { decideAccess, pageOf, recordSeen } from "@/server/access/access";
+import {
+  VERIFIED_EMAIL_HEADER,
+  accessMode,
+  decideAccess,
+  pageOf,
+  recordSeen,
+} from "@/server/access/access";
+import { cfAccessConfigFromEnv, verifyCfAccessJwt } from "@/server/access/cf-access";
 
 /**
  * 存取控制（ADR-267）：每個請求先判斷是誰——擁有者全部可用；朋友唯讀、不能進 /settings 與 /admin、
  * 不能做任何寫入；不在名單內的一律 403。寫入動作本身另有 requireOwner()，這裡只是第一道。
  */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
-  const decision = decideAccess({ path, method: request.method, headers: request.headers });
+  // 內部標頭只能由這裡設定：外部送進來的一律先刪掉，避免偽造身分。
+  const headers = new Headers(request.headers);
+  headers.delete(VERIFIED_EMAIL_HEADER);
+  if (accessMode() === "cloudflare") {
+    // 雲端：驗證 Cloudflare Access 的 JWT，通過才放入 email（使用者 2026-11-30，方案 C）。
+    const cfg = cfAccessConfigFromEnv();
+    if (cfg) {
+      try {
+        const result = await verifyCfAccessJwt(request.headers.get("cf-access-jwt-assertion"), cfg);
+        if (result.ok && result.email) headers.set(VERIFIED_EMAIL_HEADER, result.email);
+      } catch {
+        // 取不到公鑰等錯誤：視為沒登入（拒絕），不放行。
+      }
+    }
+  }
+  const decision = decideAccess({ path, method: request.method, headers });
   if (!decision.allowed) {
     const wantsJson = path.startsWith("/api/");
     return wantsJson
@@ -18,7 +40,7 @@ export function proxy(request: NextRequest) {
         );
   }
   recordSeen(decision.identity, pageOf(path));
-  return NextResponse.next();
+  return NextResponse.next({ request: { headers } });
 }
 
 export const config = {
