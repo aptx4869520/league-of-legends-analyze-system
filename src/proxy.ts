@@ -7,6 +7,7 @@ import {
   recordSeen,
 } from "@/server/access/access";
 import { cfAccessConfigFromEnv, verifyCfAccessJwt } from "@/server/access/cf-access";
+import { DEPLOY_TOKEN_HEADER, isDeployRequest } from "@/server/access/deploy-token";
 
 /**
  * 存取控制（ADR-267）：每個請求先判斷是誰——擁有者全部可用；朋友唯讀、不能進 /settings 與 /admin、
@@ -17,7 +18,11 @@ export async function proxy(request: NextRequest) {
   // 內部標頭只能由這裡設定：外部送進來的一律先刪掉，避免偽造身分。
   const headers = new Headers(request.headers);
   headers.delete(VERIFIED_EMAIL_HEADER);
+  headers.delete(DEPLOY_TOKEN_HEADER);
   if (accessMode() === "cloudflare") {
+    // 部署腳本在主機本機的健康檢查與預熱：匿名、唯讀放行（src/server/access/deploy-token.ts）。
+    if (isDeployRequest(request.headers.get(DEPLOY_TOKEN_HEADER), request.method))
+      return NextResponse.next({ request: { headers } });
     // 雲端：驗證 Cloudflare Access 的 JWT，通過才放入 email（使用者 2026-11-30，方案 C）。
     const cfg = cfAccessConfigFromEnv();
     if (cfg) {

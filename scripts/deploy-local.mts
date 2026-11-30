@@ -15,6 +15,7 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { DEPLOY_TOKEN_HEADER, ensureDeployToken } from "@/server/access/deploy-token";
 
 const ROOT = process.cwd();
 const DEPLOY_DIR = path.join(ROOT, "data", "cache", "deploy");
@@ -106,7 +107,8 @@ async function get(
 ): Promise<{ status: number; ms: number }> {
   const t0 = Date.now();
   const res = await fetch(`http://127.0.0.1:${port}${url}`, {
-    headers: { host: `localhost:${port}` },
+    // 雲端登入模式會擋掉沒登入的請求；帶本機通行證以匿名唯讀通過（src/server/access/deploy-token.ts）。
+    headers: { host: `localhost:${port}`, [DEPLOY_TOKEN_HEADER]: ensureDeployToken() },
     signal: AbortSignal.timeout(timeoutMs),
   });
   await res.arrayBuffer();
