@@ -4,6 +4,8 @@
  * 文章 ID `M.<Unix 秒>.A.xxx` 本身就是發文時間。只負責取得與解析；篩選、快取由 service 處理。
  */
 
+import { pttFetch } from "./relay";
+
 export const PTT_BASE = "https://www.ptt.cc";
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
@@ -17,7 +19,7 @@ export interface PttListItem {
   at: string;
 }
 
-const HEADERS = {
+export const PTT_HEADERS = {
   "User-Agent": "Mozilla/5.0 (personal non-commercial reader)",
   Cookie: "over18=1",
 };
@@ -83,11 +85,11 @@ export async function fetchBoardSince(
   since: string,
   opts: { maxPages?: number; delayMs?: number; fetch?: FetchLike } = {},
 ): Promise<PttListItem[]> {
-  const { maxPages = 80, delayMs = 800, fetch: f = fetch } = opts;
+  const { maxPages = 80, delayMs = 800, fetch: f = pttFetch() } = opts;
   let url: string | null = `${PTT_BASE}/bbs/${board}/index.html`;
   const out: PttListItem[] = [];
   for (let page = 0; url && page < maxPages; page++) {
-    const res = await f(url, { headers: HEADERS });
+    const res = await f(url, { headers: PTT_HEADERS });
     if (!res.ok) throw new Error(`PTT ${res.status}：${url}`);
     const { items, prev } = parseIndex(await res.text());
     out.push(...items.filter((i) => i.at >= since));
@@ -98,8 +100,8 @@ export async function fetchBoardSince(
   return out;
 }
 
-export async function fetchArticle(url: string, f: FetchLike = fetch): Promise<string> {
-  const res = await f(url, { headers: HEADERS });
+export async function fetchArticle(url: string, f: FetchLike = pttFetch()): Promise<string> {
+  const res = await f(url, { headers: PTT_HEADERS });
   if (!res.ok) throw new Error(`PTT ${res.status}：${url}`);
   return parseArticle(await res.text());
 }
@@ -113,11 +115,11 @@ export async function searchBoard(
   query: string,
   opts: { pages?: number; delayMs?: number; fetch?: FetchLike } = {},
 ): Promise<PttListItem[]> {
-  const { pages = 2, delayMs = 800, fetch: f = fetch } = opts;
+  const { pages = 2, delayMs = 800, fetch: f = pttFetch() } = opts;
   const out: PttListItem[] = [];
   for (let page = 1; page <= pages; page++) {
     const url = `${PTT_BASE}/bbs/${board}/search?q=${encodeURIComponent(query)}&page=${page}`;
-    const res = await f(url, { headers: HEADERS });
+    const res = await f(url, { headers: PTT_HEADERS });
     // 搜尋超過最後一頁會回 404：當作沒有更多結果。
     if (res.status === 404 && page > 1) break;
     if (!res.ok) throw new Error(`PTT ${res.status}：${url}`);

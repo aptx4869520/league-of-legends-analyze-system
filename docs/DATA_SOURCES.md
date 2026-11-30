@@ -175,6 +175,7 @@ Sheep 官方產品頁公開描述：
   - Sheep Esports（Google News RSS `site:sheepesports.com sources when:30d` 等，沿用 ADR-054；Sheep 本站有 Cloudflare 人機驗證不直接抓）：標題「Sources:」→傳聞、Official／announces→官方。
   - X @Sheep_Esports（嵌入用公開端點 `syndication.twitter.com/srv/timeline-profile/screen-name/…`，不需登入、非繞過人機驗證，但為非官方端點）：只回熱門與近期約 100 則、不保證完整（2026-11-24 實測 11 月後只有 1 則），當補充。
   - Leaguepedia 官方異動（讀 `data/roster-changes.json`）：同隊同一天合成一則；傳聞提到的選手之後被官方確認加入提到的隊伍時，該傳聞改為「證實」。
+  - 雲端主機（2026-11-30）：PTT 對機房 IP 顯示 Cloudflare 人機驗證頁，主機設 `PTT_RELAY=1` 改讀 Mac 每小時抓好、經 R2 交換的頁面（`npm run ptt:relay`／`ptt:pull`，`src/server/providers/ptt/relay.ts`）；選手頁、隊伍頁的 PTT 站內搜尋也走同一個中轉。
   - 任一來源失敗：保留上一份消息並在檔案 `sources` 記錄錯誤與上次成功時間（AGENTS.md 第 10 條）。個人非商用（ADR-020），日後公開部署須重新評估 PTT 與 X 的使用。
 - 公開轉會頁快照（`npm run export:transfers`，ADR-485，2026-11-20）：本站唯一對外公開的內容，上傳 Cloudflare Pages。只含名單異動、合約、傳言（Leaguepedia）與隊伍 Logo。頁尾標示：Leaguepedia 來源與 CC BY-SA 3.0（Fandom 預設的文字授權；Leaguepedia 本身的授權頁未找到，以 Fandom 預設為準）、取得時間、傳言未經證實、隊伍 Logo 屬各隊所有，以及 Riot「Legal Jibber Jabber」政策要求的英文聲明（Riot 未背書或贊助）。依該政策不使用 Riot 的 Logo 與商標，賽區分頁改用文字代碼。預設 `X-Robots-Tag: noindex`。
 - 隊伍新聞（ADR-054，2026-11-04）：Sheep Esports 本站（文章頁、RSS、sitemap-news）對程式請求回 Cloudflare 人機驗證，不繞過；改用 Google News RSS 搜尋 `site:sheepesports.com "隊名" -VCT`（條款限個人非商用閱讀）。不可加 `-VALORANT`（Sheep 每頁選單含此字，結果會變 0）。只取標題、連結（Google 轉址）、日期、來源；每隊快取 90 分鐘，快照存 `data/cache/news/`。選手頁同一管線以選手 ID 搜尋（快照 `player-<ID>.json`，標題需提到選手 ID，ADR-057）。

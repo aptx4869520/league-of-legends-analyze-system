@@ -34,6 +34,11 @@ export const CRON_JOBS: CronJob[] = [
     calendar: "*-01,06,07,11,12-* *:20:00",
     description: "轉會期每小時轉會消息",
   },
+  {
+    name: "ptt-pull-hourly",
+    calendar: "*-*-* *:10:00",
+    description: "PTT 中轉（Mac 抓、經 R2 給主機）",
+  },
   { name: "backup-daily", calendar: "*-*-* 04:30:00", description: "資料庫備份到 S3" },
   {
     name: "media-pull-daily",

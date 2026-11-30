@@ -95,10 +95,9 @@ async function pttItems(since: string, dict: EntityKey[], log: (m: string) => vo
     : {};
   const list = await fetchBoardSince("LoL", since, { maxPages: 120 });
   const picked = list.filter((a) => {
-    if (/^Re:|^Fw:|\[問題\]|\[公告\]|\[實況\]|\[賽事\]/.test(a.title)) return false;
+    if (!pttCandidate(a.title)) return false;
     if (TRANSFER_WORDS_ZH.test(a.title)) return true;
-    // 閒聊、心得等討論文標題沒有轉會字眼就不算消息；外絮、乳摸、情報提到選手和隊伍就收。
-    if (!NEWS_TAG.test(a.title)) return false;
+    // 外絮、乳摸、情報等標題沒有轉會字眼時，要提到選手和隊伍才收。
     const hit = matchEntities(a.title, dict);
     return hit.players.length > 0 && hit.teams.length > 0;
   });
@@ -141,6 +140,16 @@ async function pttItems(since: string, dict: EntityKey[], log: (m: string) => vo
 
 /** PTT 是消息的標籤（其他如閒聊、心得是討論文）。 */
 const NEWS_TAG = /^\[(外絮|乳摸|情報|新聞|官方)\]/;
+
+/**
+ * 只看標題、不需要選手字典的初步篩選：可能是轉會消息的 PTT 文章（回文、問題、公告、實況、賽事除外；
+ * 有轉會字眼，或是消息類標籤）。PTT 中轉（Mac）用它決定要預先抓哪些文章內文。
+ */
+export function pttCandidate(title: string): boolean {
+  if (/^Re:|^Fw:|\[問題\]|\[公告\]|\[實況\]|\[賽事\]/.test(title)) return false;
+  // 閒聊、心得等討論文標題沒有轉會字眼就不算消息。
+  return TRANSFER_WORDS_ZH.test(title) || NEWS_TAG.test(title);
+}
 
 /**
  * PTT 文章提到的選手與隊伍：以標題為準；標題沒提到選手（或隊伍）才從內文補，最多 3 個，

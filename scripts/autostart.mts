@@ -2,6 +2,7 @@
  * 開機自動啟動（macOS launchd，使用者 2026-11-30「設定自動啟動」）。
  *
  *   npm run autostart -- install     # 寫入 ~/Library/LaunchAgents 並載入（會先停掉手動啟動的 3200／3210）
+ *   npm run autostart -- install ptt-relay   # 只安裝某一個（不動大門與開發伺服器）
  *   npm run autostart -- uninstall   # 卸載並刪除
  *   npm run autostart -- status      # 看三個服務的狀態
  *
@@ -10,6 +11,7 @@
  * - com.lol-as.dev：開發伺服器 3210（npm run dev），不自動重開，手動重啟流程見 AGENTS.md 第 12 條。
  * - com.lol-as.prod：開機時執行 `deploy:local --resume`，沿用上次上線的建置啟動正式版（不重建）；
  *   AbandonProcessGroup 讓啟動的 next start 在這個工作結束後繼續執行。
+ * - com.lol-as.ptt-relay：每小時 5 分執行 `ptt:relay`，抓 PTT 經 R2 交給雲端主機（PTT 擋機房 IP；沒設 R2 時直接結束）。
  * 記錄檔在 data/cache/deploy/launchd-*.log。
  */
 import { spawnSync } from "node:child_process";
@@ -30,6 +32,8 @@ interface Job {
   abandonGroup?: boolean;
   /** 安裝前要先停掉的手動行程所在的埠。 */
   port?: number;
+  /** 定時執行（launchd StartCalendarInterval）；有設就不在載入時立刻執行。 */
+  calendar?: { Minute: number; Hour?: number };
 }
 
 const JOBS: Job[] = [
@@ -45,6 +49,12 @@ const JOBS: Job[] = [
     args: [`${BIN}/npm`, "run", "deploy:local", "--", "--resume"],
     keepAlive: false,
     abandonGroup: true,
+  },
+  {
+    label: "com.lol-as.ptt-relay",
+    args: [`${BIN}/npm`, "run", "ptt:relay"],
+    keepAlive: false,
+    calendar: { Minute: 5 },
   },
 ];
 
@@ -67,7 +77,14 @@ ${job.args.map((a) => `    <string>${esc(a)}</string>`).join("\n")}
     <key>PATH</key><string>${BIN}:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
     <key>HOME</key><string>${esc(os.homedir())}</string>
   </dict>
-  <key>RunAtLoad</key><true/>
+  <key>RunAtLoad</key>${job.calendar ? "<false/>" : "<true/>"}
+  ${
+    job.calendar
+      ? `<key>StartCalendarInterval</key><dict>${Object.entries(job.calendar)
+          .map(([k, v]) => `<key>${k}</key><integer>${v}</integer>`)
+          .join("")}</dict>`
+      : ""
+  }
   <key>KeepAlive</key>${job.keepAlive ? "<true/>" : "<false/>"}
   ${job.keepAlive ? "<key>ThrottleInterval</key><integer>10</integer>" : ""}
   ${job.abandonGroup ? "<key>AbandonProcessGroup</key><true/>" : ""}
@@ -100,10 +117,23 @@ function freePort(port: number) {
   }
 }
 
-function install() {
+/** 指定名稱（例如 ptt-relay）時只處理那一個。 */
+function selected(name?: string): Job[] {
+  if (!name) return JOBS;
+  const jobs = JOBS.filter((j) => j.label === `com.lol-as.${name}`);
+  if (jobs.length === 0) {
+    console.error(
+      `沒有 ${name}；可用：${JOBS.map((j) => j.label.replace("com.lol-as.", "")).join("、")}`,
+    );
+    process.exit(1);
+  }
+  return jobs;
+}
+
+function install(name?: string) {
   fs.mkdirSync(AGENTS_DIR, { recursive: true });
   fs.mkdirSync(LOG_DIR, { recursive: true });
-  for (const job of JOBS) {
+  for (const job of selected(name)) {
     if (loaded(job)) launchctl("bootout", `gui/${UID}/${job.label}`);
     if (job.port) freePort(job.port);
     fs.writeFileSync(plistPath(job), plist(job));
@@ -112,8 +142,8 @@ function install() {
   }
 }
 
-function uninstall() {
-  for (const job of JOBS) {
+function uninstall(name?: string) {
+  for (const job of selected(name)) {
     if (loaded(job)) launchctl("bootout", `gui/${UID}/${job.label}`);
     fs.rmSync(plistPath(job), { force: true });
     console.log(`${job.label}：已移除`);
@@ -137,10 +167,11 @@ function status() {
 }
 
 const cmd = process.argv[2];
-if (cmd === "install") install();
-else if (cmd === "uninstall") uninstall();
+const name = process.argv[3];
+if (cmd === "install") install(name);
+else if (cmd === "uninstall") uninstall(name);
 else if (cmd === "status") status();
 else {
-  console.error("用法：npm run autostart -- install | uninstall | status");
+  console.error("用法：npm run autostart -- install [名稱] | uninstall [名稱] | status");
   process.exit(1);
 }

@@ -15,6 +15,8 @@ import { spawnSync } from "node:child_process";
 export const DB_PREFIX = "db/";
 export const MEDIA_PREFIX = "media/coach-cutouts/";
 export const MANIFEST = "manifest.json";
+/** PTT 中轉（Mac 抓、主機讀；src/server/providers/ptt/relay.ts）：`ptt/pages/*.json` 與主機的 `ptt/wanted.json`。 */
+export const PTT_PREFIX = "ptt/";
 
 const BACKUP_RE = /^db\/app-(\d{8})-(\d{6})Z\.sqlite\.gz$/;
 

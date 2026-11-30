@@ -10,7 +10,11 @@
 - [ ] 階段 0（原始規劃）：使用者開 OVHcloud 帳號並訂 VPS-2 新加坡（Ubuntu 24.04、貼上 SSH 公鑰 `~/.ssh/id_ed25519.pub`）；Cloudflare 註冊網域、開 Zero Trust 免費方案與 R2
 - [x] 管理工具（2026-11-30）：OVHcloud 命令列工具 `ovhcloud`（官方 Homebrew 版只有臨時簽章、被 macOS 擋下，改從官方原始碼 `go install github.com/ovh/ovhcloud-cli/cmd/ovhcloud@latest` 編譯到 `~/.local/bin`；帳號開好後執行 `ovhcloud login`）；官方 MCP 伺服器 `ovh-vps`（`https://mcp.ca.ovhcloud.com/mcp/v1_vps`，Claude 與 Codex 都已加入，OAuth 登入）。使用者 2026-11-30 先在 OVH 法國站註冊（EU 系統），後改在亞洲站另註冊個人帳號（CA 系統，新幣計價＋9% 消費稅），主機用亞洲帳號，CLI 與 MCP 都用 CA；法國帳號未下單、不使用。OVH 沒有官方技能，第三方技能不裝。AWS 技能（22 個 `aws-*`）與 AWS MCP 在 Claude、Codex 兩邊都已安裝。
 - [x] 階段 2：主機設定（2026-11-30）：VPS `vps-a061e588.vps.ovh.ca`（雪梨 os-syd2，VPS-2，IPv4 51.161.162.139，x86_64）。OVH 寄的密碼登入失敗，經使用者同意以 `ovhcloud vps reinstall --image-id <Ubuntu 24.04> --public-ssh-key ... --do-not-send-password` 重灌並預放公鑰（不經手密碼）。`scripts/server/bootstrap.sh` 執行完成：Ubuntu 24.04.4、Asia/Taipei、2GB swap、ufw 只開 22、SSH 只允許金鑰（`sshd -T` 讀回 password／kbdinteractive／root 皆 no）、自動安全更新、Node 22.23.5、AWS CLI 2.42.7、cloudflared 2026.11.2、sqlite 3.45.1。外部驗證：密碼登入回 `Permission denied (publickey)`；掃描 22／80／443／3200～3202／3210／8080 只有 22 開放。修正：Ubuntu 24.04 ssh 為 socket 啟動，`sshd -t` 前要先建 `/run/sshd`。
-- [ ] 階段 3～7：見下方「執行步驟」
+- [x] 程式上主機（2026-11-30）：提交 `bd4849e` 推送 `feat/cloud-deploy`；主機產生專用金鑰 `~/.ssh/github_deploy`，經使用者同意加為 repo 唯讀 Deploy key（「lol-as-host (OVH VPS, read-only)」），clone 到 `~/lol-as`；`git push --dry-run` 確認無法推送。不需要時到 GitHub repo Settings → Deploy keys 刪除。
+- [x] 階段 3（2026-11-30）：Cloudflare 網域 `wardlight.dev`、Zero Trust team `powehi-c`、R2 bucket `wardlight`（APAC）。Mac→雪梨直接 scp 只有約 25～36KB/s，改經 R2 中轉（Mac 上傳 194MB 66 秒、主機下載 5 秒）。資料庫放主機 `~/.lol-as/data/app.sqlite`（`data/app.sqlite` 為連結，同 ADR-076），26 張表筆數與 Mac 快照一致、quick_check ok；`data/cache`、`imports`、`ig-share` 等打包經 R2 暫存（傳完即刪），檔案清單逐一比對一致；`access.json`、`local-secrets.json`、`.env.local` 經 SSH 傳、權限 600。R2 金鑰：Mac `aws configure --profile r2`（使用者自己輸入），程式複製到主機 `~/.aws/credentials`（600），兩邊都測過上傳下載。兩邊 `.env.local` 已加 `LOLAS_S3_*`；主機另加 `CF_ACCESS_TEAM_DOMAIN=https://powehi-c.cloudflareaccess.com`（需含 https://，程式用它比對發行者）。
+- [x] 階段 4（2026-11-30）：主機 `npm ci`、`server:systemd -- install`、`systemctl start lol-as-deploy`：建置 50 秒、預熱 64 秒，大門 3200 → 正式版 3201。預熱後回應：首頁／competitions／teams／players 約 1.5 秒，rankings 0.5 秒，transfers 0.4 秒，bp 0.1 秒，champions 0.07 秒。正式版常駐約 4.3GB（8GB 機器，另有 2GB swap）。**10 個排程計時器已安裝但先停用**，等階段 5 測完資料來源、停用 Mac 排程前再 `systemctl enable --now`，避免兩邊同時寫資料。修正：`deploy:local` 在新 clone 上缺 `next-env.d.ts` 會失敗（`26527b5`）。
+- [x] 階段 5（2026-11-30）：從雪梨主機探測各來源（Mac 同時對照）。正常：Leaguepedia、Liquipedia、lolesports 網站／圖片、Oracle's Elixir（Drive）、Data Dragon、CommunityDragon、Meraki、官方改版說明、Riot API（tw2、asia）、OP.GG、Bilibili、Polymarket、Kalshi、Google News（偶發一次 0 則，重試正常）、虎撲論壇（偶發連線逾時，重試正常）。虎撲行動版從雪梨連線 10～20 秒，但程式只拿它當連結。兩邊都不行（原本就如此）：X 嵌入時間軸 429、Sheep Esports 403（已改走 Google News）。**只有主機不行：PTT**（Cloudflare 對機房 IP 顯示人機驗證頁，不破解）。實跑：`sync:transfer-news` exit 0，PTT／X 失敗沿用上一份；`import:daily` exit 0（目前休賽季無待更新賽事，Leaguepedia 與 Liquipedia 查詢正常）。PTT 依使用者選 B 改由 Mac 中轉（見 `DECISIONS.md`）：Mac launchd `com.lol-as.ptt-relay` 每小時抓、上傳 R2，主機 `PTT_RELAY=1`＋排程 `ptt-pull-hourly` 拉下；主機實測轉會消息與選手搜尋都能經中轉取得 PTT。
+- [ ] 階段 6～7：見下方「執行步驟」
 - 未驗證（等主機與帳號）：Cloudflare API 同步、R2 上傳下載、systemd 安裝、各資料來源從機房 IP 能否存取。
 
 ## 目標與範圍
@@ -92,6 +96,7 @@
 | 公開轉會頁要跟著更新 | `.env.local` 加 `TRANSFERS_PUBLIC_DEPLOY=1` 與 `CLOUDFLARE_API_TOKEN` |
 | Mac 拿主機最新資料 | `npm run pull:db`（確認後停掉 3210 與正式版，再 `npm run pull:db -- --apply`） |
 | Mac 產生教練去背照給主機 | `npm run sync:coach-cutouts && npm run push:media` |
+| PTT 中轉（Mac 每小時自動） | Mac：`npm run ptt:relay`；主機：`npm run ptt:pull`；主機看待抓：`data/cache/ptt-relay/wanted.json` |
 
 主機的 `.env.local` 需要：`ACCESS_MODE=cloudflare`、`CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_AUD`、`CF_API_TOKEN`、`CF_ACCOUNT_ID`、`CF_ACCESS_POLICY_ID`、`LOLAS_S3_BUCKET`、`LOLAS_S3_ENDPOINT`、`LOLAS_S3_PROFILE`、Riot 等 API 金鑰。安裝依賴要用 `npm ci`（含開發依賴，排程用 tsx）。R2 桶要設 `db/` 前綴 14 天到期的生命週期規則。Mac 要用 `pull:db`／`push:media` 時，`.env.local` 與 `~/.aws/credentials` 也要有同樣的 R2 設定。
 
@@ -109,6 +114,6 @@
 ## 已決定
 
 1. **主機**：OVHcloud VPS-2 新加坡（使用者 2026-11-30「採用 OVH VPS-2」；取代 AWS EC2 台北）。
-2. **網域名稱**：用你的名字或專案名，由你在 Cloudflare 註冊時決定。
+2. **網域名稱**：`wardlight.dev`（使用者 2026-11-30 在 Cloudflare Registrar 購買；守衛照亮視野＝數據提供視野，避開 Riot 商標字）。Zero Trust team name 為 `powehi-c`（登入頁 `powehi-c.cloudflareaccess.com`；整個 Cloudflare 帳號共用，刻意不綁專案名，電子衣櫥等其他專案也走同一入口）。R2 bucket `wardlight`（APAC）。
 3. **主機管理**：SSH 只允許金鑰登入，ufw 只開 22；穩定後再改成只經 Cloudflare。
 4. **備份與資料互通**：Cloudflare R2（S3 相容，`aws` 指令加端點），取代 AWS S3。

@@ -11,6 +11,8 @@
     "pull:db": "tsx scripts/pull-db.mts",
     "push:media": "tsx scripts/push-media.mts",
     "pull:media": "tsx scripts/pull-media.mts",
+    "ptt:relay": "tsx scripts/ptt-relay.mts",
+    "ptt:pull": "tsx scripts/ptt-pull.mts",
     "server:systemd": "tsx scripts/systemd.mts",
     "prebuild": "node -e \"require('node:fs').mkdirSync('data/cache/media/ddragon',{recursive:true})\"",
     "build": "next build",
