@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { topRankTone } from "@/lib/stats/metric-tone";
 import { NoteTip, InfoTip, Tip } from "@/features/common/tip";
 import { CompareToggle } from "@/features/compare/compare-select";
 import { RankRow } from "@/features/rankings/rank-row";
@@ -16,11 +17,12 @@ import {
 } from "@/lib/stats/metric-tone";
 import { pct } from "@/lib/stats/rates";
 import { ScoreRing } from "./champion-stats-table";
+import { Missing } from "@/features/common/missing";
 
 /** 一次最多列幾列：全部賽事時選手有上千位，表格會太慢也看不完。 */
 export const ENTITY_ROW_LIMIT = 200;
 
-const dash = <span className="text-muted">—</span>;
+const dash = <Missing />;
 
 interface Column<T> {
   label: string;
@@ -196,7 +198,8 @@ function Table<T>({
         <thead>
           <tr className="text-xs text-muted">
             <th scope="col" className={`${th} w-8 text-center`}>
-              #
+              {/* 名次欄不放「#」（使用者 2026-11-26，全站留白）。 */}
+              <span className="sr-only">名次</span>
             </th>
             {movement && (
               <th scope="col" className={`${th} w-9`}>
@@ -228,7 +231,9 @@ function Table<T>({
               glowAt={glowAt}
               search={searchOf(row)}
             >
-              <td className="px-1.5 py-1 text-center text-xs text-muted tabular-nums">{i + 1}</td>
+              <td className="px-1.5 py-1 text-center text-xs tabular-nums">
+                <span className={topRankTone(i + 1, "text-muted")}>{i + 1}</span>
+              </td>
               {movement && (
                 <td className="px-0 py-1">
                   <RankMovement
@@ -369,7 +374,7 @@ export function TeamStatsTable({
           ? dash
           : two(
               objective((x) => x.firstTower)(r),
-              r.firstTowerWin === null ? "—" : `(${pct(r.firstTowerWin, 0)})`,
+              r.firstTowerWin === null ? "–" : `(${pct(r.firstTowerWin, 0)})`,
             ),
     },
     {
@@ -417,7 +422,7 @@ export function TeamStatsTable({
           ? dash
           : two(
               signed(r.midGold, 0, 1500),
-              r.midGoldWin === null ? "—" : `(${pct(r.midGoldWin, 0)})`,
+              r.midGoldWin === null ? "–" : `(${pct(r.midGoldWin, 0)})`,
             ),
     },
     {
@@ -440,7 +445,7 @@ export function TeamStatsTable({
         two(
           fixed(r.kd, 2, kd(r)),
           r.killsPerMin === null || r.deathsPerMin === null
-            ? "—"
+            ? "–"
             : `(${r.killsPerMin.toFixed(2)} / ${r.deathsPerMin.toFixed(2)})`,
         ),
     },
@@ -631,7 +636,7 @@ export function PlayerStatsTable({
               <span className={outlierMidpointTone(r.laneWinRate, 0.5, 0.15)}>
                 {pct(r.laneWinRate, 0)}
               </span>,
-              r.gd10 === null ? "—" : `(${r.gd10 > 0 ? "+" : ""}${Math.round(r.gd10)})`,
+              r.gd10 === null ? "–" : `(${r.gd10 > 0 ? "+" : ""}${Math.round(r.gd10)})`,
             ),
     },
     {

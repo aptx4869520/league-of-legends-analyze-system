@@ -64,6 +64,8 @@ import { getBookmakerOddsService } from "@/server/services/predict/bookmaker-odd
 import { getHupuScoreService } from "@/server/services/predict/hupu-score-service";
 import { getPredictionService } from "@/server/services/predict/prediction-service";
 import { getScheduleService } from "@/server/services/esports/schedule-service";
+import { OffSeason } from "@/features/live/off-season";
+import { offSeasonData } from "@/server/services/esports/off-season";
 import { findTeamSeed, teamSeeds, type TeamSeed } from "@/server/services/esports/team-seeds";
 
 export const metadata: Metadata = { title: "即時 · LOL A.S" };
@@ -139,7 +141,15 @@ async function LiveContent({ searchParams }: PageProps<"/live">) {
     byState("completed")[0] ??
     null;
   // 沒有可看的比賽：側欄、資料模式標示都收起，畫面中央只留一句大字（使用者 2026-11-10，ADR-308）。
-  if (!selected) return <NoMatches unavailable={!schedule} />;
+  if (!selected) {
+    if (!schedule) return <NoMatches unavailable />;
+    // 沒有比賽（使用者 2026-11-25 選 B＋A）：下一場倒數或 Off-season，加上最近結束的比賽與轉會動態。
+    return (
+      <PageShell className="live-shell">
+        <OffSeason {...offSeasonData()} />
+      </PageShell>
+    );
+  }
   // 第一次查看某局要補齊經濟走勢（數十次請求），不讓整頁等它：逾時就交給面板在瀏覽器端載入。
   // 單局資料、英雄目錄、盤口、各局摘要彼此無關，同時開始、最後一起等（LIVE 提速，使用者 2026-11-09）：
   // 原本依序等待，最差要加總約 7 秒，現在取最慢的一項（約 4 秒）。

@@ -63,6 +63,27 @@ describe("metricKind", () => {
     expect(metricKind("KC 禁用 ", "60%")).toBe("hit");
   });
 
+  it("分數、Rating、成就也算分數；年份與滿分不算", () => {
+    expect(metricKind("國際分數 ", "72.3")).toBe("score");
+    expect(metricKind("2023 Rating ", "90.2")).toBe("score");
+    expect(metricKind("生涯成就 ", "39")).toBe("score");
+    expect(metricKind("選手評分（", "2025")).toBe("neutral");
+    expect(metricKind("生涯成就 39／", "100")).toBe("neutral");
+  });
+
+  it("緊接聯賽／國際的小數是分項分數，計數不算", () => {
+    expect(metricKind("教練評分 93.8（聯賽 ", "95.0")).toBe("score");
+    expect(metricKind("95.0、國際 ", "81.8")).toBe("score");
+    expect(metricKind("執教期間國際 ", "2")).toBe("neutral");
+  });
+
+  it("成就加分是加分，不是 0～100 的分數", () => {
+    expect(metricKind("選手評分 80.1，成就加分 ", "+2.0")).toBe("bonus");
+    expect(metricKind("80.1 ＋ 成就 ", "3.2")).toBe("bonus");
+    expect(metricKind("、成就合計 ", "22.3")).toBe("bonus");
+    expect(metricKind("生涯成就 ", "39")).toBe("score");
+  });
+
   it("局數等沒有標籤的是中性", () => {
     expect(metricKind("近半年 ", "11")).toBe("neutral");
     expect(metricKind("勝率的說明，共 ", "12")).toBe("neutral");

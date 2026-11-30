@@ -5,6 +5,7 @@ import { ObjectiveCount, ObjectiveIcon, RoleBadge, SplitBar } from "@/features/c
 import { ROLES, type Team } from "@/lib/domain/esports";
 import { damageShares, formatKda, formatThousands, kdaRatio } from "@/lib/stats/kda";
 import type { GameDetail } from "@/server/services/esports/schedule-service";
+import { Missing, orMissing } from "@/features/common/missing";
 
 type Participant = GameDetail["participants"][number];
 type TeamStat = GameDetail["teamStats"][number];
@@ -110,13 +111,13 @@ function Summary({ blue, red }: { blue: Side; red: Side }) {
           <SideName side={blue} />
           <ObjectiveIcon kind="kill" className={blue.won ? "text-win" : "text-muted"} />
           <span className={`text-2xl font-bold tabular-nums ${blue.won ? "text-win" : ""}`}>
-            {bk ?? "–"}
+            {bk ?? <Missing />}
           </span>
         </p>
         <span className="text-xs text-muted">Kills</span>
         <p className="flex items-center justify-end gap-2">
           <span className={`text-2xl font-bold tabular-nums ${red.won ? "text-win" : ""}`}>
-            {rk ?? "–"}
+            {rk ?? <Missing />}
           </span>
           <ObjectiveIcon kind="kill" className={red.won ? "text-win" : "text-muted"} />
           <SideName side={red} />
@@ -149,8 +150,7 @@ function Summary({ blue, red }: { blue: Side; red: Side }) {
 }
 
 function BanList({ bans, reverse = false }: { bans: TeamStat["bans"]; reverse?: boolean }) {
-  if (bans.length === 0)
-    return <span className={`text-xs text-muted ${reverse ? "text-right" : ""}`}>—</span>;
+  if (bans.length === 0) return <Missing className="text-xs" />;
   return (
     <ul className={`flex flex-wrap gap-1 ${reverse ? "justify-end" : ""}`}>
       {bans.map((b, i) => (
@@ -246,7 +246,7 @@ function PlayerTable({ side }: { side: Side }) {
                         {p.handle}
                       </Link>
                       <span className="block truncate text-xs text-muted">
-                        {p.championName ?? "—"}
+                        {p.championName ?? <Missing />}
                       </span>
                     </span>
                   </span>
@@ -264,11 +264,11 @@ function PlayerTable({ side }: { side: Side }) {
                       <span className="block text-xs text-muted">{formatKda(kda)} KDA</span>
                     </>
                   ) : (
-                    <span className="text-muted">–</span>
+                    <Missing />
                   )}
                 </td>
                 <td className={`px-2 py-1.5 text-right tabular-nums ${bestCs(st?.cs)}`}>
-                  {st?.cs ?? "–"}
+                  {st?.cs ?? <Missing />}
                 </td>
                 <td className={`px-2 py-1.5 text-right tabular-nums ${bestGold(st?.gold)}`}>
                   {formatThousands(st?.gold ?? null)}
@@ -307,7 +307,7 @@ function DamageDistribution({ blue, red }: { blue: Side; red: Side }) {
             className="grid grid-cols-[minmax(0,1fr)_3.5rem_minmax(0,1fr)] items-center gap-2 py-1.5"
           >
             <span className="flex items-center justify-end gap-2">
-              <span className="shrink-0 tabular-nums">{pct(b.get(role))}</span>
+              <span className="shrink-0 tabular-nums">{orMissing(pct(b.get(role)))}</span>
               <span
                 className="h-2 w-full max-w-40 min-w-0 flex-1 rounded-full bg-surface-raised"
                 aria-hidden="true"
@@ -331,7 +331,7 @@ function DamageDistribution({ blue, red }: { blue: Side; red: Side }) {
                   style={{ width: `${((r.get(role) ?? 0) / max) * 100}%` }}
                 />
               </span>
-              <span className="shrink-0 tabular-nums">{pct(r.get(role))}</span>
+              <span className="shrink-0 tabular-nums">{orMissing(pct(r.get(role)))}</span>
             </span>
           </li>
         ))}

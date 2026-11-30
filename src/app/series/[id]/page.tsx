@@ -68,6 +68,7 @@ import { getCatalogService } from "@/server/services/catalog/catalog-service";
 import { championImageUrl } from "@/lib/catalog/images";
 import { ageOn, playerBirthdates } from "@/server/services/esports/player-birthdates";
 import { getStatsService } from "@/server/services/stats/stats-service";
+import { Missing } from "@/features/common/missing";
 
 export default function SeriesPage(props: PageProps<"/series/[id]">) {
   return (
@@ -330,7 +331,8 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                 <TeamMark team={s.team1} size={20} />
                 <span className="truncate">{s.team1?.code ?? "TBD"}</span>
                 <span className="px-1 font-bold whitespace-nowrap tabular-nums">
-                  {s.team1Score ?? "–"} <span className="text-muted">:</span> {s.team2Score ?? "–"}
+                  {s.team1Score ?? <Missing inline />} <span className="text-muted">:</span>{" "}
+                  {s.team2Score ?? <Missing inline />}
                 </span>
                 <span className="truncate">{s.team2?.code ?? "TBD"}</span>
                 <TeamMark team={s.team2} size={20} />
@@ -375,8 +377,13 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                 </IdleGlowLayer>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
                   <span className="flex min-w-0 items-center gap-2">
-                    <CompetitionMark competition={s.competition} size={20} />
-                    <span className="text-foreground/80">{s.competition.code}</span>
+                    <CompetitionMark
+                      competition={s.event?.logoId ? { id: s.event.logoId } : s.competition}
+                      size={20}
+                    />
+                    <span className="text-foreground/80">
+                      {s.event?.name ?? s.competition.code}
+                    </span>
                     {s.stage && <span className="truncate">{s.stage}</span>}
                     <span className="shrink-0 text-muted/70">Bo{s.bestOf}</span>
                   </span>
@@ -398,8 +405,8 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                       <p className="text-sm font-semibold text-muted/70">VS</p>
                     ) : (
                       <p className="text-4xl font-bold tabular-nums">
-                        {s.team1Score ?? "–"} <span className="text-muted">:</span>{" "}
-                        {s.team2Score ?? "–"}
+                        {s.team1Score ?? <Missing inline />} <span className="text-muted">:</span>{" "}
+                        {s.team2Score ?? <Missing inline />}
                       </p>
                     )}
                     {s.live?.currentGame && (
@@ -483,7 +490,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
               <section aria-labelledby="rosters-heading" className="mt-8">
                 <h2
                   id="rosters-heading"
-                  className="section-label mb-5 flex items-center gap-1.5 text-sm text-muted"
+                  className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
                 >
                   Rosters<span className="section-sub">先發名單</span>
                 </h2>
@@ -502,7 +509,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                 {/* 副標與下方空間加大（使用者 2026-11-10，ADR-314）。 */}
                 <h2
                   id="form-heading"
-                  className="section-label mb-5 flex items-center gap-1.5 text-sm text-muted"
+                  className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
                 >
                   Recent Form<span className="section-sub">本場之前</span>
                 </h2>
@@ -514,7 +521,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
               <section aria-labelledby="team-stats-heading" className="mt-10">
                 <h2
                   id="team-stats-heading"
-                  className="section-label mb-5 flex items-center gap-1.5 text-sm text-muted"
+                  className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
                 >
                   Team Stats<span className="section-sub">本場之前</span>
                 </h2>
@@ -575,7 +582,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
               <section aria-labelledby="pools-heading" className="mt-10">
                 <h2
                   id="pools-heading"
-                  className="section-label mb-5 flex items-center gap-1.5 text-sm text-muted"
+                  className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
                 >
                   Champion Pools
                   <SubTip label="雙方本場先發、同一路兩人用過的英雄，算到開賽前。左右兩欄是只有這位會的，中間是兩人都用過的；依場數排序，最常用的貼近選手名字。懸停英雄看兩人的場數與勝場，點擊進英雄頁。">

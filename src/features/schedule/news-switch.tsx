@@ -63,7 +63,7 @@ export function NewsSwitch({
     <section aria-labelledby="news-heading" className="motion-rise">
       <h2
         id="news-heading"
-        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+        className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
       >
         <Newspaper size={14} aria-hidden="true" className="shrink-0" />
         News

@@ -1,5 +1,5 @@
 import type Database from "better-sqlite3";
-import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
+import { SUPPORTED_COMPETITIONS, dbKindOf } from "@/lib/config/competitions";
 import type { SourceProvider } from "@/lib/domain/provenance";
 import {
   championResolver,
@@ -37,7 +37,7 @@ export function previewOracleCsv(
   const competitionInfo: Parameters<typeof convertOracleCsv>[2]["competitionInfo"] = {};
   for (const c of SUPPORTED_COMPETITIONS) {
     for (const code of c.sourceCodes?.[OE_PROVIDER_ID] ?? []) leagues[code] = c.id;
-    competitionInfo[c.id] = { name: c.name, code: c.code, kind: c.kind, region: c.region };
+    competitionInfo[c.id] = { name: c.name, code: c.code, kind: dbKindOf(c), region: c.region };
   }
   const catalog = new CatalogRepository(db);
   const locale = options.locale ?? DEFAULT_LOCALE;

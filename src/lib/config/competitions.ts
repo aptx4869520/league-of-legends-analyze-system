@@ -11,8 +11,16 @@ export interface CompetitionConfig {
   name: string;
   /** 顯示用縮寫。 */
   code: string;
-  kind: "league" | "international";
+  /**
+   * cup＝盃賽（KeSPA Cup、德瑪西亞盃、亞運、LCK Season Opening…，使用者 2026-11-25）：只列賽程、比分與名次，
+   * 不算進任何統計（評分、成就、戰績、Elo、教練勝率）；判斷一律用 countsForStats()。
+   */
+  kind: "league" | "international" | "cup" | "showmatch";
   region: string | null;
+  /** 盃賽存進資料庫時的類別（資料表只接受 league／international，不改 schema）：國內盃 league、跨國盃 international。 */
+  dbKind?: "league" | "international";
+  /** 盃賽：Leaguepedia 賽事頁名稱的比對規則（sync:cups 用來找賽事頁，只收正賽、不收資格賽）。 */
+  leaguepediaPages?: RegExp;
   /** 常看的賽事（預設顯示範圍）。 */
   featured: boolean;
   /** 預設 BP 規則（`src/lib/draft/rules.ts`）；可在 BP 看板開始前切換。 */
@@ -106,7 +114,91 @@ export const SUPPORTED_COMPETITIONS: readonly CompetitionConfig[] = [
     region: "BR",
     featured: false,
   },
+  // 盃賽（使用者 2026-11-25）：一線隊伍參加、有冠軍的盃賽，只列賽程與名次、不算統計；從 2023 年回補。
+  {
+    id: "kespa-cup",
+    name: "LoL KeSPA Cup",
+    code: "KeSPA",
+    kind: "cup",
+    dbKind: "league",
+    region: "KR",
+    featured: false,
+    leaguepediaPages: /^\d{4} LoL KeSPA Cup$/,
+  },
+  {
+    id: "demacia-cup",
+    name: "Demacia Cup",
+    code: "Demacia",
+    kind: "cup",
+    dbKind: "league",
+    region: "CN",
+    featured: false,
+    leaguepediaPages: /^(Demacia Cup \d{4}|\d{4} Demacia Cup Global Invitational)$/,
+  },
+  {
+    id: "asian-games",
+    name: "Asian Games",
+    code: "AG",
+    kind: "cup",
+    dbKind: "international",
+    region: null,
+    featured: false,
+    leaguepediaPages: /^\d{4} Asian Games$/,
+  },
+  {
+    id: "lck-opening",
+    name: "LCK Season Opening",
+    code: "Opening",
+    kind: "cup",
+    dbKind: "league",
+    region: "KR",
+    featured: false,
+    leaguepediaPages: /^LCK \d{4} Season Opening$/,
+  },
+  // 表演賽（使用者 2026-11-25：歸成第二類 Showmatch，只放在賽程裡）：全明星、Classic Showmatch、
+  // 亞運國家隊評估賽、Red Bull 活動、傳奇選手賽。不列名次、不進 Events 清單、不算統計。
+  {
+    id: "showmatch",
+    name: "Showmatch",
+    code: "Show",
+    kind: "showmatch",
+    dbKind: "international",
+    region: null,
+    featured: false,
+    // 只收 LCK、LPL 與國際賽相關的表演賽（其他賽區的 Classic Showmatch 不收）。
+    leaguepediaPages:
+      /^(KOREA Pre Evaluation for \d{4} Asian Games|LPL All-Star \d{4}|\d{4} Red Bull League of Its Own|\d{4} T1 Red Bull PC Bang TAKE OVER|LOL Legends Match on CHZZK|(LCK|LPL)\/.+\/(Classic )?Showmatch|\d{4} (Mid-Season Invitational|Season World Championship)\/.*Showmatch)$/,
+  },
 ];
+
+/** 表演賽（只放在賽程裡）。 */
+export const SHOWMATCH_COMPETITIONS: readonly CompetitionConfig[] = SUPPORTED_COMPETITIONS.filter(
+  (c) => c.kind === "showmatch",
+);
+
+/** 盃賽（只列賽程與名次、不算統計）。 */
+export const CUP_COMPETITIONS: readonly CompetitionConfig[] = SUPPORTED_COMPETITIONS.filter(
+  (c) => c.kind === "cup",
+);
+
+/**
+ * 這個賽事算不算進統計（評分、成就、戰績、Elo、教練勝率、對戰紀錄）：盃賽不算，其餘都算。
+ * 新增統計時，凡是不靠 competitionIds 明確指定賽事的查詢，都要用這個過濾（使用者 2026-11-25）。
+ */
+export function countsForStats(competitionId: string): boolean {
+  const kind = SUPPORTED_COMPETITIONS.find((c) => c.id === competitionId)?.kind;
+  return kind !== "cup" && kind !== "showmatch";
+}
+
+/** 不算統計的賽事（盃賽＋表演賽）：隊伍戰績、Elo 等查詢排除用。 */
+export const NO_STATS_COMPETITION_IDS: readonly string[] = SUPPORTED_COMPETITIONS.filter(
+  (c) => !countsForStats(c.id),
+).map((c) => c.id);
+
+/** 存進資料庫的類別：盃賽用 dbKind（資料表只接受 league／international）。 */
+export function dbKindOf(c: CompetitionConfig): "league" | "international" {
+  return c.kind === "cup" || c.kind === "showmatch" ? (c.dbKind ?? "league") : c.kind;
+}
 
 export const FEATURED_COMPETITION_IDS: readonly string[] = SUPPORTED_COMPETITIONS.filter(
   (c) => c.featured,

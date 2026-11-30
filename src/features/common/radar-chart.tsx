@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { RadarAxis } from "@/lib/stats/radar";
+import { Missing, orMissing } from "@/features/common/missing";
 
 const pctText = (p: number) => `${Math.round(p * 100)}`;
 
@@ -337,7 +338,7 @@ export function RadarChart({
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="text-sm font-semibold text-foreground tabular-nums">
-                    {card.a.display}
+                    {orMissing(card.a.display)}
                   </span>
                   {card.a.rank !== null && (
                     <span
@@ -363,7 +364,7 @@ export function RadarChart({
                       </span>
                       <span className="flex items-center gap-1.5">
                         <span className="text-sm font-semibold text-foreground tabular-nums">
-                          {o?.display ?? "–"}
+                          {o?.display ?? <Missing />}
                         </span>
                         {o && o.rank !== null && (
                           <span
@@ -380,7 +381,7 @@ export function RadarChart({
               {(medianLabel || card.a.median !== null) && (
                 <p className="mt-1 flex items-center justify-between gap-4">
                   <span className="text-muted">中位數</span>
-                  <span className="text-muted tabular-nums">{card.a.median ?? "–"}</span>
+                  <span className="text-muted tabular-nums">{card.a.median ?? <Missing />}</span>
                 </p>
               )}
             </div>

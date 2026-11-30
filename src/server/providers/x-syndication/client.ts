@@ -63,7 +63,11 @@ export async function fetchProfileTimeline(
   f: FetchLike = fetch,
 ): Promise<Tweet[]> {
   const res = await f(`${X_SYNDICATION}/${encodeURIComponent(screenName)}`, {
-    headers: { "User-Agent": "Mozilla/5.0 (personal non-commercial reader)" },
+    // 自訂 UA 會被回 429，改用一般瀏覽器 UA（使用者 2026-11-25，AGENTS 第 6 條）；頻率仍由每小時排程控制。
+    headers: {
+      "User-Agent":
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+    },
   });
   if (!res.ok) throw new Error(`X ${res.status}：@${screenName}`);
   const tweets = parseTimeline(await res.text(), screenName);

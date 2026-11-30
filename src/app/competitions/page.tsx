@@ -2,7 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { StatusBadge } from "@/features/common/data-mode-badge";
-import { Trophy } from "@/features/common/icons";
+import { Hourglass, Trophy } from "@/features/common/icons";
 import { LogoGlow } from "@/features/common/logo-glow";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import { NoteTip } from "@/features/common/tip";
@@ -12,13 +12,14 @@ import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamGlowLine } from "@/features/schedule/team-glow-line";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { PageShell } from "@/features/shell/page-shell";
-import { FEATURED_COMPETITION_IDS } from "@/lib/config/competitions";
+import { CUP_COMPETITIONS, FEATURED_COMPETITION_IDS } from "@/lib/config/competitions";
 import { formatDateTime, formatFullDate } from "@/lib/format";
 import {
   getCompetitionService,
   type CompetitionOverview,
 } from "@/server/services/esports/competition-service";
 import { competitionLogoSrc } from "@/server/services/media/competition-logos";
+import { Missing } from "@/features/common/missing";
 
 /** 表頭與每一列共用欄寬，數字才會上下對齊；窄螢幕只留賽事與上屆冠軍。 */
 const ROW_GRID =
@@ -53,6 +54,7 @@ async function CompetitionList() {
   const live = list.filter((c) => c.ongoing);
   const rest = list.filter((c) => !c.ongoing);
   const isMajor = (c: CompetitionOverview) => FEATURED_COMPETITION_IDS.includes(c.competition.id);
+  const isCup = (c: CompetitionOverview) => CUP_COMPETITIONS.some((x) => x.id === c.competition.id);
   return (
     <div className="space-y-8">
       {live.length > 0 && (
@@ -66,11 +68,13 @@ async function CompetitionList() {
         </section>
       )}
       <EventTable id="events-major" label="Major" sub="主賽區" items={rest.filter(isMajor)} />
+      {/* 盃賽另成一類、放在其他賽區之上（使用者 2026-11-25）。 */}
+      <EventTable id="events-cups" label="Cups" sub="盃賽" items={rest.filter(isCup)} />
       <EventTable
         id="events-regions"
         label="Regions"
         sub="其他賽區"
-        items={rest.filter((c) => !isMajor(c))}
+        items={rest.filter((c) => !isMajor(c) && !isCup(c))}
       />
     </div>
   );
@@ -78,7 +82,7 @@ async function CompetitionList() {
 
 function SectionLabel({ id, label, sub }: { id: string; label: string; sub: string }) {
   return (
-    <h2 id={id} className="section-label mb-3 flex items-center gap-1.5 text-sm text-muted">
+    <h2 id={id} className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
       {label}
       <span className="section-sub">{sub}</span>
     </h2>
@@ -88,10 +92,13 @@ function SectionLabel({ id, label, sub }: { id: string; label: string; sub: stri
 /** 進行中的賽事：比照系列賽頁看板，賽事 Logo 主色從左側暈開；進度只算這一屆，不混入歷年場數。 */
 function LiveEvent({ event }: { event: CompetitionOverview }) {
   const { competition, next, edition, champion, info } = event;
+  // 表演賽顯示下一場所屬活動（紅牛盃等）的名稱與 Logo，不再只寫 Show／Showmatch（使用者 2026-11-25）。
+  const show = next?.event ?? null;
+  const markId = show?.logoId ?? competition.id;
   return (
     <li className="group relative isolate overflow-hidden rounded-xl bg-surface p-5">
       <LogoGlow
-        src={competitionLogoSrc(competition.id)}
+        src={competitionLogoSrc(markId)}
         at="0% 50%"
         strength={45}
         reach={60}
@@ -100,17 +107,21 @@ function LiveEvent({ event }: { event: CompetitionOverview }) {
         className="-z-10"
       />
       <Link
-        href={`/competitions/${competition.id}`}
+        href={`/competitions/${competition.id}${show ? `?event=${show.slug}` : ""}`}
         aria-label={competition.name}
         className="absolute inset-0 focus-visible:outline-none"
       />
       <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
         <div className="flex min-w-0 items-center gap-4">
-          <CompetitionMark competition={competition} size={56} />
+          <CompetitionMark competition={{ id: markId }} size={56} />
           <div className="min-w-0">
-            <p className="text-2xl font-bold">{competition.code}</p>
+            <p className="text-2xl font-bold">{show?.name ?? competition.code}</p>
             <p className="truncate text-sm text-muted">{competition.name}</p>
-            {next?.stage && <p className="mt-0.5 truncate text-xs text-muted/70">{next.stage}</p>}
+            {/* 賽段和賽事名稱重複時不顯示（使用者 2026-11-25：Showmatch／Showmatches）。 */}
+            {next?.stage &&
+              !next.stage.toLowerCase().startsWith(competition.name.toLowerCase()) && (
+                <p className="mt-0.5 truncate text-xs text-muted/70">{next.stage}</p>
+              )}
             {/* 主辦國與獎金（使用者 2026-11-10，ADR-305）。 */}
             <EventHost info={info} className="mt-1.5" />
           </div>
@@ -118,17 +129,22 @@ function LiveEvent({ event }: { event: CompetitionOverview }) {
         {next && (
           <Link
             href={`/series/${next.id}`}
-            className="hover-glow relative z-10 flex min-w-0 flex-col gap-1.5 text-sm"
+            className="hover-glow relative z-10 flex min-w-0 flex-col items-end gap-2.5 text-sm"
           >
+            {/* V1（使用者 2026-11-25）：兩行右對齊、行距加大；Next 維持原字距，Next 與日期整體往左、和狀態圖示拉開。 */}
             <span className="flex items-center gap-3 text-xs text-muted tabular-nums">
-              <span className="text-muted/70">Next</span>
-              {formatDateTime(next.scheduledAt)}
+              {/* Next 前加圖示（使用者 2026-11-25）：沙漏代表「即將開打」，和右側狀態的行事曆時鐘圖示區分。 */}
+              <span className="flex items-center gap-1.5 text-muted/70">
+                <Hourglass size={12} aria-hidden="true" />
+                Next
+              </span>
+              <span className="mr-3 text-foreground/80">{formatDateTime(next.scheduledAt)}</span>
               <StatusBadge status={next.status} dataMode={next.dataMode} />
             </span>
-            <span className="flex items-center gap-2 font-semibold">
+            <span className="flex items-center gap-2.5 font-semibold">
               <TeamMark team={next.team1} size={24} />
               <span>{next.team1?.code ?? "TBD"}</span>
-              <span className="px-1 text-xs font-normal text-muted/70">vs</span>
+              <span className="px-1.5 text-xs font-normal text-muted/70">vs</span>
               <span>{next.team2?.code ?? "TBD"}</span>
               <TeamMark team={next.team2} size={24} />
             </span>
@@ -179,7 +195,7 @@ function EventTable({
       <div className={`${ROW_GRID} hidden pb-1.5 text-xs text-muted/70 md:grid`}>
         <span>Event</span>
         <span>Last Champion</span>
-        <span>Years</span>
+        <span className="text-center">Years</span>
         <span className="text-right">Series</span>
         <span className="text-right">Last Match</span>
       </div>
@@ -225,17 +241,26 @@ function EventRow({ event }: { event: CompetitionOverview }) {
               </span>
             </>
           ) : (
-            <span className="text-muted/70">—</span>
+            <Missing className="opacity-70" />
           )}
         </span>
-        <span className="hidden text-xs text-muted tabular-nums md:block">
-          {first === latest ? latest : `${first}–${latest}`}
+        <span className="hidden text-center text-xs text-muted tabular-nums md:block">
+          {/* 年份區間的「–」兩側留空（使用者 2026-11-28）。 */}
+          {first === latest ? (
+            latest
+          ) : (
+            <>
+              {first}
+              <span className="mx-1">–</span>
+              {latest}
+            </>
+          )}
         </span>
         <span className="hidden text-right text-sm tabular-nums md:block">
           {seriesCount.toLocaleString("en-US")}
         </span>
         <span className="hidden text-right text-xs text-muted tabular-nums md:block">
-          {lastAt ? formatFullDate(lastAt) : "—"}
+          {lastAt ? formatFullDate(lastAt) : <Missing />}
         </span>
       </TeamGlowLine>
     </li>

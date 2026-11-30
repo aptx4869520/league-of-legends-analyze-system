@@ -4,6 +4,7 @@ import { RoleIcon } from "@/features/common/viz";
 import { TeamMark } from "@/features/schedule/team-mark";
 import type { Team } from "@/lib/domain/esports";
 import type { LanePoolSplit, PoolChampionCount } from "@/lib/draft/lane-pool-compare";
+import { Missing } from "@/features/common/missing";
 
 /** 圖示需要的英雄資料（伺服器端從目前版本的英雄表查好）。 */
 export interface PoolChampionView {
@@ -142,7 +143,7 @@ export function SeriesPoolCompare({
           <li key={r.role} className={`${ROW} gap-y-1 py-2`}>
             <span className={`${LEFT_NAME} flex min-w-0 items-center gap-1.5 font-medium`}>
               <RoleIcon role={r.role} size={14} />
-              <span className="truncate">{r.left?.handle ?? "—"}</span>
+              <span className="truncate">{r.left?.handle ?? <Missing />}</span>
             </span>
             <ul className={`${LIST} text-left max-md:order-3`}>
               {r.split.leftOnly.map((c) =>
@@ -164,7 +165,7 @@ export function SeriesPoolCompare({
               )}
             </ul>
             <span className="flex min-w-0 items-center justify-end gap-1.5 font-medium max-md:order-2">
-              <span className="truncate">{r.right?.handle ?? "—"}</span>
+              <span className="truncate">{r.right?.handle ?? <Missing />}</span>
               <RoleIcon role={r.role} size={14} />
             </span>
           </li>

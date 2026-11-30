@@ -42,6 +42,8 @@ export function tipNumberTone(value: string, before: string): NumberTone {
     case "rate":
       return n > 50 ? "win" : n < 50 ? "loss" : "plain";
     case "score":
+      // 帶正負號的是加減分（「成就加分 +8」），不是 0～100 的分數：加分綠、扣分紅。
+      if (/^[+-]/.test(value)) return value.startsWith("+") ? "win" : "loss";
       return n >= 80
         ? "win"
         : n >= 60
@@ -51,6 +53,8 @@ export function tipNumberTone(value: string, before: string): NumberTone {
             : n >= 20
               ? "loss-soft"
               : "loss";
+    case "bonus":
+      return n > 0 ? "win" : n < 0 ? "loss" : "plain";
     case "hit":
       return n >= HIT_RATE_GOOD * 100 ? "win" : "plain";
     default:
@@ -61,10 +65,13 @@ export function tipNumberTone(value: string, before: string): NumberTone {
 export function HighlightNumbers({
   text,
   tone,
+  renderText,
 }: {
   text: string;
   /** 覆寫某個數字的顏色；回傳 undefined 時用語境判斷。 */
   tone?: (value: string, before: string) => NumberTone | undefined;
+  /** 非數字的文字段怎麼畫（例如懸停卡把賽事名稱加上 Logo）；預設原樣。 */
+  renderText?: (text: string) => React.ReactNode;
 }) {
   // 先算出每段之前的文字（判斷語境用），render 時不改變數。
   const parts = text.split(NUMBER);
@@ -76,7 +83,7 @@ export function HighlightNumbers({
   return (
     <>
       {segments.map(({ part, isNumber, before }, i) => {
-        if (!isNumber) return part;
+        if (!isNumber) return renderText ? <span key={i}>{renderText(part)}</span> : part;
         const t = tone?.(part, before) ?? contextTone(before, part);
         return (
           <span key={i} className={`tabular-nums ${TONE_CLASS[t]}`}>

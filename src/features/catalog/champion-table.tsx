@@ -17,6 +17,7 @@ import { NoteTip, Tip } from "@/features/common/tip";
 import { scoreRingTone } from "@/lib/stats/metric-tone";
 import { ChampionIcon } from "./champion-icon";
 import { MoveTriangle } from "@/features/rankings/rank-movement";
+import { Missing } from "@/features/common/missing";
 
 /** 列表需要的 Wiki 欄位（只傳這些，減少頁面資料量）。 */
 export type WikiChampionSummary = Pick<
@@ -75,7 +76,7 @@ function Pips({ value }: { value: number }) {
 /**
  * 英雄資料表（參考 LoL Wiki「List of champions」，使用者 2026-11-08 重做）：
  * 職業、路線、近戰／遠程、AD／AP、官方六項評分、上市日期與價格。欄寬固定、職業欄吃剩餘空間；
- * 點表頭排序（評分、日期、價格預設高到低）。Wiki 沒有的新英雄顯示「—」。
+ * 點表頭排序（評分、日期、價格預設高到低）。Wiki 沒有的新英雄顯示「–」。
  */
 export function ChampionTable({
   champions,
@@ -221,7 +222,7 @@ export function ChampionTable({
                 )
               : [];
             const date = w?.releaseDate?.match(/^(\d{4})-(\d{2})-(\d{2})/);
-            const dash = <span className="text-muted">—</span>;
+            const dash = <Missing />;
             const t = tiers[c.id];
             return (
               <tr
@@ -240,7 +241,7 @@ export function ChampionTable({
                       mode="float"
                     >
                       {/* 等級字母＋同路線名次升降（正三角，綠升紅降，沒變不顯示）：固定「字母 12px｜間距 12px｜箭頭 18px」，
-                          英雄欄左距也是 12px，三者等距；字母靠左，與表頭「Tier」和「—」對齊（使用者 2026-11-08）。 */}
+                          英雄欄左距也是 12px，三者等距；字母靠左，與表頭「Tier」和「–」對齊（使用者 2026-11-08）。 */}
                       <span className="inline-grid grid-cols-[0.75rem_1.125rem] items-center gap-3 tabular-nums">
                         <span className={`text-left text-sm ${scoreRingTone(t.score)}`}>
                           {t.tier}
@@ -262,7 +263,7 @@ export function ChampionTable({
                       </span>
                     </Tip>
                   ) : (
-                    // 沒有 Tier 的「—」放在字母那一格，和字母對齊。
+                    // 沒有 Tier 的「–」放在字母那一格，和字母對齊。
                     <span className="inline-grid grid-cols-[0.75rem_1.125rem] gap-3">{dash}</span>
                   )}
                 </td>

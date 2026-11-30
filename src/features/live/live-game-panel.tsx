@@ -59,6 +59,7 @@ import {
   type LivePostGameExtra,
   type LiveScheduleItem,
 } from "@/lib/live/live-game";
+import { Missing } from "@/features/common/missing";
 
 export interface ChampionRef {
   /** BP 頁用的英雄 ID。 */
@@ -506,7 +507,7 @@ function GameBody({
             </span>
             <span className="flex justify-end">
               <Tip
-                label={`LoL Esports 網站，約 1 分鐘延遲；資料時間 ${view.frameAt ? new Date(view.frameAt).toLocaleTimeString("zh-TW", { hour12: false }) : "—"}${stale(view) ? "；目前連不上，顯示上次取得的畫面" : ""}`}
+                label={`LoL Esports 網站，約 1 分鐘延遲；資料時間 ${view.frameAt ? new Date(view.frameAt).toLocaleTimeString("zh-TW", { hour12: false }) : "–"}${stale(view) ? "；目前連不上，顯示上次取得的畫面" : ""}`}
                 mode="float"
                 align="right"
               >
@@ -803,7 +804,7 @@ function DraftStrip({
             className="rounded-md"
           />
         ) : (
-          <Tip label={p?.champion ?? "—"} mode="float">
+          <Tip label={p?.champion ?? "–"} mode="float">
             <span className="flex size-8 items-center justify-center rounded-md bg-surface-raised text-[10px]">
               {p?.champion.slice(0, 3) ?? ""}
             </span>
@@ -905,7 +906,7 @@ function Row({
   icon,
 }: {
   label: string;
-  /** null＝來源沒有這項資料，顯示「—」。 */
+  /** null＝來源沒有這項資料，顯示「–」。 */
   b: number | null;
   r: number | null;
   icon: React.ReactNode;
@@ -913,7 +914,7 @@ function Row({
   return (
     <>
       <dd className={`flex h-6 items-center ${leadTone(b, r)}`}>
-        <span className="inline-block w-[18px] text-center">{b ?? "—"}</span>
+        <span className="inline-block w-[18px] text-center">{b ?? <Missing />}</span>
       </dd>
       <dt className="flex h-6 items-center justify-center">
         <Tip label={label} mode="float">
@@ -921,7 +922,7 @@ function Row({
         </Tip>
       </dt>
       <dd className={`flex h-6 items-center justify-end ${leadTone(r, b)}`}>
-        <span className="inline-block w-[18px] text-center">{r ?? "—"}</span>
+        <span className="inline-block w-[18px] text-center">{r ?? <Missing />}</span>
       </dd>
     </>
   );
@@ -963,7 +964,7 @@ const STAT_COLUMNS: ReadonlyArray<{
 
 /**
  * 一列數據欄或表頭（header）：右側（mirror）反向排列，與左側鏡像。
- * 同隊最高值暗黃色（UI_DESIGN 原則 16）；KDA 白色，其他一般亮度；來源沒有的資料顯示「—」。
+ * 同隊最高值暗黃色（UI_DESIGN 原則 16）；KDA 白色，其他一般亮度；來源沒有的資料顯示「–」。
  */
 function StatColumns({
   values,
@@ -1008,7 +1009,7 @@ function StatColumns({
                     : "text-foreground/75"
             }`}
           >
-            {v ?? "—"}
+            {v ?? <Missing />}
           </span>
         );
       })}

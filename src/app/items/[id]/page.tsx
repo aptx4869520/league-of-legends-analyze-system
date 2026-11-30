@@ -415,7 +415,7 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
         </div>
         <div className="min-w-0 pb-3.5 min-[768px]:col-span-2 min-[1280px]:col-span-1">
           {/* 標題＋副標（使用者 2026-11-12：也需要一個副標）；下方留 14px 與上方對稱（最下方保有一點空間）。 */}
-          <p className="section-label mb-2 flex items-center gap-1.5 px-2.5 pt-3.5 text-sm text-muted">
+          <p className="section-label mb-2 min-h-9 flex items-center gap-1.5 px-2.5 pt-3.5 text-sm text-muted">
             Usage<span className="section-sub">使用統計</span>
           </p>
           <UsageTiles usage={usage} />
@@ -459,7 +459,7 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
             <section aria-labelledby="recipe-heading" className="flex flex-col">
               <h2
                 id="recipe-heading"
-                className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+                className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
               >
                 Builds From<span className="section-sub">合成樹</span>
               </h2>
@@ -472,7 +472,7 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
             <section aria-labelledby="into-heading" className="flex flex-col">
               <h2
                 id="into-heading"
-                className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+                className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
               >
                 Builds Into<span className="section-sub">可合成</span>
               </h2>
@@ -486,7 +486,7 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
           <section aria-labelledby="cost-heading">
             <h2
               id="cost-heading"
-              className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+              className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
             >
               Gold Efficiency<span className="section-sub">性價比</span>
             </h2>
@@ -503,7 +503,7 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
           <section aria-labelledby="similar-heading">
             <h2
               id="similar-heading"
-              className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+              className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
             >
               Similar Items
               {/* 說明收進副標懸停（使用者 2026-11-12）。 */}
@@ -521,7 +521,7 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
           <section aria-labelledby="alt-heading">
             <h2
               id="alt-heading"
-              className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+              className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
             >
               {ordinal(usage.slots.typicalSlot)} Item Options
               <span className="section-sub">第 {usage.slots.typicalSlot} 件的其他選擇</span>
@@ -537,7 +537,7 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
         >
           <h2
             id="together-heading"
-            className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+            className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
           >
             Common Pairings<span className="section-sub">常見搭配</span>
           </h2>
@@ -550,7 +550,7 @@ async function ItemDetail({ params, searchParams }: PageProps<"/items/[id]">) {
       <section aria-labelledby="buyers-heading" className="mt-8">
         <h2
           id="buyers-heading"
-          className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+          className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
         >
           Built By<span className="section-sub">常用英雄</span>
           <span className="text-xs tabular-nums">{usage.buyers.length}</span>

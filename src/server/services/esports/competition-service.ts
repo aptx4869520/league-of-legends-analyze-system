@@ -19,6 +19,7 @@ import {
 } from "./tournament-results";
 import { teamNameKey } from "@/lib/esports/placements";
 import { eventInfoFor, type EventInfoView } from "./event-info";
+import { showEventOf, showEvents } from "./show-events";
 
 export interface CompetitionSummary {
   competition: Competition;
@@ -265,6 +266,9 @@ export interface CompetitionDetail {
   competition: Competition;
   year: number | null;
   years: number[];
+  /** 表演賽依活動分頁（使用者 2026-11-25）：目前的活動與可切換的活動（新到舊）；其他賽事為 null／空陣列。 */
+  event: { slug: string; name: string; logoId: string | null } | null;
+  events: Array<{ slug: string; name: string; year: number }>;
   firstAt: string | null;
   lastAt: string | null;
   stages: Array<{ stage: string; teams: Team[] }>;
@@ -379,7 +383,14 @@ export class CompetitionService {
         series.find((s) => s.status === "scheduled" && s.scheduledAt >= nowIso) ??
         null;
       const year = next?.scheduledAt.slice(0, 4);
-      const inEdition = year ? series.filter((s) => s.scheduledAt.startsWith(year)) : [];
+      // 表演賽的「這一屆」是下一場所屬的活動，不是整年（使用者 2026-11-25：紅牛盃還沒打就顯示 13／19）。
+      const nextEvent =
+        next && summary.competition.id === "showmatch" ? showEventOf(next.id) : null;
+      const inEdition = nextEvent
+        ? series.filter((s) => showEventOf(s.id)?.slug === nextEvent.slug)
+        : year
+          ? series.filter((s) => s.scheduledAt.startsWith(year))
+          : [];
       const row = latestChampionRow(results.rows, summary.competition.id);
       const champion = row ? toChampion(row, results.renames, series) : null;
       return {
@@ -479,16 +490,50 @@ export class CompetitionService {
   }
 
   /** `year` 不在資料中時改用最近一年；完全沒有比賽時 year 為 null。 */
-  detail(competitionId: string, requestedYear?: number | null): CompetitionDetail | null {
+  detail(
+    competitionId: string,
+    requestedYear?: number | null,
+    requestedEvent?: string | null,
+  ): CompetitionDetail | null {
     const competition = this.esports.competition(competitionId);
     if (!competition) return null;
-    const years = this.esports.competitionYears(competitionId);
+    // 表演賽：所有活動同一個賽事，依活動（show-events.json）分開，不依年份合併（使用者 2026-11-25）。
+    const showList =
+      competitionId === "showmatch"
+        ? this.esports.listSeries({ competitionIds: [competitionId] })
+        : [];
+    const events =
+      competitionId === "showmatch"
+        ? [...showEvents()]
+            .filter((e) => showList.some((x) => showEventOf(x.id)?.slug === e.slug))
+            .sort((a, b) => b.start.localeCompare(a.start))
+        : [];
+    // 預設活動：還沒打完的最早一個（即將開打），否則最近一個。
+    const nowIso0 = this.now().toISOString();
+    const pending = showList
+      .filter((x) => x.status !== "completed" && x.scheduledAt >= nowIso0.slice(0, 10))
+      .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))[0];
+    const ev =
+      events.find((e) => e.slug === requestedEvent) ??
+      (pending && events.find((e) => e.slug === showEventOf(pending.id)?.slug)) ??
+      events[0] ??
+      null;
+    const evLogo = ev ? (showEventOf(`lp-match-${ev.slug}`)?.logoId ?? null) : null;
+    const years = ev
+      ? [Number(ev.start.slice(0, 4))]
+      : this.esports.competitionYears(competitionId);
     const year =
       requestedYear && years.includes(requestedYear) ? requestedYear : (years[0] ?? null);
     const empty: CompetitionDetail = {
       competition,
       year,
       years,
+      event: ev && { slug: ev.slug, name: ev.name, logoId: evLogo },
+      events: events.map((e) => ({
+        slug: e.slug,
+        name: e.name,
+        year: Number(e.start.slice(0, 4)),
+      })),
       firstAt: null,
       lastAt: null,
       stages: [],
@@ -503,8 +548,16 @@ export class CompetitionService {
     };
     if (year === null) return empty;
 
-    const { from, to } = yearRange(year);
-    const series = this.esports.listSeries({ competitionIds: [competitionId], from, to });
+    const series = ev
+      ? showList.filter((x) => showEventOf(x.id)?.slug === ev.slug)
+      : this.esports.listSeries({ competitionIds: [competitionId], ...yearRange(year) });
+    // 統計的期間：表演賽用這個活動的第一場到最後一場（隔天），其他賽事用整年。
+    const { from, to } = ev
+      ? {
+          from: series[0]?.scheduledAt.slice(0, 10) ?? `${year}-01-01`,
+          to: nextDay(series.at(-1)?.scheduledAt.slice(0, 10) ?? `${year}-12-31`),
+        }
+      : yearRange(year);
     const nowIso = this.now().toISOString();
     const teamCache = new Map<string, Team | null>();
     const teamOf = (id: string) => {
@@ -734,4 +787,10 @@ const YEAR_ROWS_CACHE = new WeakMap<
 
 export function getCompetitionService(): CompetitionService {
   return new CompetitionService(getDatabase());
+}
+
+function nextDay(day: string): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
 }

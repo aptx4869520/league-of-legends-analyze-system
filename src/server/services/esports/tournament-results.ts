@@ -53,16 +53,30 @@ export function toStoredResults(rows: readonly ResultRow[]): StoredResult[] {
 }
 
 const EMPTY = { rows: [], renames: [] } satisfies Pick<ResultsFile, "rows" | "renames">;
-let cache: { mtime: number; data: Pick<ResultsFile, "rows" | "renames"> } | null = null;
+let cache: { mtime: string; data: Pick<ResultsFile, "rows" | "renames"> } | null = null;
+
+/** 盃賽名次（npm run sync:cups 寫入，使用者 2026-11-25）：和一級賽事名次分開存，讀取時合併。 */
+export const cupResultsFile = () => path.join(process.cwd(), "data", "cache", "cup-results.json");
 
 export function readResults(file = defaultFile()): Pick<ResultsFile, "rows" | "renames"> {
   if (!existsSync(file)) return EMPTY;
   try {
-    const { mtimeMs } = statSync(file);
-    if (cache && cache.mtime === mtimeMs) return cache.data;
+    const cupFile = file === defaultFile() ? cupResultsFile() : null;
+    const cupTime = cupFile && existsSync(cupFile) ? statSync(cupFile).mtimeMs : 0;
+    const mtime = `${statSync(file).mtimeMs}|${cupTime}`;
+    if (cache && cache.mtime === mtime) return cache.data;
     const raw = JSON.parse(readFileSync(file, "utf8")) as Partial<ResultsFile>;
-    const data = { rows: raw.rows ?? [], renames: raw.renames ?? [] };
-    cache = { mtime: mtimeMs, data };
+    let cupRows: StoredResult[] = [];
+    if (cupFile && cupTime) {
+      try {
+        cupRows =
+          (JSON.parse(readFileSync(cupFile, "utf8")) as { rows?: StoredResult[] }).rows ?? [];
+      } catch {
+        cupRows = [];
+      }
+    }
+    const data = { rows: [...(raw.rows ?? []), ...cupRows], renames: raw.renames ?? [] };
+    cache = { mtime, data };
     return data;
   } catch {
     return EMPTY;

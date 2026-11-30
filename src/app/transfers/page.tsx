@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "轉會 · LOL A.S" };
 
 /**
  * 轉會頁（ADR-055）：賽區 Logo 分頁，每隊一張卡片列出各位置「上季 → 新賽季」。
- * 資料來自 Leaguepedia 名單異動（npm run sync:transfers），只有官方確認的消息，沒有消息的位置顯示「—」。
+ * 資料來自 Leaguepedia 名單異動（npm run sync:transfers），只有官方確認的消息，沒有消息的位置顯示「–」。
  */
 export default function TransfersPage(props: PageProps<"/transfers">) {
   return (

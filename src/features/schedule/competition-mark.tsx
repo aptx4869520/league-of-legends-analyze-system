@@ -1,9 +1,10 @@
 import type { Competition } from "@/lib/domain/esports";
-import { Trophy } from "@/features/common/icons";
+import { AdaptiveLogo } from "@/features/common/adaptive-logo";
+import { EventLaurel } from "@/features/common/icons";
 import { competitionLogoSrc } from "@/server/services/media/competition-logos";
 
 /**
- * 賽事標誌：有 Logo（lolesports，npm run sync:logos）時顯示圖片，否則顯示獎盃圖示。
+ * 賽事標誌：有 Logo（lolesports，npm run sync:logos）時顯示圖片，否則顯示通用賽事圖示（桂冠，使用者 2026-11-25）。
  * 伺服器元件：從本機媒體索引查路徑。
  */
 export function CompetitionMark({
@@ -14,18 +15,7 @@ export function CompetitionMark({
   size?: number;
 }) {
   const src = competitionLogoSrc(competition.id);
-  if (!src) return <Trophy size={size} aria-hidden="true" className="shrink-0 text-muted" />;
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- 本機小縮圖，不需要 next/image 最佳化
-    <img
-      src={src}
-      alt=""
-      aria-hidden="true"
-      width={size}
-      height={size}
-      loading="lazy"
-      className="shrink-0 object-contain"
-      style={{ width: size, height: size }}
-    />
-  );
+  if (!src) return <EventLaurel size={size} aria-hidden="true" className="shrink-0 text-muted" />;
+  // 單色賽事 Logo（Demacia Cup、LCK Season Opening…）和背景同色時轉剪影，同隊伍 Logo（使用者 2026-11-25）。
+  return <AdaptiveLogo src={src} size={size} />;
 }

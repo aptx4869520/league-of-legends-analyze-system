@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { orMissing } from "@/features/common/missing";
 import { createPortal } from "react-dom";
 import { championImageUrl, passiveImageUrl, spellImageUrl } from "@/lib/catalog/images";
 import { CHAMPION_TAG_LABELS } from "@/lib/catalog/labels";
@@ -166,8 +167,8 @@ function PatchChanges({
     ...changes.diff.stats.map((st) => ({
       key: st.key,
       label: st.label,
-      from: st.from === null ? "—" : String(st.from),
-      to: st.to === null ? "—" : String(st.to),
+      from: st.from === null ? "–" : String(st.from),
+      to: st.to === null ? "–" : String(st.to),
       tone: toneOf(st.from, st.to, true),
     })),
     ...changes.diff.abilities.flatMap((a) =>
@@ -175,8 +176,8 @@ function PatchChanges({
         ? a.fields.map((f) => ({
             key: `${a.key}-${f.field}`,
             label: `${a.name}（${a.key}）${f.field}`,
-            from: f.from ?? "—",
-            to: f.to ?? "—",
+            from: f.from ?? "–",
+            to: f.to ?? "–",
             tone: toneOf(averageNumber(f.from), averageNumber(f.to), buffWhenUp(f.field)),
           }))
         : [
@@ -198,8 +199,11 @@ function PatchChanges({
       <ul className="mt-0.5 space-y-0.5 text-[12px] leading-relaxed">
         {lines.slice(0, 6).map((l) => (
           <li key={l.key} className="text-foreground/80">
-            {l.label}：{l.from && <span className="text-muted tabular-nums">{l.from} ⇒ </span>}
-            <span className={`tabular-nums ${l.tone}`}>{l.to}</span>
+            {l.label}：
+            {l.from && (
+              <span className="text-muted tabular-nums">{orMissing(l.from, true)} ⇒ </span>
+            )}
+            <span className={`tabular-nums ${l.tone}`}>{orMissing(l.to, true)}</span>
           </li>
         ))}
         {lines.length > 6 && <li className="text-muted">另 {lines.length - 6} 項</li>}

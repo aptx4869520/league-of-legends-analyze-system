@@ -3,6 +3,7 @@ import { GoldStackIcon } from "@/features/common/currency-icons";
 import { SubTip, Tip } from "@/features/common/tip";
 import { isEmptyItemDiff, type ItemDiff } from "@/lib/catalog/diff";
 import { ITEM_STAT_EN } from "@/lib/catalog/item-groups";
+import { Missing } from "@/features/common/missing";
 
 /** 「45」「40%」→ 數字；無法解析回傳 null。 */
 const num = (v: string | null) => (v === null ? null : Number.parseFloat(v));
@@ -24,7 +25,7 @@ export function ItemChanges({
     <section aria-labelledby="item-changes-heading" className="mt-8">
       <h2
         id="item-changes-heading"
-        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+        className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
       >
         Patch Changes
         <SubTip
@@ -73,7 +74,7 @@ export function ItemChanges({
                 className="flex flex-wrap items-center gap-x-1.5 text-muted tabular-nums"
               >
                 <span>{ITEM_STAT_EN[s.label] ?? s.label}：</span>
-                {s.from ?? "—"} →{" "}
+                {s.from ?? <Missing inline />} →{" "}
                 <span className="font-semibold text-kw-gold">{s.to ?? "移除"}</span>
                 <Delta from={num(s.from)} to={num(s.to)} higherIsBetter />
               </li>

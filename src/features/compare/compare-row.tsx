@@ -1,3 +1,4 @@
+import { MISSING, Missing, orMissing } from "@/features/common/missing";
 import { Tip } from "@/features/common/tip";
 import { leader, shareOf } from "@/lib/esports/compare";
 
@@ -52,7 +53,11 @@ export function CompareRow({
         className={`flex items-center justify-end gap-1.5 text-right text-sm tabular-nums ${num("a")}`}
         title={a.title}
       >
-        {[a.display, a.sub].filter(Boolean).join(" · ")}
+        {a.display === MISSING && !a.sub ? (
+          <Missing className="w-full" />
+        ) : (
+          [a.display, a.sub].filter(Boolean).join(" · ")
+        )}
         {a.icon}
       </span>
       <span className="text-center text-xs text-muted">
@@ -69,7 +74,11 @@ export function CompareRow({
         title={b.title}
       >
         {b.icon}
-        {[b.sub, b.display].filter(Boolean).join(" · ")}
+        {b.display === MISSING && !b.sub ? (
+          <Missing className="w-full" />
+        ) : (
+          [b.sub, b.display].filter(Boolean).join(" · ")
+        )}
       </span>
       {share === null ? (
         <span aria-hidden="true" className="col-span-3 h-0.5 rounded-full bg-foreground/[0.06]" />
@@ -180,10 +189,10 @@ export function CompareTable({
           {v.icon ? (
             <span className={`flex max-w-full items-center gap-1 ${tone}`}>
               {v.icon}
-              {v.display && <span className="min-w-0 truncate">{v.display}</span>}
+              {v.display && <span className="min-w-0 truncate">{orMissing(v.display, true)}</span>}
             </span>
           ) : (
-            <span className={`max-w-full truncate ${tone}`}>{v.display}</span>
+            <span className={`max-w-full truncate ${tone}`}>{orMissing(v.display)}</span>
           )}
           {v.sub && <span className="max-w-full truncate text-[11px] text-muted">{v.sub}</span>}
         </span>

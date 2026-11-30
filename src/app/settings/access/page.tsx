@@ -7,6 +7,7 @@ import { PageSkeleton } from "@/features/common/page-skeleton";
 import { PageShell } from "@/features/shell/page-shell";
 import { formatDateTime } from "@/lib/format";
 import { currentIdentity, loadAccess, readSeen, type SeenEntry } from "@/server/access/access";
+import { Missing } from "@/features/common/missing";
 
 export const metadata: Metadata = { title: "使用者", robots: { index: false } };
 
@@ -77,7 +78,7 @@ async function Access() {
   ];
   return (
     <section aria-label="使用者" className="mx-auto mt-4 max-w-3xl">
-      <h2 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+      <h2 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
         Access<span className="section-sub">使用者</span>
         <InfoTip label={HELP} />
       </h2>
@@ -122,10 +123,10 @@ async function Access() {
                         {ago(now - entry.lastSeen)}
                       </span>
                     ) : (
-                      <span className="text-muted">—</span>
+                      <Missing />
                     )}
                   </td>
-                  <td className="px-4 py-2 text-muted">{entry?.lastPage ?? "—"}</td>
+                  <td className="px-4 py-2 text-muted">{entry?.lastPage ?? <Missing />}</td>
                 </tr>
               );
             })}

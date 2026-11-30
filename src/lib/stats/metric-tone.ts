@@ -57,14 +57,23 @@ export function hitRateTone(rate: number | null): string {
   return rate >= HIT_RATE_GOOD ? "text-win" : "text-foreground";
 }
 
-export type MetricKind = "rate" | "score" | "hit" | "neutral";
+export type MetricKind = "rate" | "score" | "bonus" | "hit" | "neutral";
 
 /** 依數字前面的文字判斷類別（浮出說明用）：只看緊鄰數字的標籤，整句提到勝率不代表每個數字都是勝率。 */
 export function metricKind(before: string, value: string): MetricKind {
-  const label = before.slice(-6);
+  // 看緊鄰的 8 個字（「Rating 」7 個字，6 個字會切掉開頭的 R）。
+  const label = before.slice(-8);
   const percent = value.endsWith("%");
   if (percent && /勝率|WR|Lane/i.test(label)) return "rate";
-  if (/Score|評分|高於歷史/i.test(label)) return "score";
+  // 「分數」「Rating」「成就」也算分數（使用者 2026-11-28：懸停裡的分數要上色）；年份（1990～2099 的整數）
+  // 和「／100」這類滿分不算，例如「選手評分（2025，…」的 2025、「生涯成就 39／100」的 100。
+  if (/^(19|20)\d{2}$/.test(value) || /[／/]$/.test(before)) return "neutral";
+  // 成就加分（「成就加分 2.0」「＋ 成就 3.2」「成就合計 22.3」）是加上去的分數，不是 0～100：正綠負紅。
+  // 「生涯成就 39」是換算後的成就分，仍算分數。
+  if (/(成就加分|成就合計|＋\s?成就)\s?$/.test(label)) return "bonus";
+  if (/Score|Rating|評分|分數|成就|高於歷史/i.test(label)) return "score";
+  // 分項分數（「聯賽 95.0、國際 81.8」）：緊接聯賽／國際的小數才算，避免「國際賽 2 次」這類計數。
+  if (/(聯賽|國際|League|Intl)\s?$/i.test(label) && /^\d+\.\d+$/.test(value)) return "score";
   if (percent && /命中|Hit|禁用|選用/i.test(label)) return "hit";
   return "neutral";
 }
@@ -121,4 +130,24 @@ export function scoreRingTone(score: number): string {
   if (score >= 60) return "text-kw-gold/75";
   if (score >= 40) return "text-kw-gold/50";
   return "text-muted";
+}
+
+/**
+ * 名次的顏色（使用者 2026-11-25）：前三名暗黃（text-accent），第一名另加緩慢金色流光（globals.css 的 rank-first），
+ * 全站黃色的「1」共用；其他名次用呼叫端給的顏色。
+ */
+export function topRankTone(rank: number, rest = "text-foreground"): string {
+  if (rank === 1) return "text-accent rank-first";
+  return rank <= 3 ? "text-accent" : rest;
+}
+
+/**
+ * 選手／教練評分（0～100）的顏色（UI 第 40 條：多數白色，90 以上暗黃加粗、60 以下淡紅；
+ * 使用者 2026-11-28：Team Rating 選手欄、教練欄與 Coach Rating 表共用這一套，不用綠色色階）。
+ */
+export function ratingTone(v: number | null | undefined): string {
+  if (v === null || v === undefined) return "text-muted/50";
+  if (v >= 90) return "font-semibold text-accent";
+  if (v < 60) return "text-loss/80";
+  return "text-foreground/90";
 }

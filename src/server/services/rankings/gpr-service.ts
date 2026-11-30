@@ -134,7 +134,19 @@ export function pairGprTeams<T extends { code: string | null; name: string }>(
   teams: readonly T[],
 ): Map<string, T> {
   const out = new Map<string, T>();
+  // 兩輪（使用者 2026-11-26：GPR 的 TT＝ThunderTalk Gaming 被同簡稱的 Team TheShy 先搶走）：
+  // 先配名稱完全相同的，剩下的 GPR 隊伍才用簡稱、名稱前綴配，避免名單前面的同簡稱隊伍佔走位置。
+  const paired = new Set<T>();
   for (const team of teams) {
+    const name = norm(team.name);
+    const g = snapshot.teams.find((t) => norm(t.name) === name);
+    if (g && !out.has(g.id)) {
+      out.set(g.id, team);
+      paired.add(team);
+    }
+  }
+  for (const team of teams) {
+    if (paired.has(team)) continue;
     const g = findGprTeam(snapshot, team);
     if (g && !out.has(g.id)) out.set(g.id, team);
   }

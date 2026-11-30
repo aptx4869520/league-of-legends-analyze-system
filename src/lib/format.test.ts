@@ -28,7 +28,7 @@ describe("formatTime", () => {
 describe("formatDateSlash", () => {
   it("separates date parts with thin spaces around slashes", () => {
     expect(formatDateSlash("2012-09-13")).toBe("2012\u2009/\u200909\u2009/\u200913");
-    expect(formatDateSlash(null)).toBe("—");
+    expect(formatDateSlash(null)).toBe("–");
     expect(formatDateSlash("unknown")).toBe("unknown");
   });
 });

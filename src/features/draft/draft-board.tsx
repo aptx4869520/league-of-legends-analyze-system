@@ -234,7 +234,7 @@ export function DraftBoardView({
       <section aria-labelledby="pools-heading">
         <h2
           id="pools-heading"
-          className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+          className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
         >
           Champion Pools<span className="section-sub">英雄池</span>
         </h2>

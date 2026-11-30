@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { itemImageUrl } from "@/lib/catalog/images";
+import { orMissing } from "@/features/common/missing";
 import type { Item } from "@/lib/domain/catalog";
 import type { Usage, SlotOption } from "@/lib/stats/champion-builds";
 import type { ChampionInsights, TierInfo, WinRateTrend } from "@/lib/stats/champion-insights";
@@ -93,7 +94,7 @@ function Chip({
           不用底色卡片（使用者 2026-11-12）：圖示與數字緊貼成一組，組與組之間拉開、類別間用細直線分隔。 */}
       <span className="inline-flex h-6 items-center gap-1 text-xs leading-none">
         <span className="inline-flex items-center text-muted">{icon}</span>
-        <span className={`tabular-nums ${tone}`}>{value}</span>
+        <span className={`tabular-nums ${tone}`}>{orMissing(value, true)}</span>
       </span>
     </Tip>
   );
@@ -115,7 +116,7 @@ function shareChip(icon: LucideIcon, name: string, s: ChampionInsights["damageSh
       key={name}
       icon={<Icon size={12} />}
       label={`${name}（平均，${s.games} 場）`}
-      value={s.value === null ? "—" : pct(s.value)}
+      value={s.value === null ? "–" : pct(s.value)}
     />
   );
 }
@@ -136,7 +137,7 @@ export function InsightChips({ insights }: { insights: ChampionInsights }) {
             key={side}
             icon={<SideDot side={side} />}
             label={wr(side === "blue" ? "藍方勝率" : "紅方勝率", r)}
-            value={r.rate === null ? "—" : pct(r.rate)}
+            value={r.rate === null ? "–" : pct(r.rate)}
             tone={rateTone(r.rate, r.n)}
           />
         );
@@ -158,7 +159,7 @@ export function InsightChips({ insights }: { insights: ChampionInsights }) {
             </span>
           }
           label={wr(`${d.label}勝率`, d.winRate)}
-          value={d.winRate.rate === null ? "—" : pct(d.winRate.rate)}
+          value={d.winRate.rate === null ? "–" : pct(d.winRate.rate)}
           tone={rateTone(d.winRate.rate, d.winRate.n)}
         />
       ))}
@@ -168,7 +169,7 @@ export function InsightChips({ insights }: { insights: ChampionInsights }) {
           key={r.role}
           icon={<RoleBadge role={r.role} size={12} />}
           label={wr(`${roleName(r.role)}勝率`, r.winRate)}
-          value={r.winRate.rate === null ? "—" : pct(r.winRate.rate)}
+          value={r.winRate.rate === null ? "–" : pct(r.winRate.rate)}
           tone={rateTone(r.winRate.rate, r.winRate.n)}
         />
       ))}
@@ -277,7 +278,7 @@ export function SoloqBuilds({
       <div className="flex flex-wrap items-start gap-x-6 gap-y-5 lg:flex-nowrap [&_h3]:whitespace-nowrap">
         {core.items[0] && (
           <div className="flex-auto">
-            <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+            <h3 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
               Core Build<span className="section-sub">核心出裝順序</span>
             </h3>
             <div className="flex items-center gap-1.5">
@@ -309,7 +310,7 @@ export function SoloqBuilds({
         )}
         {page && (
           <div className="flex-auto">
-            <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+            <h3 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
               Runes<span className="section-sub">符文</span>
             </h3>
             <div className="flex items-center gap-1.5">
@@ -335,7 +336,7 @@ export function SoloqBuilds({
         )}
         {spells.items[0] && (
           <div className="flex-auto">
-            <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+            <h3 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
               Summoner Spells<span className="section-sub">召喚師技能</span>
             </h3>
             <div className="flex items-center gap-1.5">
@@ -356,7 +357,7 @@ export function SoloqBuilds({
         )}
         {skills.items[0] && (
           <div className="flex-auto">
-            <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+            <h3 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
               Skill Order<span className="section-sub">技能主升</span>
             </h3>
             <Tip
@@ -380,7 +381,7 @@ export function SoloqBuilds({
       </div>
       {slots.some((s) => s.options.length > 0) && (
         <div>
-          <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+          <h3 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
             Item Slots
             <SubTip label="每格是第 N 件完成的裝備；勝率差＝該選項勝率減同位置平均。">
               第 N 件裝備

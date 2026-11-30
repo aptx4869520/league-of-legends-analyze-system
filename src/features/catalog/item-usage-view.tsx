@@ -7,6 +7,7 @@ import { NoteTip, Tip } from "@/features/common/tip";
 import { MiniBar, rateTone, RoleBadge, roleName } from "@/features/common/viz";
 import { GameImage } from "./game-image";
 import { ItemHover } from "./item-icon";
+import { Missing, orMissing } from "@/features/common/missing";
 
 const signed = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(1)}`;
 const deltaTone = (n: number, games: number, min = 10) =>
@@ -30,7 +31,7 @@ function StatRow({
       <span className="truncate text-xs text-muted">{title}</span>
       {/* 數值、比例條、說明垂直置中（使用者 2026-11-12：置中）；原本對齊基線，比例條看起來偏上。 */}
       <span className="flex min-w-0 items-center gap-2">
-        <span className="shrink-0 text-base font-bold tabular-nums">{value}</span>
+        <span className="shrink-0 text-base font-bold tabular-nums">{orMissing(value)}</span>
         {bar && <span className="flex">{bar}</span>}
         <span
           className="truncate text-[0.6875rem] text-muted tabular-nums"
@@ -56,13 +57,15 @@ export function UsageTiles({ usage }: { usage: ItemUsage }) {
     <ul className="flex h-full flex-col justify-center gap-1.5">
       <StatRow
         title="Build Rate"
-        value={usage.total > 0 ? pct(usage.games / usage.total) : "—"}
+        value={usage.total > 0 ? pct(usage.games / usage.total) : "–"}
         sub={`${usage.games} / ${usage.total}`}
       />
       <StatRow
         title="WR"
         value={
-          <span className={rateTone(rate, usage.games)}>{rate === null ? "—" : pct(rate)}</span>
+          <span className={rateTone(rate, usage.games)}>
+            {rate === null ? <Missing /> : pct(rate)}
+          </span>
         }
         sub={`${usage.wins} W`}
       />
@@ -72,7 +75,7 @@ export function UsageTiles({ usage }: { usage: ItemUsage }) {
           <span
             className={usage.impact === null ? "text-muted" : deltaTone(usage.impact, usage.games)}
           >
-            {usage.impact === null ? "—" : signed(usage.impact)}
+            {usage.impact === null ? <Missing /> : signed(usage.impact)}
           </span>
         }
         sub="vs Champ Avg"
@@ -257,7 +260,7 @@ function ItemRow({
           </ItemHover>
         )}
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm">{item?.name ?? "—"}</span>
+          <span className="block truncate text-sm">{item?.name ?? <Missing />}</span>
           <MiniBar ratio={bar} width="w-full" className="bg-accent/70" />
         </span>
         <Tip label={label} mode="float">

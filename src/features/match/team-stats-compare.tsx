@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Scale } from "@/features/common/icons";
+import { orMissing } from "@/features/common/missing";
 import { Tip } from "@/features/common/tip";
 import { CompareRow, type CompareValue } from "@/features/compare/compare-row";
 import { TeamStatsViewSwitch } from "@/features/match/team-stats-view-switch";
@@ -190,7 +191,7 @@ export function TeamStatsCompare({
           {GROUPS.map((g) => (
             <section key={g.title} aria-label={g.sub}>
               {/* 一般副標寫法（使用者 2026-11-10，ADR-357），section-label 自帶淡出細線。 */}
-              <h3 className="section-label mb-3 flex items-center gap-1.5 text-sm text-muted">
+              <h3 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
                 {g.title}
                 <span className="section-sub">{g.sub}</span>
               </h3>
@@ -241,7 +242,7 @@ function StatsTable({
     return (
       <td key={m.label} className={`text-center tabular-nums ${sep(first)}`}>
         <span className="flex flex-col items-center gap-1 leading-none">
-          <span className={tone}>{mine.display}</span>
+          <span className={tone}>{orMissing(mine.display)}</span>
           {mine.sub && <span className="text-[11px] text-muted">{mine.sub}</span>}
         </span>
       </td>

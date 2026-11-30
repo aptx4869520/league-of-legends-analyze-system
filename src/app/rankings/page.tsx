@@ -1,20 +1,57 @@
+import { topCoachesByIntlScore } from "@/server/services/esports/coach-score";
+import { DASH_TINT, LOSS_TINT, WIN_TINT } from "@/features/common/record-text";
+import { TeamLeaders, type TeamLeader } from "@/features/rankings/team-leaders";
+import { RoleBp, RoleChampions } from "@/features/rankings/role-champions";
+import { getStatsService } from "@/server/services/stats/stats-service";
+import { PodiumTable } from "@/features/rankings/podium-table";
+import { RoleLeaders } from "@/features/rankings/role-leaders";
+import { internationalPodiums } from "@/server/services/esports/international-podiums";
+import {
+  SoloqLpLeaders,
+  SoloqWinLeaders,
+  TierMixByServer,
+  TierShareTable,
+} from "@/features/rankings/tier-mix";
+import type { ProSoloqRow } from "@/lib/domain/pro-soloq";
+import { playerRating, teamRosterInsight } from "@/server/services/esports/player-profile-extras";
+import { midpointTone, topRankTone } from "@/lib/stats/metric-tone";
+import { PlayerRatingTable } from "@/features/rankings/player-rating-table";
+import {
+  TEAM_RATING_VIEWS,
+  TeamRatingPanel,
+  type ChangeOrder,
+  type TeamRatingView,
+} from "@/features/rankings/team-rating-view";
+import {
+  pastRankings,
+  ratingHistoryYears,
+  teamRankings,
+} from "@/server/services/esports/team-rankings";
+import { playerRankings } from "@/server/services/esports/player-rankings";
 import type { Metadata } from "next";
 import { PeriodTabs } from "@/features/common/period-tabs";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import { FilterMenu } from "@/features/common/filter-menu";
 import { PageScrollEdges } from "@/features/common/page-scroll-edges";
 import {
   CalendarDays,
   CalendarRange,
-  Globe,
   House,
   Plane,
   Trophy,
-  UserRound,
-  Users,
+  RankWings,
+  CoachHeadsetStar,
+  MedalTeam,
+  MedalPlayer,
+  ShieldScore,
+  Table2,
+  ChartBarStacked,
+  Columns3,
+  ChartScatter,
+  ArrowDownUp,
 } from "@/features/common/icons";
 import { ProSoloqTableView, roleKey, type ChampionMeta } from "@/features/rankings/pro-soloq-view";
 import { DailyBoardView } from "@/features/rankings/daily-board";
@@ -30,6 +67,17 @@ import { championImageUrl } from "@/lib/catalog/images";
 import { proSoloqTable } from "@/server/services/soloq/pro-soloq-service";
 import { NoteTip, Tip, InfoTip, SubTip } from "@/features/common/tip";
 import { MiniBar, RoleIcon, roleName } from "@/features/common/viz";
+import { AllRegionsMark } from "@/features/schedule/all-regions-mark";
+import {
+  CoachRatingTable,
+  coachRegionTop,
+  type CoachRatingMode,
+} from "@/features/rankings/coach-rating-view";
+import {
+  coachCareerRankings,
+  coachRatingYears,
+  coachSeasonRankings,
+} from "@/server/services/esports/coach-rankings";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { MedalTrophy } from "@/features/schedule/placement";
 import { TeamMark } from "@/features/schedule/team-mark";
@@ -40,13 +88,13 @@ import { teamLogoSrc } from "@/server/services/media/media-service";
 import { PageShell } from "@/features/shell/page-shell";
 import type { GprInternational, GprLeague, GprSnapshot, GprTeam } from "@/lib/domain/gpr";
 import { formatDateTime } from "@/lib/format";
-import { pct } from "@/lib/stats/rates";
-import type { Team } from "@/lib/domain/esports";
+import type { Role, Team } from "@/lib/domain/esports";
 import { getTeamService, type FormEntry } from "@/server/services/esports/team-service";
 import { RankTrend } from "@/features/rankings/rank-trend";
 import { FormStrip } from "@/features/schedule/form-strip";
 import { RankMovement } from "@/features/rankings/rank-movement";
 import { gprYears, pairGprTeams, readGpr } from "@/server/services/rankings/gpr-service";
+import { Missing, orMissing } from "@/features/common/missing";
 
 export const metadata: Metadata = { title: "Rankings · LOL A.S" };
 
@@ -109,7 +157,30 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
   const league = typeof sp.league === "string" ? sp.league : null;
   // Pro SoloQ 分頁（ADR-181）：職業選手個人單排，本地／International（海外伺服器、對到國際賽，ADR-186）分開。
   // 舊網址的 scope=abroad、scope=event 也視同 International；內部仍以 abroad 表示「非本地伺服器」。
-  const view = sp.view === "soloq" ? "soloq" : sp.view === "daily" ? "daily" : "teams";
+  const view =
+    sp.view === "soloq"
+      ? "soloq"
+      : sp.view === "daily"
+        ? "daily"
+        : sp.view === "players"
+          ? "players"
+          : sp.view === "rating"
+            ? "rating"
+            : sp.view === "coach"
+              ? "coach"
+              : "teams";
+  // Team Rating 的檢視（使用者 2026-11-28：A 表格＋B／C／D 切換＋去年→今年）。
+  const tv: TeamRatingView = TEAM_RATING_VIEWS.includes(sp.tv as TeamRatingView)
+    ? (sp.tv as TeamRatingView)
+    : "table";
+  const changeOrder: ChangeOrder = sp.order === "fall" ? "fall" : "rise";
+  // 年份選單（使用者 2026-11-28，先做「去年陣容」切換鈕，再改成可看過去各年的下拉選單）：
+  // 選過去的年份時整份換成那年的先發陣容與分數，比較欄改成 vs 今年（最新）。
+  const ratingYear = Number(sp.ry) || null;
+  // Coach Rating（使用者 2026-11-28，A 表格＋C 今年／生涯切換＋D 右欄各賽區前五）。
+  const coachMode: CoachRatingMode = sp.cm === "career" ? "career" : "season";
+  const coachYears = coachRatingYears();
+  const coachYear = coachYears.includes(Number(sp.cy)) ? Number(sp.cy) : coachYears[0];
   // 每日戰況（ADR-218）：近 1／3／7／14 天，預設 7 天；賽事篩選看國際賽期間的海外單排。
   const days: DailyPeriod = DAILY_PERIODS.includes(Number(sp.days) as DailyPeriod)
     ? (Number(sp.days) as DailyPeriod)
@@ -144,7 +215,12 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
   const href = (p: {
     year?: number;
     league?: string | null;
-    view?: "teams" | "soloq" | "daily";
+    view?: "teams" | "soloq" | "daily" | "players" | "rating" | "coach";
+    cm?: CoachRatingMode;
+    cy?: number;
+    tv?: TeamRatingView;
+    order?: ChangeOrder;
+    ry?: number | null;
     scope?: "home" | "abroad";
     role?: string | null;
     event?: string | null;
@@ -169,7 +245,26 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
       // 換分類時清掉賽事篩選。
       const e = p.event === undefined ? (p.scope ? null : event) : p.event;
       if (sc === "abroad" && e) q.set("event", e);
+    } else if (v === "coach") {
+      q.set("view", "coach");
+      const m = p.cm ?? (p.view ? "season" : coachMode);
+      if (m === "career") q.set("cm", "career");
+      const y = p.cy ?? (p.view ? coachYears[0] : coachYear);
+      if (m === "season" && y !== coachYears[0]) q.set("cy", String(y));
+    } else if (v === "rating") {
+      q.set("view", "rating");
+      const t = p.tv ?? (p.view ? "table" : tv);
+      if (t !== "table") q.set("tv", t);
+      const o = p.order ?? (p.tv || p.view ? "rise" : changeOrder);
+      if (t === "change" && o === "fall") q.set("order", "fall");
+      const ry = p.ry === undefined ? (p.view ? null : ratingYear) : p.ry;
+      if (ry) q.set("ry", String(ry));
     } else {
+      if (v === "players") {
+        q.set("view", "players");
+        const r = p.role === undefined ? role : p.role;
+        if (r) q.set("role", r);
+      }
       const y = p.year ?? year;
       if (y !== years[0]) q.set("year", String(y));
     }
@@ -182,9 +277,74 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
   const rangeOf = (values: number[]) =>
     values.length ? { min: Math.min(...values), max: Math.max(...values) } : { min: 0, max: 0 };
   const scoreRange = rangeOf(rows.map((t) => t.score));
-  const oppRange = rangeOf(
-    rows.map((t) => t.averageOpponentScore).filter((v): v is number => v !== null),
-  );
+  // 本站戰隊評分（使用者 2026-11-25）：只在隊伍排行、今年的表讀（評分是今年的轉會看板）。
+  const oursCache = new Map<string, number | null>();
+  const oursOf = (t: GprTeam): number | null => {
+    const lt = local.get(t.id);
+    if (!lt || view !== "teams" || year !== years[0]) return null;
+    if (!oursCache.has(lt.id)) oursCache.set(lt.id, teamRosterInsight(lt.id)?.score ?? null);
+    return oursCache.get(lt.id)!;
+  };
+  // 本站評分在這張表裡的名次：前三黃、第一名流光（評分是五人合計，不適用 0～100 色階）。
+  const oursSorted = rows
+    .map((t) => oursOf(t))
+    .filter((v): v is number => v !== null)
+    .sort((a, b) => b - a);
+  const oursRankOf = (t: GprTeam) => {
+    const v = oursOf(t);
+    return v === null ? null : oursSorted.indexOf(v) + 1;
+  };
+  // 右欄的隊伍前五（使用者 2026-11-26）：戰隊評分前五、單局勝率前五，跟著目前的賽區篩選。
+  const ratingLeaders: TeamLeader[] =
+    view === "teams"
+      ? rows
+          .flatMap((t) => {
+            const v = oursOf(t);
+            const lt = local.get(t.id) ?? null;
+            return v === null
+              ? []
+              : [
+                  {
+                    key: t.id,
+                    team: lt,
+                    name: lt?.code ?? t.code ?? t.name,
+                    v,
+                  },
+                ];
+          })
+          .sort((a, b) => b.v - a.v)
+          .slice(0, 5)
+          .map((x) => ({
+            key: x.key,
+            team: x.team,
+            name: x.name,
+            value: String(Math.round(x.v)),
+            tone: "text-foreground",
+            tip: `戰隊評分 ${x.v.toFixed(1)}（五個先發的選手評分＋近期成就加分）`,
+          }))
+      : [];
+  const winLeaders: TeamLeader[] =
+    view === "teams"
+      ? rows
+          .flatMap((t) => {
+            const g = t.gameRecord.wins + t.gameRecord.losses;
+            return g >= 20 ? [{ t, g, rate: t.gameRecord.wins / g }] : [];
+          })
+          .sort((a, b) => b.rate - a.rate || b.g - a.g)
+          .slice(0, 5)
+          .map(({ t, rate }) => {
+            const lt = local.get(t.id) ?? null;
+            const pct = Math.round(rate * 100);
+            return {
+              key: t.id,
+              team: lt,
+              name: lt?.code ?? t.code ?? t.name,
+              value: `${pct}%`,
+              tone: midpointTone(pct, 50, 15),
+              tip: `單局 ${t.gameRecord.wins}-${t.gameRecord.losses}、系列賽 ${t.matchRecord.wins}-${t.matchRecord.losses}`,
+            };
+          })
+      : [];
   // 近 5 場系列賽（本機賽程）；只在隊伍排行讀。
   const formById = new Map(
     view === "teams"
@@ -195,6 +355,42 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
       : [],
   );
 
+  // 選手評分排行只在 Players 分頁讀（使用者 2026-11-25）。
+  const playerRows =
+    view === "players"
+      ? playerRankings(year, { role: (role as Role | null) ?? null, leagueSlug: league })
+      : [];
+  // 戰隊評分排行只在 Team Rating 分頁讀。
+  const ratingAll = view === "rating" ? teamRankings() : null;
+  const coachRows =
+    view === "coach"
+      ? coachMode === "career"
+        ? coachCareerRankings()
+        : coachSeasonRankings(coachYear)
+      : [];
+  const coachTop = view === "coach" ? coachRegionTop(coachRows, coachMode) : [];
+  const ratingYears = ratingAll ? [ratingAll.year, ...ratingHistoryYears()] : [];
+  // 選的年份沒有陣容檔（還沒跑 sync:team-ratings -- --all）時退回本季。
+  const teamRating =
+    ratingAll && ratingYear && ratingYear !== ratingAll.year
+      ? (pastRankings(ratingYear) ?? ratingAll)
+      : ratingAll;
+  // 右欄各賽區前五（使用者 2026-11-28）；rows 已依分數排序，賽區順序即各賽區最高分的順序。
+  const regionTop: Array<{ league: string; code: string; items: TeamLeader[] }> = [];
+  for (const r of teamRating?.rows ?? []) {
+    if (league && r.league !== league && !league.startsWith(`${r.league}-`)) continue;
+    let g = regionTop.find((x) => x.league === r.league);
+    if (!g) regionTop.push((g = { league: r.league, code: r.leagueCode, items: [] }));
+    if (g.items.length >= 5) continue;
+    g.items.push({
+      key: r.teamId,
+      team: r.team,
+      name: r.code,
+      value: r.score.toFixed(1),
+      tone: "text-foreground",
+      tip: `戰隊評分 ${r.score.toFixed(1)}（全球第 ${r.rank}、賽區第 ${r.leagueRank}）`,
+    });
+  }
   // Pro SoloQ 的資料只在這個分頁讀。
   const soloq = view === "soloq" ? proSoloqTable(scope, { event }) : null;
   const board =
@@ -206,6 +402,8 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
           competition: dailyCompetition,
         })
       : null;
+  // 右欄「各路熱門 BP」用最近有職業比賽資料的年份（休賽季跨年時仍顯示上一季）。
+  const bpYear = getStatsService().years()[0] ?? new Date().getFullYear();
   // 每日戰況的隊伍卡片依隊伍強度排名（全球排行 GPR 名次）排序（使用者 2026-11-09）；沒有名次的排在後面，
   // 維持原本的場數多到少。
   const gprRank = new Map(s.teams.map((t) => [t.id, t.rank]));
@@ -257,7 +455,7 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
           .join(" ")
           .toLowerCase(),
         label: lt?.name ?? t.name,
-        where: t.league?.name ?? "—",
+        where: t.league?.name ?? "–",
         href: href({ league: t.league?.slug ?? null }),
       });
     }
@@ -289,43 +487,209 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
 
   const regionLink = "inline-flex h-9 items-center rounded-full px-2.5";
   return (
-    <PageShell right={<LeagueStrength snapshot={s} />}>
+    <PageShell
+      right={
+        <LeagueStrength
+          snapshot={s}
+          // 段位組成只在 Pro SoloQ 分頁顯示（使用者 2026-11-26）：本地與海外兩類合併，才有各伺服器的帳號。
+          // 跟著主表的篩選（使用者 2026-11-26：切換本地／國際伺服器、賽區、路線、賽事時右欄也要跟著變）。
+          tierRows={view === "soloq" ? soloqRows : null}
+          leagues={leagues}
+          teams={teamById}
+          extra={
+            view === "teams" ? (
+              <>
+                {/* 順序（使用者 2026-11-26 交由我決定）：先看現在的實力（戰隊評分、勝率），再看歷史（國際賽獎盃）。 */}
+                <h2 className="section-label mt-6 mb-2 flex h-9 items-center gap-1.5 text-sm text-muted">
+                  Rating
+                  <SubTip
+                    align="right"
+                    label="本站戰隊評分前五：五個先發的選手評分加上近期成就加分（同轉會頁），跟著上方的賽區篩選。"
+                  >
+                    戰隊評分前五
+                  </SubTip>
+                </h2>
+                <TeamLeaders items={ratingLeaders} />
+                <h2 className="section-label mt-6 mb-2 flex h-9 items-center gap-1.5 text-sm text-muted">
+                  Win Rate
+                  <SubTip
+                    align="right"
+                    label="今年單局勝率前五（GPR 統計的所有正式比賽，至少 20 局），跟著上方的賽區篩選；懸停看單局與系列賽戰績。"
+                  >
+                    勝率前五
+                  </SubTip>
+                </h2>
+                <TeamLeaders items={winLeaders} />
+                <h2 className="section-label mt-6 mb-2 flex h-9 items-center gap-1.5 text-sm text-muted">
+                  Podiums
+                  <SubTip
+                    align="right"
+                    label="各賽區戰隊在 Worlds、MSI、First Stand、EWC 拿過幾次冠、亞、季軍（Leaguepedia 最終名次，3-4 並列算季軍；改名前的隊名併入現在的隊伍，例如 SK Telecom T1 → T1）。上方用賽區 Logo 切換；每格依序為冠、亞、季次數。"
+                  >
+                    國際賽獎盃
+                  </SubTip>
+                </h2>
+                <PodiumTable regions={internationalPodiums()} />
+              </>
+            ) : view === "coach" && coachTop.length > 0 ? (
+              <>
+                {/* 各賽區教練前五（D，使用者 2026-11-28），跟著上方的賽區篩選。 */}
+                <h2 className="section-label mt-6 mb-2 flex h-9 items-center gap-1.5 text-sm text-muted">
+                  Region Top 5
+                  <SubTip
+                    align="right"
+                    label={
+                      coachMode === "season"
+                        ? `各賽區 ${coachYear} 教練評分前五（隊伍取那一年最後執教的隊伍），跟著上方的賽區篩選。`
+                        : "各賽區生涯成就分前五（隊伍取最後一段任期），跟著上方的賽區篩選。"
+                    }
+                  >
+                    各賽區前五
+                  </SubTip>
+                </h2>
+                <div className="space-y-3">
+                  {coachTop
+                    .filter(
+                      (g) => !league || g.league === league || league.startsWith(`${g.league}-`),
+                    )
+                    .map((g) => (
+                      <div key={g.league}>
+                        <p className="mb-2 flex items-center gap-1.5 px-1 text-xs text-muted">
+                          <CompetitionMark competition={{ id: g.league }} size={14} />
+                          {g.league.toUpperCase()}
+                        </p>
+                        <TeamLeaders items={g.items} />
+                      </div>
+                    ))}
+                </div>
+              </>
+            ) : view === "rating" && teamRating ? (
+              <>
+                {/* 各賽區戰隊評分前五（使用者 2026-11-28）：賽區依最高分排序，跟著上方的賽區篩選。 */}
+                <h2 className="section-label mt-6 mb-2 flex h-9 items-center gap-1.5 text-sm text-muted">
+                  Region Top 5
+                  <SubTip
+                    align="right"
+                    label="各賽區戰隊評分前五：五個先發的選手評分加上成就加分（和左邊主表同一個分數），跟著上方的賽區篩選。"
+                  >
+                    各賽區前五
+                  </SubTip>
+                </h2>
+                <div className="space-y-3">
+                  {regionTop.map((g) => (
+                    <div key={g.league}>
+                      <p className="mb-2 flex items-center gap-1.5 px-1 text-xs text-muted">
+                        <CompetitionMark competition={{ id: g.league }} size={14} />
+                        {g.code}
+                      </p>
+                      <TeamLeaders items={g.items} />
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : view === "players" ? (
+              <>
+                <h2 className="section-label mt-6 mb-2 flex h-9 items-center gap-1.5 text-sm text-muted">
+                  Role Leaders
+                  <SubTip
+                    align="right"
+                    label="各路線選手評分前五名，跟著目前的賽區與年份篩選（出賽 20 局以上才列入）；最後是國際分數最高的五位現役教練（當年教練評分裡的國際賽賽段，主教練時期全額、其他教練算一半）。"
+                  >
+                    各路前五
+                  </SubTip>
+                </h2>
+                <RoleLeaders
+                  rows={playerRankings(year, { role: null, leagueSlug: league })}
+                  coaches={topCoachesByIntlScore(year, 5)}
+                />
+              </>
+            ) : view === "daily" && board ? (
+              <>
+                <h2 className="section-label mt-6 mb-2 flex h-9 items-center gap-1.5 text-sm text-muted">
+                  Hot Picks
+                  <SubTip
+                    align="right"
+                    label="每條路線選用多、勝率也高的英雄：期間內職業選手（本站有選手紀錄的人）的單排對局合計，跟著上方的天數與賽區篩選；先取場數前 12 名，再依勝率取前五，至少 3 場才列入。懸停英雄看選用率。"
+                  >
+                    各路熱門英雄
+                  </SubTip>
+                </h2>
+                <RoleChampions board={board} champions={championMeta} />
+                <h2 className="section-label mt-6 mb-2 flex h-9 items-center gap-1.5 text-sm text-muted">
+                  Pro BP
+                  <SubTip
+                    align="right"
+                    label={`職業比賽各路線 BP% 前五（${bpYear} 年）：被選、被禁或被 Fearless 鎖定的局數占總局數的比例；每隻英雄歸到它最常被選的路線。第一行 BP%，第二行選用勝率。`}
+                  >
+                    各路熱門 BP
+                  </SubTip>
+                </h2>
+                <RoleBp
+                  stats={getStatsService().championStats({ year: bpYear }).champions}
+                  champions={championMeta}
+                />
+              </>
+            ) : null
+          }
+        />
+      }
+    >
       {/* 暗角從固定表頭的下緣開始（頂部列 3.5rem＋表頭），否則會被表頭蓋住。每日戰況沒有固定表頭，
           要貼齊頂部列（使用者 2026-11-09：多空 2rem 時隊名列沒被霧化、暗角從下面才開始）。 */}
-      <PageScrollEdges top={view === "daily" ? "3.5rem" : "calc(3.5rem + 2rem)"} />
+      <PageScrollEdges />
       <h1 className="sr-only">Rankings</h1>
       {/* 勾選兩列後從底部進比對頁（ADR-188）。 */}
       <CompareTray />
       <div id="ranking-directory" className="space-y-4">
         {/* 賽區只放 Logo、名稱懸停才出現，年份用選單、搜尋在最右側（UI_DESIGN 原則 21、26）。 */}
-        <nav aria-label="Region" className="flex flex-wrap items-center gap-1">
+        {/* 下距 8px（Tailwind 4 的 space-y 是加在前一個元素的下距，這裡直接蓋掉 16px）：篩選列 36px＋8px＝側欄標題 36px＋8px，表格和右欄第一張卡切齊（使用者 2026-11-26）。 */}
+        <nav aria-label="Region" className="mb-2! flex flex-wrap items-center gap-1">
           {/* 檢視切換：隊伍排行（GPR）／職業選手個人單排（ADR-181）。 */}
-          <span role="group" aria-label="View" className="mr-2 flex gap-1">
+          {/* 順序（使用者 2026-11-28）：三個排行（Player／Team Rankings、Rating，使用者 2026-11-28 調成 Player 在前）放一起，細線後接單排相關的 Pro SoloQ、Daily。
+              大小依視覺份量微調：獎牌線條密、縮成 16，盾牌較窄、放大成 18，其餘 17（使用者 2026-11-28）。
+              Team／Player Rankings 用同一條緞帶的獎牌，墜子是盾牌（隊伍）或人像（選手）。 */}
+          <span role="group" aria-label="View" className="mr-2 flex items-center gap-1">
             {(
               [
-                ["teams", "Team Rankings", <Users key="t" size={17} aria-hidden="true" />],
-                ["soloq", "Pro SoloQ", <UserRound key="s" size={17} aria-hidden="true" />],
+                // 選手評分排行（使用者 2026-11-25）。
+                [
+                  "players",
+                  "Player Rankings",
+                  <MedalPlayer key="p" size={16} aria-hidden="true" />,
+                ],
+                ["teams", "Team Rankings", <MedalTeam key="t" size={16} aria-hidden="true" />],
+                // 本站戰隊評分排行（使用者 2026-11-28）；Team Rankings 是 Riot 官方的全球排行（GPR）。
+                ["rating", "Rating", <ShieldScore key="r" size={18} aria-hidden="true" />],
+                // 教練排行（使用者 2026-11-28）：和其他排行放一起，用單色教練圖示。
+                [
+                  "coach",
+                  "Coach Rating",
+                  <CoachHeadsetStar key="c" size={17} aria-hidden="true" />,
+                ],
+                ["soloq", "Pro SoloQ", <RankWings key="s" size={17} aria-hidden="true" />],
                 ["daily", "Daily", <Activity key="d" size={17} aria-hidden="true" />],
               ] as const
             ).map(([v, label, icon]) => (
-              <Link
-                key={v}
-                href={href({ view: v })}
-                aria-current={view === v ? "page" : undefined}
-                aria-label={label}
-                className={`${regionLink} ${view === v ? "glow-on" : "hover-glow"}`}
-              >
-                {icon}
-                <span aria-hidden="true" className="tip-label">
-                  <span>{label}</span>
-                </span>
-              </Link>
+              <Fragment key={v}>
+                {v === "soloq" && <span aria-hidden="true" className="mx-1 h-3.5 w-px bg-border" />}
+                <Link
+                  href={href({ view: v })}
+                  aria-current={view === v ? "page" : undefined}
+                  aria-label={label}
+                  className={`${regionLink} ${view === v ? "glow-on" : "hover-glow"}`}
+                >
+                  {icon}
+                  <span aria-hidden="true" className="tip-label">
+                    <span>{label}</span>
+                  </span>
+                </Link>
+              </Fragment>
             ))}
           </span>
           {/* 賽區收成下拉選單（使用者 2026-11-08）：按鈕顯示目前賽區的 Logo 與名稱。 */}
           <FilterMenu
             label="Region"
-            icon={<Globe size={16} aria-hidden="true" />}
+            icon={<AllRegionsMark size={16} />}
             plain
             items={[
               {
@@ -333,7 +697,7 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
                 label: "All Regions",
                 href: href({ league: null }),
                 active: !league || !!dailyCompetition,
-                icon: <Globe size={16} aria-hidden="true" />,
+                icon: <AllRegionsMark size={16} />,
               },
               ...leagues.map((l) => ({
                 key: l.slug,
@@ -505,7 +869,139 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
                 />
               </>
             )}
-            {view === "teams" && (
+            {view === "players" && (
+              <FilterMenu
+                label="Role"
+                icon={<RoleIcon role="all" size={16} />}
+                align="right"
+                plain
+                items={[
+                  {
+                    key: "all",
+                    label: "All Roles",
+                    href: href({ role: null }),
+                    active: !role,
+                    icon: <RoleIcon role="all" size={16} />,
+                  },
+                  ...ROLES.map((r) => ({
+                    key: r,
+                    label: roleName(r, "en"),
+                    href: href({ role: r }),
+                    active: role === r,
+                    icon: <RoleIcon role={r} size={16} />,
+                  })),
+                ]}
+              />
+            )}
+            {view === "coach" && (
+              // 今年評分／生涯成就切換（C），今年模式才有年份選單。
+              <>
+                {coachMode === "season" && (
+                  <FilterMenu
+                    label="Year"
+                    icon={<CalendarDays size={13} aria-hidden="true" />}
+                    align="right"
+                    plain
+                    items={coachYears.map((y) => ({
+                      key: String(y),
+                      label: `'${String(y).slice(2)}`,
+                      href: href({ cy: y }),
+                      active: y === coachYear,
+                    }))}
+                  />
+                )}
+                <span role="group" aria-label="Coach rating mode" className="flex gap-1">
+                  {(
+                    [
+                      [
+                        "season",
+                        "Season",
+                        "當年的教練評分（聯賽／國際分欄）",
+                        <CalendarDays key="s" size={16} aria-hidden="true" />,
+                      ],
+                      [
+                        "career",
+                        "Career",
+                        "生涯成就分與冠軍數",
+                        <Trophy key="c" size={16} aria-hidden="true" />,
+                      ],
+                    ] as const
+                  ).map(([m, label, note, icon]) => (
+                    <Tip
+                      key={m}
+                      label={`${label}：${note}`}
+                      mode="float"
+                      align="right"
+                      side="above"
+                    >
+                      <Link
+                        href={href({ cm: m })}
+                        aria-current={coachMode === m ? "page" : undefined}
+                        aria-label={label}
+                        className={`${regionLink} ${coachMode === m ? "glow-on" : "hover-glow"}`}
+                      >
+                        {icon}
+                      </Link>
+                    </Tip>
+                  ))}
+                </span>
+              </>
+            )}
+            {view === "rating" && ratingAll && ratingYears.length > 1 && teamRating && (
+              // 年份選單：放篩選列而不是 Team Score 表頭，因為五種檢視都跟著換（使用者 2026-11-28）。
+              <FilterMenu
+                label="Year"
+                icon={<CalendarDays size={13} aria-hidden="true" />}
+                align="right"
+                plain
+                items={ratingYears.map((y) => ({
+                  key: String(y),
+                  label: `'${String(y).slice(2)}`,
+                  href: href({ ry: y === ratingAll.year ? null : y }),
+                  active: y === teamRating.year,
+                }))}
+              />
+            )}
+            {view === "rating" && (
+              // 檢視切換（使用者 2026-11-28）：表格為主，組成長條／賽區分欄／散點圖／去年→今年。
+              <span role="group" aria-label="Rating view" className="flex gap-1">
+                {(
+                  [
+                    ["table", "Table", <Table2 key="a" size={16} aria-hidden="true" />],
+                    [
+                      "stack",
+                      "Composition",
+                      <ChartBarStacked key="b" size={16} aria-hidden="true" />,
+                    ],
+                    ["league", "By Region", <Columns3 key="c" size={16} aria-hidden="true" />],
+                    [
+                      "scatter",
+                      "Rating × Honors",
+                      <ChartScatter key="d" size={16} aria-hidden="true" />,
+                    ],
+                    [
+                      "change",
+                      "vs Last Year",
+                      <ArrowDownUp key="e" size={16} aria-hidden="true" />,
+                    ],
+                  ] as const
+                ).map(([v, label, icon]) => (
+                  <Link
+                    key={v}
+                    href={href({ tv: v })}
+                    aria-current={tv === v ? "page" : undefined}
+                    aria-label={label}
+                    className={`${regionLink} ${tv === v ? "glow-on" : "hover-glow"}`}
+                  >
+                    {icon}
+                    <span aria-hidden="true" className="tip-label">
+                      <span>{label}</span>
+                    </span>
+                  </Link>
+                ))}
+              </span>
+            )}
+            {(view === "teams" || view === "players") && (
               <FilterMenu
                 label="Year"
                 icon={<CalendarDays size={13} aria-hidden="true" />}
@@ -523,15 +1019,51 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
             <TeamSearch
               key={`${view}-${scope}-${event ?? ""}-${dailyEvent ?? ""}-${days}-${role ?? ""}-${year}-${league ?? "all"}`}
               rootId="ranking-directory"
-              label={view !== "teams" ? "Search players" : "Search teams"}
-              placeholder={view !== "teams" ? "Search players" : "Search teams"}
-              emptyText={view !== "teams" ? "No players found" : "No teams found"}
+              label={view !== "teams" && view !== "rating" ? "Search players" : "Search teams"}
+              placeholder={
+                view !== "teams" && view !== "rating" ? "Search players" : "Search teams"
+              }
+              emptyText={
+                view !== "teams" && view !== "rating" ? "No players found" : "No teams found"
+              }
               elsewhere={elsewhere}
             />
           </span>
         </nav>
 
-        {view === "daily" ? (
+        {view === "coach" ? (
+          <CoachRatingTable
+            rows={
+              league
+                ? coachRows.filter((r) => r.league === league || league.startsWith(`${r.league}-`))
+                : coachRows
+            }
+            mode={coachMode}
+            year={coachYear}
+          />
+        ) : view === "rating" ? (
+          teamRating ? (
+            <TeamRatingPanel
+              data={teamRating}
+              view={tv}
+              league={league}
+              order={changeOrder}
+              orderHref={(o) => href({ order: o })}
+            />
+          ) : (
+            <div className="rounded-xl bg-surface p-6">
+              <NoteTip label="目前沒有轉會看板資料，算不出戰隊評分。" />
+            </div>
+          )
+        ) : view === "players" ? (
+          playerRows.length > 0 ? (
+            <PlayerRatingTable rows={playerRows} year={year} />
+          ) : (
+            <div className="rounded-xl bg-surface p-6">
+              <NoteTip label="這個篩選沒有出賽 20 局以上的選手。" />
+            </div>
+          )
+        ) : view === "daily" ? (
           board && board.teams.length > 0 ? (
             <DailyBoardView
               board={{ ...board, teams: dailyTeams }}
@@ -554,6 +1086,17 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
           soloq && soloq.rows.length > 0 ? (
             <ProSoloqTableView
               rows={soloqRows}
+              ratings={Object.fromEntries(
+                soloqRows.flatMap((r) => {
+                  if (!r.playerId) return [];
+                  // 今年還沒有評分（新賽季剛開始）時用去年的。
+                  const y = new Date().getFullYear();
+                  const rt = playerRating(r.playerId, y) ?? playerRating(r.playerId, y - 1);
+                  return rt
+                    ? [[r.playerId, { base: rt.base, year: rt.year, roleRank: rt.roleRank }]]
+                    : [];
+                }),
+              )}
               champions={championMeta}
               teams={teamById}
               logos={logoById}
@@ -580,25 +1123,33 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
             className="overflow-x-auto rounded-xl bg-surface min-[1280px]:overflow-visible"
           >
             {/* 固定欄寬：每一欄的內容和表頭都用同一條線對齊。 */}
-            <table className="w-full min-w-[60rem] table-fixed text-sm">
+            <table className="w-full min-w-[64rem] table-fixed text-sm">
               <caption className="sr-only">{year} Global Power Rankings</caption>
               <colgroup>
                 <col className="w-10" />
                 <col className="w-9" />
+                {/* 隊名欄固定寬（近況方塊出現的寬度再加寬），多出來的空間給 Score 長條（使用者 2026-11-25：
+                    近況區往左靠，讓出長條的長度）。 */}
+                <col className="w-36 min-[1280px]:w-[13.5rem]" />
                 <col />
+                <col className="w-16" />
+                {/* Series 與 Games 都是勝敗＋勝率（使用者 2026-11-26），隊名欄再收窄 16px 讓位。 */}
+                <col className="w-[6.5rem]" />
+                <col className="w-28" />
+                <col className="w-14" />
+                {/* Trend 的走勢圖是固定 176px 寬，欄寬不能小於它（使用者 2026-11-25：縮成 144px 時壓到 FS 欄）。 */}
                 <col className="w-44" />
-                <col className="w-44" />
-                <col className="w-24" />
-                <col className="w-44" />
-                <col className="w-14" />
-                <col className="w-14" />
-                <col className="w-14" />
-                <col className="w-14" />
+                {/* 國際賽四欄各 48px（格子 px-1，#13-16 放得下），多的空間給 Score 長條。 */}
+                <col className="w-12" />
+                <col className="w-12" />
+                <col className="w-12" />
+                <col className="w-12" />
               </colgroup>
               <thead className="sticky top-14 z-20">
                 <tr className="h-8 text-xs text-muted [&>th]:bg-[var(--rank-head)] [&>th:first-child]:rounded-tl-xl [&>th:last-child]:rounded-tr-xl">
                   <th scope="col" className={`${HEAD} text-right`}>
-                    #
+                    {/* 名次欄不放「#」（使用者 2026-11-26，全站留白）。 */}
+                    <span className="sr-only">名次</span>
                   </th>
                   <th scope="col" className={HEAD}>
                     <span className="sr-only">Rank change</span>
@@ -617,8 +1168,24 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
                   <th scope="col" className={`${HEAD} text-left`}>
                     Score
                   </th>
-                  <th scope="col" className={`${HEAD} text-left`}>
-                    Series
+                  {/* 本站戰隊評分（使用者 2026-11-25）：和 GPR 官方分數並列，方便對照。 */}
+                  <th scope="col" className={`${HEAD} text-center`}>
+                    <Tip
+                      label="本站戰隊評分：五位先發的選手評分（含成就加分）合計換算，同隊伍頁 Team Score；只有今年、對得到本站隊伍時才有"
+                      mode="float"
+                    >
+                      <span>Rating</span>
+                    </Tip>
+                  </th>
+                  <th scope="col" className={`${HEAD} text-center`}>
+                    <Tip label="系列賽戰績與勝率（BO1／BO3／BO5 一場算一次）" mode="float">
+                      <span>Series</span>
+                    </Tip>
+                  </th>
+                  <th scope="col" className={`${HEAD} text-center`}>
+                    <Tip label="單局戰績與勝率（每一局都算）" mode="float">
+                      <span>Games</span>
+                    </Tip>
                   </th>
                   <th scope="col" className={`${HEAD} text-left`}>
                     <Tip
@@ -650,9 +1217,10 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
                     t={t}
                     local={local.get(t.id) ?? null}
                     scoreRange={scoreRange}
-                    oppRange={oppRange}
                     form={formById.get(t.id) ?? []}
                     ewc={ewcOf(t)}
+                    ours={oursOf(t)}
+                    oursRank={oursRankOf(t)}
                   />
                 ))}
               </tbody>
@@ -691,20 +1259,21 @@ function Row({
   t,
   local,
   scoreRange,
-  oppRange,
   form,
   ewc,
+  ours,
+  oursRank,
 }: {
+  oursRank: number | null;
   t: GprTeam;
+  /** 本站戰隊評分（teamRosterInsight），沒有時為 null。 */
+  ours: number | null;
   local: Team | null;
   scoreRange: { min: number; max: number };
-  oppRange: { min: number; max: number };
   form: FormEntry[];
   ewc: GprInternational | undefined;
 }) {
   const td = "px-2 py-1.5";
-  const games = t.matchRecord.wins + t.matchRecord.losses;
-  const rate = games > 0 ? t.matchRecord.wins / games : null;
   const name = (
     <>
       {local ? (
@@ -725,8 +1294,9 @@ function Row({
         <TeamMark team={null} size={26} />
       )}
       <span className="min-w-0">
-        <span className="block truncate">{local?.name ?? t.name}</span>
-        <span className="block text-[0.6875rem] text-muted">{t.league?.name ?? "—"}</span>
+        {/* 隊名用縮寫（使用者 2026-11-26），全名在搜尋與隊伍頁。 */}
+        <span className="block truncate">{local?.code ?? t.code ?? t.name}</span>
+        <span className="block text-[0.6875rem] text-muted">{t.league?.name ?? <Missing />}</span>
       </span>
     </>
   );
@@ -738,7 +1308,10 @@ function Row({
         .join(" ")
         .toLowerCase()}
     >
-      <td className={`${td} text-right text-base font-semibold tabular-nums`}>{t.rank}</td>
+      <td className={`${td} text-right text-base font-semibold tabular-nums`}>
+        {/* 前三名暗黃、第一名金色流光（使用者 2026-11-26，全站名次同一套）。 */}
+        <span className={topRankTone(t.rank)}>{t.rank}</span>
+      </td>
       <td className="px-0.5 py-1.5">
         <RankMovement rank={t.rank} previous={t.previousRank} />
       </td>
@@ -765,43 +1338,42 @@ function Row({
           <MiniBar ratio={spread(t.score, scoreRange)} className="bg-accent" width="w-full" />
         </span>
       </td>
-      <td className={`${td} tabular-nums`}>
-        <Tip
-          label={`Series ${t.matchRecord.wins}–${t.matchRecord.losses} · Games ${t.gameRecord.wins}–${t.gameRecord.losses}${t.averageOpponentScore ? ` · Avg. opponent ${t.averageOpponentScore} pts` : ""}`}
-          mode="float"
-        >
-          {/* 固定寬度：懸停元件是 inline-flex，內容用 100% 寬會被壓到最小。 */}
-          <span className="grid w-40 grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1">
-            <span className="whitespace-nowrap">
-              {t.matchRecord.wins}–{t.matchRecord.losses}
-            </span>
-            <MiniBar
-              ratio={rate}
-              width="w-full"
-              className={rate !== null && rate >= 0.5 ? "fade-win" : "fade-loss"}
-            />
-            <span className="text-right text-xs text-muted">{rate === null ? "—" : pct(rate)}</span>
+      <td className={`${td} text-center font-semibold tabular-nums`}>
+        {ours === null ? (
+          <Missing className="font-normal" />
+        ) : (
+          <span className={topRankTone(oursRank ?? 99, "text-foreground/85")}>
+            {Math.round(ours)}
           </span>
+        )}
+      </td>
+      <td className={`${td} tabular-nums`}>
+        {/* 一行就好（使用者 2026-11-25）；固定格線對著連字號排齊（使用者 2026-11-26），單局戰績另一欄。 */}
+        <Tip
+          label={`系列賽 ${t.matchRecord.wins}-${t.matchRecord.losses}${t.matchRecord.wins + t.matchRecord.losses > 0 ? `，勝率 ${Math.round((t.matchRecord.wins / (t.matchRecord.wins + t.matchRecord.losses)) * 100)}%` : ""}`}
+          mode="float"
+          className="flex w-full justify-center"
+        >
+          <RecordGrid
+            wins={t.matchRecord.wins}
+            losses={t.matchRecord.losses}
+            cols="grid-cols-[1.25rem_0.5rem_1.25rem_2.25rem]"
+          />
         </Tip>
-        {/* 第二行：單局戰績與單局勝率（使用者 2026-11-08：原本只在懸停說明裡）。 */}
-        <span className="mt-0.5 block text-[0.6875rem] text-muted">
-          Games {t.gameRecord.wins}–{t.gameRecord.losses}
-          {t.gameRecord.wins + t.gameRecord.losses > 0 &&
-            ` · ${pct(t.gameRecord.wins / (t.gameRecord.wins + t.gameRecord.losses))}`}
-        </span>
+      </td>
+      <td className={`${td} tabular-nums`}>
+        <RecordGrid
+          wins={t.gameRecord.wins}
+          losses={t.gameRecord.losses}
+          cols="grid-cols-[1.5rem_0.5rem_1.5rem_2.25rem]"
+        />
       </td>
       <td className={`${td} tabular-nums`}>
         {t.averageOpponentScore === null ? (
-          <span className="text-muted">—</span>
+          <Missing />
         ) : (
-          <span className="grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-1.5">
-            <span>{t.averageOpponentScore}</span>
-            <MiniBar
-              ratio={spread(t.averageOpponentScore, oppRange)}
-              className="bg-foreground/50"
-              width="w-full"
-            />
-          </span>
+          // 只留數字（使用者 2026-11-25：長條差距小、看不出意義，拿掉讓出空間給隊名）。
+          <span>{t.averageOpponentScore}</span>
         )}
       </td>
       <td className={td}>
@@ -844,36 +1416,61 @@ function EventCell({
     ? "–"
     : r.placement !== null
       ? `#${r.placeLabel ?? r.placement}`
-      : `${r.record.wins}–${r.record.losses}`;
+      : `${r.record.wins}-${r.record.losses}`;
   const label = !r
     ? `${event.label}: Did not attend`
-    : `${event.label}: ${r.placement !== null ? `#${r.placeLabel ?? r.placement}, ` : event.key === "ewc" ? "" : "Active, "}${r.record.wins}–${r.record.losses}${event.key === "ewc" ? "（本站賽果，不計入官方 GPR）" : ""}`;
+    : `${event.label}: ${r.placement !== null ? `#${r.placeLabel ?? r.placement}, ` : event.key === "ewc" ? "" : "Active, "}${r.record.wins}-${r.record.losses}${event.key === "ewc" ? "（本站賽果，不計入官方 GPR）" : ""}`;
   const tone = !r
     ? "text-muted/60"
     : r.placement !== null && r.placement <= 4
       ? "text-foreground"
       : "text-muted";
   return (
-    <td className={`px-1 py-1.5 text-center text-xs tabular-nums ${tone}`}>
+    <td
+      className={`px-0.5 py-1.5 text-center text-xs tracking-tight whitespace-nowrap tabular-nums ${tone}`}
+    >
       <Tip label={label} mode="float">
         {/* 只有冠軍用金獎盃（使用者 2026-11-08：金、銀、銅在小尺寸分不清，三欄擠滿獎盃效益不大）；其餘名次一律文字。 */}
-        {r?.placement === 1 ? <MedalTrophy place={1} size={15} /> : <span>{text}</span>}
+        {r?.placement === 1 ? (
+          <MedalTrophy place={1} size={15} competitionId={event.key} />
+        ) : (
+          <span>{orMissing(text)}</span>
+        )}
       </Tip>
     </td>
   );
 }
 
 /** 右欄：賽區強度（依國際賽戰績計算的賽區分數）。 */
-function LeagueStrength({ snapshot }: { snapshot: GprSnapshot }) {
+function LeagueStrength({
+  snapshot,
+  tierRows,
+  leagues,
+  teams,
+  extra,
+}: {
+  snapshot: GprSnapshot;
+  tierRows: ProSoloqRow[] | null;
+  leagues: GprLeague[];
+  /** 隊伍 ID → 隊伍（單排勝率前五的隊伍 Logo）。 */
+  teams: Record<string, Team>;
+  /** 依分頁加在賽區強度下面的區塊（Teams：國際賽獎盃；Players：各路前三）。 */
+  extra?: React.ReactNode;
+}) {
   if (snapshot.leagues.length === 0) return null;
+  const mixLeagues = leagues.map((l) => ({
+    slug: l.slug,
+    name: l.name,
+    mark: <LeagueMark league={l} size={18} />,
+  }));
   const max = Math.max(...snapshot.leagues.map((l) => l.score));
   return (
     // 標題放卡片外（與其他頁面的側欄區塊一致），頂端與主欄第一行切齊。
     <section aria-labelledby="league-strength">
       <h2
         id="league-strength"
-        // 高度與主欄篩選列相同（h-9）、間距同 space-y-4：標題與篩選列置中對齊，卡片頂端與表格頂端切齊。
-        className="section-label mb-4 flex h-9 items-center gap-1.5 text-sm text-muted"
+        // 高度與主欄篩選列相同（h-9）、下距同為 8px：標題與篩選列置中對齊，卡片頂端與表格頂端切齊。
+        className="section-label mb-2 flex h-9 items-center gap-1.5 text-sm text-muted"
       >
         Region Strength
         <SubTip
@@ -889,19 +1486,135 @@ function LeagueStrength({ snapshot }: { snapshot: GprSnapshot }) {
             <span className="flex items-center gap-2">
               <LeagueMark league={l.league} size={18} />
               <span className="flex-1">{l.league.name}</span>
-              <span className="font-semibold tabular-nums">{l.score}</span>
+              <Tip
+                label={`賽區分數 ${l.score}：依這個賽區的隊伍在國際賽的戰績計算，長條是和最高分賽區的比例`}
+                mode="float"
+                align="right"
+                nowrap
+              >
+                <span className="font-semibold tabular-nums">{l.score}</span>
+              </Tip>
             </span>
             <span className="mt-1 flex items-center gap-2">
               <MiniBar ratio={l.score / max} className="bg-accent" width="w-full" />
-              {/* 固定寬度：戰績長短不同時，長條才會一樣長。 */}
-              <span className="w-[5.5rem] shrink-0 text-right text-[0.6875rem] text-muted tabular-nums">
-                {l.currentYear.wins}–{l.currentYear.losses} / {l.previousYear.wins}–
-                {l.previousYear.losses}
-              </span>
+              {/* 今年／去年的國際賽系列賽戰績（使用者 2026-11-26：原本「20 - 8 / 26 - 3」看不出哪個是哪年）：
+                  兩格固定寬度、前面標年份後兩碼，勝場亮、敗場灰；懸停看完整說明與勝率。 */}
+              <Tip
+                label={[
+                  [snapshot.year, l.currentYear] as const,
+                  [snapshot.year - 1, l.previousYear] as const,
+                ]
+                  .map(([y, r]) => {
+                    const g = r.wins + r.losses;
+                    return `${y} 國際賽系列賽 ${r.wins} 勝 ${r.losses} 敗${g > 0 ? `（勝率 ${Math.round((r.wins / g) * 100)}%）` : ""}`;
+                  })
+                  .join("\n")}
+                mode="float"
+                align="right"
+              >
+                <span className="grid w-[7.5rem] shrink-0 grid-cols-2 gap-1 text-[0.6875rem] tabular-nums">
+                  {[
+                    [snapshot.year, l.currentYear] as const,
+                    [snapshot.year - 1, l.previousYear] as const,
+                  ].map(([y, r]) => (
+                    <span key={y} className="flex items-baseline justify-end gap-1">
+                      <span className="text-[0.625rem] text-muted/70">
+                        &apos;{String(y).slice(-2)}
+                      </span>
+                      <span className={WIN_TINT}>{r.wins}</span>
+                      <span className={LOSS_TINT}>
+                        <span className={DASH_TINT}>-</span>
+                        {r.losses}
+                      </span>
+                    </span>
+                  ))}
+                </span>
+              </Tip>
             </span>
           </li>
         ))}
       </ul>
+      {tierRows && tierRows.length > 0 && (
+        <>
+          <h2 className="section-label mt-6 mb-2 flex h-9 items-center gap-1.5 text-sm text-muted">
+            LP
+            <SubTip
+              align="right"
+              label="段位與 LP 最高的五位職業選手（牌位最高的帳號，先比段位再比 LP），跟著主表的篩選。懸停看帳號與伺服器。"
+            >
+              LP 前五
+            </SubTip>
+          </h2>
+          <SoloqLpLeaders rows={tierRows} teams={teams} />
+          <h2 className="section-label mt-6 mb-2 flex h-9 items-center gap-1.5 text-sm text-muted">
+            Win Rate
+            <SubTip
+              align="right"
+              label="本季單排勝率最高的五位職業選手（牌位最高的帳號，本季至少 100 場），跟著主表的篩選（本地／國際伺服器、賽區、路線、賽事）。懸停勝率看勝敗與帳號。"
+            >
+              勝率前五
+            </SubTip>
+          </h2>
+          <SoloqWinLeaders rows={tierRows} teams={teams} />
+          <h2 className="section-label mt-6 mb-2 flex h-9 items-center gap-1.5 text-sm text-muted">
+            Tier Mix
+            <SubTip
+              align="right"
+              label="各賽區職業選手的單排段位組成，依伺服器分開（各伺服器的段位門檻不同，只比較同一個伺服器上的賽區）。每位選手取他在該伺服器上段位最高的帳號；少於 3 人的賽區不列；跟著主表的篩選（本地／國際伺服器、賽區、路線、賽事）。懸停徽章看人數與比例。"
+            >
+              段位組成
+            </SubTip>
+          </h2>
+          <TierMixByServer rows={tierRows} leagues={mixLeagues} />
+          <h2 className="section-label mt-6 mb-2 flex h-9 items-center gap-1.5 text-sm text-muted">
+            Tier Share
+            <SubTip
+              align="right"
+              label="各賽區有多少比例的職業選手在各段位；每位選手取所有伺服器裡段位最高的帳號。跨伺服器的段位門檻不同，僅供參考；每欄最高的比例暗黃；跟著主表的篩選。"
+            >
+              段位比例
+            </SubTip>
+          </h2>
+          <TierShareTable rows={tierRows} leagues={mixLeagues} />
+        </>
+      )}
+      {extra}
     </section>
+  );
+}
+
+/**
+ * 戰績＋勝率的固定格線（使用者 2026-11-26）：勝場靠右、「-」置中、敗場靠左、勝率固定寬度靠右，
+ * 整欄對著連字號排齊；勝率以 50% 為中間值上紅綠。Series 與 Games 兩欄共用。
+ */
+function RecordGrid({
+  wins,
+  losses,
+  cols,
+  showRate = true,
+}: {
+  wins: number;
+  losses: number;
+  cols: string;
+  showRate?: boolean;
+}) {
+  const games = wins + losses;
+  const rate = games > 0 ? wins / games : null;
+  return (
+    <span className={`mx-auto grid w-fit ${cols} items-baseline whitespace-nowrap`}>
+      <span className={`text-right ${WIN_TINT}`}>{wins}</span>
+      <span aria-hidden="true" className={`text-center ${DASH_TINT}`}>
+        -
+      </span>
+      <span className="sr-only">勝，</span>
+      <span className={`text-left ${LOSS_TINT}`}>{losses}</span>
+      {showRate && (
+        <span
+          className={`text-right text-xs ${rate === null ? "text-muted" : midpointTone(Math.round(rate * 100), 50, 15)}`}
+        >
+          {rate === null ? <Missing /> : `${Math.round(rate * 100)}%`}
+        </span>
+      )}
+    </span>
   );
 }

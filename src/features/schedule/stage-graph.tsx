@@ -1,3 +1,4 @@
+import { RecordText } from "@/features/common/record-text";
 import Link from "next/link";
 import type { SeriesView, Team } from "@/lib/domain/esports";
 import {
@@ -11,6 +12,7 @@ import {
 } from "@/lib/esports/stage-graph";
 import { formatDateTime } from "@/lib/format";
 import { TeamLogoLink, TeamMark } from "./team-mark";
+import { Missing } from "@/features/common/missing";
 
 function Edges({ edges, width, height }: { edges: GraphEdge[]; width: number; height: number }) {
   return (
@@ -94,7 +96,7 @@ export function SwissBoard({
                 >
                   <span>Bo{node.matches[0]?.bestOf}</span>
                   <span className="text-xs font-semibold text-foreground tabular-nums">
-                    {node.wins}–{node.losses}
+                    <RecordText wins={node.wins} losses={node.losses} />
                   </span>
                   <span className="invisible">Bo{node.matches[0]?.bestOf}</span>
                 </p>
@@ -114,7 +116,7 @@ export function SwissBoard({
                 >
                   {node.kind === "advance" ? "Advances" : "Eliminated"}
                   <span className="text-xs tabular-nums">
-                    {node.wins}–{node.losses}
+                    <RecordText wins={node.wins} losses={node.losses} />
                   </span>
                 </p>
                 <span
@@ -153,7 +155,7 @@ function SwissRow({ series, height }: { series: SeriesView; height: number }) {
     >
       {side(series.team1, w === 1, w === 2, false)}
       <span className="text-muted tabular-nums">
-        {series.team1Score ?? "–"}-{series.team2Score ?? "–"}
+        {series.team1Score ?? <Missing inline />}-{series.team2Score ?? <Missing inline />}
       </span>
       {side(series.team2, w === 2, w === 1, true)}
     </Link>
@@ -206,7 +208,7 @@ function FlowCard({ series, style }: { series: SeriesView; style: React.CSSPrope
     >
       <TeamMark team={team} size={18} />
       <span className="min-w-0 flex-1 truncate">{team?.code ?? "TBD"}</span>
-      <span className="tabular-nums">{score ?? "–"}</span>
+      <span className="tabular-nums">{score ?? <Missing />}</span>
     </span>
   );
   return (

@@ -19,6 +19,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HighlightNumbers, tipNumberTone } from "@/features/common/highlight-numbers";
 import { Info, TriangleAlert } from "@/features/common/icons";
+import { EventLogoText } from "@/features/common/event-logo-text";
 
 /**
  * 浮出說明分段（使用者 2026-11-05：所有浮出說明美化、分段）：在句號、「 · 」、分號與換行處斷行；
@@ -74,13 +75,17 @@ export function tipLines(label: string): string[] {
   return lines;
 }
 
+const eventText = (s: string) => <EventLogoText text={s} />;
+
 function TipLine({ text }: { text: string }) {
   const m = text.match(/^([^：，。\d]{1,10})：(.+)$/);
-  if (!m) return <HighlightNumbers text={text} tone={tipNumberTone} />;
+  if (!m) return <HighlightNumbers text={text} tone={tipNumberTone} renderText={eventText} />;
   return (
     <>
-      <span className="text-muted">{m[1]}：</span>
-      <HighlightNumbers text={m[2]!} tone={tipNumberTone} />
+      <span className="text-muted">
+        <EventLogoText text={m[1]!} />：
+      </span>
+      <HighlightNumbers text={m[2]!} tone={tipNumberTone} renderText={eventText} />
     </>
   );
 }
@@ -106,8 +111,9 @@ export function Tip({
   /** float 說明對齊圖示的左緣或右緣；靠頁面右側的圖示用 right，避免超出畫面。 */
   align?: "left" | "right";
   /** float 說明在元素上方或下方；放在會裁切溢出的容器頂端（例如可橫向捲動的表格表頭）時用 bottom；
-   * auto：元素在視窗上半部就放下方（高的自訂卡片用，避免往上放不下被推回來蓋住元素）。 */
-  side?: "top" | "bottom" | "auto";
+   * auto：元素在視窗上半部就放下方（高的自訂卡片用，避免往上放不下被推回來蓋住元素）；
+   * above：一律放上方，即使靠近畫面頂端（篩選列的單行說明，往下會蓋住表頭，使用者 2026-11-28）。 */
+  side?: "top" | "bottom" | "auto" | "above";
   className?: string;
   /** float 時改顯示自訂內容（例如表格）；label 仍是螢幕閱讀器讀到的文字。 */
   card?: React.ReactNode;
@@ -127,11 +133,14 @@ export function Tip({
       onBlur={() => setAnchor(null)}
       // 懸停展開的內容不出現文字游標（I 形）；內部連結仍是手指游標。
       // 放在連結、按鈕、label 裡時維持手指游標（否則 cursor-default 會蓋掉外層的手指，例如導覽列）。
-      className={`tip-root group/tip relative inline-flex cursor-default items-center [a_&]:cursor-pointer [button_&]:cursor-pointer [label_&]:cursor-pointer ${className}`}
+      className={`tip-root group/tip relative inline-flex cursor-default items-center [a_&]:cursor-pointer [button_&]:cursor-pointer [label_&]:cursor-pointer [&:has(>*>[data-missing-block])]:flex ${className}`}
       tabIndex={focusable ? 0 : undefined}
     >
       {/* max-w-full＋min-w-0：外層限寬時內容可以截斷或縮小（轉會頁傳言隊名衝出卡片，使用者 2026-11-12）；不限寬時沒有影響。 */}
-      <span aria-hidden="true" className="inline-flex max-w-full min-w-0">
+      <span
+        aria-hidden="true"
+        className="inline-flex max-w-full min-w-0 [&:has(>[data-missing-block])]:w-full [&:has(>[data-missing-block])]:justify-center"
+      >
         {children}
       </span>
       <span className="sr-only">{label}</span>
@@ -206,7 +215,7 @@ function FloatTip({
   anchor: DOMRect;
   nowrap: boolean;
   align: "left" | "right";
-  side: "top" | "bottom" | "auto";
+  side: "top" | "bottom" | "auto" | "above";
   card?: React.ReactNode;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -244,7 +253,7 @@ function FloatTip({
   }, [anchor]);
   const below =
     side === "bottom" ||
-    anchor.top < 160 ||
+    (side !== "above" && anchor.top < 160) ||
     (side === "auto" && anchor.top < window.innerHeight / 2);
   const gap = 8;
   const vw = window.innerWidth;
@@ -284,12 +293,15 @@ export function NoteTip({
   label,
   align,
   side,
+  card,
   className = "",
 }: {
   label: string;
   align?: "left" | "right";
   /** float 說明在元素上方或下方；放在會裁切溢出的容器頂端（例如可橫向捲動的表格表頭）時用 bottom。 */
   side?: "top" | "bottom";
+  /** 自訂懸停卡內容（分數上色、賽事 Logo 等）；label 仍給螢幕閱讀器。 */
+  card?: React.ReactNode;
   className?: string;
 }) {
   return (
@@ -299,6 +311,7 @@ export function NoteTip({
       nowrap
       align={align}
       side={side}
+      card={card}
       focusable
       className={`align-middle text-warn/70 ${className}`}
     >
@@ -311,11 +324,14 @@ export function InfoTip({
   label,
   align,
   side,
+  card,
   className = "",
 }: {
   label: string;
   align?: "left" | "right";
   side?: "top" | "bottom";
+  /** 自訂懸停卡內容（分數上色、賽事 Logo 等）；label 仍給螢幕閱讀器。 */
+  card?: React.ReactNode;
   className?: string;
 }) {
   return (
@@ -325,6 +341,7 @@ export function InfoTip({
       nowrap
       align={align}
       side={side}
+      card={card}
       focusable
       className={`align-middle text-muted/60 ${className}`}
     >
@@ -337,12 +354,15 @@ export function SubTip({
   label,
   align,
   side,
+  card,
   className = "",
   children,
 }: {
   label: string;
   align?: "left" | "right";
   side?: "top" | "bottom";
+  /** 自訂懸停卡內容（分數上色、賽事 Logo 等）；label 仍給螢幕閱讀器。 */
+  card?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -353,6 +373,7 @@ export function SubTip({
       nowrap
       align={align}
       side={side}
+      card={card}
       focusable
       className={`section-sub cursor-help ${className}`}
     >

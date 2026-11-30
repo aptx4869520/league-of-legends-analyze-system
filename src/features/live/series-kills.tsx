@@ -4,6 +4,7 @@ import { LogoGlow } from "@/features/common/logo-glow";
 import { httpsImage, type LiveScheduleItem } from "@/lib/live/live-game";
 import type { LiveGameSummary } from "@/server/services/esports/live-game-service";
 import { LiveTeamLogo } from "./team-logo";
+import { Missing } from "@/features/common/missing";
 
 /**
  * 系列賽各局擊殺：每局一欄（G1、G2…），勝方白色、敗方灰色；進行中的局欄名紅色、數字放在呼吸發光的淡底方塊。
@@ -27,7 +28,7 @@ export function SeriesKills({
     played.length > 0 ? played : [{ number: 1, state: "unstarted", winner: null, kills: {} }];
   return (
     <section aria-label="各局擊殺">
-      <h2 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+      <h2 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
         <Skull size={14} aria-hidden="true" className="shrink-0" />
         Series Kills<span className="section-sub">各局擊殺</span>
       </h2>
@@ -104,7 +105,7 @@ export function SeriesKills({
                         key={g.number}
                         className="kills-live mx-auto flex h-7 w-7 items-center justify-center rounded-md bg-surface-raised text-foreground"
                       >
-                        {kills ?? "–"}
+                        {kills ?? <Missing />}
                       </span>
                     );
                   const won = g.winner === t.code;
@@ -113,7 +114,7 @@ export function SeriesKills({
                       key={g.number}
                       className={`text-center ${g.winner === null ? "" : won ? "font-semibold text-foreground" : "text-muted"}`}
                     >
-                      {kills ?? "–"}
+                      {kills ?? <Missing />}
                     </span>
                   );
                 })}

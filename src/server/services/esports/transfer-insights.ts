@@ -20,6 +20,7 @@ import {
 import { memoByStamp } from "@/server/db/change-stamp";
 import { pomTallies } from "./match-mvps";
 import { ageOn, playerBirthdates } from "./player-birthdates";
+import { newcomerProfile } from "./newcomer-profiles";
 import { monthsBetween, playerDebuts } from "./player-debuts";
 import { expandTeamNames, readResults } from "./tournament-results";
 import { teamNameKey } from "@/lib/esports/placements";
@@ -37,6 +38,8 @@ import {
   type TransferPerson,
   type TransferRow,
 } from "./transfers-service";
+import { coachCareers, coachTenureKey } from "./coach-careers";
+import { latestCoachScore } from "./coach-score";
 
 const CORE: TransferRole[] = ["top", "jungle", "mid", "bot", "support"];
 export const INTL_NAMES: Record<string, string> = {
@@ -136,11 +139,14 @@ export interface RosterMember {
    */
   careerMonths: number | null;
   careerCapped: boolean;
-  /** 主教練才有：今年帶隊的勝率、局數與今年的幾項名次（新到舊，最多 3 項）。 */
-  /** rank：今年帶隊勝率在這個賽區主教練裡排第幾（勝率相同同名次）。 */
+  /** 主教練才有：近兩年（今年＋去年）帶隊勝率、局數與生涯最好的三項成績（使用者 2026-11-25；沒有任期資料時為這隊今年的戰績與名次）。 */
+  /** rank：上述勝率在這個賽區主教練裡排第幾（勝率相同同名次）。 */
   coach?: {
     rate: number | null;
     games: number;
+    /** 教練評分（coach-score，使用者 2026-11-26：主教練欄改放分數）與成就加分；沒有執教紀錄時為 null。 */
+    /** year：分數是哪一年的（近兩年沒執教時往回找，UI 在分數旁標年份）。 */
+    score: { base: number; intl: number; year: number; stale: boolean } | null;
     /** 今年最近三項賽事成績：賽事代碼、名次與賽事 Logo（使用者 2026-11-24：Logo＋文字）。 */
     results: Array<{ event: string; place: string; logo: string | null }>;
     rank?: { rank: number; of: number };
@@ -148,6 +154,9 @@ export interface RosterMember {
 }
 
 /** 懸停隊伍時的陣容對照：今年（上季）與明年（新賽季）五個核心位置。 */
+/** 教練成績用的短賽事代號（同排行頁欄位標題）。 */
+const SHORT_EVENT: Record<string, string> = { worlds: "WLD", "first-stand": "FST" };
+
 export interface TransferRosterCard {
   team: TeamRef;
   /** 這個賽區今年各隊戰隊評分的平均（點圖上的基準線，使用者 2026-11-24 由中位數改成平均）；隊伍不足時為 null。 */
@@ -321,6 +330,7 @@ export function transferInsights(board: TransferBoard): TransferInsights {
   const competitionCode = (id: string) =>
     SUPPORTED_COMPETITIONS.find((c) => c.id === id)?.code ?? id.toUpperCase();
   /** 這支隊伍今年的名次（新到舊，最多 3 項），例如「Worlds #2」。 */
+  const careers = coachCareers();
   const teamResults = (team: { name: string; aliases: string[] }) => {
     const keys = new Set(expandTeamNames([team.name, ...team.aliases], results.renames));
     return results.rows
@@ -354,15 +364,19 @@ export function transferInsights(board: TransferBoard): TransferInsights {
       sc?.playerId ??
       (person ? idByName.get(person.name.toLowerCase()) : undefined) ??
       null;
+    // 本站沒有紀錄的新人：用 sync:newcomers 從 Leaguepedia 補的照片與生日（使用者 2026-11-26）。
+    const nc = !pid && person ? newcomerProfile(person.name) : null;
     const st = pid ? yearStats.get(pid) : undefined;
-    const debut = pid ? debuts[pid] : undefined;
-    const first = debut ?? (pid ? spans.get(pid)?.[0]?.first : undefined);
+    // 教練的資歷改算執教年資（第一次擔任教練起，教練任期資料；使用者 2026-11-26：教練沒變但 Exp 是「–」）。
+    const coachSince = role === "coach" && pid ? (careers.get(pid)?.since ?? undefined) : undefined;
+    const debut = coachSince ?? (pid ? debuts[pid] : undefined);
+    const first = debut ?? (pid && role !== "coach" ? spans.get(pid)?.[0]?.first : undefined);
     const careerMonths = first ? monthsBetween(first.slice(0, 10), today) : null;
     return {
       role,
       name: person?.name ?? null,
       playerId: pid,
-      photo: pid ? playerPhotoSrc(pid) : null,
+      photo: pid ? playerPhotoSrc(pid) : nc?.photoId ? playerPhotoSrc(nc.photoId) : null,
       status,
       rating: sc ? round1(sc.base) : null,
       roleRank: sc?.roleRank ?? null,
@@ -371,7 +385,12 @@ export function transferInsights(board: TransferBoard): TransferInsights {
       kda: st?.kda ?? null,
       pom: (pid ? pomTallies().get(pid)?.byYear[String(board.previous.year)] : undefined) ?? 0,
       champions: st?.top ?? [],
-      age: pid && birthdates[pid] ? ageOn(birthdates[pid], today) : null,
+      age:
+        pid && birthdates[pid]
+          ? ageOn(birthdates[pid], today)
+          : nc?.birthdate
+            ? ageOn(nc.birthdate, today)
+            : null,
       careerMonths,
       careerCapped: !debut && !!first && Number(first.slice(0, 4)) <= DATA_FROM_YEAR,
     };
@@ -514,6 +533,48 @@ export function transferInsights(board: TransferBoard): TransferInsights {
       }
     }
     const core = t.rows.filter((r) => CORE.includes(r.role));
+    // 主教練資料（使用者 2026-11-25／26）：勝率是近兩年（今年＋去年，跨隊合計），成績是生涯最好的三項
+    // （coach-careers，Leaguepedia 教練任期）；今年那排沒有任期資料時退回這隊今年的戰績與成績。
+    // 明年那排的主教練也附上同樣的資料，上下兩排一致。
+    const coachInfo = (personId: string | null, name: string | null, thisTeamFallback: boolean) => {
+      // 任期檔的索引：本站選手 ID、名字對到的 Leaguepedia 選手、名字索引依序試（使用者 2026-11-26，coachTenureKey）。
+      const playerId = coachTenureKey(personId, name);
+      const cc = playerId ? careers.get(playerId) : undefined;
+      // 近兩年沒帶隊（例如休息後回鍋的 Roach）改用生涯勝率（使用者 2026-11-26：沒有勝率和名次）。
+      // 轉會頁看的是聯賽陣容，勝率只算國內聯賽（使用者 2026-11-26：各頁面依內容分國內／國際）。
+      const recent =
+        cc && cc.domesticRecent.games > 0
+          ? cc.domesticRecent
+          : cc && cc.domestic.games > 0
+            ? cc.domestic
+            : null;
+      const fallback = thisTeamFallback && rec && rec.games > 0;
+      // 最近一個有分數的年份（最多回看 4 年；休息後回鍋的教練用他上次執教那年，UI 標年份）。
+      const cs = playerId ? latestCoachScore(playerId, board.previous.year) : null;
+      return {
+        score: cs
+          ? {
+              base: cs.base,
+              intl: cs.intl,
+              year: cs.year,
+              stale: cs.year < board.previous.year - 1,
+            }
+          : null,
+        rate: recent ? recent.rate : fallback ? rec!.wins / rec!.games : null,
+        games: recent ? recent.games : fallback ? rec!.games : 0,
+        results:
+          cc && cc.best.length > 0
+            ? cc.best.map((b) => ({
+                // 短代號（使用者 2026-11-25：教練欄窄，「'24 Worlds」被截成「'24 W…」）。
+                event: `'${String(b.year).slice(2)} ${SHORT_EVENT[b.competitionId] ?? competitionCode(b.competitionId)}`,
+                place: b.place.startsWith("#") ? b.place : `#${b.place}`,
+                logo: competitionLogoSrc(b.competitionId),
+              }))
+            : thisTeamFallback
+              ? teamResults(t.team)
+              : [],
+      };
+    };
     // 主教練（第六格）：今年那排附帶隊勝率與名次，明年那排是新賽季的主教練。
     const headCoach = t.rows.find((r) => r.role === "coach") ?? null;
     const rec = records.get(t.team.id);
@@ -531,11 +592,13 @@ export function transferInsights(board: TransferBoard): TransferInsights {
           ? [
               {
                 ...member("coach", headCoach.prev, null),
-                coach: {
-                  rate: rec && rec.games > 0 ? rec.wins / rec.games : null,
-                  games: rec?.games ?? 0,
-                  results: teamResults(t.team),
-                },
+                // 主教練（使用者 2026-11-25）：勝率改近兩年（今年＋去年，跨隊合計），成績改生涯最好的三項
+                // （coach-careers，Leaguepedia 教練任期）；沒有任期資料時退回這隊今年的戰績與成績。
+                coach: coachInfo(
+                  headCoach.prev?.playerId ?? null,
+                  headCoach.prev?.name ?? null,
+                  true,
+                ),
               },
             ]
           : []),
@@ -573,30 +636,32 @@ export function transferInsights(board: TransferBoard): TransferInsights {
     if (headCoach) {
       const same = headCoach.prev?.name === headCoach.next?.name;
       const rumor = headCoach.rumors[0];
-      rosterCards[t.team.id].next.push(
-        headCoach.next
-          ? member(
-              "coach",
-              // 續任的教練：新賽季那筆常沒有選手代號，沿用上季那筆的（照片、年齡才查得到）。
-              {
-                name: headCoach.next.name,
-                playerId:
-                  headCoach.next.playerId ?? (same ? (headCoach.prev?.playerId ?? null) : null),
-              },
-              headCoach.status === "new" || !same
-                ? "new"
-                : headCoach.status === "renewed"
-                  ? "renewed"
-                  : "stay",
-            )
-          : member(
-              "coach",
-              rumor
-                ? { name: rumor.name, playerId: idByName.get(rumor.name.toLowerCase()) ?? null }
-                : null,
-              rumor ? "rumor" : null,
-            ),
-      );
+      const nextCoach = headCoach.next
+        ? member(
+            "coach",
+            // 續任的教練：新賽季那筆常沒有選手代號，沿用上季那筆的（照片、年齡才查得到）。
+            {
+              name: headCoach.next.name,
+              playerId:
+                headCoach.next.playerId ?? (same ? (headCoach.prev?.playerId ?? null) : null),
+            },
+            headCoach.status === "new" || !same
+              ? "new"
+              : headCoach.status === "renewed"
+                ? "renewed"
+                : "stay",
+          )
+        : member(
+            "coach",
+            rumor
+              ? { name: rumor.name, playerId: idByName.get(rumor.name.toLowerCase()) ?? null }
+              : null,
+            rumor ? "rumor" : null,
+          );
+      rosterCards[t.team.id].next.push({
+        ...nextCoach,
+        coach: nextCoach.name ? coachInfo(nextCoach.playerId, nextCoach.name, false) : undefined,
+      });
     }
     const pairBonus = staying > 1 ? (staying * (staying - 1)) / 2 : 0;
     const roster = (side: "prev" | "next") => {
@@ -635,12 +700,25 @@ export function transferInsights(board: TransferBoard): TransferInsights {
     c.rosterAvg = rosterAvg;
     c.field = field;
   }
-  // 主教練名次（使用者 2026-11-24：Win% 下方補教練排第幾）：賽區內今年帶隊勝率由高到低。
+  // 主教練名次（使用者 2026-11-24：Win% 下方補教練排第幾）：賽區內近兩年帶隊勝率由高到低（使用者 2026-11-25 改近兩年）。
+  // 2026-11-26 改依教練評分排（使用者：主教練欄改放分數）。
   const coaches = Object.values(rosterCards)
     .map((c) => c.prev.find((m) => m.coach)?.coach)
-    .filter((c): c is NonNullable<RosterMember["coach"]> => c?.rate != null);
+    .filter((c): c is NonNullable<RosterMember["coach"]> => c?.score != null);
   for (const c of coaches)
-    c.rank = { rank: coaches.filter((o) => o.rate! > c.rate!).length + 1, of: coaches.length };
+    c.rank = {
+      rank: coaches.filter((o) => o.score!.base > c.score!.base).length + 1,
+      of: coaches.length,
+    };
+  // 明年那排的主教練也排名次（同樣依勝率，和明年各隊主教練比）。
+  const nextCoaches = Object.values(rosterCards)
+    .map((c) => c.next.find((m) => m.role === "coach")?.coach)
+    .filter((c): c is NonNullable<RosterMember["coach"]> => c?.score != null);
+  for (const c of nextCoaches)
+    c.rank = {
+      rank: nextCoaches.filter((o) => o.score!.base > c.score!.base).length + 1,
+      of: nextCoaches.length,
+    };
 
   const news = items.filter((i) => i.teams.some((id) => teamIds.has(id))).map(lite);
   return {

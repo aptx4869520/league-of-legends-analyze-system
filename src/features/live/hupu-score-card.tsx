@@ -393,7 +393,7 @@ export function HupuScoreCard({
   return (
     <section aria-label="虎撲評分">
       {/* 小標放卡片外，和右欄其他區塊同格式（使用者 2026-11-06）；標誌可點開虎撲評分頁。 */}
-      <h2 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+      <h2 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
         <Tip
           label={`虎撲評分 · ${scores.title}（社群評分，滿分 10；點選手名稱看各局與熱門回覆；不納入模型）${status}`}
           mode="float"

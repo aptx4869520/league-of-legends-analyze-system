@@ -171,4 +171,6 @@ export interface SeriesView extends Series {
   team1: Team | null;
   team2: Team | null;
   live?: LiveScore;
+  /** 表演賽所屬的活動（Red Bull League of Its Own…，show-events.json）；有的話 UI 用它的名稱與 Logo 取代 Showmatch。 */
+  event?: { slug: string; name: string; logoId: string | null };
 }

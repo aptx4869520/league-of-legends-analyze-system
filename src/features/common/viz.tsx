@@ -7,6 +7,7 @@ import type { Role } from "@/lib/domain/esports";
 import { MIN_SAMPLE } from "@/lib/stats/rates";
 import { minimapIcon, scoreboardIcon } from "./game-icons";
 import { NoteTip, Tip } from "./tip";
+import { Missing } from "@/features/common/missing";
 
 /** 勝率色階（UI_DESIGN 原則 14）：>50% 綠、<50% 紅、=50% 一般文字色；樣本不足灰色。 */
 export function rateTone(rate: number | null, games: number, min = MIN_SAMPLE): string {
@@ -130,7 +131,8 @@ export function BarRow({
   ratio,
   children,
   className = "",
-  barClass = "bg-surface-raised",
+  // 淺色主題下 surface-raised 在白卡上變成生硬的灰塊（使用者 2026-11-25），改用很淡的前景色。
+  barClass = "bg-[light-dark(rgb(0_0_0/0.035),var(--surface-raised))]",
 }: {
   ratio: number;
   children: React.ReactNode;
@@ -232,14 +234,31 @@ export function MiniBar({
 
 type Result = "W" | "L" | null;
 
-/** 戰績列左側色條。 */
-export function resultBorder(result: Result): string {
-  return result === "W" ? "border-win" : result === "L" ? "border-loss" : "border-border";
+/** 勝負的顏色（CSS 變數）：勝綠、敗紅、未定淡線。 */
+export function resultColor(result: Result): string {
+  return result === "W" ? "var(--win)" : result === "L" ? "var(--loss)" : "var(--border)";
+}
+
+/**
+ * 列左側的細色線（全站共用，使用者 2026-11-26：統一成選手頁近期對局的樣式）：1.5px、上下內縮 6px、
+ * 兩端漸隱收尖、離邊 3px，相鄰兩列之間留一小段間隙，不會被分隔線切斷。父層要 relative。
+ * 用在戰績列（勝負）與進行中的賽程列（紅色）。
+ */
+export function EdgeLine({ color }: { color: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute top-1.5 bottom-1.5 left-[3px] w-[1.5px] rounded-full"
+      style={{
+        background: `linear-gradient(to bottom, transparent, ${color} 30%, ${color} 70%, transparent)`,
+      }}
+    />
+  );
 }
 
 /** W／L 字樣（含螢幕閱讀器文字）。 */
 export function ResultMark({ result }: { result: Result }) {
-  if (result === null) return <span className="w-4 text-muted">–</span>;
+  if (result === null) return <Missing className="w-4" />;
   return (
     <span className={`w-4 font-semibold ${result === "W" ? "text-win" : "text-loss"}`}>
       <span aria-hidden="true">{result}</span>
@@ -260,7 +279,7 @@ export function ResultChip({ result }: { result: Result }) {
     <span
       className={`inline-flex h-6 w-6 items-center justify-center rounded text-xs font-semibold ${tone}`}
     >
-      <span aria-hidden="true">{result ?? "–"}</span>
+      <span aria-hidden="true">{result ?? <Missing />}</span>
       <span className="sr-only">{result === "W" ? "勝" : result === "L" ? "敗" : "未定"}</span>
     </span>
   );
@@ -508,9 +527,7 @@ export function ObjectiveCount({
       <Tip label={OBJECTIVE_LABELS[kind]} mode="float">
         <ObjectiveIcon kind={kind} />
       </Tip>
-      <span className="text-base font-semibold tabular-nums">
-        {value ?? <span className="text-muted">–</span>}
-      </span>
+      <span className="text-base font-semibold tabular-nums">{value ?? <Missing />}</span>
     </span>
   );
 }

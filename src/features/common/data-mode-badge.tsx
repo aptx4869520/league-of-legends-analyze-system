@@ -1,5 +1,5 @@
-import { dataModeDescription, type DataMode } from "@/lib/domain/data-mode";
-import { DATA_MODE_ICONS, SERIES_STATUS_ICONS } from "./icons";
+import type { DataMode } from "@/lib/domain/data-mode";
+import { SERIES_STATUS_ICONS } from "./icons";
 import { Tip } from "./tip";
 
 const STATUS_LABELS = {
@@ -9,7 +9,7 @@ const STATUS_LABELS = {
   cancelled: "Cancelled",
 } as const;
 
-/** 狀態＋資料模式（ADR-001：dataMode 不得隱藏）。 */
+/** 比賽狀態圖示（進行中、已結束、取消）；dataMode 參數保留給呼叫端，畫面不顯示（使用者 2026-11-25）。 */
 export function StatusBadge({
   status,
   dataMode,
@@ -18,10 +18,12 @@ export function StatusBadge({
   dataMode: DataMode;
 }) {
   const live = status === "in_progress";
+  // 使用者 2026-11-25（修訂 ADR-001）：畫面不再顯示資料模式；尚未開始時狀態和倒數重複，也不顯示。
+  void dataMode;
+  if (status === "scheduled") return null;
   return (
     <span className={`inline-flex items-center gap-2 text-xs ${live ? "text-loss" : "text-muted"}`}>
       <StatusIcon status={status} />
-      <DataModeIcon status={status} dataMode={dataMode} />
     </span>
   );
 }
@@ -32,25 +34,6 @@ function StatusIcon({ status }: { status: keyof typeof STATUS_LABELS }) {
   return (
     <Tip label={STATUS_LABELS[status]} mode="float">
       <Icon size={13} className={status === "in_progress" ? "glow-live" : undefined} />
-    </Tip>
-  );
-}
-
-/**
- * 資料模式只顯示圖示，名稱與說明懸停出現（使用者 2026-11-08：文字 Delayed 放在開賽時間旁，
- * 容易被讀成比賽延期）。圖示一直看得到（ADR-001），螢幕閱讀器由 Tip 的 sr-only 名稱讀到。
- */
-function DataModeIcon({
-  status,
-  dataMode,
-}: {
-  status: keyof typeof STATUS_LABELS;
-  dataMode: DataMode;
-}) {
-  const Icon = DATA_MODE_ICONS[dataMode];
-  return (
-    <Tip label={dataModeDescription(dataMode, status)} mode="float">
-      <Icon size={12} className="text-muted" />
     </Tip>
   );
 }

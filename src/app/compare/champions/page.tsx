@@ -18,6 +18,7 @@ import {
   compareChampions,
   type ChampionCompareSide,
 } from "@/server/services/compare/compare-service";
+import { Missing } from "@/features/common/missing";
 
 export const metadata: Metadata = { title: "Compare Champions · LOL A.S" };
 
@@ -353,7 +354,7 @@ function PlayerList({ side, align }: { side: ChampionCompareSide; align: "left" 
               <TeamMark team={p.team} size={18} />
               <span className="min-w-0 flex-1 truncate">{p.handle}</span>
               <span className="text-xs text-muted tabular-nums">
-                {p.games}G · {rate === null ? "–" : `${Math.round(rate * 100)}%`}
+                {p.games}G · {rate === null ? <Missing inline /> : `${Math.round(rate * 100)}%`}
               </span>
             </Link>
           </li>

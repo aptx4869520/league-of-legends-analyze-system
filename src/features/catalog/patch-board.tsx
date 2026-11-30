@@ -77,7 +77,7 @@ export function PatchBoard({ entities }: { entities: BoardEntity[] }) {
           const KindIcon = PATCH_KIND_ICONS[kind];
           return (
             <section key={kind} aria-label={kindLabel}>
-              <h2 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+              <h2 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
                 <Tip label={kindLabel} mode="float">
                   <KindIcon size={15} aria-hidden="true" />
                 </Tip>

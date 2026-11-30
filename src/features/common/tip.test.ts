@@ -47,3 +47,12 @@ describe("fitInView", () => {
     expect(fitInView({ left: 500, top: 200, width: 2000, height: 100 }, view).x).toBe(-484);
   });
 });
+
+describe("懸停數字：加減分", () => {
+  it("分數語境帶正負號的是加減分，加分綠、扣分紅", async () => {
+    const { tipNumberTone } = await import("./highlight-numbers");
+    expect(tipNumberTone("+8", "成就加分 ")).toBe("win");
+    expect(tipNumberTone("-3", "成就加分 ")).toBe("loss");
+    expect(tipNumberTone("8", "生涯成就 ")).toBe("loss");
+  });
+});

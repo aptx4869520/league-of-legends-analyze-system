@@ -153,7 +153,7 @@ export function ChampionTreemap({ roles }: { roles: TreemapRole[] }) {
           <span className="text-muted">{hover.c.games} 場 ·</span>{" "}
           <span style={{ color: tone(hover.c) }}>勝率 {pct(hover.c)}</span>{" "}
           <span className="text-muted">
-            （{hover.c.wins}–{hover.c.games - hover.c.wins}）
+            （{hover.c.wins}-{hover.c.games - hover.c.wins}）
           </span>
           {/* 顏色用的是依場數收縮後的勝率；場數少、和原始勝率差 1 個百分點以上時標出來。 */}
           {Math.abs(colorRate(hover.c) - hover.c.wins / hover.c.games) >= 0.01 && (

@@ -161,7 +161,7 @@ export function ChampionInfoPanel({ wiki, tags }: { wiki: WikiChampion; tags: st
           </Tip>
         </span>
       ) : (
-        "—"
+        "–"
       ),
     ],
   ];

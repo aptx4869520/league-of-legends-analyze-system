@@ -1,3 +1,4 @@
+import { RecordText } from "@/features/common/record-text";
 import Link from "next/link";
 import { formatPct, ResultChip, SplitBar, gamesLabel } from "@/features/common/viz";
 import { GameStats, gameKills, hasPostGameStats } from "@/features/match/game-stats";
@@ -12,6 +13,7 @@ import { CORE_MIN, type CoreTally } from "@/lib/esports/h2h-core";
 import { formatDateTime, formatFullDate } from "@/lib/format";
 import type { GameDetail } from "@/server/services/esports/schedule-service";
 import type { FormEntry, HeadToHead } from "@/server/services/esports/team-service";
+import { Missing } from "@/features/common/missing";
 
 /** 上次交手（使用者 2026-11-06，放在標題列右側）：賽事用 Logo；比分左邊是本場的 team1。沒交手過不顯示。 */
 export function LastMeeting({ h2h }: { h2h: HeadToHead }) {
@@ -95,14 +97,14 @@ export function HeadToHeadSummary({
             ) : (
               <>
                 <span className="text-muted/70">All-time</span> · {gamesLabel(won1 + won2)} · Series{" "}
-                {h2h.series.team1}–{h2h.series.team2}
+                <RecordText wins={h2h.series.team1} losses={h2h.series.team2} tint={false} />
               </>
             )}
           </p>
           {useCore && won1 + won2 < allGames && (
             <p className="mt-1 text-[11px] text-muted/70 tabular-nums">
-              All-time {h2h.games.team1}–{h2h.games.team2} · Series {h2h.series.team1}–
-              {h2h.series.team2}
+              All-time <RecordText wins={h2h.games.team1} losses={h2h.games.team2} tint={false} /> ·
+              Series <RecordText wins={h2h.series.team1} losses={h2h.series.team2} tint={false} />
             </p>
           )}
           {!useCore && <p className="mt-1 text-[11px] text-muted/70">目前陣容未交手</p>}
@@ -204,7 +206,7 @@ function FormList({
                 </span>
               </span>
               <span className="w-7 shrink-0 text-center tabular-nums">
-                {e.score ? `${e.score[0]}–${e.score[1]}` : "–"}
+                {e.score ? `${e.score[0]}–${e.score[1]}` : <Missing />}
               </span>
               <ResultChip result={e.result} />
             </Link>
@@ -242,7 +244,7 @@ export function GameRow({ game, teams }: { game: GameDetail; teams: Map<string, 
     <span
       className={value !== null && other !== null && value > other ? "font-bold" : "text-muted"}
     >
-      {value ?? "–"}
+      {value ?? <Missing inline />}
     </span>
   );
   return (
@@ -313,7 +315,7 @@ export function GameRow({ game, teams }: { game: GameDetail; teams: Map<string, 
                                 {p.championName}
                               </Link>
                             ) : (
-                              "—"
+                              <Missing />
                             )}
                           </span>
                         </li>

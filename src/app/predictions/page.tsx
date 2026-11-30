@@ -4,20 +4,13 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { CalibrationChart } from "@/features/common/charts";
 import { FilterMenu } from "@/features/common/filter-menu";
-import {
-  CalendarDays,
-  ChartLine,
-  Flag,
-  FileText,
-  Globe,
-  Swords,
-  Target,
-} from "@/features/common/icons";
+import { CalendarDays, ChartLine, Flag, FileText, Swords, Target } from "@/features/common/icons";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
 import { MiniBar, gamesLabel } from "@/features/common/viz";
 import { EloBoard, type EloBoardTeam } from "@/features/predict/elo-board";
 import { SelfEvalSection } from "@/features/predict/self-eval-section";
+import { AllRegionsMark } from "@/features/schedule/all-regions-mark";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { PageShell } from "@/features/shell/page-shell";
@@ -30,13 +23,14 @@ import {
   MIN_SEGMENT,
   type Segment,
 } from "@/server/services/predict/prediction-service";
+import { Missing, orMissing } from "@/features/common/missing";
 
 export const metadata: Metadata = { title: "Analysis · LOL A.S" };
 
 const LEAGUES = SUPPORTED_COMPETITIONS.filter((c) => c.kind === "league");
 
-const fmt = (x: number | null, d = 3) => (x === null ? "—" : x.toFixed(d));
-const pctText = (x: number | null) => (x === null ? "—" : `${(x * 100).toFixed(1)}%`);
+const fmt = (x: number | null, d = 3) => (x === null ? "–" : x.toFixed(d));
+const pctText = (x: number | null) => (x === null ? "–" : `${(x * 100).toFixed(1)}%`);
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(Math.round(n))}`;
 
 export default function PredictionsPage(props: PageProps<"/predictions">) {
@@ -55,15 +49,18 @@ function SectionTitle({
   label,
   sub,
   icon: Icon,
+  mark,
 }: {
   id: string;
   label: string;
   sub: string;
-  icon: typeof ChartLine;
+  icon?: typeof ChartLine;
+  /** 不是線條圖示時（例如全部賽區的 Logo 疊圖）改傳現成的節點。 */
+  mark?: React.ReactNode;
 }) {
   return (
     <h2 id={id} className="section-label flex items-center gap-1.5 text-sm text-muted">
-      <Icon size={14} aria-hidden="true" />
+      {mark ?? (Icon && <Icon size={14} aria-hidden="true" />)}
       {label}
       <span className="section-sub">{sub}</span>
     </h2>
@@ -156,7 +153,7 @@ async function Analysis({ searchParams }: PageProps<"/predictions">) {
                         {id ? (
                           <CompetitionMark competition={{ id }} size={18} />
                         ) : (
-                          <Globe size={15} aria-hidden="true" />
+                          <AllRegionsMark size={16} />
                         )}
                       </Link>
                     </Tip>
@@ -252,7 +249,12 @@ async function Analysis({ searchParams }: PageProps<"/predictions">) {
       <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <section aria-labelledby="region-heading">
           <div className="mb-3 flex items-center gap-2">
-            <SectionTitle id="region-heading" label="Regions" sub="賽區評分" icon={Globe} />
+            <SectionTitle
+              id="region-heading"
+              label="Regions"
+              sub="賽區評分"
+              mark={<AllRegionsMark size={14} />}
+            />
             <InfoTip label="加在隊伍評分上的相對值，只在跨賽區對局更新。「其他」是本機未匯入的小賽區。" />
           </div>
           <RegionBars regions={card.regions} />
@@ -306,10 +308,12 @@ function DraftModelSection() {
                   width="w-full"
                   className={s.enabled ? "bg-linear-to-r from-win/40 to-win" : "bg-foreground/30"}
                 />
-                <span className="text-right">{pctText(s.accuracy)}</span>
-                <span className="text-right text-muted">{pctText(s.baselineAccuracy)}</span>
+                <span className="text-right">{orMissing(pctText(s.accuracy))}</span>
+                <span className="text-right text-muted">
+                  {orMissing(pctText(s.baselineAccuracy))}
+                </span>
                 <span className={`text-right ${s.enabled ? "text-win" : ""}`}>
-                  {s.enabled ? "On" : "–"}
+                  {s.enabled ? "On" : <Missing />}
                 </span>
               </li>
             );
@@ -341,8 +345,13 @@ function DraftModelSection() {
             <dd className="tabular-nums">
               {report.live.n > 0 ? (
                 <>
-                  <span className="text-foreground">{pctText(report.live.accuracy)}</span>
-                  <span className="text-muted"> / Elo {pctText(report.live.eloAccuracy)}</span>
+                  <span className="text-foreground">
+                    {orMissing(pctText(report.live.accuracy), true)}
+                  </span>
+                  <span className="text-muted">
+                    {" "}
+                    / Elo {orMissing(pctText(report.live.eloAccuracy), true)}
+                  </span>
                   <span className="block text-xs text-muted">
                     {gamesLabel(report.live.n)} · Log Loss {report.live.logLoss.toFixed(3)} / Elo{" "}
                     {report.live.eloLogLoss.toFixed(3)}
@@ -382,25 +391,29 @@ function Metrics({
   return (
     <dl className="grid grid-cols-2 gap-x-8 gap-y-5 lg:grid-cols-5 lg:gap-x-0 lg:divide-v-rule">
       <Metric label="Series Accuracy" note="系列賽命中率：模型看好的一方實際勝出的比例">
-        <span className="text-2xl font-bold tabular-nums">{pctText(seriesOverall.accuracy)}</span>
+        <span className="text-2xl font-bold tabular-nums">
+          {orMissing(pctText(seriesOverall.accuracy))}
+        </span>
         <span className="flex items-center gap-2 text-xs text-muted tabular-nums">
           <MiniBar ratio={seriesOverall.accuracy} className="fade-win" />
           {seriesOverall.n.toLocaleString("en-US")} S
         </span>
       </Metric>
       <Metric label="Game Accuracy" note="單局命中率">
-        <span className="text-2xl font-bold tabular-nums">{pctText(gameOverall.accuracy)}</span>
+        <span className="text-2xl font-bold tabular-nums">
+          {orMissing(pctText(gameOverall.accuracy))}
+        </span>
         <span className="flex items-center gap-2 text-xs text-muted tabular-nums">
           <MiniBar ratio={gameOverall.accuracy} className="fade-win" />
           {gameOverall.n.toLocaleString("en-US")} Games
         </span>
       </Metric>
       <Metric label="Log Loss" note="單局機率誤差，越低越好；百分比是相對「一律 50%」的改善幅度">
-        <span className="text-2xl font-bold tabular-nums">{fmt(bt.logLoss)}</span>
+        <span className="text-2xl font-bold tabular-nums">{orMissing(fmt(bt.logLoss))}</span>
         <Gain value={logLossGain} base={bt.baseline.logLoss} />
       </Metric>
       <Metric label="Brier" note="單局機率誤差平方，越低越好；百分比是相對「一律 50%」的改善幅度">
-        <span className="text-2xl font-bold tabular-nums">{fmt(bt.brier)}</span>
+        <span className="text-2xl font-bold tabular-nums">{orMissing(fmt(bt.brier))}</span>
         <Gain value={brierGain} base={bt.baseline.brier} />
       </Metric>
       <Metric label="Data" note={`模型版本 ${card.modelVersion}`}>
@@ -421,7 +434,7 @@ function Metrics({
 function Gain({ value, base }: { value: number | null; base: number }) {
   return (
     <span className="text-xs text-muted tabular-nums">
-      vs 50% {fmt(base)}
+      vs 50% {orMissing(fmt(base), true)}
       {value !== null && (
         <span className={`ml-1.5 ${value > 0 ? "text-win" : "text-loss"}`}>
           {value > 0 ? "+" : "−"}
@@ -547,10 +560,10 @@ function SegmentTable({
           <td className="text-center">
             <span className="inline-grid grid-cols-[2.5rem_3.25rem] items-center gap-2">
               <span aria-hidden="true" />
-              <span className="text-right">{pctText(overall.accuracy)}</span>
+              <span className="text-right">{orMissing(pctText(overall.accuracy))}</span>
             </span>
           </td>
-          <td className="text-center">{fmt(overall.brier)}</td>
+          <td className="text-center">{orMissing(fmt(overall.brier))}</td>
         </tr>
         {rows.map((r) => (
           <tr key={r.key} className="hover-glow">
@@ -575,10 +588,12 @@ function SegmentTable({
                       : "fade-win"
                   }
                 />
-                <span className="text-right">{pctText(r.accuracy)}</span>
+                <span className="text-right">{orMissing(pctText(r.accuracy))}</span>
               </span>
             </td>
-            <td className={`text-center ${tone(r.brier, overall.brier, false)}`}>{fmt(r.brier)}</td>
+            <td className={`text-center ${tone(r.brier, overall.brier, false)}`}>
+              {orMissing(fmt(r.brier))}
+            </td>
           </tr>
         ))}
       </tbody>

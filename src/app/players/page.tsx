@@ -65,7 +65,8 @@ async function PlayerList() {
     <TeamBackdropProvider>
       <div id="player-directory" className="mt-4 space-y-4">
         {/* 賽區跳轉列：只放 Logo，名稱懸停才出現（UI_DESIGN 原則 21）；搜尋在最右側（原則 26）。 */}
-        <nav aria-label="賽區" className="flex flex-wrap items-center gap-1">
+        {/* -ml-2 抵銷第一顆按鈕的內距，Logo 左緣和下方內容切齊（使用者 2026-11-28）。 */}
+        <nav aria-label="賽區" className="-ml-2 flex flex-wrap items-center gap-1">
           {groups.map((g) => (
             <a
               key={g.competitionId ?? "other"}

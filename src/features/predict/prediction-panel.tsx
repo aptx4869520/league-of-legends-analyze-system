@@ -97,7 +97,7 @@ function SubHead({ label, sub, tip }: { label: string; sub: string; tip?: string
   return (
     // 一般副標寫法，同頁面上的 Recent Form（使用者 2026-11-10，ADR-356）；
     // section-label 自帶往外淡出的細線（ADR-318 的區隔仍在）。
-    <h3 className="section-label mb-3.5 flex items-center gap-1.5 text-sm text-muted">
+    <h3 className="section-label mb-2 min-h-9.5 flex items-center gap-1.5 text-sm text-muted">
       {label}
       <span className="section-sub">{sub}</span>
       {tip && <InfoTip label={tip} />}
@@ -237,7 +237,7 @@ function Factors({
         </>
       )
     ) : (
-      "—"
+      "–"
     );
   const rows: Array<{
     label: string;

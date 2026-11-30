@@ -16,6 +16,7 @@ data/*
 node_modules/
 .next/
 .next-public/
+.next-deploy/
 dist/
 build/
 coverage/

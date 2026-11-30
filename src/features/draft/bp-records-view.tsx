@@ -27,6 +27,7 @@ import {
   RecordsTeamPicker,
   type RecordTeamOption,
 } from "./bp-records-controls";
+import { Missing, orMissing } from "@/features/common/missing";
 
 export interface RecordChampion {
   name: string;
@@ -200,7 +201,7 @@ function Stat({
         <span className="bp-label">{label}</span>
         {tip ? <SubTip label={tip}>{sub}</SubTip> : <span className="section-sub">{sub}</span>}
       </span>
-      <span className="text-lg leading-tight font-semibold">{value}</span>
+      <span className="text-lg leading-tight font-semibold">{orMissing(value)}</span>
       <span className="flex h-4 items-center gap-2 text-[11px] whitespace-nowrap text-muted">
         {children}
       </span>
@@ -254,12 +255,12 @@ function Summary({
         tip="開始到結束的時間；開始時間不可靠的局不計入平均。"
         value={s.games}
       >
-        <span>Avg {mmss(s.avgDurationS)}</span>
+        <span>Avg {orMissing(mmss(s.avgDurationS), true)}</span>
       </Stat>
       <Stat
         label="WR"
         sub="勝率"
-        value={<span className={wr === null ? "" : probabilityTone(wr)}>{pct(wr)}</span>}
+        value={<span className={wr === null ? "" : probabilityTone(wr)}>{orMissing(pct(wr))}</span>}
       >
         <MiniBar
           ratio={wr}
@@ -303,7 +304,7 @@ function Summary({
             <Tip label={`有選邊權時最後在藍方 ${p.blue} 場、紅方 ${p.red} 場`} mode="float" nowrap>
               <span className="flex items-center gap-1.5">
                 <SideSplit blue={p.blue} red={p.red} />
-                <span>Blue {pct(pBlue)}</span>
+                <span>Blue {orMissing(pct(pBlue), true)}</span>
               </span>
             </Tip>
             <Tip
@@ -311,7 +312,7 @@ function Summary({
               mode="float"
               nowrap
             >
-              <span>1st {pct(pFirst)}</span>
+              <span>1st {orMissing(pct(pFirst), true)}</span>
             </Tip>
           </>
         )}
@@ -405,7 +406,7 @@ function TopStat({
         <SubTip label={tip}>{sub}</SubTip>
       </span>
       {list.length === 0 ? (
-        <span className="text-lg leading-tight font-semibold">–</span>
+        <Missing className="text-lg leading-tight font-semibold" />
       ) : (
         <span className="flex gap-1">
           {list.map((t) => {
@@ -562,7 +563,7 @@ function SeriesBlock({
               {/* 隊名改 Logo（使用者 2026-11-14）；敗方 Logo 變淡，沒有 Logo 才寫代碼。 */}
               <TeamMark code={us.code} logo={logos.get(us.id) ?? null} on={won} />
               <span className="text-foreground">
-                {us.score ?? "–"}-{them.score ?? "–"}
+                {us.score ?? <Missing inline />}-{them.score ?? <Missing inline />}
               </span>
               <TeamMark code={them.code} logo={logos.get(them.id) ?? null} on={decided && !won} />
             </Link>
@@ -622,11 +623,11 @@ function GameRow({
           G{g.ordinal}
         </Link>
       </td>
-      <td className={`${cell} text-muted`}>{mmss(g.durationS)}</td>
+      <td className={`${cell} text-muted`}>{orMissing(mmss(g.durationS))}</td>
       {/* 該隊這局的勝負（使用者 2026-11-14：用 W／L，紅綠字）：W 綠、L 紅；原則 37 的使用者指定例外（ADR-466）。 */}
       <td className={`${cell} pr-6 pl-2`}>
         {g.winnerId === null ? (
-          <span className="text-muted">–</span>
+          <Missing />
         ) : g.winnerId === g.us.teamId ? (
           <span className="font-semibold text-win">W</span>
         ) : (
@@ -739,7 +740,7 @@ function OrderCell({ side, mirrored = false }: { side: RecordSide; mirrored?: bo
       <span className="relative inline-block">
         <Tip label={label} mode="float" nowrap>
           <span className={side.firstPick ? "text-foreground" : "text-muted"}>
-            {side.firstPick === null ? "–" : side.firstPick ? "1st" : "2nd"}
+            {side.firstPick === null ? <Missing /> : side.firstPick ? "1st" : "2nd"}
           </span>
         </Tip>
         {side.priority && (

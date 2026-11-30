@@ -7,9 +7,11 @@
 import Link from "next/link";
 import { AdaptiveLogo } from "@/features/common/adaptive-logo";
 import { Tip } from "@/features/common/tip";
+import { FileSignature, UserRoundSearch } from "@/features/common/icons";
 import {
   RosterCardBody,
   RosterSetMark,
+  PlayerCardBody,
   RowCardBody,
   rosterSettled,
   TeamScoreCard,
@@ -26,6 +28,7 @@ import type {
 import type { TransferTeam } from "@/server/services/esports/transfers-service";
 import { teamLogoSrc } from "@/server/services/media/media-service";
 import { lab, type Lang } from "@/features/transfers/transfer-i18n";
+import { Missing } from "@/features/common/missing";
 
 /** 表格的欄：後勤欄合併 BP 教練與其他教練。 */
 const COLUMNS: Array<{ key: string; roles: TransferRole[]; label: string }> = [
@@ -39,9 +42,10 @@ const COLUMNS: Array<{ key: string; roles: TransferRole[]; label: string }> = [
 ];
 
 /** 名字的顏色：新加入綠、續約淡綠、續留白、可能轉會紫、合約到期未宣布藍、傳言暗黃斜體、未宣布灰。 */
-const NAME_TONE: Record<PersonStatus, string> = {
+export const NAME_TONE: Record<PersonStatus, string> = {
   new: "text-win font-semibold",
-  renewed: "text-win/75",
+  // 續約名字白色（使用者 2026-11-26 選 E），綠色只放在後面的簽約圖示。
+  renewed: "text-foreground",
   stay: "text-foreground",
   maybe: "text-kw-magic",
   expired: "text-kw-mana",
@@ -106,7 +110,7 @@ export function TransferTable({
           {sorted.map((t) => (
             <TeamRow key={t.team.id} t={t} insights={insights} linked={linked} lang={lang} />
           ))}
-          <FreeAgentRow agents={insights.freeAgents} linked={linked} />
+          <FreeAgentRow agents={insights.freeAgents} linked={linked} lang={lang} />
         </tbody>
       </table>
     </div>
@@ -194,7 +198,7 @@ function TeamRow({
             </span>
           </Tip>
         ) : (
-          <span className="text-muted/60">—</span>
+          <Missing className="opacity-60" />
         )}
       </td>
       <td className="px-4 py-2 text-right tabular-nums">
@@ -203,7 +207,7 @@ function TeamRow({
             {score.pending.length > 0 ? `(${signed(score.total)})` : signed(score.total)}
           </span>
         ) : (
-          <span className="text-muted/60">—</span>
+          <Missing className="opacity-60" />
         )}
       </td>
     </tr>
@@ -264,7 +268,7 @@ function Cell({
       });
     }
   });
-  if (people.length === 0) return <span className="text-muted/60">—</span>;
+  if (people.length === 0) return <Missing className="opacity-60" />;
   return (
     <span className="inline-flex flex-wrap items-baseline justify-center gap-x-1.5 gap-y-0.5">
       {people.map((p, i) => {
@@ -296,6 +300,13 @@ function Cell({
                 <span className={cls}>{p.name}</span>
               )}
             </Tip>
+            {p.status === "renewed" && (
+              <FileSignature
+                size={10}
+                aria-label="Re-signed"
+                className="shrink-0 self-center text-win"
+              />
+            )}
           </span>
         );
       })}
@@ -306,17 +317,36 @@ function Cell({
 const FA_ROLES: TransferRole[] = ["top", "jungle", "mid", "bot", "support"];
 
 /** 表格最下面的 FA 列：每個位置評分最高的幾位自由球員（紅＝已離隊為白字、未宣布為灰字），連到 FA 分頁。 */
-function FreeAgentRow({ agents, linked }: { agents: FreeAgent[]; linked: boolean }) {
+/** 自由球員對應的分類（同篩選列）：有傳出去向＝Rumor、已離隊＝Left、合約到期還沒宣布＝Unannounced。 */
+export function faStatus(a: Pick<FreeAgent, "kind" | "rumorTeams">): PersonStatus {
+  if (a.rumorTeams.length > 0) return "rumor";
+  return a.kind === "fa" ? "left" : "pending";
+}
+
+function FreeAgentRow({
+  agents,
+  linked,
+  lang,
+}: {
+  agents: FreeAgent[];
+  linked: boolean;
+  lang: Lang;
+}) {
   if (agents.length === 0) return null;
   return (
     <tr className="border-t border-border/60">
       <th scope="row" className="px-4 py-2.5 text-left font-normal">
+        {/* 和隊伍列同樣的「圖示＋代號」排法（使用者 2026-11-26）：自由球員用「找隊伍的人」圖示。 */}
         {linked ? (
-          <Link href="/transfers/fa" className="font-semibold text-muted hover-glow">
-            FA
+          <Link href="/transfers/fa" className="flex items-center gap-2 hover-glow">
+            <UserRoundSearch size={20} aria-hidden="true" className="text-muted" />
+            <span className="font-semibold whitespace-nowrap">FA</span>
           </Link>
         ) : (
-          <span className="font-semibold text-muted">FA</span>
+          <span className="flex items-center gap-2">
+            <UserRoundSearch size={20} aria-hidden="true" className="text-muted" />
+            <span className="font-semibold whitespace-nowrap">FA</span>
+          </span>
         )}
       </th>
       {COLUMNS.map((c) => {
@@ -324,7 +354,7 @@ function FreeAgentRow({ agents, linked }: { agents: FreeAgent[]; linked: boolean
         return (
           <td key={c.key} className="px-2 py-2.5 text-center align-top text-xs">
             {list.length === 0 ? (
-              <span className="text-muted/60">—</span>
+              <Missing className="opacity-60" />
             ) : (
               <span className="inline-flex flex-wrap justify-center gap-x-1.5 gap-y-0.5">
                 {list.slice(0, 6).map((a, i) => (
@@ -334,11 +364,27 @@ function FreeAgentRow({ agents, linked }: { agents: FreeAgent[]; linked: boolean
                         /
                       </span>
                     )}
-                    <span
-                      className={`whitespace-nowrap ${a.kind === "fa" ? "text-foreground/85" : "text-muted"}`}
+                    {/* 名字套用和隊伍列相同的狀態顏色（使用者 2026-11-26）：有傳出去向＝Rumor、已離隊＝Left、
+                        合約到期未宣布＝Contract ended；懸停同樣顯示選手卡。 */}
+                    <Tip
+                      label={a.name}
+                      mode="float"
+                      side="auto"
+                      card={a.card ? <PlayerCardBody card={a.card} lang={lang} /> : undefined}
                     >
-                      {a.name}
-                    </span>
+                      {linked && a.playerId ? (
+                        <Link
+                          href={`/players/${a.playerId}`}
+                          className={`whitespace-nowrap ${NAME_TONE[faStatus(a)]} hover:text-warn`}
+                        >
+                          {a.name}
+                        </Link>
+                      ) : (
+                        <span className={`whitespace-nowrap ${NAME_TONE[faStatus(a)]}`}>
+                          {a.name}
+                        </span>
+                      )}
+                    </Tip>
                   </span>
                 ))}
                 {list.length > 6 && <span className="text-muted">+{list.length - 6}</span>}

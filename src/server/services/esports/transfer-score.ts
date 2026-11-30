@@ -46,7 +46,7 @@ export const SEGMENT_WEIGHTS: Record<Segment, number> = {
 };
 const INTL_SEGMENT: Record<string, Segment> = { "first-stand": "F", msi: "M", worlds: "W" };
 /** 成就：名次 → 分數（未列的名次＝參賽分）。 */
-const INTL_POINTS: Record<string, { top: number[]; join: number }> = {
+export const INTL_POINTS: Record<string, { top: number[]; join: number }> = {
   worlds: { top: [10, 7, 5, 5, 3, 3, 3, 3], join: 1 },
   msi: { top: [6, 4, 3, 3], join: 1 },
   "first-stand": { top: [4, 2], join: 1 },
@@ -75,7 +75,7 @@ const INTL_Z = 0.5;
 /** 場數少往平均拉的虛擬局數。 */
 const PRIOR_GAMES = 12;
 const TEAM_WEIGHT = 0.3;
-const RANK_MIN_GAMES = 20;
+export const RANK_MIN_GAMES = 20;
 /** 附屬分段（季後賽、Road to MSI…）併進前一個常規分段。 */
 const ATTACHED = /playoff|road to|final|regional|qualif|promotion|play-?in|tiebreak/i;
 const ROLES: Role[] = ["top", "jungle", "mid", "bot", "support"];
@@ -89,6 +89,8 @@ export interface PlayerTransferScore {
   league: string | null;
   team: Team | null;
   games: number;
+  /** 這一年（評分涵蓋的各賽段）贏的場數。 */
+  wins: number;
   /** 各賽段的表現分（同 rating 的刻度，沒打的賽段沒有）。 */
   segments: Partial<Record<Segment, number>>;
   /** 選手評分 rating（0～100，跨賽區可比）。 */
@@ -120,7 +122,7 @@ export function transferScores(
   db: Database.Database = getDatabase(),
 ): TransferScoreBoard {
   // 鍵帶算法版本：改算法後開發伺服器記憶體裡的舊結果不會被沿用。
-  return memoByStamp(db, `transferScores:v4:${year}`, () => compute(year, db));
+  return memoByStamp(db, `transferScores:v5:${year}`, () => compute(year, db));
 }
 
 function compute(year: number, db: Database.Database): TransferScoreBoard {
@@ -135,42 +137,13 @@ function compute(year: number, db: Database.Database): TransferScoreBoard {
   const y = String(year);
 
   // 1. 各賽段的取樣區間（聯賽依分段名稱與時間排出 S1／S2／S3）。
-  const ranges: Array<{ seg: Segment; competitionId: string; from: string; to: string }> = [];
-  for (const id of LEAGUES) {
-    const series = seriesOf(id).filter(
-      (s) => s.status === "completed" && s.scheduledAt.startsWith(y),
-    );
-    const splits = new Map<string, { first: string; last: string }>();
-    for (const s of series) {
-      const name = splitOf(s.stage, "league") ?? "";
-      const g = splits.get(name) ?? { first: s.scheduledAt, last: s.scheduledAt };
-      if (s.scheduledAt < g.first) g.first = s.scheduledAt;
-      if (s.scheduledAt > g.last) g.last = s.scheduledAt;
-      splits.set(name, g);
-    }
-    const ordered = [...splits.entries()].sort((a, b) => a[1].first.localeCompare(b[1].first));
-    const groups: Array<{ first: string; last: string }> = [];
-    for (const [name, g] of ordered) {
-      const prev = groups.at(-1);
-      if (prev && ATTACHED.test(name)) prev.last = g.last > prev.last ? g.last : prev.last;
-      else groups.push({ ...g });
-    }
-    const segs: Segment[] = ["S3", "S2", "S1"];
-    groups
-      .slice(-3)
-      .reverse()
-      .forEach((g, i) =>
-        ranges.push({ seg: segs[i], competitionId: id, from: g.first, to: next(g.last) }),
-      );
-  }
-  for (const [id, seg] of Object.entries(INTL_SEGMENT))
-    ranges.push({ seg, competitionId: id, from: `${y}-01-01`, to: `${year + 1}-01-01` });
+  const ranges = segmentRanges(year, seriesOf);
 
   // 2. 各賽段同位置互比的分數。
   const segScores = new Map<string, Partial<Record<Segment, number>>>();
   const info = new Map<
     string,
-    { row: PlayerStatRow; league: string | null; games: number; at: string }
+    { row: PlayerStatRow; league: string | null; games: number; wins: number; at: string }
   >();
   const s3Teams = new Map<string, { games: number; rate: number | null }>();
   for (const seg of Object.keys(SEGMENT_WEIGHTS) as Segment[]) {
@@ -187,9 +160,13 @@ function compute(year: number, db: Database.Database): TransferScoreBoard {
             row: p,
             league,
             games: (prev?.games ?? 0) + p.games,
+            wins: (prev?.wins ?? 0) + p.wins,
             at: r.from,
           });
-        else prev.games += p.games;
+        else {
+          prev.games += p.games;
+          prev.wins += p.wins;
+        }
       }
       if (seg === "S3")
         for (const t of teams) s3Teams.set(t.team.id, { games: t.games, rate: t.rate });
@@ -329,6 +306,7 @@ function compute(year: number, db: Database.Database): TransferScoreBoard {
       league: i.league,
       team: i.row.team,
       games: i.games,
+      wins: i.wins,
       segments: segs,
       base,
       roleRank: null,
@@ -486,4 +464,47 @@ export function achievement(
   }
   out.sort((a, b) => b.points * b.weight - a.points * a.weight);
   return { total: Math.round(total * 10) / 10, events: out };
+}
+
+/**
+ * 某年各賽段的取樣區間（聯賽依分段名稱與時間排出 S1／S2／S3，國際賽整年）。
+ * 選手評分與教練評分（coach-score）共用，兩邊的賽段切法才會一致。
+ */
+export function segmentRanges(
+  year: number,
+  seriesOf: (competitionId: string) => ReturnType<EsportsRepository["listSeries"]>,
+): Array<{ seg: Segment; competitionId: string; from: string; to: string }> {
+  const y = String(year);
+  const ranges: Array<{ seg: Segment; competitionId: string; from: string; to: string }> = [];
+  for (const id of LEAGUES) {
+    const series = seriesOf(id).filter(
+      (s) => s.status === "completed" && s.scheduledAt.startsWith(y),
+    );
+    const splits = new Map<string, { first: string; last: string }>();
+    for (const s of series) {
+      const name = splitOf(s.stage, "league") ?? "";
+      const g = splits.get(name) ?? { first: s.scheduledAt, last: s.scheduledAt };
+      if (s.scheduledAt < g.first) g.first = s.scheduledAt;
+      if (s.scheduledAt > g.last) g.last = s.scheduledAt;
+      splits.set(name, g);
+    }
+    const ordered = [...splits.entries()].sort((a, b) => a[1].first.localeCompare(b[1].first));
+    const groups: Array<{ first: string; last: string }> = [];
+    for (const [name, g] of ordered) {
+      const prev = groups.at(-1);
+      if (prev && ATTACHED.test(name)) prev.last = g.last > prev.last ? g.last : prev.last;
+      else groups.push({ ...g });
+    }
+    const segs: Segment[] = ["S3", "S2", "S1"];
+    groups
+      .slice(-3)
+      .reverse()
+      .forEach((g, i) =>
+        ranges.push({ seg: segs[i], competitionId: id, from: g.first, to: next(g.last) }),
+      );
+  }
+  for (const [id, seg] of Object.entries(INTL_SEGMENT))
+    ranges.push({ seg, competitionId: id, from: `${y}-01-01`, to: `${year + 1}-01-01` });
+
+  return ranges;
 }

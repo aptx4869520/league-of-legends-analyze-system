@@ -2,6 +2,7 @@
  * 自由球員（FA，ADR-512 階段 4）：依位置分五欄，每欄依轉會評分高到低。
  * 轉會看板下方的賽區 FA 列與 `/transfers/fa` 全賽區分頁共用；全賽區時名字前加賽區 Logo。
  */
+import { faStatus, NAME_TONE } from "@/features/transfers/transfer-table";
 import Link from "next/link";
 import { AdaptiveLogo } from "@/features/common/adaptive-logo";
 import { CircleEllipsis, UserRound } from "@/features/common/icons";
@@ -16,6 +17,7 @@ import {
 import type { FreeAgent } from "@/server/services/esports/transfer-insights";
 import { lab, moreLabel, type Lang } from "@/features/transfers/transfer-i18n";
 import { teamLogoSrc } from "@/server/services/media/media-service";
+import { Missing } from "@/features/common/missing";
 
 const ROLES = ["top", "jungle", "mid", "bot", "support"] as const;
 
@@ -61,7 +63,7 @@ export function FreeAgentColumns({
               <span className="ml-auto text-xs text-muted tabular-nums">{list.length}</span>
             </h3>
             {shown.length === 0 ? (
-              <p className="px-4 py-3 text-center text-xs text-muted/60">—</p>
+              <Missing className="px-4 py-3 text-xs opacity-60" />
             ) : (
               <ul className="divide-y divide-border/40">
                 {shown.map((a) => (
@@ -129,7 +131,8 @@ function FreeAgentRow({
         card={a.card ? <PlayerCardBody card={a.card} lang={lang} /> : undefined}
         className="min-w-0"
       >
-        <span className="flex min-w-0 items-center gap-1.5 text-foreground">
+        {/* 名字顏色對應篩選列（使用者 2026-11-26，同表格與卡片）。 */}
+        <span className={`flex min-w-0 items-center gap-1.5 ${NAME_TONE[faStatus(a)]}`}>
           {logo && (
             <span className="flex shrink-0">
               <AdaptiveLogo src={logo} size={14} />
@@ -154,7 +157,7 @@ function FreeAgentRow({
       {/* 選手評分＋成就（淡金色小字）；排序用兩者加總。 */}
       <span className="ml-auto shrink-0 text-xs tabular-nums">
         <span className={transferScoreTone(a.card?.base ?? null)}>
-          {a.card?.base == null ? "–" : a.card.base.toFixed(0)}
+          {a.card?.base == null ? <Missing inline /> : a.card.base.toFixed(0)}
         </span>
         {/* 四捨五入是 0 的成就不顯示（原本會出現「+0」）。 */}
         {(a.card?.intl ?? 0) >= 0.5 && (

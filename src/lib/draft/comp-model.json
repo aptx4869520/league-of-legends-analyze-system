@@ -1,6 +1,6 @@
 {
   "version": "comp-logit-v1-2026-11-08",
-  "fittedAt": "2026-11-08T12:55:22.725Z",
+  "fittedAt": "2026-11-23T05:12:52.236Z",
   "stages": {
     "1": {
       "mean": [-20.0463, 3.71542, -12.44098, -6.30273, -0.18879, -3.79966, -0.07786],
@@ -24,29 +24,29 @@
     }
   },
   "evaluation": {
-    "n": 2200,
-    "testFrom": "2026-09-02",
-    "nextInShown": 0.5782,
-    "removedPerPick": 2.0012,
+    "n": 1424,
+    "testFrom": "2026-09-17",
+    "nextInShown": 0.5693,
+    "removedPerPick": 2.0375,
     "stages": {
       "1": {
-        "exactInShown": 0.0127,
-        "remainingHit": 0.3868
+        "exactInShown": 0.0169,
+        "remainingHit": 0.3855
       },
       "2": {
-        "exactInShown": 0.02,
-        "remainingHit": 0.3733
+        "exactInShown": 0.0197,
+        "remainingHit": 0.367
       },
       "3": {
-        "exactInShown": 0.0673,
-        "remainingHit": 0.3482
+        "exactInShown": 0.0646,
+        "remainingHit": 0.3469
       },
       "4": {
-        "exactInShown": 0.4455,
-        "remainingHit": 0.4455
+        "exactInShown": 0.4579,
+        "remainingHit": 0.4579
       }
     },
-    "nextInFive": 0.6909
+    "nextInFive": 0.6948
   },
   "history": [
     {
@@ -72,6 +72,22 @@
       "before": 0.5745,
       "after": 0.5782,
       "kept": false
+    },
+    {
+      "version": "comp-logit-v1-2026-11-08",
+      "fittedAt": "2026-11-15T17:46:12.400Z",
+      "testFrom": "2026-09-09",
+      "before": 0.569,
+      "after": 0.5682,
+      "kept": true
+    },
+    {
+      "version": "comp-logit-v1-2026-11-08",
+      "fittedAt": "2026-11-23T05:12:52.236Z",
+      "testFrom": "2026-09-17",
+      "before": 0.5693,
+      "after": 0.5627,
+      "kept": true
     }
   ]
 }

@@ -11,6 +11,7 @@ import {
   type LaneRadar,
   type LiveGameView,
 } from "@/lib/live/live-game";
+import { Missing, orMissing } from "@/features/common/missing";
 
 /**
  * 五路對位雷達：每一路一張，藍紅兩名選手疊在同一張六角圖上（傷轉、參團、經濟、KDA、補刀、傷害）。
@@ -50,7 +51,7 @@ const polygon = (values: readonly number[]) =>
 
 const formatRaw = (key: (typeof RADAR_AXES)[number]["key"], v: number | null) =>
   v === null
-    ? "—"
+    ? "–"
     : key === "killParticipation" || key === "damageShare"
       ? `${Math.round(v * 100)}%`
       : key === "conversion"
@@ -237,12 +238,12 @@ function RadarCard({ radar }: { radar: LaneRadar }) {
                   <span
                     className={`font-semibold ${side === "blue" ? "text-blue-side" : "text-red-side"}`}
                   >
-                    {p?.name ?? "—"}
+                    {p?.name ?? <Missing />}
                   </span>
                   <span
                     className={`tabular-nums ${best ? "text-sm font-semibold text-warn" : "text-foreground"}`}
                   >
-                    {formatRaw(RADAR_AXES[active].key, v)}
+                    {orMissing(formatRaw(RADAR_AXES[active].key, v))}
                   </span>
                 </p>
               );
@@ -252,8 +253,8 @@ function RadarCard({ radar }: { radar: LaneRadar }) {
       )}
       {/* 選手名稱縮小、並排在左下角（藍方在前）。 */}
       <figcaption className="flex min-w-0 gap-2 text-[10px] leading-tight">
-        <span className="truncate font-semibold text-blue-side">{blue?.name ?? "—"}</span>
-        <span className="truncate font-semibold text-red-side">{red?.name ?? "—"}</span>
+        <span className="truncate font-semibold text-blue-side">{blue?.name ?? <Missing />}</span>
+        <span className="truncate font-semibold text-red-side">{red?.name ?? <Missing />}</span>
       </figcaption>
     </figure>
   );

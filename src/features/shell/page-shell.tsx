@@ -70,8 +70,11 @@ export function Panel({
   children,
   className = "",
   bare = false,
+  iconSize = 14,
 }: {
   label: string;
+  /** 圖示大小；細節較多的自繪圖示（桂冠）可放大（使用者 2026-11-25）。 */
+  iconSize?: number;
   /** 淡色中文副標（英文主標＋中文副標，使用者 2026-11-05 試做）。 */
   sub?: string;
   /** 副標的懸停說明（資料來源、限制等），取代區塊底部的註解圖示（使用者 2026-11-12）。 */
@@ -85,8 +88,11 @@ export function Panel({
 }) {
   return (
     <section aria-labelledby={id} className={`motion-rise ${className}`}>
-      <h2 id={id} className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
-        {Icon && <Icon size={14} aria-hidden="true" className="shrink-0" />}
+      <h2
+        id={id}
+        className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
+      >
+        {Icon && <Icon size={iconSize} aria-hidden="true" className="shrink-0" />}
         {label}
         {sub &&
           (subTip ? (

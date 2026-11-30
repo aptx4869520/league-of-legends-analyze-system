@@ -271,7 +271,7 @@ function CompForecastPanel({
     if (sidebar)
       return (
         <section aria-label="陣容預測">
-          <h2 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+          <h2 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
             <Layers size={14} aria-hidden="true" className="shrink-0" />
             Comps<span className="section-sub">陣容預測</span>
             {note}

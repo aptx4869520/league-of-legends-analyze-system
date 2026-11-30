@@ -10,6 +10,8 @@ export function RankRow({
   logo,
   search,
   glowAt,
+  pinned = false,
+  className = "",
   children,
 }: {
   /** 只傳本站的 Logo：外部圖片會汙染 canvas，取不到顏色。 */
@@ -18,6 +20,9 @@ export function RankRow({
   search?: string;
   /** 光暈中心離列左緣的距離（Logo 的位置），預設 6.5rem（排行頁）。 */
   glowAt?: string;
+  /** 固定亮著（戰績表標示本隊，使用者 2026-11-26：底色和表頭一樣容易混淆，改用隊伍色光暈）。 */
+  pinned?: boolean;
+  className?: string;
   children: React.ReactNode;
 }) {
   const found = useLogoColor(logo);
@@ -25,11 +30,13 @@ export function RankRow({
   return (
     <tr
       data-team-search={search}
-      className="rank-row group/rank border-t border-border/60"
+      aria-current={pinned ? "true" : undefined}
+      className={`rank-row group/rank border-t border-border/60 ${className}`}
       style={
         {
           ...(color === undefined ? {} : { "--team": color ?? NEUTRAL }),
           ...(glowAt ? { "--glow-shape": `ellipse 44rem 1.8rem at ${glowAt} 50%` } : {}),
+          ...(pinned ? { "--rank-glow": "24%" } : {}),
         } as React.CSSProperties
       }
     >

@@ -4,6 +4,8 @@
  * 遊戲專屬圖示（位置、物件）仍在 viz.tsx 自繪。圖示一律 aria-hidden，文字或 sr-only 負責語意。
  */
 import {
+  UserRoundSearch,
+  MicVocal,
   Activity,
   PlayingCards,
   ScrollText,
@@ -101,6 +103,8 @@ import {
   Search,
   Shield,
   ShieldPlus,
+  Minus,
+  Plus,
   Sparkles,
   Sprout,
   Star,
@@ -112,12 +116,15 @@ import {
   Trophy,
   UserRound,
   Tags,
+  Server,
+  UserPlus,
   Users,
   Undo2,
   RotateCcw,
   Eraser,
   ArrowLeftRight,
   ListOrdered,
+  Podium,
   MousePointerClick,
   X,
   TriangleAlert,
@@ -128,6 +135,7 @@ import {
   ArrowDownUp,
   RefreshCw,
   Map as MapIcon,
+  MapPinned,
   Image as ImageIcon,
   ScreenShare,
   Pause,
@@ -142,6 +150,8 @@ import {
   House,
   Plane,
   type LucideIcon,
+  ChartBarStacked,
+  Columns3,
 } from "lucide-react";
 import type { ItemCategoryKey, ItemTier } from "@/lib/catalog/item-groups";
 import type { DataMode } from "@/lib/domain/data-mode";
@@ -149,6 +159,11 @@ import type { NavIconKey } from "@/lib/config/navigation";
 
 export type { LucideIcon };
 export {
+  ChartBarStacked,
+  Columns3,
+  ArrowDownUp,
+  UserRoundSearch,
+  MicVocal,
   Moon,
   Sun,
   Monitor,
@@ -159,6 +174,7 @@ export {
   SlidersHorizontal,
   ChevronRight,
   MapIcon,
+  MapPinned,
   PlayingCards,
   RefreshCw,
   ScreenShare,
@@ -183,6 +199,7 @@ export {
   Eraser,
   ArrowLeftRight,
   ListOrdered,
+  Podium,
   MousePointerClick,
   X,
   TriangleAlert,
@@ -205,6 +222,8 @@ export {
   HeartPulse,
   Shield,
   ShieldPlus,
+  Minus,
+  Plus,
   Sword,
   Zap,
   Gem,
@@ -279,6 +298,8 @@ export {
   Trophy,
   UserRound,
   Tags,
+  Server,
+  UserPlus,
   Users,
 };
 
@@ -316,6 +337,149 @@ export const SummonerSpell = createLucideIcon("summoner-spell", [
  * 由左到右一道不規則的閃電狀折線把紙撕成上下兩半，上半保留右上摺角，兩半間距 4 單位（12px 仍看得出撕開）
  * （使用者 2026-11-21：先要「直的撕毀，有一點閃電狀」，再改「橫向的」，ADR-497）。
  */
+/**
+ * 全部賽事（使用者 2026-11-28 選 C1 並要求調整比例，取代地球圖示）：中間一座大獎盃、兩側各一座小獎盃，
+ * 像頒獎台；三座的杯身與底座同一套比例，杯身圓、腳短、中間那座的把手從下往上斜（使用者：細長腳加水平把手看起來像高腳杯），中間高兩側低像頒獎台；中間那座杯身有四角星亮光（先試十字、看起來像醫療符號）（使用者要有星星或亮光），和旁邊 Main／Cups／Show 獎盃分組同份量。
+ */
+export const TrophyAll = createLucideIcon("trophy-all", [
+  ["path", { d: "M7.5 3h9v4.5a4.5 4.5 0 0 1-9 0z", key: "center-cup" }],
+  ["path", { d: "M7.5 8.5 5.3 4.5M16.5 8.5l2.2-4", key: "center-handles" }],
+  [
+    "path",
+    {
+      d: "M12 4.6c.4 1.6.8 2 2.4 2.4-1.6.4-2 .8-2.4 2.4-.4-1.6-.8-2-2.4-2.4 1.6-.4 2-.8 2.4-2.4z",
+      key: "center-glint",
+    },
+  ],
+  ["path", { d: "M12 12v3.5M9.5 15.5h5", key: "center-base" }],
+  ["path", { d: "M1.5 12h5.5v2.5a2.75 2.75 0 0 1-5.5 0z", key: "left-cup" }],
+  ["path", { d: "M4.25 17.25v3.25M2.5 20.5h3.5", key: "left-base" }],
+  ["path", { d: "M17 12h5.5v2.5a2.75 2.75 0 0 1-5.5 0z", key: "right-cup" }],
+  ["path", { d: "M19.75 17.25v3.25M18 20.5h3.5", key: "right-base" }],
+]);
+
+/** 職業選手單排（排行頁 Pro SoloQ 分頁，使用者 2026-11-28 選 D 並去掉底線）：仿遊戲內段位徽的翅膀。 */
+export const RankWings = createLucideIcon("rank-wings", [
+  ["path", { d: "M12 3l4.5 5L12 20.5 7.5 8z", key: "gem" }],
+  [
+    "path",
+    {
+      d: "M7.5 8C4.5 8 2.6 6 2 3.5c-.4 5 2.2 9.2 7 10.6M16.5 8c3 0 4.9-2 5.5-4.5.4 5-2.2 9.2-7 10.6",
+      key: "wings",
+    },
+  ],
+]);
+
+/** 教練（全站，使用者 2026-11-28 選 C）：電競 BP 時戴耳機指揮的耳機麥克風。 */
+export const CoachHeadset = createLucideIcon("coach-headset", [
+  ["path", { d: "M4 14v-2a8 8 0 0 1 16 0v2", key: "band" }],
+  ["rect", { x: "3", y: "13", width: "4", height: "6", rx: "1.5", key: "left" }],
+  ["rect", { x: "17", y: "13", width: "4", height: "6", rx: "1.5", key: "right" }],
+  ["path", { d: "M19 19c0 1.5-2 2-5 2", key: "mic" }],
+]);
+
+/**
+ * 排行頁 Coach Rating 分頁（使用者 2026-11-28 從六種草稿選 F）：耳機縮小靠左下，右上角放一顆實心星，
+ * 星星不和耳機重疊。只用在這個分頁，其他地方的教練仍用 CoachHeadset。
+ */
+export const CoachHeadsetStar = createLucideIcon("coach-headset-star", [
+  ["path", { d: "M4 15.5v-2a7 7 0 0 1 14 0v2", key: "band" }],
+  ["rect", { x: "3", y: "14.5", width: "3.5", height: "5.5", rx: "1.3", key: "left" }],
+  ["rect", { x: "14.5", y: "14.5", width: "3.5", height: "5.5", rx: "1.3", key: "right" }],
+  ["path", { d: "M16.25 20c0 1.3-1.8 2-4.5 2", key: "mic" }],
+  [
+    "path",
+    {
+      d: "M19.5 1.5l.73 1.99 2.12.08-1.66 1.32.57 2.04-1.76-1.18-1.76 1.18.57-2.04-1.66-1.32 2.12-.08z",
+      key: "star",
+      fill: "currentColor",
+      strokeWidth: 1,
+    },
+  ],
+]);
+
+/**
+ * 和路線圖示排在一起時用的教練圖示（轉會卡、Rating 表頭、各路前五等）：兩個耳罩填滿路線圖示的暗黃，
+ * 其餘跟著外層的灰（使用者 2026-11-28 選 B；單獨出現時用單色的 CoachHeadset）。
+ */
+export const CoachHeadsetRole = createLucideIcon("coach-headset-role", [
+  ["path", { d: "M4 14v-2a8 8 0 0 1 16 0v2", key: "band" }],
+  [
+    "rect",
+    {
+      x: "3",
+      y: "13",
+      width: "4",
+      height: "6",
+      rx: "1.5",
+      key: "left",
+      className: "fill-warn stroke-warn",
+    },
+  ],
+  [
+    "rect",
+    {
+      x: "17",
+      y: "13",
+      width: "4",
+      height: "6",
+      rx: "1.5",
+      key: "right",
+      className: "fill-warn stroke-warn",
+    },
+  ],
+  ["path", { d: "M19 19c0 1.5-2 2-5 2", key: "mic" }],
+]);
+
+/** 排行頁 Team／Player Rankings 成對圖示（使用者 2026-11-28 選 A，再改成 lucide Medal 的寬緞帶）：同一條緞帶，墜子是雙層盾牌（隊伍）或圓牌人像（選手）。 */
+const MEDAL_RIBBON: Parameters<typeof createLucideIcon>[1] = [
+  [
+    "path",
+    {
+      d: "M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15",
+      key: "ribbon",
+    },
+  ],
+  ["path", { d: "M11 12 5.12 2.2M13 12l5.88-9.8M8 7h8", key: "ribbon-lines" }],
+];
+
+export const MedalTeam = createLucideIcon("medal-team", [
+  ...MEDAL_RIBBON,
+  [
+    "path",
+    {
+      d: "M17.2 17c0 3-2.2 4.4-4.7 5.3a1.4 1.4 0 0 1-1 0C9 21.4 6.8 20 6.8 17v-3.8c1.9 0 3.6-.6 5.2-1.7 1.6 1.1 3.3 1.7 5.2 1.7z",
+      key: "shield",
+    },
+  ],
+  [
+    "path",
+    {
+      d: "M14.3 17.3c0 1.5-1.1 2.3-2.3 2.8-1.2-.5-2.3-1.3-2.3-2.8v-1.9c.8 0 1.6-.3 2.3-.8.7.5 1.5.8 2.3.8z",
+      key: "shield-inner",
+    },
+  ],
+]);
+
+export const MedalPlayer = createLucideIcon("medal-player", [
+  ...MEDAL_RIBBON,
+  ["circle", { cx: "12", cy: "17", r: "5", key: "disc" }],
+  ["circle", { cx: "12", cy: "15.8", r: "1.4", key: "head" }],
+  ["path", { d: "M9.8 19.6a2.4 2.4 0 0 1 4.4 0", key: "body" }],
+]);
+
+/** 戰隊評分（排行頁 Team Rating 分頁）：隊徽盾牌裡放評分長條（使用者 2026-11-28 從六種草稿選 A）。 */
+export const ShieldScore = createLucideIcon("shield-score", [
+  [
+    "path",
+    {
+      d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+      key: "shield",
+    },
+  ],
+  ["path", { d: "M9 15v-2M12 15v-5M15 15v-3", key: "bars" }],
+]);
+
 export const TornContract = createLucideIcon("torn-contract", [
   ["path", { d: "M14.5 2H6a2 2 0 0 0-2 2v6.6l3.5 1.8 3-2.4 3.2 2 2.6-2 3.7 1.6V7.5Z", key: "top" }],
   ["path", { d: "M14.5 2v5.5H20", key: "fold" }],
@@ -546,3 +710,119 @@ export function IconText({
     </span>
   );
 }
+
+/**
+ * 首頁賽事分組圖示（使用者 2026-11-25：Main 最華麗、Cups 樸素、Show 像造型獎牌，參考實際獎盃）。
+ * - Main：仿 Worlds 召喚師盃，翼狀外翻杯口、中間藍寶石（固定藍色）、杯柄圓珠、梯形底座。
+ * - Cups：傳統盃賽的雙耳小杯（KeSPA Cup 等沒有公開的獎盃造型，用通用款）。
+ * - Show：表演賽沒有獎盃，以 All-Star 的星形為主題，星星立在短柄與底座上。
+ * 24 格線條，和 lucide 一致；顏色由使用處決定（平時灰色，選中才亮）。
+ */
+export const TrophyMain = createLucideIcon("trophy-main", [
+  [
+    "path",
+    {
+      d: "M2.5 4.2 7 5.4 9 3.2l3 2.3 3-2.3 2 2.2 4.5-1.2-3.2 5.3Q15.6 12 12 12T5.7 9.5Z",
+      key: "bowl",
+    },
+  ],
+  ["path", { d: "M12 12v2.4", key: "stem" }],
+  ["circle", { cx: "12", cy: "15.6", r: "1.2", key: "orb" }],
+  ["path", { d: "M9 21h6l-1-3.4h-4Z", key: "base" }],
+  ["path", { d: "M12 6.6l1.3 1.6-1.3 1.6-1.3-1.6Z", fill: "#4a9ae0", stroke: "none", key: "gem" }],
+]);
+
+export const TrophyCup = createLucideIcon("trophy-cup", [
+  ["path", { d: "M8 4.5h8v4.2a4 4 0 0 1-8 0Z", key: "bowl" }],
+  ["path", { d: "M8 6H6.3a1.8 1.8 0 0 0 1.9 3M16 6h1.7a1.8 1.8 0 0 1-1.9 3", key: "handles" }],
+  ["path", { d: "M12 12.7v3.8", key: "stem" }],
+  ["path", { d: "M9 20.5h6l-.6-4H9.6Z", key: "base" }],
+]);
+
+export const TrophyStar = createLucideIcon("trophy-star", [
+  [
+    "path",
+    {
+      d: "M12 2.5l1.9 3.8 4.2.6-3.05 3 .72 4.2L12 12.1l-3.77 2 .72-4.2-3.05-3 4.2-.6Z",
+      key: "star",
+    },
+  ],
+  ["path", { d: "M12 13.6v3.2", key: "stem" }],
+  ["path", { d: "M8.5 21h7l-.9-4.2H9.4Z", key: "base" }],
+]);
+
+/**
+ * 通用賽事圖示（使用者 2026-11-25 選 G1）：左右兩枝桂冠托著一顆星，和 Main／Cups／Show 三個獎盃輪廓不同，
+ * 用在 Events 標題與找不到 Logo 的賽事（CompetitionMark 的替代圖示）。
+ */
+export const EventLaurel = createLucideIcon("event-laurel", [
+  ["path", { d: "M8 20c-3-2-4.5-5.5-4-10M16 20c3-2 4.5-5.5 4-10", key: "branches" }],
+  [
+    "path",
+    {
+      d: "M5.2 15.5l-2-.8M4.3 12.2l-2-.3M4.4 8.8l-1.8.2M18.8 15.5l2-.8M19.7 12.2l2-.3M19.6 8.8l1.8.2",
+      key: "leaves",
+    },
+  ],
+  [
+    "path",
+    { d: "M12 6.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4Z", key: "star" },
+  ],
+]);
+
+/**
+ * 全球排名（GPR Global）標籤圖示（使用者 2026-11-25 選 H6）：簡化的召喚師盃（翼狀杯口、杯柄、梯形底座，
+ * 比首頁 Main 的 TrophyMain 少了杯柄圓珠）＋中間一顆藍寶石。
+ */
+export const GlobalCup = createLucideIcon("global-cup", [
+  ["path", { d: "M3 5l4.5 1L12 3.5 16.5 6 21 5l-3 5.2Q15.8 13 12 13T6 10.2Z", key: "bowl" }],
+  ["path", { d: "M12 13v4M8.5 21h7l-1.2-4h-4.6Z", key: "base" }],
+  ["path", { d: "M12 5.8l1.6 2-1.6 2-1.6-2Z", fill: "#4a9ae0", stroke: "none", key: "gem" }],
+]);
+
+/**
+ * 各賽事的獎盃輪廓（使用者 2026-11-26：榮譽獎盃改成該賽事獎盃的樣子，採用草稿）：抓特徵的簡化輪廓，
+ * 不是照實物描繪；16px 時主要靠外形區分。Worlds 沿用 TrophyMain（召喚師盃），其他賽事用通用 Trophy。
+ */
+export const TrophyMsi = createLucideIcon("trophy-msi", [
+  // MSI（使用者 2026-11-26 附實物照）：頂端圓球、爪托、往下變寬的扭轉柱、雙層底座。
+  ["circle", { cx: "12", cy: "4.5", r: "2.5", key: "orb" }],
+  ["path", { d: "M9.9 6.4 11 8.5M14.1 6.4 13 8.5", key: "claws" }],
+  ["path", { d: "M11 8.5h2l1.5 7.5h-5Z", key: "pillar" }],
+  ["path", { d: "M11.4 10.5l2 3.5", key: "twist" }],
+  ["path", { d: "M8.5 16h7l.8 2.5H7.7ZM7.7 18.5 7 21h10l-.7-2.5", key: "base" }],
+]);
+
+export const TrophyFirstStand = createLucideIcon("trophy-first-stand", [
+  ["path", { d: "M12 3l6 2.5v4.5c0 3-2.6 5-6 6.2C8.6 15 6 13 6 10V5.5Z", key: "shield" }],
+  ["path", { d: "M12 7.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3Z", key: "star" }],
+  ["path", { d: "M12 16.2V18M9 21h6l-.8-3H9.8Z", key: "base" }],
+]);
+
+export const TrophyEwc = createLucideIcon("trophy-ewc", [
+  // EWC（使用者 2026-11-26 附實物照）：大圓環中間一個三角，立在梯形底座上。
+  ["circle", { cx: "12", cy: "8.5", r: "6", key: "ring" }],
+  ["path", { d: "M12 6l2.4 4.2H9.6Z", key: "emblem" }],
+  ["path", { d: "M9.5 14.5h5L17 21H7Z", key: "base" }],
+]);
+
+export const TrophyLck = createLucideIcon("trophy-lck", [
+  // LCK（使用者 2026-11-26 附實物照）：鋸齒杯口的寬杯身、扭轉收細的腰、圓底座。
+  ["path", { d: "M5 3l2 1 2-1 2 1 2-1 2 1 2-1 2 1", key: "rim" }],
+  ["path", { d: "M5 3C5 9 11 10 11 14v3M19 4c0 5.5-6 6-6 10v3", key: "body" }],
+  ["path", { d: "M9.2 6.5c1.6 2.8 2.8 5 2.8 8", key: "twist" }],
+  ["path", { d: "M7 21h10l-1-4H8Z", key: "base" }],
+]);
+
+export const TrophyLpl = createLucideIcon("trophy-lpl", [
+  ["path", { d: "M8 4h8v5a4 4 0 0 1-8 0Z", key: "bowl" }],
+  ["path", { d: "M8 5.5C5 5.5 4.5 9 7 10.5M16 5.5c3 0 3.5 3.5 1 5", key: "handles" }],
+  ["path", { d: "M10 2.5h4", key: "lid" }],
+  ["path", { d: "M12 13v3.5M8.5 21h7l-.8-4.5H9.3Z", key: "base" }],
+]);
+
+export const TrophyPillar = createLucideIcon("trophy-pillar", [
+  ["path", { d: "M9.5 2.5h5l1 11h-7Z", key: "pillar" }],
+  ["path", { d: "M9 7.5h6", key: "band" }],
+  ["path", { d: "M12 13.5v3M8.5 21h7l-.8-4.5H9.3Z", key: "base" }],
+]);

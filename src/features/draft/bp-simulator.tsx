@@ -65,6 +65,7 @@ import {
   ScreenDraftReader,
   type RecognizedDraft,
 } from "./screen-draft-reader";
+import { Missing } from "@/features/common/missing";
 
 export interface SimChampion {
   id: string;
@@ -1635,8 +1636,7 @@ function SlotStats({ stats, mirror = false }: { stats: SimChampion["stats"]; mir
     );
   }
   const losses = stats.picks - stats.wins;
-  const rate = (v: number | null) =>
-    v === null ? <span className="text-muted">–</span> : `${Math.round(v * 100)}%`;
+  const rate = (v: number | null) => (v === null ? <Missing /> : `${Math.round(v * 100)}%`);
   const cells = [
     cell("BP%", `${Math.round(stats.presence * 100)}%`),
     cell("FB%", rate(stats.firstBan)),

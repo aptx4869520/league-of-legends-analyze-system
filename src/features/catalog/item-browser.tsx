@@ -135,7 +135,7 @@ export function ItemBrowser({
             >
               <h2
                 id={`tier-${g.tier}`}
-                className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+                className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
               >
                 <Tip
                   label={ITEM_TIER_LABELS_EN[g.tier]}

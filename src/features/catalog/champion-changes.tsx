@@ -3,6 +3,7 @@ import { SubTip, Tip } from "@/features/common/tip";
 import { isEmptyDiff, type ChampionDiff } from "@/lib/catalog/diff";
 import { statIcon } from "./stat-icons";
 import { GameImage } from "./game-image";
+import { Missing } from "@/features/common/missing";
 
 /**
  * 版本變更（UI_DESIGN §6）：只列 Data Dragon 可比對的欄位，並標示來源。
@@ -25,7 +26,7 @@ export function ChampionChanges({
       {/* 標題只放英文主標＋副標，比對範圍說明收進副標懸停；版本與比對結果是內容（使用者 2026-11-12）。 */}
       <h2
         id="changes-heading"
-        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+        className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
       >
         Patch Changes
         <SubTip
@@ -68,8 +69,8 @@ export function ChampionChanges({
                     const Icon = statIcon(s.key);
                     return Icon ? <Icon size={14} aria-hidden="true" className="shrink-0" /> : null;
                   })()}
-                  {s.label}：{s.from ?? "—"} →{" "}
-                  <span className="font-semibold text-kw-gold">{s.to ?? "—"}</span>
+                  {s.label}：{s.from ?? <Missing inline />} →{" "}
+                  <span className="font-semibold text-kw-gold">{s.to ?? <Missing />}</span>
                   {s.from !== null && s.to !== null && (
                     <span className={`ml-2 text-xs ${s.to > s.from ? "text-win" : "text-loss"}`}>
                       {s.to > s.from ? "▲" : "▼"}{" "}
@@ -94,8 +95,8 @@ export function ChampionChanges({
                     <span key={f.field}>
                       {i > 0 && "；"}
                       {/* 新值整串亮黃，與技能介紹的分級數值相同。 */}
-                      {f.field} {f.from ?? "—"} →{" "}
-                      <span className="text-kw-gold">{f.to ?? "—"}</span>
+                      {f.field} {f.from ?? <Missing inline />} →{" "}
+                      <span className="text-kw-gold">{f.to ?? <Missing inline />}</span>
                     </span>
                   ))}
                   {a.descriptionChanged && (

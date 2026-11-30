@@ -20,6 +20,7 @@ import { TeamMark } from "@/features/schedule/team-mark";
 import { PATCH_VERDICTS, type PatchVerdict } from "@/lib/catalog/patch-tone";
 import { formatKda } from "@/lib/stats/kda";
 import type { PlayerInsights, PlayerProfile } from "@/server/services/esports/team-service";
+import { Missing } from "@/features/common/missing";
 
 /** 常用英雄的近期官方改動（選手頁計算後傳入）。 */
 export interface ChampionPatchLine {
@@ -68,7 +69,10 @@ function Section({
       aria-labelledby={id}
       className={`motion-rise min-w-0 ${stretch ? "flex flex-col" : ""}`}
     >
-      <h2 id={id} className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+      <h2
+        id={id}
+        className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
+      >
         <Icon size={14} aria-hidden="true" />
         {label}
         {sub && <span className="section-sub">{sub}</span>}
@@ -245,7 +249,7 @@ function Honors({
                     mode="float"
                   >
                     <span className="inline-flex items-center gap-1 tabular-nums">
-                      <MedalTrophy place={h.place} />
+                      <MedalTrophy place={h.place} competitionId={list[0].competition.id} />
                       <span
                         className={`font-semibold ${h.place === 1 && mostTitles > 0 && h.items.length === mostTitles ? "text-accent" : ""}`}
                       >
@@ -314,7 +318,7 @@ function Timeline({ stints }: { stints: PlayerInsights["timeline"] }) {
                 {s.games > 0 ? (
                   <RateValue rate={s.rate} games={s.games} />
                 ) : (
-                  <span className="text-xs text-muted">—</span>
+                  <Missing className="text-xs" />
                 )}
               </span>
             </li>
@@ -365,11 +369,11 @@ function Lanes({ lanes, scopeLabel }: { lanes: PlayerInsights["lanes"]; scopeLab
                 <Tip label="分均傷害：本人 vs 對手" mode="float" align="right">
                   <span className="w-20 text-right text-xs tabular-nums">
                     <span className={better(m.mine.dpm, m.theirs.dpm)}>
-                      {m.mine.dpm === null ? "—" : Math.round(m.mine.dpm)}
+                      {m.mine.dpm === null ? <Missing inline /> : Math.round(m.mine.dpm)}
                     </span>
                     <span className="text-muted/60"> / </span>
                     <span className={better(m.theirs.dpm, m.mine.dpm)}>
-                      {m.theirs.dpm === null ? "—" : Math.round(m.theirs.dpm)}
+                      {m.theirs.dpm === null ? <Missing inline /> : Math.round(m.theirs.dpm)}
                     </span>
                   </span>
                 </Tip>
@@ -444,7 +448,7 @@ function Trend({ trend }: { trend: PlayerInsights["trend"] }) {
               <li key={t.year} className="flex w-14 flex-col items-center gap-1 text-xs">
                 <RateValue rate={t.rate} games={t.games} className="tabular-nums" />
                 <Tip
-                  label={`${t.year}：${t.games} 局、KDA ${formatKda(t.kda, 2)}、分均傷害 ${t.dpm === null ? "—" : Math.round(t.dpm)}、分均補刀 ${t.cspm === null ? "—" : t.cspm.toFixed(1)}`}
+                  label={`${t.year}：${t.games} 局、KDA ${formatKda(t.kda, 2)}、分均傷害 ${t.dpm === null ? "–" : Math.round(t.dpm)}、分均補刀 ${t.cspm === null ? "–" : t.cspm.toFixed(1)}`}
                   mode="float"
                 >
                   {/* 長條改中性色（使用者 2026-11-05：紅綠留給上方的勝率數字，圖形少用顏色）；樣本不足時更淡。 */}
@@ -563,7 +567,7 @@ function WinLoss({
     const med = medians[r.key];
     const avg = r.pick(overall);
     return [
-      `${side}：${v === null ? "—" : r.fmt(v)}（${games} 局）`,
+      `${side}：${v === null ? "–" : r.fmt(v)}（${games} 局）`,
       med === undefined ? null : `中位數：${r.fmt(med)}（同位置）`,
       avg === null ? null : `AVG：${r.fmt(avg)}（全部 ${overall.games} 局）`,
       `說明：${r.hint}`,
@@ -651,7 +655,7 @@ function WinLoss({
                 >
                   <span className="flex items-center gap-2">
                     {w === null ? (
-                      <span className="w-12 text-muted">—</span>
+                      <Missing className="w-12" />
                     ) : (
                       <Tip label={valueTip("勝場", split.win.games, r, w)} mode="float">
                         <span
@@ -711,7 +715,7 @@ function WinLoss({
                       </span>
                     </Tip>
                     {l === null ? (
-                      <span className="w-12 text-right text-muted">—</span>
+                      <Missing className="w-12" />
                     ) : (
                       <Tip
                         label={valueTip("敗場", split.loss.games, r, l)}
@@ -782,12 +786,18 @@ function Style({ style, scopeLabel }: { style: PlayerInsights["style"]; scopeLab
           <p className="mb-1.5 flex justify-between text-xs text-muted">
             <span>Game Duration</span>
             <Tip
-              label={`平均每局 ${style.avgMinutes.value === null ? "—" : style.avgMinutes.value.toFixed(1)} 分鐘（${style.avgMinutes.games} 局有完整起訖時間）`}
+              label={`平均每局 ${style.avgMinutes.value === null ? "–" : style.avgMinutes.value.toFixed(1)} 分鐘（${style.avgMinutes.games} 局有完整起訖時間）`}
               mode="float"
               align="right"
             >
               <span className="tabular-nums">
-                Avg {style.avgMinutes.value === null ? "—" : style.avgMinutes.value.toFixed(1)} min
+                Avg{" "}
+                {style.avgMinutes.value === null ? (
+                  <Missing inline />
+                ) : (
+                  style.avgMinutes.value.toFixed(1)
+                )}{" "}
+                min
               </span>
             </Tip>
           </p>
@@ -881,18 +891,38 @@ export function ChampionPatches({
                 >
                   {c.name}
                 </Link>
-                <span className="text-xs text-muted tabular-nums">{gamesLabel(c.games)}</span>
+                {/* 窄欄放不下「20 Games」，改成「20 G」讓英雄名不被截斷（使用者 2026-11-28「跑版了」）。 */}
+                <Tip label={`這段期間玩了 ${c.games} 局`} mode="float">
+                  <span className="w-9 shrink-0 text-right text-xs text-muted tabular-nums">
+                    {c.games} G
+                  </span>
+                </Tip>
+                {/* 圖示＋版本號，Buff／Nerf 文字放懸停（窄欄空間給英雄名，使用者 2026-11-28）。 */}
                 {c.latest && verdict && Icon ? (
-                  <Link
-                    href={`/patches?v=${c.latest.version}`}
-                    className={`flex w-24 items-center justify-end gap-1.5 text-xs ${VERDICT_TONE[c.latest.verdict]}`}
+                  <Tip
+                    label={`${verdict.label}：${c.latest.version} 版`}
+                    mode="float"
+                    align="right"
+                    className="w-16 shrink-0 justify-end"
                   >
-                    <Icon size={14} aria-hidden="true" />
-                    {verdict.label}
-                    <span className="text-muted tabular-nums">{c.latest.version}</span>
-                  </Link>
+                    <Link
+                      href={`/patches?v=${c.latest.version}`}
+                      aria-label={`${verdict.label} ${c.latest.version}`}
+                      className={`flex items-center gap-1.5 text-xs ${VERDICT_TONE[c.latest.verdict]}`}
+                    >
+                      <Icon size={14} aria-hidden="true" />
+                      <span className="text-muted tabular-nums">{c.latest.version}</span>
+                    </Link>
+                  </Tip>
                 ) : (
-                  <span className="w-24 text-right text-xs text-muted">No changes</span>
+                  <Tip
+                    label="近期版本沒有改動"
+                    mode="float"
+                    align="right"
+                    className="w-16 shrink-0"
+                  >
+                    <Missing />
+                  </Tip>
                 )}
               </li>
             );

@@ -84,4 +84,13 @@ describe("findGprTeam", () => {
     expect(m.get("t1")).toEqual({ code: "T1", name: "T1" });
     expect(m.size).toBe(1);
   });
+
+  it("名稱完全相同的優先，不被名單前面同簡稱的隊伍搶走（TT：Team TheShy vs ThunderTalk Gaming）", () => {
+    const snap: GprSnapshot = { ...snapshot, teams: [team("tt", "TT", "ThunderTalk Gaming")] };
+    const m = pairGprTeams(snap, [
+      { code: "TT", name: "Team TheShy" },
+      { code: "TT", name: "ThunderTalk Gaming" },
+    ]);
+    expect(m.get("tt")?.name).toBe("ThunderTalk Gaming");
+  });
 });

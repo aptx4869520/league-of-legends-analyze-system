@@ -1,6 +1,6 @@
 import path from "node:path";
 import type Database from "better-sqlite3";
-import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
+import { SUPPORTED_COMPETITIONS, dbKindOf } from "@/lib/config/competitions";
 import type { Item } from "@/lib/domain/catalog";
 import type { SourceProvider } from "@/lib/domain/provenance";
 import { DataDragonClient, httpFetcher } from "@/server/providers/ddragon/client";
@@ -59,6 +59,8 @@ export async function fetchLeaguepediaTables(
   client: LeaguepediaClient,
   page: string,
   exclude: readonly string[] = [],
+  /** 只讀賽程與系列賽比分，不讀單局、選手數據（盃賽用：只列賽程、不算統計，使用者 2026-11-25）。 */
+  options: { scheduleOnly?: boolean } = {},
 ): Promise<LeaguepediaTables> {
   const where = [
     `OverviewPage LIKE ${quote(`${page}%`)}`,
@@ -71,21 +73,25 @@ export async function fetchLeaguepediaTables(
     where,
     orderBy: "DateTime_UTC",
   });
-  const games = await client.query({
-    tables: "ScoreboardGames",
-    fields:
-      "MatchId,GameId,N_GameInMatch,DateTime_UTC,Gamelength_Number,Team1,Team2,Winner,Patch," +
-      "Team1Kills,Team2Kills,Team1Towers,Team2Towers,Team1Inhibitors,Team2Inhibitors," +
-      "Team1Dragons,Team2Dragons,Team1Barons,Team2Barons,Team1RiftHeralds,Team2RiftHeralds," +
-      "Team1VoidGrubs,Team2VoidGrubs,Team1Gold,Team2Gold,Team1Bans,Team2Bans",
-    where,
-  });
-  const players = await client.query({
-    tables: "ScoreboardPlayers",
-    fields:
-      "GameId,Name,Link,Team,Role,Champion,Kills,Deaths,Assists,CS,Gold,DamageToChampions,VisionScore,Items,SummonerSpells",
-    where,
-  });
+  const games = options.scheduleOnly
+    ? []
+    : await client.query({
+        tables: "ScoreboardGames",
+        fields:
+          "MatchId,GameId,N_GameInMatch,DateTime_UTC,Gamelength_Number,Team1,Team2,Winner,Patch," +
+          "Team1Kills,Team2Kills,Team1Towers,Team2Towers,Team1Inhibitors,Team2Inhibitors," +
+          "Team1Dragons,Team2Dragons,Team1Barons,Team2Barons,Team1RiftHeralds,Team2RiftHeralds," +
+          "Team1VoidGrubs,Team2VoidGrubs,Team1Gold,Team2Gold,Team1Bans,Team2Bans",
+        where,
+      });
+  const players = options.scheduleOnly
+    ? []
+    : await client.query({
+        tables: "ScoreboardPlayers",
+        fields:
+          "GameId,Name,Link,Team,Role,Champion,Kills,Deaths,Assists,CS,Gold,DamageToChampions,VisionScore,Items,SummonerSpells",
+        where,
+      });
   const names = [
     ...new Set(
       [...schedule, ...games].flatMap((r) => [r.Team1, r.Team2]).filter((n): n is string => !!n),
@@ -190,7 +196,7 @@ export function previewLeaguepedia(
     ? catalog.champions(version, locale).map((c) => ({ id: c.id, slug: c.slug }))
     : [];
   const convert = convertLeaguepedia(tables, {
-    competition,
+    competition: { ...competition, kind: dbKindOf(competition) },
     season: options.season,
     page: options.page,
     resolveChampion: championResolver(champions),

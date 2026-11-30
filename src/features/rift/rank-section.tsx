@@ -25,6 +25,7 @@ import type { ApexCutoffsFile, ApexLadder } from "@/server/services/rankings/ape
 import type { RankDistributionFile } from "@/server/services/rankings/rank-distribution-service";
 import { DistributionChart, TierCards, useRankDistribution } from "./rank-visuals";
 import { HeroBackdrop, RankFrame, TierDetail } from "./rank-stage";
+import { Missing } from "@/features/common/missing";
 
 /** Riot API 每區大師榜最多回 1 萬筆，剛好 1 萬代表實際更多。 */
 const MASTER_CAP = 10_000;
@@ -259,7 +260,7 @@ function ApexTable({
     <td className="text-right tabular-nums">
       <span className="flex flex-col items-end gap-1 leading-none">
         <span className={`font-semibold ${ladder.minLp === top ? "text-accent" : ""}`}>
-          {ladder.minLp === null ? "–" : `${int(ladder.minLp)} LP`}
+          {ladder.minLp === null ? <Missing /> : `${int(ladder.minLp)} LP`}
         </span>
         <span className="text-[11px] text-muted">
           {int(ladder.players)}
@@ -341,7 +342,7 @@ function ApexTable({
                     <td
                       className={`text-right tabular-nums ${r.share !== null && r.share === minShare ? "font-semibold text-accent" : ""}`}
                     >
-                      {r.share === null ? "–" : `${r.share.toFixed(3)}%`}
+                      {r.share === null ? <Missing /> : `${r.share.toFixed(3)}%`}
                     </td>
                   </tr>
                 );

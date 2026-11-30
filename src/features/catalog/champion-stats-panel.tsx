@@ -169,7 +169,7 @@ export function ChampionStatsPanel({
               </dt>
               <dd className="min-w-0">
                 <Tip
-                  label={`條長：在全英雄 1–${MAX_LEVEL} 級的範圍（${fixed(min)}–${fixed(max)}）中的位置；▼：${level} 級全英雄中位數 ${median === null ? "—" : fixed(median)}`}
+                  label={`條長：在全英雄 1–${MAX_LEVEL} 級的範圍（${fixed(min)}–${fixed(max)}）中的位置；▼：${level} 級全英雄中位數 ${median === null ? "–" : fixed(median)}`}
                   mode="float"
                   className="w-full [&>span:first-child]:w-full"
                 >

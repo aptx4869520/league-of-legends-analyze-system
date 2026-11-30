@@ -46,10 +46,14 @@
 
 ```bash
 npm install
-npm run dev        # http://localhost:3200
+npm run dev            # 開發伺服器 http://localhost:3210（改程式時用，熱更新）
+npm run front          # 大門 http://localhost:3200（朋友與日常瀏覽都從這裡進）
+npm run deploy:local   # 建置正式版並切換上線（不中斷）
 ```
 
-預設埠為 3200（避免與其他常用 3000 的專案衝突）。要改用其他埠：`npx next dev -H 127.0.0.1 -p 4000`。
+3200 是大門：轉給目前上線的正式版（3201／3202 輪流）；還沒部署或正式版停了時退回 3210 的開發伺服器。正式版不用即時編譯，首頁約 0.5 秒（開發模式 1.5～2 秒、第一次開要 10 秒以上）。`npm run deploy:local -- --status` 看目前上線的版本，`-- --stop` 關掉正式版。
+
+開機自動啟動：`npm run autostart -- install`（macOS launchd，登入後自動開大門、開發伺服器，並沿用上次的建置恢復正式版；大門當掉會自動重開）。`-- status` 看狀態，`-- uninstall` 移除。
 
 只聽本機（`127.0.0.1`），同一個 Wi-Fi 的其他裝置連不到（ADR-267）。
 
@@ -63,7 +67,10 @@ npm run dev        # http://localhost:3200
 
 | 指令 | 用途 |
 |---|---|
-| `npm run dev` | 開發伺服器 |
+| `npm run dev` | 開發伺服器（3210） |
+| `npm run front` | 大門（3200，轉給上線中的正式版） |
+| `npm run deploy:local` | 建置正式版、預熱後切換上線 |
+| `npm run autostart -- install` | 設定開機自動啟動（launchd） |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | 產生路由型別並執行 TypeScript 檢查 |
 | `npm test` | Vitest 單元測試 |

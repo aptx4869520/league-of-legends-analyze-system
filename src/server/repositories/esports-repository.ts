@@ -1,3 +1,4 @@
+import { showEventOf } from "@/server/services/esports/show-events";
 import type Database from "better-sqlite3";
 import {
   PARTICIPANT_STAT_KEYS,
@@ -12,6 +13,10 @@ import {
   type Team,
   type TeamGameStats,
 } from "@/lib/domain/esports";
+import { NO_STATS_COMPETITION_IDS } from "@/lib/config/competitions";
+
+/** 不算統計的賽事（盃賽、表演賽）：隊伍戰績、近況查詢預設排除。 */
+const CUP_IDS: readonly string[] = NO_STATS_COMPETITION_IDS;
 
 const json = (v: unknown) => JSON.stringify(v);
 
@@ -446,6 +451,7 @@ export class EsportsRepository {
       competition,
       team1: s.team1Id ? this.team(s.team1Id) : null,
       team2: s.team2Id ? this.team(s.team2Id) : null,
+      ...eventOf(s),
     };
   }
 
@@ -781,10 +787,19 @@ export class EsportsRepository {
     return r ? { team: toTeam(r), role: r.roster_role as RosterEntry["role"] } : null;
   }
 
-  seriesOfTeam(teamId: string): SeriesView[] {
+  /**
+   * 隊伍的全部系列賽（新到舊）。預設不含盃賽（KeSPA Cup 等只列賽程、不算統計，使用者 2026-11-25）：
+   * 這裡的結果會拿去算戰績、對戰紀錄、近況，所以盃賽要明確傳 includeCups 才會出現。
+   */
+  seriesOfTeam(teamId: string, options: { includeCups?: boolean } = {}): SeriesView[] {
+    const cups = options.includeCups ? [] : CUP_IDS;
     return this.db
-      .prepare("SELECT * FROM series WHERE team1_id = ? OR team2_id = ? ORDER BY scheduled_at DESC")
-      .all(teamId, teamId)
+      .prepare(
+        `SELECT * FROM series WHERE (team1_id = ? OR team2_id = ?)
+           AND competition_id NOT IN (${cups.map(() => "?").join(",") || "''"})
+         ORDER BY scheduled_at DESC`,
+      )
+      .all(teamId, teamId, ...cups)
       .map((r) => this.view(toSeries(r)));
   }
 
@@ -796,9 +811,10 @@ export class EsportsRepository {
     return this.db
       .prepare(
         `SELECT * FROM series WHERE (team1_id = ? OR team2_id = ?) AND status = 'completed'
+           AND competition_id NOT IN (${CUP_IDS.map(() => "?").join(",") || "''"})
            AND (? IS NULL OR scheduled_at < ?) ORDER BY scheduled_at DESC LIMIT ?`,
       )
-      .all(teamId, teamId, before ?? null, before ?? null, limit)
+      .all(teamId, teamId, ...CUP_IDS, before ?? null, before ?? null, limit)
       .map((r) => this.view(toSeries(r)));
   }
 
@@ -1094,4 +1110,11 @@ function minutesBetween(start: string | null, end: string | null): number | null
   if (!start || !end) return null;
   const m = (Date.parse(end) - Date.parse(start)) / 60000;
   return Number.isFinite(m) && m > 0 ? m : null;
+}
+
+/** 表演賽附上所屬活動的名稱與 Logo（使用者 2026-11-25：賽程與系列賽頁都要顯示紅牛盃等活動名稱）。 */
+function eventOf(s: Series): Pick<SeriesView, "event"> {
+  if (s.competitionId !== "showmatch") return {};
+  const e = showEventOf(s.id);
+  return e ? { event: { slug: e.slug, name: e.name, logoId: e.logoId } } : {};
 }

@@ -12,6 +12,7 @@ import { KalshiMark } from "./kalshi-mark";
 import { PinnacleMark } from "./pinnacle-mark";
 import { PolymarketMark } from "./polymarket-mark";
 import { LiveTeamLogo } from "./team-logo";
+import { Missing } from "@/features/common/missing";
 
 /** 走勢圖座標（viewBox）；SVG 等比例拉伸，線寬用 non-scaling-stroke 保持細線。 */
 const W = 240;
@@ -63,7 +64,7 @@ function Side({
         align={align}
       >
         <span className="text-[11px] text-muted tabular-nums">
-          {payout === null ? "–" : `${payout.toFixed(2)}x`}
+          {payout === null ? <Missing /> : `${payout.toFixed(2)}x`}
         </span>
       </Tip>
     </span>
@@ -176,7 +177,7 @@ export function PredictionCard({
   return (
     <section aria-label="賽前預測">
       {title && (
-        <h2 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+        <h2 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
           <ChartCandlestick size={14} aria-hidden="true" className="shrink-0" />
           Market Odds<span className="section-sub">市場賠率</span>
         </h2>

@@ -172,7 +172,7 @@ function photoRank(r: { Tournament?: string | null; FileName?: string | null }):
  * 外部 ID 是頁面名，MediaWiki 會把首字轉大寫（KkOma），PlayerImages.Link 則保留原拼法（kkOma），
  * Cargo 比對區分大小寫，所以同時查首字小寫的寫法，再對回原本的名稱（2026-11-04 實測）。
  */
-async function playerFiles(
+export async function playerFiles(
   client: LeaguepediaClient,
   links: string[],
 ): Promise<Map<string, string>> {

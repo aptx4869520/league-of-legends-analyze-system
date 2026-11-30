@@ -3,6 +3,7 @@ import type { SeriesView, Team } from "@/lib/domain/esports";
 import type { BracketColumn } from "@/lib/esports/bracket";
 import { formatDateTime } from "@/lib/format";
 import { TeamLogoLink } from "./team-mark";
+import { Missing } from "@/features/common/missing";
 
 /**
  * 對戰樹（賽事總覽，參考 Sheep Tournament）。
@@ -154,7 +155,7 @@ function Side({
     >
       <TeamLogoLink team={team} size={20} />
       <span className="min-w-0 flex-1 truncate">{team?.code ?? "TBD"}</span>
-      <span className="tabular-nums">{score ?? "–"}</span>
+      <span className="tabular-nums">{score ?? <Missing />}</span>
     </span>
   );
 }

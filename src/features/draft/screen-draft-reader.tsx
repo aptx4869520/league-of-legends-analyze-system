@@ -107,6 +107,8 @@ const TICK_MS = 500;
 /** 自動存畫面（ADR-138）：結果改變時兩張至少隔多久；一直認不確定時多久存一張。 */
 const CAPTURE_CHANGE_MS = 3000;
 const CAPTURE_UNSURE_MS = 20_000;
+/** 診斷（暫時，使用者 2026-11-15：科加斯晚約 20 秒才採用）：認得出卻還沒採用的選用格，每秒存一張。找到原因後移除。 */
+const CAPTURE_DIAG_MS = 1000;
 const AUTO_SAVE_KEY = "lolas.bp-auto-save.v1";
 /** 已有選用時，選用格全暗多久才算新的一局（5 秒）。 */
 const NEW_DRAFT_TICKS = 10;
@@ -348,6 +350,8 @@ export function ScreenDraftReader({
   const draftGate = useRef(CLOSED_DRAFT_GATE);
   const timerSeen = useRef(false);
   const timerReading = useRef<TimerBarReading | null>(null);
+  /** 診斷（暫時，使用者 2026-11-15）：最後一輪選用格的判斷過程，存畫面時一起寫入。找到原因後移除。 */
+  const diag = useRef<Record<string, unknown> | null>(null);
   const timerLock = useRef(createTimerLock());
   /** 已經定案過的選用格：之後照一般規則，不再等計時條。 */
   const lockedSlots = useRef(new Set<string>());
@@ -962,6 +966,7 @@ export function ScreenDraftReader({
       const h = history.current.get(id) ?? [];
       return h.length >= STABLE_FRAMES.override && h.every((v) => v !== null && v === h[0]);
     };
+    const diagSlots: Record<string, Record<string, unknown>> = {};
     for (const r of raw) {
       const champ = r.champ && bestOf.get(r.champ) === r.dist ? r.champ : null;
       const h = [...(history.current.get(r.id) ?? []), champ].slice(-STABLE_FRAMES.override);
@@ -1001,6 +1006,30 @@ export function ScreenDraftReader({
       });
       next[r.side][r.kind][r.i] = value;
       if (value !== stable.current[r.side][r.kind][r.i]) changed = true;
+      // 診斷（暫時）：選用格走了哪條規則。
+      if (r.kind === "pick")
+        diagSlots[r.id] = {
+          champ: r.champ,
+          dist: Number(r.dist.toFixed(3)),
+          tentative: r.tentative,
+          dark: darkNow.has(r.id),
+          hist: h,
+          cur: current,
+          why:
+            r.id === lockedId
+              ? "timer-locked"
+              : r.kind === "pick" && r.i > maxPick && !current && !steady && !banGateOff.current
+                ? "ban-gate"
+                : r.id === heldId
+                  ? "lit-held"
+                  : barHeld.has(r.id)
+                    ? "bar-held"
+                    : r.tentative
+                      ? "tentative"
+                      : "stabilize",
+          prop: proposed,
+          val: value,
+        };
     }
     // 選用格連續 5 秒穩定是同一隻、禁用格卻還沒滿：多半是禁用格框偏了，這一局不再用禁用數量擋選用，並提示重新框選。
     if (
@@ -1019,7 +1048,11 @@ export function ScreenDraftReader({
       const [side, , i] = key.split("-") as ["blue" | "red", string, string];
       const h = history.current.get(key) ?? [];
       const held = h.length >= STABLE_FRAMES.override && h.every((v) => v && v === h[0]);
-      if (!held && !stable.current[side].pick[Number(i)]) next[side].pick[Number(i)] = null;
+      if (!held && !stable.current[side].pick[Number(i)]) {
+        if (next[side].pick[Number(i)] && diagSlots[key])
+          diagSlots[key].blockedBy = "earlier-empty";
+        next[side].pick[Number(i)] = null;
+      }
     }
     // 換位整方一次更新（swapAssign）：只在選完（或只剩最後一手）之後，換位一定發生在選完之後。
     if (lastPick || allPicksFilled)
@@ -1044,7 +1077,20 @@ export function ScreenDraftReader({
         if (swapped.some((v, i) => v !== stable.current[side].pick[i])) changed = true;
       }
     stable.current = next;
-    captureFrame(changed, unsureFrame());
+    // 診斷（暫時）：這一輪的計時條、輪到誰、鎖定事件與每個選用格的判斷。
+    const pendingPick = picks.some((r) => r.champ && !r.tentative && !next[r.side].pick[r.i]);
+    diag.current = {
+      timer: timerReading.current,
+      turn,
+      lock: { locked: lockTick.locked, running: lockTick.running },
+      maxPick,
+      lastPick,
+      allPicksFilled,
+      banGateOff: banGateOff.current,
+      pendingPick,
+      slots: diagSlots,
+    };
+    captureFrame(changed, unsureFrame(), pendingPick);
     // 轉播上紅方禁用由最外側（右）往內填，由左往右讀要反過來，第一禁才會在第 1 格。
     detectSides(px);
     detectFirstPick(px);
@@ -1065,6 +1111,7 @@ export function ScreenDraftReader({
       (window as unknown as { __bpRecognized?: unknown }).__bpRecognized = {
         draft,
         cells: debugCells,
+        diag: diag.current,
         slugs: Object.fromEntries(champions.map((ch) => [ch.id, ch.slug])),
       };
     const key = JSON.stringify(draft);
@@ -1122,14 +1169,14 @@ export function ScreenDraftReader({
    * 自動存畫面（ADR-138）：辨識結果改變時存一張（最值得學的時刻），有格子一直認不確定時每 CAPTURE_UNSURE_MS 存一張。
    * 不每張都存，也不擋辨識：編碼在背景做，存檔失敗就停在這一場並提示。只存分享中的畫面，不存拖進來的截圖。
    */
-  function captureFrame(changed: boolean, unsure: boolean) {
+  function captureFrame(changed: boolean, unsure: boolean, pending = false) {
     const c = capture.current;
     const frame = frameRef.current;
     const { key, on } = captureRef.current;
     if (!key || !stream || !on || c.stopped || !frame) return;
     const now = Date.now();
-    const wait = changed ? CAPTURE_CHANGE_MS : CAPTURE_UNSURE_MS;
-    if ((!changed && !unsure) || now - c.last < wait) return;
+    const wait = pending ? CAPTURE_DIAG_MS : changed ? CAPTURE_CHANGE_MS : CAPTURE_UNSURE_MS;
+    if ((!changed && !unsure && !pending) || now - c.last < wait) return;
     c.last = now;
     const meta = JSON.stringify(frameMeta(frame));
     frame.toBlob((blob) => {
@@ -1194,6 +1241,8 @@ export function ScreenDraftReader({
       samples: Object.fromEntries(
         [...lastSample.current].map(([k, v]) => [k, { id: v.id, dist: v.dist }]),
       ),
+      // 診斷（暫時）：最後一輪的判斷過程。
+      diag: diag.current,
     };
   }
 

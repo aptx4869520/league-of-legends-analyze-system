@@ -25,6 +25,7 @@ import type { GameState } from "@/server/services/match/match-service";
 import type { ReplayEvent } from "@/server/services/match/replay";
 import { ScoreboardView } from "./scoreboard-view";
 import { NoteTip, SubTip } from "@/features/common/tip";
+import { Missing } from "@/features/common/missing";
 
 type Mode = "manual" | "replay";
 type Fetch = { at: number; error: string | null };
@@ -425,7 +426,7 @@ function ReplayConsole({
       <ProvenanceBar
         mode="模擬"
         source="自製示範時間軸"
-        updated="—"
+        updated="–"
         stale={false}
         lastEvent={null}
       />
@@ -502,7 +503,7 @@ function ProvenanceBar({
       </span>
       <span>來源：{source}</span>
       <span>更新：{updated}</span>
-      <span>最後事件：{lastEvent ? formatDateTime(lastEvent) : "—"}</span>
+      <span>最後事件：{lastEvent ? formatDateTime(lastEvent) : <Missing inline />}</span>
       <span>Delay: unknown</span>
     </div>
   );
@@ -534,7 +535,7 @@ function Timeline({
     <section aria-labelledby="timeline-heading">
       <h2
         id="timeline-heading"
-        className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+        className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
       >
         Timeline
         <SubTip label="最新的事件在最上面。">事件時間線</SubTip>

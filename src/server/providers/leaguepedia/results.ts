@@ -64,6 +64,41 @@ export async function fetchTournamentResults(
     .filter((r) => r.page && r.team && r.place && r.dateStart);
 }
 
+/** 讀取指定賽事頁的名次（盃賽用：不限等級，Demacia Cup Global Invitational、亞運在 Leaguepedia 是 Secondary）。 */
+export async function fetchPageResults(
+  client: Pick<LeaguepediaClient, "query">,
+  pages: readonly string[],
+): Promise<ResultRow[]> {
+  if (pages.length === 0) return [];
+  const list = pages.map((p) => `'${p.replace(/'/g, "\\'")}'`).join(",");
+  const rows = await client.query({
+    tables: "TournamentResults=TR,Tournaments=T,Leagues=L,TeamRedirects=TRed",
+    joinOn: "TR.OverviewPage=T.OverviewPage,T.League=L.League,TR.Team=TRed.AllName",
+    fields:
+      "TR.OverviewPage=Page,TR.Team=Team,TRed._pageName=TeamPage,TR.Place=Place,TR.Place_Number=PlaceNumber,L.League_Short=League,T.Region=Region,T.Split=Split,T.IsPlayoffs=IsPlayoffs,T.DateStart=DateStart,T.Date=DateEnd",
+    where: `TR.OverviewPage IN (${list})`,
+    orderBy: "T.DateStart",
+  });
+  return rows
+    .map((r) => {
+      const n = Number(text(r.PlaceNumber));
+      return {
+        page: text(r.Page),
+        team: text(r.Team),
+        teamPage: text(r.TeamPage) || null,
+        place: text(r.Place),
+        placeNumber: Number.isFinite(n) && n > 0 ? n : null,
+        league: text(r.League),
+        region: text(r.Region),
+        split: text(r.Split) || null,
+        isPlayoffs: text(r.IsPlayoffs) === "1",
+        dateStart: text(r.DateStart),
+        dateEnd: text(r.DateEnd) || null,
+      };
+    })
+    .filter((r) => r.page && r.team && r.place && r.dateStart);
+}
+
 export interface TeamRename {
   from: string;
   to: string;

@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { LineFade } from "@/features/common/line-fade";
+import { Missing } from "@/features/common/missing";
 
 export interface TrendPoint {
   date: string;
@@ -26,7 +27,7 @@ export function RankTrend({
   const id = useId().replace(/:/g, "");
   const ref = useRef<SVGSVGElement>(null);
   const [active, setActive] = useState<number | null>(null);
-  if (points.length < 2) return <span className="text-xs text-muted">—</span>;
+  if (points.length < 2) return <Missing className="text-xs" />;
   const W = width;
   const H = height;
   const PAD_TOP = 9; // 最好名次的標籤放在線上方

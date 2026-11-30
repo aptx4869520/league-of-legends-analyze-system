@@ -59,6 +59,7 @@ import { ChampionStatsPanel } from "@/features/catalog/champion-stats-panel";
 import { AbilityLeveling, ChampionInfoPanel } from "@/features/catalog/champion-wiki-info";
 import { loadWikiChampions } from "@/server/services/catalog/wiki-champions";
 import { InfoTip, SubTip, Tip } from "@/features/common/tip";
+import { Missing } from "@/features/common/missing";
 
 export default function ChampionPage(props: PageProps<"/champions/[slug]">) {
   return (
@@ -246,7 +247,8 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
       {/* 往下捲時大標頭收起、導覽列下方滑出精簡標頭（與選手頁相同的 CollapsingHero，使用者 2026-11-12，ADR-429）。 */}
       <CollapsingHero
         hero={
-          <header className="relative isolate mt-4 flex flex-wrap items-center gap-x-6 gap-y-5 rounded-2xl p-6">
+          // 上距 8px（使用者 2026-11-26）：上方列 36px＋8px，和右欄第一張卡切齊（同全站三欄頁）。
+          <header className="relative isolate mt-2 flex flex-wrap items-center gap-x-6 gap-y-5 rounded-2xl p-6">
             <div className="flex items-center gap-4">
               {/* 英雄頭像發光並緩慢呼吸，圖片本身有立體光感（LitImage＋portrait-glow，使用者 2026-11-06）。 */}
               <LitImage
@@ -287,7 +289,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
                 <span className="inline-flex items-center gap-1">
                   <Percent size={13} aria-hidden="true" className="text-muted" />
                   <span className={rateTone(stat?.winRate.rate ?? null, stat?.picks ?? 0)}>
-                    {stat?.winRate.rate == null ? "—" : pct(stat.winRate.rate)}
+                    {stat?.winRate.rate == null ? <Missing /> : pct(stat.winRate.rate)}
                   </span>
                 </span>
               </Tip>
@@ -336,7 +338,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
             />
           )}
           <div>
-            <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+            <h3 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
               Common Items<span className="section-sub">常用裝備</span>
               <InfoTip label="上方數字：出現比例 · 下方數字：勝率" />
             </h3>
@@ -351,7 +353,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
           {/* 選手排行只有職業賽有（單排不保存玩家名稱，ADR-026），切到單排時整塊隱藏。 */}
           {source === "pro" && (
             <div>
-              <h3 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+              <h3 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
                 Top Players<span className="section-sub">最常使用的選手</span>
               </h3>
               <TopPlayers players={allPlayers.slice(0, 5)} baseline={playerBaseline(allPlayers)} />
@@ -373,7 +375,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
       <section aria-labelledby="abilities-heading" className="mt-6">
         <h2
           id="abilities-heading"
-          className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted"
+          className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
         >
           Abilities
           {w ? (

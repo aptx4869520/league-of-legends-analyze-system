@@ -8,6 +8,7 @@ import {
   type SideState,
 } from "@/lib/match/events";
 import { GoldDiffChart } from "./gold-diff-chart";
+import { Missing } from "@/features/common/missing";
 
 /** 經濟差條的滿格值；超過時條長封頂，數字照實顯示。 */
 const GOLD_SCALE = 10_000;
@@ -146,7 +147,7 @@ function ObjectiveRow({ state, reverse = false }: { state: SideState; reverse?: 
 
 function DragonList({ state, reverse = false }: { state: SideState; reverse?: boolean }) {
   if (state.dragons.length === 0) {
-    return <p className={`text-muted ${reverse ? "text-right" : ""}`}>—</p>;
+    return <Missing />;
   }
   return (
     <ul className={`flex flex-wrap gap-1.5 ${reverse ? "justify-end" : ""}`}>

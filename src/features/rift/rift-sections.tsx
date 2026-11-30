@@ -456,7 +456,7 @@ export function ObjectiveList({ query }: { query: string }) {
           <section aria-labelledby="objective-heading">
             <h3
               id="objective-heading"
-              className="section-label mb-3 flex items-center gap-1.5 text-sm text-muted"
+              className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
             >
               Objectives<span className="section-sub">地圖物件</span>
             </h3>
@@ -480,7 +480,7 @@ export function ObjectiveList({ query }: { query: string }) {
           <section aria-labelledby="drake-heading">
             <h3
               id="drake-heading"
-              className="section-label mb-3 flex items-center gap-1.5 text-sm text-muted"
+              className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
             >
               Drakes<span className="section-sub">元素龍與龍魂</span>
             </h3>

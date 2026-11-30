@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DASH_TINT, LOSS_TINT, WIN_TINT } from "@/features/common/record-text";
 import { Tip } from "@/features/common/tip";
 import { RoleIcon, roleName } from "@/features/common/viz";
 import { TeamMark } from "@/features/schedule/team-mark";
@@ -14,6 +15,7 @@ import type {
   DailyPlayer,
 } from "@/server/services/soloq/pro-soloq-daily";
 import type { ChampionMeta } from "./pro-soloq-view";
+import { Missing, orMissing } from "@/features/common/missing";
 
 const pct = (w: number, g: number) => (g > 0 ? `${Math.round((w / g) * 100)}%` : "–");
 const kdaText = (v: number | null) => (v === null ? "–" : v.toFixed(1));
@@ -58,7 +60,7 @@ export function DailyBoardView({
             key={t.gprTeamId}
             data-region
             aria-label={team?.name ?? t.name}
-            className="self-start rounded-xl bg-surface/60 p-3"
+            className="self-start rounded-xl bg-surface p-3"
           >
             <header className="mb-1 flex items-center gap-2 border-b border-border/60 pb-2 text-sm">
               <TeamMark team={team} size={22} />
@@ -78,9 +80,9 @@ export function DailyBoardView({
                   一樣好讀；總場數只是樣本量參考，暗一階、字小一號並拉開距離。分隔號淡一點。 */}
               <span className="ml-auto flex items-center gap-3 text-xs tabular-nums">
                 <span>
-                  <span className="text-foreground">{t.wins}</span>
-                  <span className="text-muted">–</span>
-                  <span className="text-foreground">{t.losses}</span>
+                  <span className={WIN_TINT}>{t.wins}</span>
+                  <span className={DASH_TINT}>–</span>
+                  <span className={LOSS_TINT}>{t.losses}</span>
                 </span>
                 <span className="text-[0.6875rem] text-muted/70">{t.games} G</span>
                 {/* 整隊評分（使用者 2026-11-09）：與選手列的評分圓環同一欄、同大小。 */}
@@ -203,11 +205,11 @@ function PlayerRow({
               <>
                 <span className="text-muted">KDA </span>
                 <span className={p.kda !== null && p.kda >= 4 ? "font-semibold text-warn" : ""}>
-                  {kdaText(p.kda)}
+                  {orMissing(kdaText(p.kda), true)}
                 </span>
               </>
             ) : (
-              <span className="text-muted">—</span>
+              <Missing />
             )}
           </span>
           {/* 勝敗以「–」為中心：勝場靠右、敗場靠左，各列的分隔號對齊（使用者 2026-11-08）。 */}
@@ -215,9 +217,9 @@ function PlayerRow({
             {p.games > 0 && (
               <Tip label={`勝率 ${pct(p.wins, p.games)}`} mode="float" align="right">
                 <span className="flex">
-                  <span className="w-5.5 text-right text-foreground">{p.wins}</span>
-                  <span className="text-muted">–</span>
-                  <span className="w-5.5 text-left text-foreground">{p.losses}</span>
+                  <span className={`w-5.5 text-right ${WIN_TINT}`}>{p.wins}</span>
+                  <span className={DASH_TINT}>–</span>
+                  <span className={`w-5.5 text-left ${LOSS_TINT}`}>{p.losses}</span>
                 </span>
               </Tip>
             )}
@@ -257,7 +259,7 @@ function ChampionCell({
   const name = meta?.name ?? c.championId;
   // 螢幕閱讀器讀的文字；畫面上是 ChampionCard 的圖示版。
   const label = [
-    `${name} · ${c.games} 場 ${c.wins}–${c.losses}（${pct(c.wins, c.games)}）`,
+    `${name} · ${c.games} 場 ${c.wins}-${c.losses}（${pct(c.wins, c.games)}）`,
     c.score !== null ? `Score ${c.score.toFixed(1)}` : null,
     c.kda !== null ? `KDA ${c.kda.toFixed(1)}` : null,
     c.goldDiff15 !== null ? `GD@15 ${Math.round(c.goldDiff15)}` : null,
@@ -294,10 +296,11 @@ function ChampionCell({
           )}
         </span>
       </Tip>
-      {/* 勝敗：W 白、L 灰（UI_DESIGN 第 37 條）。 */}
+      {/* 勝敗：白灰微染（使用者 2026-11-28 取代 UI_DESIGN 第 37 條的 W 白、L 灰）。 */}
       <span aria-hidden="true" className="text-[0.625rem] leading-none tabular-nums">
-        <span className="text-foreground/85">{c.wins}</span>
-        <span className="text-muted">-{c.losses}</span>
+        <span className={WIN_TINT}>{c.wins}</span>
+        <span className={DASH_TINT}>-</span>
+        <span className={LOSS_TINT}>{c.losses}</span>
       </span>
     </li>
   );
@@ -341,8 +344,8 @@ function ChampionCard({
       <span className={`${row} pt-1`}>
         <span className="text-muted">Games</span>
         <span className="text-muted tabular-nums">
-          {c.games} G · <span className="text-foreground">{c.wins}</span>–{c.losses} (
-          {pct(c.wins, c.games)})
+          {c.games} G · <span className={WIN_TINT}>{c.wins}</span>-
+          <span className={LOSS_TINT}>{c.losses}</span> ({orMissing(pct(c.wins, c.games), true)})
         </span>
       </span>
       {c.kda !== null && (
@@ -455,7 +458,7 @@ function ScoreRing({ score, size }: { score: number | null; size: number }) {
       <span
         className={`font-semibold tabular-nums ${size <= 24 ? "text-[0.625rem]" : "text-[0.6875rem]"}`}
       >
-        {score === null ? "–" : Math.round(score)}
+        {score === null ? <Missing /> : Math.round(score)}
       </span>
     </span>
   );
@@ -490,7 +493,7 @@ function ScoreBar({ score }: { score: number | null }) {
   return (
     <span className={`flex w-full flex-col items-end gap-1.5 ${formScoreTone(score)}`}>
       <span className="text-base leading-none font-semibold tabular-nums">
-        {score === null ? "–" : score.toFixed(1)}
+        {score === null ? <Missing /> : score.toFixed(1)}
       </span>
       <span
         aria-hidden="true"

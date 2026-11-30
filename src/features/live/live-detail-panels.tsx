@@ -38,6 +38,7 @@ import { ScoreRing } from "@/features/stats/champion-stats-table";
 import { gameScore, SCORE_LABELS, type GameScoreScale } from "@/lib/live/game-score";
 import type { StatColumn, StatContext } from "@/lib/live/stat-modes";
 import { StatModeHead, useStatModes, type ColumnMode } from "./stat-mode-head";
+import { Missing, orMissing } from "@/features/common/missing";
 
 /**
  * 即時分析的延伸面板（ADR-035）：只用 livestats 實際提供的欄位。
@@ -584,11 +585,11 @@ export function TeamCompare({ view }: { view: LiveGameView }) {
           <div key={row.label}>
             <div className="grid grid-cols-[1fr_auto_1fr] items-baseline text-sm tabular-nums">
               <span className={leadTone(row.l, row.r)}>
-                {row.l === null ? "—" : row.fmt(row.l)}
+                {row.l === null ? <Missing /> : row.fmt(row.l)}
               </span>
               <span className="text-xs text-muted">{row.label}</span>
               <span className={`text-right ${leadTone(row.r, row.l)}`}>
-                {row.r === null ? "—" : row.fmt(row.r)}
+                {row.r === null ? <Missing /> : row.fmt(row.r)}
               </span>
             </div>
             <div className="mt-1">
@@ -909,7 +910,7 @@ function DetailCell({
       >
         <Tip label="隊內傷害佔比" mode="float" align={mirror ? "right" : "left"}>
           <span className={`w-7 ${bestTone(p.damageShare, top.damageShare)}`}>
-            {p.damageShare === null ? "—" : pct(p.damageShare)}
+            {p.damageShare === null ? <Missing /> : pct(p.damageShare)}
           </span>
         </Tip>
         <ShareBar
@@ -969,7 +970,7 @@ const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(Mat
  * 賽後統計（局結束後顯示於最上方）：雙方 KDA、經濟、物件一行、禁用，下方分成兩種表
  * （使用者 2026-11-06：把局內的選手對位併進來，不左右捲動也不塞滿）：
  * Stats＝藍紅各一塊的數字欄；Build＝雙方鏡像的符文、召喚師技能、技能順序與裝備。
- * 即時來源沒有的欄位取本機匯入資料；沒有匯入時顯示「—」並提示。
+ * 即時來源沒有的欄位取本機匯入資料；沒有匯入時顯示「–」並提示。
  */
 export function PostGamePanel({
   view,
@@ -1250,7 +1251,7 @@ function BuildTable({
   return (
     <div className="@container mt-6 rounded-lg bg-background/40 px-3 py-2">
       {/* 區段標題而非隊名的同層級（使用者 2026-11-06：跟隊名同樣式會像第三支隊伍）：同 Game Stats 的小標＋副標＋淡出細線。 */}
-      <p className="section-label mb-2 flex items-center gap-1 text-xs text-muted">
+      <p className="section-label mb-2 min-h-9 flex items-center gap-1 text-xs text-muted">
         Build<span className="section-sub">符文與出裝</span>
       </p>
       {ROLE_ORDER.map((role) => (
@@ -1308,7 +1309,7 @@ function ObjectiveLine({
             >
               <ObjectiveIcon kind={row.kind} size={18} />
               {/* 數字緊貼自己的圖示、組與組之間拉開，才不會配錯；沒有資料用短橫線（使用者 2026-11-06）。 */}
-              <span className="num-trim">{mine ?? "–"}</span>
+              <span className="num-trim">{mine ?? <Missing />}</span>
             </span>
           </Tip>
         );
@@ -1425,7 +1426,7 @@ function TeamTable({
     if (!c) return null;
     const v = c.mode.value(p, statCtx);
     return {
-      text: v === null ? "—" : c.mode.text(v, p, statCtx),
+      text: v === null ? "–" : c.mode.text(v, p, statCtx),
       tone: bestTone(
         v,
         top((x) => c.mode.value(x, statCtx)),
@@ -1456,11 +1457,11 @@ function TeamTable({
             className="stat-roll-out absolute inset-x-0 top-0 text-center whitespace-nowrap"
             style={delay}
           >
-            {oldValue === null ? "—" : from.text(oldValue, p, statCtx)}
+            {oldValue === null ? <Missing /> : from.text(oldValue, p, statCtx)}
           </span>
         )}
         <span key={c.mode.id} className={`${v.tone} ${roll ? "stat-roll" : ""}`} style={delay}>
-          {v.text}
+          {orMissing(v.text)}
         </span>
       </span>
     );
@@ -1639,12 +1640,12 @@ function TeamTable({
                     top((x) => x.killParticipation),
                   )}`}
                 >
-                  {p.killParticipation === null ? "—" : pct(p.killParticipation)}
+                  {p.killParticipation === null ? <Missing /> : pct(p.killParticipation)}
                 </td>
                 {/* 比例條拿掉（使用者 2026-11-08）：旁邊已有數字，傷害比例另有「對英雄傷害」區塊。 */}
                 {statTd("dmg", p, i)}
                 <td className={`text-center ${bestTone(conv(p), top(conv))}`}>
-                  {conv(p) === null ? "—" : conv(p)!.toFixed(2)}
+                  {conv(p) === null ? <Missing /> : conv(p)!.toFixed(2)}
                 </td>
                 {has("taken") && statTd("taken", p, i, late)}
                 <td className="text-center">
@@ -1655,7 +1656,7 @@ function TeamTable({
                         (gd === null || gd === 0 ? "" : gd > 0 ? "text-win" : "text-loss")
                       }
                     >
-                      {gd === null ? "—" : signed(gd)}
+                      {gd === null ? <Missing /> : signed(gd)}
                     </span>
                     {flags.gd15 && ex?.gd15 !== null && ex?.gd15 !== undefined && (
                       <span className={`text-[10px] text-muted ${late}`}>
@@ -1683,7 +1684,7 @@ function TeamTable({
                 {has("vspm") && (
                   <td className={`text-center ${late}`}>
                     {ex?.vision === null || ex?.vision === undefined ? (
-                      "—"
+                      <Missing />
                     ) : (
                       <Tip
                         label={`視野分 ${ex.vision}${wards ? `；${wards}` : ""}`}
@@ -1697,7 +1698,11 @@ function TeamTable({
                 )}
                 {has("wards") && (
                   <td className="text-center text-muted">
-                    {p.wardsPlaced === null ? "—" : `${p.wardsPlaced}/${p.wardsDestroyed ?? 0}`}
+                    {p.wardsPlaced === null ? (
+                      <Missing />
+                    ) : (
+                      `${p.wardsPlaced}/${p.wardsDestroyed ?? 0}`
+                    )}
                   </td>
                 )}
                 {has("score") && (
@@ -1715,7 +1720,7 @@ function TeamTable({
                         </span>
                       </Tip>
                     ) : (
-                      "—"
+                      <Missing />
                     )}
                   </td>
                 )}

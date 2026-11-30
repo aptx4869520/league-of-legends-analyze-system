@@ -1,4 +1,5 @@
 import { CompareToggle } from "@/features/compare/compare-select";
+import { topRankTone } from "@/lib/stats/metric-tone";
 import Link from "next/link";
 import { GameImage } from "@/features/catalog/game-image";
 import { RankMovement } from "@/features/rankings/rank-movement";
@@ -20,6 +21,7 @@ import type {
   ChampionStat,
   StatsResult,
 } from "@/server/services/stats/stats-service";
+import { Missing } from "@/features/common/missing";
 
 export type ChampionStatsName = { name: string; slug: string; image: string; version: string };
 
@@ -69,7 +71,7 @@ const COLUMNS: ReadonlyArray<{ key: SortKey; label: string; tip: string }> = [
   },
 ];
 
-const dash = <span className="text-muted">—</span>;
+const dash = <Missing />;
 
 /** 可排序的欄位（使用者 2026-11-08：表頭點了切換高低）；name 是英雄名稱。 */
 export const STATS_SORT_KEYS = [
@@ -315,7 +317,8 @@ export function ChampionStatsTable({
         <thead>
           <tr className="text-xs text-muted">
             <th scope="col" className={`${th} w-8 text-center`}>
-              #
+              {/* 名次欄不放「#」（使用者 2026-11-26，全站留白）。 */}
+              <span className="sr-only">名次</span>
             </th>
             {movement && (
               <th scope="col" className={`${th} w-9`}>
@@ -449,7 +452,9 @@ function Row({
       data-team-search={n ? `${n.name} ${n.slug}`.toLowerCase() : undefined}
       className="group/rank border-t border-border/60 hover-glow"
     >
-      <td className="px-1.5 py-1 text-center text-xs text-muted tabular-nums">{rank}</td>
+      <td className="px-1.5 py-1 text-center text-xs tabular-nums">
+        <span className={topRankTone(rank, "text-muted")}>{rank}</span>
+      </td>
       {movement && (
         <td className="px-0 py-1">
           <RankMovement rank={rank} previous={movement.previous} label={movement.label} />

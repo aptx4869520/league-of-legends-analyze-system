@@ -1,5 +1,5 @@
 import { FilterMenu } from "@/features/common/filter-menu";
-import { Flag, Globe } from "@/features/common/icons";
+import { Flag, TrophyAll } from "@/features/common/icons";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import {
   ALL_COMPETITIONS,
@@ -32,7 +32,7 @@ export function CompetitionTabs({
     id === null ? (
       <Flag size={15} aria-hidden="true" />
     ) : id === ALL_COMPETITIONS ? (
-      <Globe size={15} aria-hidden="true" />
+      <TrophyAll size={17} aria-hidden="true" />
     ) : (
       <CompetitionMark competition={{ id }} size={18} />
     );

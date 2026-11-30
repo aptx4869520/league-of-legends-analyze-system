@@ -19,7 +19,7 @@ import { LogoGlow } from "@/features/common/logo-glow";
 import { EventHost } from "@/features/schedule/event-host";
 import { Bracket, StageBoard } from "@/features/schedule/bracket";
 import { MatchLine } from "@/features/schedule/match-row";
-import { outlierPercentileTone, percentileIn } from "@/lib/stats/metric-tone";
+import { outlierPercentileTone, percentileIn, topRankTone } from "@/lib/stats/metric-tone";
 import { findTeamSeed, teamSeeds } from "@/server/services/esports/team-seeds";
 import { ChampionStatsTable } from "@/features/stats/champion-stats-table";
 import { getStatsService } from "@/server/services/stats/stats-service";
@@ -43,6 +43,7 @@ import { FlowBoard, SwissBoard } from "@/features/schedule/stage-graph";
 import { computeStandings } from "@/server/services/esports/schedule-service";
 import { StandingsTable } from "@/features/schedule/standings-table";
 import { TeamLogoLink, TeamMark } from "@/features/schedule/team-mark";
+import { recentShowEvents, showEventShortName } from "@/server/services/esports/show-events";
 import { competitionLogoSrc } from "@/server/services/media/competition-logos";
 import { PageShell, Panel } from "@/features/shell/page-shell";
 import { ROLES, type Role, type SeriesView, type Team } from "@/lib/domain/esports";
@@ -65,13 +66,14 @@ import {
   IconText,
   MapPin,
   Radio,
+  TrophyStar,
   Swords,
   Network,
   Trophy,
   UserRound,
   Users,
   Award,
-  ListOrdered,
+  Podium,
   LayoutDashboard,
   ChartScatter,
   Grid3x3,
@@ -79,6 +81,7 @@ import {
   MoveHorizontal,
   MoveVertical,
   Table2,
+  ArrowLeft,
 } from "@/features/common/icons";
 import {
   ScatterChart,
@@ -95,12 +98,15 @@ import { draftSlotHeat } from "@/server/services/draft/draft-slots";
 import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
 import { RankRow } from "@/features/rankings/rank-row";
 import { teamLogoSrc } from "@/server/services/media/media-service";
+import { Missing } from "@/features/common/missing";
 
 type Tab = "overview" | "matches" | "stats";
 type StatView = "players" | "teams" | "champions";
 
 interface Query {
   year: number | null;
+  /** 表演賽的活動（show-events slug）。 */
+  event: string | null;
   tab: Tab;
   /** 總覽的階段（國際賽）；null＝預設。 */
   phase: string | null;
@@ -159,11 +165,16 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
   const sp = await searchParams;
   const yearParam = typeof sp.year === "string" ? Number(sp.year) : null;
   const service = getCompetitionService();
-  const d = service.detail(id, Number.isInteger(yearParam) ? yearParam : null);
+  const d = service.detail(
+    id,
+    Number.isInteger(yearParam) ? yearParam : null,
+    typeof sp.event === "string" ? sp.event : null,
+  );
   if (!d) notFound();
   const { phases, current: defaultPhase } = phasesOf(d);
   const q: Query = {
     year: d.year,
+    event: d.event?.slug ?? null,
     phase:
       typeof sp.phase === "string" && phases.some((p) => p.key === sp.phase)
         ? sp.phase
@@ -188,7 +199,8 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
   const href = (next: Partial<Query>) => {
     const m = { ...q, ...next };
     const p = new URLSearchParams();
-    if (m.year !== null && m.year !== d.years[0]) p.set("year", String(m.year));
+    if (m.event) p.set("event", m.event);
+    else if (m.year !== null && m.year !== d.years[0]) p.set("year", String(m.year));
     if (m.tab !== "overview") p.set("tab", m.tab);
     // 階段在每個分頁都有效：右欄戰績依階段分類（使用者 2026-11-08），總覽的賽程圖也跟著。
     if (m.phase && m.phase !== defaultPhase) p.set("phase", m.phase);
@@ -208,6 +220,11 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
     return `/competitions/${d.competition.id}${s ? `?${s}` : ""}`;
   };
   const others = service.list();
+  // 導覽列的表演賽：還沒結束的活動（紅牛盃等），沒有就顯示星形圖示。
+  const active = recentShowEvents().find((e) => !e.finished);
+  const activeShow = active
+    ? { slug: active.slug, name: active.name, logoId: active.logoId }
+    : null;
   // 右欄戰績依階段分類（入圍賽、瑞士輪／小組賽、淘汰賽；使用者 2026-11-08），每個分頁都一樣。
   const phaseSeries = q.phase
     ? [...d.results, ...d.upcoming].filter((s) => stagePhase(s.stage) === q.phase)
@@ -217,10 +234,10 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
     <PageShell
       right={
         <Panel
-          label={`Record · ${d.competition.code} ${d.year ?? ""}`}
+          label={`Record · ${d.event ? d.event.name : `${d.competition.code} ${d.year ?? ""}`}`}
           sub="戰績"
           id="standings-heading"
-          icon={ListOrdered}
+          icon={Podium}
         >
           {phases.length > 0 && (
             <nav aria-label="階段" className="mb-3 flex flex-wrap justify-center gap-1">
@@ -237,7 +254,11 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
               ))}
             </nav>
           )}
-          <StandingsTable rows={phaseSeries ? computeStandings(phaseSeries) : d.standings} />
+          <StandingsTable
+            rows={phaseSeries ? computeStandings(phaseSeries) : d.standings}
+            knockout={q.phase === "knockout"}
+            competitionId={d.competition.id}
+          />
           {/* 表格的說明圖示一律放右下角（使用者 2026-11-08）。 */}
           <div className="mt-3 flex justify-end">
             <InfoTip label="依已匯入的系列賽勝敗計算，非官方積分榜。" align="right" />
@@ -249,37 +270,40 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
       {/* 勾選兩列後從底部進比對頁（ADR-188）。 */}
       <CompareTray />
       <nav aria-label="賽事" className="flex flex-wrap items-center gap-1">
-        <Link
-          href="/competitions"
-          className="mr-2 inline-flex h-9 items-center text-sm text-muted hover:text-foreground"
-        >
-          ← Events
-        </Link>
         {others.map((c) => {
           const on = c.competition.id === d.competition.id;
+          // 表演賽用目前活動的 Logo 與名稱、連到那個活動（使用者 2026-11-25：不再顯示通用圖示＋「Show」）。
+          const ev = c.competition.id === "showmatch" ? (on ? d.event : activeShow) : null;
+          const name = ev?.name ?? c.competition.code;
           return (
             <Link
               key={c.competition.id}
-              href={`/competitions/${c.competition.id}`}
+              href={`/competitions/${c.competition.id}${ev ? `?event=${ev.slug}` : ""}`}
               aria-current={on ? "page" : undefined}
-              aria-label={c.ongoing ? `${c.competition.code}（Live）` : c.competition.code}
+              aria-label={c.ongoing ? `${name}（Live）` : name}
               className={`inline-flex h-9 items-center rounded-full px-2.5 ${on ? "glow-on" : "hover-glow"}`}
             >
-              <CompetitionMark competition={c.competition} size={20} />
+              {ev?.logoId ? (
+                <CompetitionMark competition={{ id: ev.logoId }} size={20} />
+              ) : c.competition.id === "showmatch" ? (
+                <TrophyStar size={20} aria-hidden="true" />
+              ) : (
+                <CompetitionMark competition={c.competition} size={20} />
+              )}
               {c.ongoing && (
                 <Radio size={12} aria-hidden="true" className="glow-live ml-1 text-loss" />
               )}
               <span aria-hidden="true" className="tip-label">
-                <span>{c.competition.code}</span>
+                <span>{name}</span>
               </span>
             </Link>
           );
         })}
       </nav>
-      {/* 比照系列賽頁看板：賽事 Logo 主色從左側暈開（使用者 2026-11-06）。 */}
-      <header className="group relative isolate mt-3 overflow-hidden rounded-xl bg-surface p-5">
+      {/* 比照系列賽頁看板：賽事 Logo 主色從左側暈開（使用者 2026-11-06）。上距 8px：切換列 36px＋8px，和側欄第一張卡切齊。 */}
+      <header className="group relative isolate mt-2 overflow-hidden rounded-xl bg-surface p-5">
         <LogoGlow
-          src={competitionLogoSrc(d.competition.id)}
+          src={competitionLogoSrc(d.event?.logoId ?? d.competition.id)}
           at="0% 50%"
           strength={45}
           reach={60}
@@ -287,13 +311,35 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
           dim="opacity-60"
           className="-z-10"
         />
+        {/* 返回：大卡最左上角，同選手頁與隊伍頁（使用者 2026-11-26）。 */}
+        <span className="absolute top-1 left-1 z-10">
+          <Tip label="Back to Events" mode="float" side="bottom">
+            <Link
+              href="/competitions"
+              aria-label="Back to Events"
+              className="flex size-8 items-center justify-center text-muted drop-shadow-[0_1px_3px_rgb(0_0_0/0.8)] hover-glow"
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+            </Link>
+          </Tip>
+        </span>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
-          <CompetitionMark competition={d.competition} size={64} />
+          <CompetitionMark
+            competition={d.event?.logoId ? { id: d.event.logoId } : d.competition}
+            size={64}
+          />
           {/* 標題區至少 14rem（手機上仍和 Logo 同一行）：放不下時右側主辦國與獎金換到下一行，不擠壓標題。 */}
           <div className="min-w-[14rem] flex-1">
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              {d.competition.code}{" "}
-              <span className="font-semibold text-muted tabular-nums">{d.year ?? ""}</span>
+              {/* 表演賽標題用活動名稱（使用者 2026-11-25：Show 2026 會把整年的表演賽混在一起）。 */}
+              {d.event ? (
+                d.event.name
+              ) : (
+                <>
+                  {d.competition.code}{" "}
+                  <span className="font-semibold text-muted tabular-nums">{d.year ?? ""}</span>
+                </>
+              )}
             </h1>
             <p className="mt-0.5 truncate text-sm text-muted">{d.competition.name}</p>
             <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
@@ -341,19 +387,34 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
             </Link>
           ))}
         </nav>
-        {d.years.length > 1 && (
+        {d.events.length > 1 ? (
           <FilterMenu
-            label="Year"
+            label="Event"
             icon={<CalendarDays size={13} aria-hidden="true" />}
             align="right"
             plain
-            items={d.years.map((y) => ({
-              key: String(y),
-              label: String(y),
-              href: href({ year: y, sort: null, phase: null }),
-              active: y === d.year,
+            items={d.events.map((e) => ({
+              key: e.slug,
+              label: `${e.year} ${showEventShortName(e)}`,
+              href: href({ event: e.slug, sort: null, phase: null }),
+              active: e.slug === d.event?.slug,
             }))}
           />
+        ) : (
+          d.years.length > 1 && (
+            <FilterMenu
+              label="Year"
+              icon={<CalendarDays size={13} aria-hidden="true" />}
+              align="right"
+              plain
+              items={d.years.map((y) => ({
+                key: String(y),
+                label: String(y),
+                href: href({ year: y, sort: null, phase: null }),
+                active: y === d.year,
+              }))}
+            />
+          )
         )}
       </div>
 
@@ -387,7 +448,7 @@ function SectionTitle({
   icon: typeof Trophy;
 }) {
   return (
-    <h2 id={id} className="section-label mb-3 flex items-center gap-1.5 text-sm text-muted">
+    <h2 id={id} className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
       <Icon size={14} aria-hidden="true" />
       {label}
       <span className="section-sub">{sub}</span>
@@ -739,7 +800,9 @@ function PlayerLeaders({ rows }: { rows: PlayerStatRow[] }) {
             <ol className="space-y-1.5">
               {top.map(({ r, v }, i) => (
                 <li key={r.playerId} className="flex items-center gap-2 text-sm">
-                  <span className="w-3 text-xs text-muted tabular-nums">{i + 1}</span>
+                  <span className={`w-3 text-xs tabular-nums ${topRankTone(i + 1, "text-muted")}`}>
+                    {i + 1}
+                  </span>
                   <TeamMark team={r.team} size={18} />
                   <Link
                     href={`/players/${r.playerId}`}
@@ -1190,7 +1253,7 @@ function StatScatter({ d, q }: { d: CompetitionDetail; q: Query }) {
                   {
                     id: r.playerId,
                     label: r.handle,
-                    sub: `${r.team?.code ?? "—"} · ${roleName(r.role, "en")} · ${r.games} Games`,
+                    sub: `${r.team?.code ?? "–"} · ${roleName(r.role, "en")} · ${r.games} Games`,
                     x: vx,
                     y: vy,
                     href: `/players/${r.playerId}`,
@@ -1300,7 +1363,8 @@ function StatTable<T>({
         <thead>
           <tr className="h-9 text-xs text-muted [&>th]:bg-[var(--rank-head)] [&>th:first-child]:rounded-tl-xl [&>th:last-child]:rounded-tr-xl">
             <th scope="col" className="w-10 px-1.5 text-center font-normal">
-              #
+              {/* 名次欄不放「#」（使用者 2026-11-26，全站留白）。 */}
+              <span className="sr-only">名次</span>
             </th>
             <th scope="col" className="px-1.5 text-left font-normal">
               {leadLabel}
@@ -1362,7 +1426,9 @@ function StatTable<T>({
             const search = searchOf?.(r);
             const cells = (
               <>
-                <td className="px-1.5 py-2 text-center text-xs text-muted tabular-nums">{i + 1}</td>
+                <td className="px-1.5 py-2 text-center text-xs tabular-nums">
+                  <span className={topRankTone(i + 1, "text-muted")}>{i + 1}</span>
+                </td>
                 <td className="px-1.5 py-2">
                   {cmp ? (
                     <span className="flex items-center gap-1">
@@ -1401,7 +1467,7 @@ function StatTable<T>({
   );
 }
 
-const dash = <span className="text-muted">–</span>;
+const dash = <Missing />;
 
 function avgCell(a: Average, fmt: (v: number) => string) {
   return a.value === null ? dash : fmt(a.value);
@@ -1624,13 +1690,16 @@ function TeamTable({
     {
       // 勝敗獨立一欄、和表頭對齊（使用者 2026-11-08：原本黏在隊名旁）。
       key: "record",
-      label: "W–L",
+      label: "W-L",
       title: "單局勝敗",
       value: (r) => r.wins,
       render: (r) => (
-        <span className="whitespace-nowrap">
+        <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
           {r.wins}
-          <span className="text-muted">–{r.games - r.wins}</span>
+          <span className="inline-flex items-center gap-0.5 text-muted">
+            <span aria-hidden="true">-</span>
+            {r.games - r.wins}
+          </span>
         </span>
       ),
     },

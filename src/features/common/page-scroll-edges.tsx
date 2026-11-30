@@ -13,6 +13,11 @@ const BOTTOM_AT = 8;
  */
 export function PageScrollEdges({ top = "3.5rem" }: { top?: string }) {
   const [edges, setEdges] = useState({ top: false, bottom: false });
+  /**
+   * 暗角起點（px）：畫面上有黏在頂部列下方的表頭（`thead.sticky` 或 `[data-sticky-head]`）時從它的下緣開始，
+   * 沒有就貼頂部列（使用者 2026-11-28「上面壞掉」：沒有黏頂表頭的檢視，原本固定多留 2rem，中間露出一條沒模糊的內容）。
+   */
+  const [stuckBottom, setStuckBottom] = useState<number | null>(null);
 
   useEffect(() => {
     const measure = () => {
@@ -20,6 +25,16 @@ export function PageScrollEdges({ top = "3.5rem" }: { top?: string }) {
       const top = y > TOP_AT;
       const bottom = document.documentElement.scrollHeight - window.innerHeight - y > BOTTOM_AT;
       setEdges((e) => (e.top === top && e.bottom === bottom ? e : { top, bottom }));
+      const bar = document.querySelector("header")?.getBoundingClientRect().bottom ?? 56;
+      let stuck: number | null = null;
+      for (const el of document.querySelectorAll<HTMLElement>(
+        "main thead.sticky, main [data-sticky-head]",
+      )) {
+        const r = el.getBoundingClientRect();
+        if (r.height > 0 && r.top <= bar + 1 && r.bottom > bar + 1)
+          stuck = Math.max(stuck ?? 0, r.bottom);
+      }
+      setStuckBottom((v) => (v === stuck ? v : stuck));
     };
     const frame = requestAnimationFrame(measure);
     window.addEventListener("scroll", measure, { passive: true });
@@ -39,7 +54,7 @@ export function PageScrollEdges({ top = "3.5rem" }: { top?: string }) {
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 z-10 h-0"
-        style={{ top }}
+        style={{ top: stuckBottom === null ? top : `${stuckBottom}px` }}
       >
         <span
           className={`scroll-edge-top block transition-opacity duration-300 ${edges.top ? "opacity-100" : "opacity-0"}`}

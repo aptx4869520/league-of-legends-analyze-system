@@ -103,3 +103,28 @@ export async function fetchArticle(url: string, f: FetchLike = fetch): Promise<s
   if (!res.ok) throw new Error(`PTT ${res.status}：${url}`);
   return parseArticle(await res.text());
 }
+
+/**
+ * 看板站內搜尋（使用者 2026-11-25：選手頁、隊伍頁的 PTT 分頁不再只看轉會消息，改用名字搜尋）：
+ * `/bbs/<看板>/search?q=<關鍵字>&page=<n>`，每頁約 20 篇、新到舊，格式和列表頁相同。抓 pages 頁、每頁間隔 delayMs。
+ */
+export async function searchBoard(
+  board: string,
+  query: string,
+  opts: { pages?: number; delayMs?: number; fetch?: FetchLike } = {},
+): Promise<PttListItem[]> {
+  const { pages = 2, delayMs = 800, fetch: f = fetch } = opts;
+  const out: PttListItem[] = [];
+  for (let page = 1; page <= pages; page++) {
+    const url = `${PTT_BASE}/bbs/${board}/search?q=${encodeURIComponent(query)}&page=${page}`;
+    const res = await f(url, { headers: HEADERS });
+    // 搜尋超過最後一頁會回 404：當作沒有更多結果。
+    if (res.status === 404 && page > 1) break;
+    if (!res.ok) throw new Error(`PTT ${res.status}：${url}`);
+    const { items, prev } = parseIndex(await res.text());
+    out.push(...items);
+    if (!prev || items.length === 0) break;
+    if (page < pages) await sleep(delayMs);
+  }
+  return out;
+}

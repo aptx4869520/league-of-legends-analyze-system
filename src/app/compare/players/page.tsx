@@ -522,7 +522,7 @@ function ChampionPool({
                     src={ch.image}
                     name={ch.name ?? ch.slug}
                     size={32}
-                    note={`${side.profile.player.handle} · ${ch.games} G · ${ch.wins}–${ch.games - ch.wins}`}
+                    note={`${side.profile.player.handle} · ${ch.games} G · ${ch.wins}-${ch.games - ch.wins}`}
                   />
                 </span>
               ) : (
@@ -561,7 +561,7 @@ function ChampionPool({
                     src={ch.image}
                     name={ch.name ?? ch.slug}
                     size={32}
-                    note={`${me} 歷年 ${e.games} G · ${e.wins}–${e.games - e.wins}；${why}`}
+                    note={`${me} 歷年 ${e.games} G · ${e.wins}-${e.games - e.wins}；${why}`}
                   />
                 ) : (
                   <span className="size-8 rounded bg-surface-raised" />

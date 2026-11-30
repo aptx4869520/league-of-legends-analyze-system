@@ -27,6 +27,7 @@ import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { PageShell } from "@/features/shell/page-shell";
 import { compareTeams, type TeamCompareSide } from "@/server/services/compare/compare-service";
+import { Missing } from "@/features/common/missing";
 
 export const metadata: Metadata = { title: "Compare Teams · LOL A.S" };
 
@@ -105,7 +106,7 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
           (s) => ({
             value: s.profile.record.rate,
             display: pct(s.profile.record.rate),
-            sub: `${s.profile.record.wins}–${s.profile.record.losses}`,
+            sub: `${s.profile.record.wins}-${s.profile.record.losses}`,
           }),
           { hint: "單局勝率與勝敗（所選年份）" },
         ),
@@ -382,11 +383,11 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
                           </span>
                           <span className="tabular-nums">
                             <span className={m.result === "W" ? "font-semibold" : "text-muted"}>
-                              {m.score?.[0] ?? "–"}
+                              {m.score?.[0] ?? <Missing inline />}
                             </span>
                             <span className="text-muted"> – </span>
                             <span className={m.result === "L" ? "font-semibold" : "text-muted"}>
-                              {m.score?.[1] ?? "–"}
+                              {m.score?.[1] ?? <Missing inline />}
                             </span>
                           </span>
                         </Link>
@@ -511,8 +512,8 @@ function RosterGrid({
             dimKda={lead !== null && lead !== side}
           />
         ) : (
-          <li key={role} className="flex items-center justify-center text-muted">
-            –
+          <li key={role} className="flex items-center justify-center">
+            <Missing />
           </li>
         );
       })}

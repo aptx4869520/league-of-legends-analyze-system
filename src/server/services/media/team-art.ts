@@ -4,12 +4,14 @@
  */
 import { teamLogoSrc } from "./media-service";
 import { playerCutoutSrc } from "./player-cutouts";
-import { teamPhotoSrc } from "./team-photos";
+import { teamPhotoSrcs } from "./team-photos";
 
 /** 一支隊伍的背景素材：合照優先；沒有合照時用現役選手去背照並排；都沒有時只剩 Logo 主色光暈。 */
 export interface TeamArt {
   key: string;
   photo: string | null;
+  /** 同一年的其他合照（含 photo，主圖在前）；兩張以上時背景輪播（使用者 2026-11-25）。 */
+  photos: string[];
   cutouts: string[];
   logo: string | null;
 }
@@ -21,9 +23,11 @@ export function teamArt(teamId: string, players: Array<{ id: string; role?: stri
     const i = ROLE_ORDER.indexOf(r ?? "");
     return i < 0 ? ROLE_ORDER.length : i;
   };
+  const photos = teamPhotoSrcs(teamId);
   return {
     key: teamId,
-    photo: teamPhotoSrc(teamId),
+    photo: photos[0] ?? null,
+    photos,
     cutouts: [...players]
       .sort((a, b) => order(a.role) - order(b.role))
       .map((p) => playerCutoutSrc(p.id))

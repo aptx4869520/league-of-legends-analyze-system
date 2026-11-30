@@ -49,7 +49,7 @@ export function formatFullDate(iso: string): string {
 
 /** 日期（YYYY-MM-DD）→「2012 / 09 / 13」：斜線兩側加窄空格（U+2009），數字分組較好讀。格式不符原樣回傳。 */
 export function formatDateSlash(date: string | null | undefined): string {
-  if (!date) return "—";
+  if (!date) return "–";
   const m = date.match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? `${m[1]} / ${m[2]} / ${m[3]}` : date;
 }

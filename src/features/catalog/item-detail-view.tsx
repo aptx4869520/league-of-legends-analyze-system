@@ -18,6 +18,7 @@ import { InfoTip, NoteTip, SubTip, Tip } from "@/features/common/tip";
 import { MiniBar, rateTone, RoleBadge, roleName } from "@/features/common/viz";
 import { GameImage } from "./game-image";
 import { ItemHover } from "./item-icon";
+import { Missing } from "@/features/common/missing";
 
 /** 持有者的遊戲時長勝率（直條，50% 虛線為基準；樣本不足灰色）。 */
 export function DurationChart({ usage }: { usage: ItemUsage }) {
@@ -30,7 +31,7 @@ export function DurationChart({ usage }: { usage: ItemUsage }) {
   const y = (rate: number) => H - rate * H;
   return (
     <figure className="flex h-full min-w-0 flex-col">
-      <figcaption className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+      <figcaption className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
         WR by Game Length<span className="section-sub">時長勝率</span>
       </figcaption>
       <svg
@@ -81,7 +82,7 @@ export function DurationChart({ usage }: { usage: ItemUsage }) {
                 fontSize={10}
                 fill="var(--foreground)"
               >
-                {rate === null ? "—" : `${Math.round(rate * 100)}%`}
+                {rate === null ? "–" : `${Math.round(rate * 100)}%`}
               </text>
               <text
                 x={x + barW / 2}
@@ -114,7 +115,7 @@ export function RoleShare({ usage }: { usage: ItemUsage }) {
   if (usage.roles.length === 0) return null;
   return (
     <div className="flex h-full min-w-0 flex-col">
-      <p className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+      <p className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
         Role Share<span className="section-sub">位置分布</span>
       </p>
       {/* 與並排的時長勝率等高時，清單在剩餘高度垂直置中，兩張圖形落在同一水平帶。 */}
@@ -179,7 +180,7 @@ export function StatRadar({ value }: { value: GoldValue }) {
   const shape = share.map((s, i) => at(i, s.share / max).join(",")).join(" ");
   return (
     <figure className="flex h-full min-w-0 flex-col">
-      <figcaption className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+      <figcaption className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
         Stat Share<span className="section-sub">屬性占比</span>
       </figcaption>
       <svg
@@ -231,7 +232,7 @@ export function StatRadar({ value }: { value: GoldValue }) {
             >
               <tspan x={x}>{STAT_CATEGORY_EN[s.key]}</tspan>
               <tspan x={x} dy="1.15em" fill="var(--muted)" fontSize={8}>
-                {s.share > 0 ? `${Math.round(s.share * 100)}%` : "—"}
+                {s.share > 0 ? `${Math.round(s.share * 100)}%` : "–"}
               </tspan>
             </text>
           );
@@ -383,7 +384,7 @@ export function CostAnalysis({
         <span
           className={`text-2xl font-bold tabular-nums ${eff === null ? "text-muted" : eff >= 1 ? "text-win" : "text-loss"}`}
         >
-          {eff === null ? "—" : pct(eff)}
+          {eff === null ? <Missing /> : pct(eff)}
         </span>
         <span className="text-xs text-muted tabular-nums">
           Stat Value{" "}
@@ -445,10 +446,10 @@ export function CostAnalysis({
                       )}
                     </td>
                     <td className="py-1.5 pl-2 text-right text-kw-gold">
-                      {l.value === null ? "—" : Math.round(l.value)}
+                      {l.value === null ? <Missing /> : Math.round(l.value)}
                     </td>
                     <td className="py-1.5 pl-2 text-right text-muted">
-                      {share === null ? "—" : pct(share)}
+                      {share === null ? <Missing /> : pct(share)}
                     </td>
                   </tr>
                 );
@@ -485,7 +486,7 @@ function PeerEfficiencyList({
   const max = Math.max(1, ...peers.map((p) => p.efficiency)) * 1.05;
   return (
     <div className="min-w-0">
-      <p className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+      <p className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
         Gold Efficiency vs Similar
         <SubTip label="同等級、屬性相近的裝備性價比（屬性價值 ÷ 售價）。">同類性價比</SubTip>
       </p>

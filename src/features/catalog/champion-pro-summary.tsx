@@ -25,6 +25,7 @@ import { GameImage } from "./game-image";
 import { FitText } from "@/features/common/fit-text";
 import { RadarChart } from "@/features/common/radar-chart";
 import type { RadarAxis } from "@/lib/stats/radar";
+import { Missing, orMissing } from "@/features/common/missing";
 
 /** 剋星／克制至少要有的對位場次（職業賽樣本少，避免 1 場就排名）。 */
 export const MIN_MATCHUP_GAMES = 3;
@@ -49,7 +50,9 @@ function Tile({
           <Icon size={14} />
         </Tip>
       </p>
-      <p className="mt-1 text-xl font-semibold whitespace-nowrap tabular-nums">{value}</p>
+      <p className="mt-1 text-xl font-semibold whitespace-nowrap tabular-nums">
+        {orMissing(value)}
+      </p>
       {bar && <div className="mt-1">{bar}</div>}
       <p className="mt-0.5 text-[0.6875rem] whitespace-nowrap text-muted tabular-nums">{sub}</p>
     </div>
@@ -79,7 +82,9 @@ export function ProStatTiles({
           label="勝率"
           value={
             <>
-              <span className={rateTone(rate, picks)}>{rate === null ? "—" : pct(rate)}</span>
+              <span className={rateTone(rate, picks)}>
+                {rate === null ? <Missing /> : pct(rate)}
+              </span>
               <WinRateTrendMark trend={trend} />
             </>
           }
@@ -103,7 +108,7 @@ export function ProStatTiles({
         <Tile
           icon={Ban}
           label="禁用率"
-          value={result.gamesWithBans === 0 ? "—" : pct(stat?.banRate ?? 0)}
+          value={result.gamesWithBans === 0 ? "–" : pct(stat?.banRate ?? 0)}
           bar={<MiniBar ratio={stat?.banRate ?? 0} className="fade-loss" width="w-full" />}
           sub={
             result.gamesWithBans === 0
@@ -235,7 +240,7 @@ function MatchupList({
 }) {
   return (
     <div className="min-w-0">
-      <h3 className={`section-label mb-2 flex items-center gap-1.5 text-sm ${tone}`}>
+      <h3 className={`section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm ${tone}`}>
         {title}
         <span className="section-sub">{sub}</span>
         {rows.length === 0 && <NoteTip label="樣本不足：沒有對位達到最低場次" />}
@@ -460,11 +465,11 @@ export function TopPlayers({
                 <VsAverage
                   diff={rateDiff}
                   min={1}
-                  label={`比此英雄整體勝率${rateDiff !== null && rateDiff > 0 ? "高" : "低"} ${Math.abs(rateDiff ?? 0).toFixed(1)} 個百分點（整體 ${baseline.winRate === null ? "—" : pct(baseline.winRate)}）`}
+                  label={`比此英雄整體勝率${rateDiff !== null && rateDiff > 0 ? "高" : "低"} ${Math.abs(rateDiff ?? 0).toFixed(1)} 個百分點（整體 ${baseline.winRate === null ? "–" : pct(baseline.winRate)}）`}
                 />
                 <Tip label={`勝率（${p.wins} 勝 / ${p.games} 場）`} mode="float">
                   <span className={`text-sm ${rateTone(rate, p.games, 5)}`}>
-                    {rate === null ? "—" : pct(rate)}
+                    {rate === null ? <Missing /> : pct(rate)}
                   </span>
                 </Tip>
                 <VsAverage

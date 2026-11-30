@@ -17,7 +17,7 @@ import {
 import { buildEloBoard, eloYears, type EloBoardRow } from "@/lib/predict/elo-board";
 import { matchupContext, seriesBacktestRecords, type MatchupContext } from "@/lib/predict/context";
 import { seriesDistribution, seriesWinProbability, type ScoreOutcome } from "@/lib/predict/series";
-import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
+import { NO_STATS_COMPETITION_IDS, SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
 import { getDatabase } from "@/server/db/client";
 
 /** v2：休賽季回歸（ADR-031）；v3：賽區評分，跨賽區對局才更新（ADR-038）。 */
@@ -259,9 +259,11 @@ export class PredictionService {
          FROM series s LEFT JOIN game g ON g.series_id = s.id
          WHERE s.status = 'completed' AND s.team1_id IS NOT NULL AND s.team2_id IS NOT NULL
            AND s.team1_score IS NOT NULL AND s.team2_score IS NOT NULL AND s.team1_score <> s.team2_score
+           -- 盃賽、表演賽不算進 Elo（使用者 2026-11-25：只列賽程、不算統計）。
+           AND s.competition_id NOT IN (${NO_STATS_COMPETITION_IDS.map(() => "?").join(",") || "''"})
          GROUP BY s.id`,
       )
-      .all() as Array<{
+      .all(...NO_STATS_COMPETITION_IDS) as Array<{
       id: string;
       c: string;
       team1_id: string;

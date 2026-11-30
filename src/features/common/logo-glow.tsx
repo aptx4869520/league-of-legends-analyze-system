@@ -110,8 +110,8 @@ export function LogoGlow({
   /** 光暈淡到透明的距離（%）。 */
   reach?: number;
   /**
-   * light：顏色混透明（在灰底上會偏白）；dark：顏色先混黑再漸層到透明，
-   * 在深色底上呈「暗紅漸層到黑」，不會透白（選手頁看板，使用者 2026-11-04）。
+   * light：顏色混透明（在灰底上會偏白）；dark：顏色先混頁面底色再漸層到透明，
+   * 在深色底上呈「暗紅漸層到黑」，不會透白（選手頁看板，使用者 2026-11-04）；淺色主題下自動變淡色（2026-11-25）。
    */
   tone?: "light" | "dark";
   className?: string;
@@ -130,7 +130,9 @@ export function LogoGlow({
           ? {
               background:
                 tone === "dark"
-                  ? `radial-gradient(ellipse at ${at}, color-mix(in oklab, ${color} ${strength}%, black), transparent ${reach}%)`
+                  ? // 混頁面底色而不是寫死黑色（使用者 2026-11-25：淺色主題下變成一片暗紅褐色）：
+                    // 深色主題底色近黑，效果和原本相同；淺色主題變成淡淡的隊色。
+                    `radial-gradient(ellipse at ${at}, color-mix(in oklab, ${color} ${strength}%, var(--background)), transparent ${reach}%)`
                   : `radial-gradient(ellipse at ${at}, color-mix(in oklab, ${color} ${strength}%, transparent), transparent ${reach}%)`,
             }
           : undefined

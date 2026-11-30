@@ -74,6 +74,9 @@ export async function syncCompetitionLogos(options: {
     logos[c.id] = file;
     log(`${c.code}：${league.name}`);
   }
+  // 保留 lolesports 沒有、由其他來源補的 Logo（盃賽由 sync:cups 從 Leaguepedia 下載，使用者 2026-11-25）。
+  for (const [id, f] of Object.entries(readLogoIndex(dir)?.logos ?? {}))
+    if (!(id in logos) && existsSync(path.join(dir, "competitions", f))) logos[id] = f;
   const data: CompetitionLogoIndex = {
     meta: {
       sourceUrl: LOLESPORTS_HOME_URL,
@@ -85,6 +88,41 @@ export async function syncCompetitionLogos(options: {
   writeFileSync(`${indexFile(dir)}.tmp`, JSON.stringify(data));
   renameSync(`${indexFile(dir)}.tmp`, indexFile(dir));
   return { matched, saved: Object.keys(logos).length };
+}
+
+function readLogoIndex(dir: string): CompetitionLogoIndex | null {
+  try {
+    return JSON.parse(readFileSync(indexFile(dir), "utf8")) as CompetitionLogoIndex;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 寫入單一賽事的 Logo（其他來源補的，例如盃賽的 Leaguepedia 賽事圖）：存檔並合併進索引，不動其他賽事。
+ */
+export function saveCompetitionLogo(
+  competitionId: string,
+  bytes: Uint8Array,
+  dir = mediaDir(),
+): string | null {
+  const type = sniffImageType(bytes);
+  if (!type) return null;
+  mkdirSync(path.join(dir, "competitions"), { recursive: true });
+  const file = `${competitionId.replace(/[^A-Za-z0-9_-]/g, "_")}.${type}`;
+  writeFileSync(path.join(dir, "competitions", file), bytes);
+  const index: CompetitionLogoIndex = readLogoIndex(dir) ?? {
+    meta: {
+      sourceUrl: LOLESPORTS_HOME_URL,
+      fetchedAt: new Date().toISOString(),
+      basis: "personal-noncommercial",
+    },
+    logos: {},
+  };
+  index.logos[competitionId] = file;
+  writeFileSync(`${indexFile(dir)}.tmp`, JSON.stringify(index));
+  renameSync(`${indexFile(dir)}.tmp`, indexFile(dir));
+  return file;
 }
 
 let cached: { mtimeMs: number; data: CompetitionLogoIndex } | null = null;

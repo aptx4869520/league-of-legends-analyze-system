@@ -163,5 +163,87 @@
         "kept": false
       }
     }
+  },
+  {
+    "version": "draft-logit-v1-2026-11-17",
+    "fittedAt": "2026-11-17T05:10:50.902Z",
+    "testFrom": "2026-09-11",
+    "testGames": 219,
+    "phases": {
+      "ban1": {
+        "before": {
+          "logLoss": 2.86663,
+          "top5": 0.58447
+        },
+        "after": {
+          "logLoss": 2.86301,
+          "top5": 0.58524
+        },
+        "kept": false
+      },
+      "ban2": {
+        "before": {
+          "logLoss": 3.01655,
+          "top5": 0.49485
+        },
+        "after": {
+          "logLoss": 3.01655,
+          "top5": 0.49485
+        },
+        "kept": true
+      },
+      "pick": {
+        "before": {
+          "logLoss": 2.86319,
+          "top5": 0.57104
+        },
+        "after": {
+          "logLoss": 2.86019,
+          "top5": 0.57149
+        },
+        "kept": false
+      }
+    }
+  },
+  {
+    "version": "draft-logit-v1-2026-11-24",
+    "fittedAt": "2026-11-24T05:11:40.320Z",
+    "testFrom": "2026-09-18",
+    "testGames": 174,
+    "phases": {
+      "ban1": {
+        "before": {
+          "logLoss": 2.85423,
+          "top5": 0.59004
+        },
+        "after": {
+          "logLoss": 2.85423,
+          "top5": 0.59004
+        },
+        "kept": true
+      },
+      "ban2": {
+        "before": {
+          "logLoss": 3.02214,
+          "top5": 0.4928
+        },
+        "after": {
+          "logLoss": 3.02214,
+          "top5": 0.4928
+        },
+        "kept": true
+      },
+      "pick": {
+        "before": {
+          "logLoss": 2.86166,
+          "top5": 0.57324
+        },
+        "after": {
+          "logLoss": 2.86124,
+          "top5": 0.57266
+        },
+        "kept": false
+      }
+    }
   }
 ]

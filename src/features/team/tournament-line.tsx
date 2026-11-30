@@ -1,5 +1,6 @@
 "use client";
 
+import { RecordText } from "@/features/common/record-text";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { LineFade } from "@/features/common/line-fade";
@@ -193,7 +194,7 @@ export function TournamentLine({ points }: { points: TournamentLinePoint[] }) {
                       {p.label}
                     </text>
                     <text x={x(i)} y={H - 10} textAnchor="middle" fontSize={10} fill="var(--muted)">
-                      {p.code} · {p.wins}–{p.games - p.wins}
+                      {p.code} · <RecordText wins={p.wins} losses={p.games - p.wins} />
                     </text>
                   </>
                 )}
@@ -214,7 +215,7 @@ export function TournamentLine({ points }: { points: TournamentLinePoint[] }) {
           </span>{" "}
           <span style={{ color: tone(a.rate!) }}>{pct(a.rate!)}</span>{" "}
           <span className="text-muted">
-            {a.wins}–{a.games - a.wins} · {a.games} Games
+            <RecordText wins={a.wins} losses={a.games - a.wins} /> · {a.games} Games
             {a.medal ? ` · ${MEDAL[a.medal].text}` : a.place ? ` · ${a.place}` : ""}
           </span>
         </span>

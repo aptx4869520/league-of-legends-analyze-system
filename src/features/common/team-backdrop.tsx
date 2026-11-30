@@ -97,9 +97,16 @@ function TeamLayer({ art, side, out = false }: { art: TeamArt; side: boolean; ou
       style={color ? ({ "--glow": color } as React.CSSProperties) : undefined}
     >
       <span className="team-layer-tint" />
-      {art.photo ? (
+      {art.photos.length > 1 && !out ? (
+        <RotatingPhotos photos={art.photos} artKey={art.key} />
+      ) : art.photo ? (
+        // 淡出的舊層用輪播當下那一張，不會先跳回第一張再消失。
         // eslint-disable-next-line @next/next/no-img-element -- 本機快取的 Leaguepedia 合照，當背景裝飾
-        <img src={art.photo} alt="" className="team-layer-photo" />
+        <img
+          src={art.photos[shownPhoto.get(art.key) ?? 0] ?? art.photo}
+          alt=""
+          className="team-layer-photo"
+        />
       ) : art.cutouts.length > 0 ? (
         <span className="team-layer-cutouts">
           {art.cutouts.map((src) => (
@@ -109,6 +116,47 @@ function TeamLayer({ art, side, out = false }: { art: TeamArt; side: boolean; ou
         </span>
       ) : null}
     </div>
+  );
+}
+
+/** 輪播間隔與淡入淡出時間（使用者 2026-11-25：同一隊有不同樣式的合照就輪播）。 */
+const ROTATE_MS = 4500;
+const ROTATE_FADE = "opacity 1200ms ease, filter 1400ms ease";
+/** 各隊輪播目前顯示第幾張（離開時淡出的舊層沿用）。 */
+const shownPhoto = new Map<string, number>();
+
+/**
+ * 同一隊多張合照（同一年的不同賽事）疊在一起，每 ROTATE_MS 交叉淡換下一張。
+ * 透明度沿用 .team-layer-photo 的設定，只把非目前那張設成 0（不改 globals.css）。
+ */
+function RotatingPhotos({ photos, artKey }: { photos: string[]; artKey: string }) {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    shownPhoto.set(artKey, 0);
+    const t = window.setInterval(
+      () =>
+        setI((n) => {
+          const next = (n + 1) % photos.length;
+          shownPhoto.set(artKey, next);
+          return next;
+        }),
+      ROTATE_MS,
+    );
+    return () => window.clearInterval(t);
+  }, [photos.length, artKey]);
+  return (
+    <>
+      {photos.map((src, n) => (
+        // eslint-disable-next-line @next/next/no-img-element -- 本機快取的 Leaguepedia 合照，當背景裝飾
+        <img
+          key={src}
+          src={src}
+          alt=""
+          className="team-layer-photo"
+          style={{ transition: ROTATE_FADE, ...(n === i ? {} : { opacity: 0 }) }}
+        />
+      ))}
+    </>
   );
 }
 

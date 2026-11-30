@@ -3,7 +3,7 @@
  * 不需要 Leaguepedia 名單異動：
  * - 上季：該聯賽 Y 年最後一個分段，每隊每個位置出場最多的選手。
  * - 下一季：Y+1 年第一個分段，同一支隊伍每個位置出場最多的選手。
- * - 去向：上季選手在 Y+1 年第一個分段開打後 150 天內出場最多的隊伍（任何聯賽）；查不到為「—」（退休、替補或資料沒收的聯賽）。
+ * - 去向：上季選手在 Y+1 年第一個分段開打後 150 天內出場最多的隊伍（任何聯賽）；查不到為「–」（退休、替補或資料沒收的聯賽）。
  * 教練、合約與傳言只有本季的轉會期才有（歷史教練名單與傳言沒有本機資料），這裡只列五個位置。
  */
 import type Database from "better-sqlite3";
@@ -195,7 +195,7 @@ interface TeamRef {
   name: string;
 }
 
-/** 上季選手的去向：下一季開打後 150 天內出場最多的隊伍；查不到為 unknown（「—」）。 */
+/** 上季選手的去向：下一季開打後 150 天內出場最多的隊伍；查不到為 unknown（「–」）。 */
 function outOf(t: TeamRef | undefined, teamId: string): TransferOut {
   if (!t) return { kind: "unknown", team: null, contractEnd: null, rumors: [] };
   if (t.id === teamId) return { kind: "stay", team: null, contractEnd: null, rumors: [] };

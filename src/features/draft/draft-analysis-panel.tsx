@@ -1,5 +1,6 @@
 "use client";
 
+import { LOSS_TINT, WIN_TINT } from "@/features/common/record-text";
 import { scoreLegend, scoreText, scoreTone, scoreValue } from "@/lib/stats/metric-tone";
 import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
@@ -33,6 +34,7 @@ import type {
 } from "@/server/services/draft/draft-analysis";
 import type { PanelChampion } from "./next-pick-panel";
 import { compsSideSlotId } from "./comps-slot";
+import { MISSING, Missing, orMissing } from "@/features/common/missing";
 
 const round = (v: number) => Math.round(v);
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -480,9 +482,10 @@ function HitRates({
       mode="float"
     >
       <span>
-        Top-5 Hit <span className="tabular-nums text-blue-side">{text("blue")}</span>
+        Top-5 Hit{" "}
+        <span className="tabular-nums text-blue-side">{orMissing(text("blue"), true)}</span>
         <span aria-hidden="true"> · </span>
-        <span className="tabular-nums text-red-side">{text("red")}</span>
+        <span className="tabular-nums text-red-side">{orMissing(text("red"), true)}</span>
       </span>
     </Tip>
   );
@@ -620,7 +623,8 @@ function PickTournamentStats({
             {item(stat.pick, "Pick")}
             {item(
               <>
-                {stat.wins}W <span className="text-muted">{stat.losses}L</span>
+                <span className={WIN_TINT}>{stat.wins}W</span>{" "}
+                <span className={LOSS_TINT}>{stat.losses}L</span>
               </>,
               "Record",
             )}
@@ -896,7 +900,7 @@ function LaneHeader({
           </span>
         </Tip>
       ) : (
-        <span className="ml-auto text-muted">–</span>
+        <Missing className="ml-auto" />
       )}
     </p>
   );
@@ -929,7 +933,7 @@ function Labeled({
     <Tip mode="float" label={note}>
       <span className="whitespace-nowrap text-muted">
         {label && <>{label} </>}
-        <span className={`tabular-nums ${tone}`}>{value}</span>
+        <span className={`tabular-nums ${tone}`}>{orMissing(value, true)}</span>
       </span>
     </Tip>
   );
@@ -998,7 +1002,7 @@ function QuickSlot({
       <div className="min-w-0 flex-1 text-xs leading-snug">
         <p className="flex items-baseline gap-1.5 text-sm">
           <span className={`truncate ${tone} ${lead ? "font-semibold" : ""}`}>
-            {slot.handle ?? champion?.name ?? "–"}
+            {slot.handle ?? champion?.name ?? <Missing />}
           </span>
           {tag && (
             <Tip label={MASTERY_NOTES[tag]} mode="float" className="shrink-0">
@@ -1292,13 +1296,13 @@ function Slot({
   const lane = slot?.laneGames ? slot.laneWins / slot.laneGames : null;
   const leads = slot?.score != null && (rival?.score == null || slot.score >= rival.score);
   const name = !slot ? (
-    <span className="text-muted/60">–</span>
+    <Missing className="opacity-60" />
   ) : slot.playerId && slot.handle ? (
     <Link href={`/players/${slot.playerId}`} className={`${tone} hover:brightness-125`}>
       {slot.handle}
     </Link>
   ) : (
-    <span className={tone}>{slot.handle ?? "–"}</span>
+    <span className={tone}>{slot.handle ?? <Missing />}</span>
   );
   return (
     <div role="cell" className="min-w-0 space-y-0.5">
@@ -1386,9 +1390,9 @@ function Stat({
   className: string;
 }) {
   return (
-    <span className={className}>
+    <span className={value === MISSING ? "block text-center" : className}>
       <Tip label={note} mode="float">
-        <span className={`tabular-nums ${tone}`}>{value}</span>
+        <span className={`tabular-nums ${tone}`}>{orMissing(value, true)}</span>
       </Tip>
     </span>
   );

@@ -8,6 +8,7 @@ import { pct } from "@/lib/stats/rates";
 import type { MatchupRow } from "@/server/services/stats/stats-service";
 import type { ChampionStatsName } from "./champion-stats-table";
 import { MoveTriangle } from "@/features/rankings/rank-movement";
+import { Missing } from "@/features/common/missing";
 
 /** 對位的鍵：路線＋左邊英雄＋對手（一週前的資料用它對照同一組）。 */
 export const matchupKey = (r: { role: string; championId: string; opponentId: string }) =>
@@ -246,7 +247,7 @@ export function MatchupTable({
               </td>
               <td className={td}>
                 {r.laneWinRate === null ? (
-                  <span className="text-muted">—</span>
+                  <Missing />
                 ) : (
                   <span className={outlierMidpointTone(r.laneWinRate, 0.5, LANE_STRONG)}>
                     {pct(r.laneWinRate, 0)}
@@ -255,7 +256,7 @@ export function MatchupTable({
               </td>
               <td className={td}>
                 {r.gd15 === null ? (
-                  <span className="text-muted">—</span>
+                  <Missing />
                 ) : (
                   <span className={outlierMidpointTone(r.gd15, 0, GD_STRONG)}>
                     {r.gd15 > 0 ? "+" : ""}
@@ -265,7 +266,7 @@ export function MatchupTable({
               </td>
               <td className={td}>
                 {r.csd15 === null ? (
-                  <span className="text-muted">—</span>
+                  <Missing />
                 ) : (
                   <span className={outlierMidpointTone(r.csd15, 0, CSD_STRONG)}>
                     {r.csd15 > 0 ? "+" : ""}

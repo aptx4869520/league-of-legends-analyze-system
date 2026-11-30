@@ -102,7 +102,11 @@ export function AutoTierBoard({
                   scope="row"
                   className="bg-[color-mix(in_srgb,var(--tier)_9%,transparent)] py-3 text-center text-lg font-bold"
                   style={
-                    { color: TIER_COLORS[ti], "--tier": TIER_COLORS[ti] } as React.CSSProperties
+                    {
+                      // 淺色主題下等級字加深（黃、淺綠在淡色底上對比不足，使用者 2026-11-25）。
+                      color: `light-dark(color-mix(in oklab, ${TIER_COLORS[ti]} 68%, black), ${TIER_COLORS[ti]})`,
+                      "--tier": TIER_COLORS[ti],
+                    } as React.CSSProperties
                   }
                 >
                   {tier}
@@ -129,7 +133,7 @@ export function AutoTierBoard({
       </div>
       {result.banOnly.length > 0 && (
         <section aria-label="只禁不選">
-          <h2 className="section-label mb-2 flex items-center gap-1.5 text-sm text-muted">
+          <h2 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
             Ban Only<span className="section-sub">只禁不選</span>
           </h2>
           <div className="rounded-xl bg-surface p-4">

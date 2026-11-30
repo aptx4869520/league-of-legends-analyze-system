@@ -54,7 +54,8 @@ async function Board({ searchParams }: Pick<PageProps<"/transfers/fa">, "searchP
     `inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-xs ${active ? "glow-on text-foreground" : "hover-glow text-muted"}`;
   return (
     <div className="mt-4 space-y-5">
-      <nav aria-label="賽區" className="flex flex-wrap items-center gap-1">
+      {/* -ml-2 抵銷第一顆按鈕的內距，Logo 左緣和下方內容切齊（使用者 2026-11-28）。 */}
+      <nav aria-label="賽區" className="-ml-2 flex flex-wrap items-center gap-1">
         <Link href="/transfers/fa" aria-current={only ? undefined : "page"} className={chip(!only)}>
           All
           <span className="text-[10px] tabular-nums">{all.length}</span>

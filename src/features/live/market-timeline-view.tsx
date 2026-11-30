@@ -13,6 +13,7 @@ import type { LiveBookmakerOdds } from "@/server/services/predict/bookmaker-odds
 import type { LiveKalshiOdds } from "@/server/services/predict/kalshi-service";
 import { PredictionCard } from "./prediction-card";
 import { LiveTeamLogo } from "./team-logo";
+import { Missing } from "@/features/common/missing";
 
 const W = 640;
 const H = 140;
@@ -213,7 +214,7 @@ export function MarketTimelineView({
                     <span
                       className={`text-xs tabular-nums ${!change ? "text-muted" : change > 0 ? "text-win" : "text-loss"}`}
                     >
-                      {change === null ? "–" : change > 0 ? `+${change}` : change}
+                      {change === null ? <Missing /> : change > 0 ? `+${change}` : change}
                     </span>
                   </li>
                 );

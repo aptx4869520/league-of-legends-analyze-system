@@ -9,7 +9,7 @@
  * 已對上的隊伍與選手不覆寫本機名稱；不新增時只寫入外部 ID 對應。
  */
 import type Database from "better-sqlite3";
-import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
+import { SUPPORTED_COMPETITIONS, dbKindOf } from "@/lib/config/competitions";
 import { oeLeaguesForYear } from "@/lib/config/oracles-leagues";
 import {
   championResolver,
@@ -149,7 +149,7 @@ export function previewOracleHistory(
   const cutoffs = input.cutoffs ?? competitionCutoffs(db);
   const competitionInfo: Parameters<typeof convertOracleCsv>[2]["competitionInfo"] = {};
   for (const c of SUPPORTED_COMPETITIONS)
-    competitionInfo[c.id] = { name: c.name, code: c.code, kind: c.kind, region: c.region };
+    competitionInfo[c.id] = { name: c.name, code: c.code, kind: dbKindOf(c), region: c.region };
   const catalog = new CatalogRepository(db);
   const locale = input.locale ?? DEFAULT_LOCALE;
   const version = catalog.activePatch(locale)?.version;

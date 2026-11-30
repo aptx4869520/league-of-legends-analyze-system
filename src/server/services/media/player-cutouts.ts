@@ -1,7 +1,7 @@
 /**
  * 選手去背照（ADR-058）：LoL Esports 官網隊伍頁的選手照是透明背景 PNG，選手頁看板用。
  * `npm run sync:cutouts`：目前名單（roster_membership 沒有結束日）的每支隊伍抓一次官網隊伍頁，
- * 以選手 ID（不分大小寫）對應本專案選手，下載 512px 寬的縮圖到 data/cache/media/cutouts/，
+ * 以選手 ID（不分大小寫）對應本專案選手（含教練，使用者 2026-11-28：教練頁也用去背照），下載 512px 寬的縮圖到 data/cache/media/cutouts/，
  * 索引存 data/cache/media/cutouts.json。對不到或官網只有預設頭像的選手沿用 Leaguepedia 照片（ADR-025）。
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
@@ -22,6 +22,8 @@ export interface CutoutIndex {
   };
   /** 本專案選手 ID → 檔名（cutouts/ 底下）。 */
   players: Record<string, string>;
+  /** 本機以 Vision 去背產生的（教練，`sync:coach-cutouts`）；官網有照片時改用官網的並移出此清單。 */
+  generated?: string[];
 }
 
 const indexFile = (dir: string) => path.join(dir, "cutouts.json");
@@ -45,7 +47,7 @@ export async function syncPlayerCutouts(options: {
     .prepare(
       `SELECT t.id AS teamId, t.name AS teamName, t.code AS teamCode, p.id AS playerId, p.handle
        FROM roster_membership r JOIN team t ON t.id = r.team_id JOIN player p ON p.id = r.player_id
-       WHERE r.end_date IS NULL AND r.role != 'coach'`,
+       WHERE r.end_date IS NULL`,
     )
     .all() as Array<{
     teamId: string;
@@ -86,6 +88,7 @@ export async function syncPlayerCutouts(options: {
         writeFileSync(`${target}.tmp`, new Uint8Array(await res.arrayBuffer()));
         renameSync(`${target}.tmp`, target);
         index.players[playerId] = file;
+        index.generated = index.generated?.filter((x) => x !== playerId);
         saved++;
       }
       log(`${team.name}（${roster.slug}）：官網 ${roster.players.length} 位有照片`);

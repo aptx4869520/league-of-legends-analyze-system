@@ -3,11 +3,12 @@ import { InfoTip, NoteTip, Tip } from "@/features/common/tip";
 import { gamesLabel, MiniBar } from "@/features/common/viz";
 import { formatDateTime } from "@/lib/format";
 import { selfEvalReport, type SelfEvalReport } from "@/server/services/draft/self-eval-service";
+import { Missing, orMissing } from "@/features/common/missing";
 
-const pct = (v: number | null, d = 1) => (v === null ? "—" : `${(v * 100).toFixed(d)}%`);
+const pct = (v: number | null, d = 1) => (v === null ? "–" : `${(v * 100).toFixed(d)}%`);
 /** Skill vs Meta 帶正負號：+5.9%。 */
 const signed = (v: number | null, d = 1) =>
-  v === null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(d)}%`;
+  v === null ? "–" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(d)}%`;
 const skillTone = (v: number | null) =>
   v === null ? "text-muted" : v > 0 ? "text-win" : v < 0 ? "text-loss" : "";
 const SKILL_NOTE =
@@ -76,18 +77,18 @@ function Legend({ report }: { report: SelfEvalReport }) {
           <InfoTip label={SKILL_NOTE} />
         </dt>
         <dd className={`text-2xl font-bold tabular-nums ${skillTone(recent.skill)}`}>
-          {signed(recent.skill)}
+          {orMissing(signed(recent.skill))}
         </dd>
       </div>
       {LINES.map((l) => (
         <div key={l.key} className="flex flex-col gap-0.5">
           <dt className="flex items-center gap-1.5 text-xs text-muted">{l.label}</dt>
-          <dd className="text-lg tabular-nums">{pct(recent[l.key])}</dd>
+          <dd className="text-lg tabular-nums">{orMissing(pct(recent[l.key]))}</dd>
         </div>
       ))}
       <div className="flex flex-col gap-0.5">
         <dt className="text-xs text-muted">All</dt>
-        <dd className="text-lg tabular-nums text-muted">{pct(recent.all)}</dd>
+        <dd className="text-lg tabular-nums text-muted">{orMissing(pct(recent.all))}</dd>
       </div>
       <dd className="pb-1 text-xs text-muted">Last {recent.games} Games</dd>
     </dl>
@@ -196,12 +197,12 @@ function ProgressBlock({ progress }: { progress: SelfEvalReport["progress"] }) {
                   <span className="text-muted">{p.generatedAt.slice(0, 10)}</span>
                 </Tip>
                 <span className={`ml-auto text-sm font-semibold ${skillTone(p.skill)}`}>
-                  {signed(p.skill)}
+                  {orMissing(signed(p.skill))}
                 </span>
                 <span
                   className={`w-12 text-right ${delta === null ? "text-muted" : skillTone(delta)}`}
                 >
-                  {delta === null ? "–" : signed(delta)}
+                  {delta === null ? <Missing /> : signed(delta)}
                 </span>
               </li>
             );
@@ -229,8 +230,9 @@ function LiveBlock({ live }: { live: SelfEvalReport["live"] }) {
               {overall.skill === null ? pct(overall.all) : signed(overall.skill)}
             </span>
             <span className="text-xs text-muted">
-              {overall.skill !== null && <>Top-5 {pct(overall.all, 0)} · </>}
-              Ban {pct(overall.ban, 0)} · Pick {pct(overall.pick, 0)} · {gamesLabel(games.length)}
+              {overall.skill !== null && <>Top-5 {orMissing(pct(overall.all, 0), true)} · </>}
+              Ban {orMissing(pct(overall.ban, 0), true)} · Pick{" "}
+              {orMissing(pct(overall.pick, 0), true)} · {gamesLabel(games.length)}
             </span>
           </p>
           <ul className="mt-2 space-y-1 text-xs tabular-nums">
@@ -243,7 +245,7 @@ function LiveBlock({ live }: { live: SelfEvalReport["live"] }) {
                   <li key={g.session} className="flex items-center gap-2 text-muted">
                     <span className="min-w-0 flex-1 truncate">{g.label ?? g.session}</span>
                     <MiniBar ratio={r} width="w-12" className="fade-win" />
-                    <span className="w-8 text-right text-foreground">{pct(r, 0)}</span>
+                    <span className="w-8 text-right text-foreground">{orMissing(pct(r, 0))}</span>
                   </li>
                 );
               })}
@@ -293,9 +295,11 @@ function FitTable({ fits }: { fits: SelfEvalReport["fits"] }) {
                       <dt className="text-muted">{label}</dt>
                       <dd>
                         {p.before && !p.kept && (
-                          <span className="text-muted">{pct(p.before.top5)} → </span>
+                          <span className="text-muted">
+                            {orMissing(pct(p.before.top5), true)} →{" "}
+                          </span>
                         )}
-                        {pct(p.after.top5)}
+                        {orMissing(pct(p.after.top5), true)}
                       </dd>
                       <dd
                         className={`text-right ${p.kept || !lift ? "text-muted" : lift > 0 ? "text-win" : "text-loss"}`}

@@ -21,6 +21,7 @@ import {
   type Slots,
 } from "@/lib/draft/simulator";
 import type { SimChampion } from "./bp-simulator";
+import { Missing, orMissing } from "@/features/common/missing";
 
 type Side = "blue" | "red";
 
@@ -714,11 +715,11 @@ export function PredictionHits({
   const row = (label: string, type: "ban" | "pick") => (
     <>
       <span className="text-xs leading-tight text-muted tabular-nums">
-        {text(rate(hits.blue[type]))}
+        {orMissing(text(rate(hits.blue[type])))}
       </span>
       <span className="bp-label whitespace-nowrap opacity-70">{label}</span>
       <span className="text-xs leading-tight text-muted tabular-nums">
-        {text(rate(hits.red[type]))}
+        {orMissing(text(rate(hits.red[type])))}
       </span>
     </>
   );
@@ -735,7 +736,7 @@ export function PredictionHits({
         <span
           className={`text-base leading-tight tabular-nums ${hitRateTone(blue)} ${(blue ?? 0) >= (red ?? 0) ? "font-bold" : ""}`}
         >
-          {text(blue)}
+          {orMissing(text(blue))}
         </span>
         <span className="flex w-full min-w-0 flex-col items-center gap-1">
           <span className="bp-label whitespace-nowrap opacity-70">Predictability</span>
@@ -747,7 +748,7 @@ export function PredictionHits({
         <span
           className={`text-base leading-tight tabular-nums ${hitRateTone(red)} ${(red ?? 0) >= (blue ?? 0) ? "font-bold" : ""}`}
         >
-          {text(red)}
+          {orMissing(text(red))}
         </span>
         {row("Ban", "ban")}
         {row("Pick", "pick")}
@@ -771,7 +772,7 @@ export function PredictionHits({
 
 /**
  * 驚喜手（ADR-238）：系統沒料到的禁選，頭像下方是當時的機率；藍方由右往左、紅方由左往右排（往中線靠，左右鏡像）。
- * 沒有時顯示淡色「—」。
+ * 沒有時顯示淡色「–」。
  */
 function SurpriseList({
   side,
@@ -782,7 +783,7 @@ function SurpriseList({
   steps: NonNullable<SideHits["steps"]>;
   byId?: ReadonlyMap<string, SimChampion>;
 }) {
-  if (steps.length === 0) return <span className="text-xs text-muted/50">—</span>;
+  if (steps.length === 0) return <Missing className="text-xs opacity-50" />;
   return (
     <span className={`flex gap-1 ${side === "blue" ? "flex-row-reverse" : ""}`}>
       {steps.map((s) => {
@@ -807,7 +808,9 @@ function SurpriseList({
             ) : (
               <span className="size-4.5 rounded bg-surface-raised" />
             )}
-            <span className="text-[0.5625rem] leading-none text-muted tabular-nums">{p}</span>
+            <span className="text-[0.5625rem] leading-none text-muted tabular-nums">
+              {orMissing(p)}
+            </span>
           </span>
         );
       })}
@@ -817,7 +820,7 @@ function SurpriseList({
 
 /**
  * 中間面板上段：Series Ban（Fearless 前幾局用過的英雄），與禁用列同一列。圖示固定 20px，變多時往下長
- * （不縮小，認得出來才有用）；第 1 局沒有時顯示淡色「—」，看得出是「目前沒有」。
+ * （不縮小，認得出來才有用）；第 1 局沒有時顯示淡色「–」，看得出是「目前沒有」。
  * 依路線分五欄（使用者 2026-11-06）：路線圖示只在欄頂放一次，不在每隻英雄上重複、也不遮臉；
  * 每欄兩格，同一列是同一局的雙方。位置未確認時為推算。
  * 面板內寬 248px：5 欄 42px 加 4 個 8px 間距共 242px，頭像或間距再加大會超框。

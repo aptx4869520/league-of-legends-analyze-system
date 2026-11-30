@@ -2,11 +2,16 @@
  * 轉會頁（ADR-055）：某聯賽每隊「上季陣容 → 新賽季陣容」。
  * - 上季陣容：本機資料庫中該隊在此聯賽最近一個分段實際上場的選手（每個位置取出場最多者）；教練取目前的名單。
  * - 新賽季陣容：Leaguepedia 名單異動（`npm run sync:transfers`）中，該聯賽最後一場比賽之後的加入／離隊／續約。
- * - 官方確認的異動優先；沒有官方消息的位置若有傳言（RosterRumors），附上傳言並標示 Rumor 與來源；都沒有顯示「—」。
+ * - 官方確認的異動優先；沒有官方消息的位置若有傳言（RosterRumors），附上傳言並標示 Rumor 與來源；都沒有顯示「–」。
  */
+import path from "node:path";
+import { coachRoleOn, effectiveStaffTitles, readCoachTenures } from "./coach-careers";
 import { statSync } from "node:fs";
-import { coachRank, readStaffTitles, staffTitleKey, staffTitlesFile } from "./staff-titles";
+import { coachRank, staffTitleKey, staffTitlesFile } from "./staff-titles";
 import { memoByStamp } from "@/server/db/change-stamp";
+
+/** 模組載入時間：放進快取鍵，程式改動（熱更新）後就不會拿到舊程式的結果。 */
+const MODULE_TOKEN = Date.now().toString(36);
 import type Database from "better-sqlite3";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
 import type { Competition, Team } from "@/lib/domain/esports";
@@ -160,6 +165,10 @@ export class TransfersService {
       year ?? "",
       mtime(rosterChangesFile()),
       mtime(staffTitlesFile()),
+      // 教練任期檔（上季主教練、職稱依它判斷）更新後要重算（使用者 2026-11-26：Tom 一直變回 Easyhoon）。
+      mtime(path.join(process.cwd(), "data", "cache", "coach-tenures.json")),
+      // 這個模組載入的時間：開發時改了程式（熱更新重新載入本模組），舊程式算出的看板不能再沿用。
+      MODULE_TOKEN,
       new Date().toISOString().slice(0, 10),
     ].join("|");
     return memoByStamp(this.db, key, () => this.computeBoard(competitionId, year));
@@ -314,22 +323,38 @@ export class TransfersService {
         }
         // 多人位置（BP 教練、其他教練，使用者 2026-11-21：全部列出，ADR-498）：上季每人一列，新賽季同一人配同一列；
         // 沒配到的新人各一列；傳言另放一列（排除已確認加入的人），不在每一列重複。
+        // 沒配到同一人的新人先補進空出來的列（使用者 2026-11-26：新教練要像選手一樣顯示成「換人」，
+        // 不是多一格「— → 新人」）：上季的人確定離隊（Left）的列優先，其次是沒有消息、也沒有合約留隊的列；
+        // 合約留隊（右邊仍是本人）的列不動。補不完的新人才各自另起一列。
         const slots = roster.slots[role];
         const matched = new Set<string>();
+        const roleRows: TransferRow[] = [];
+        const vacant: number[] = [];
         for (const p of prevs) {
           const n = slots.find((x) => nameKey(displayName(x.player)) === nameKey(p.name)) ?? null;
           if (n) matched.add(nameKey(displayName(n.player)));
-          allRows.push(build(role, p, n, { quiet: true }));
+          const row = build(role, p, n, { quiet: true });
+          if (!row.next) vacant.push(roleRows.length);
+          roleRows.push(row);
         }
-        for (const n of slots)
-          if (!matched.has(nameKey(displayName(n.player))))
-            allRows.push(build(role, null, n, { quiet: true }));
+        const newcomers = slots.filter((n) => !matched.has(nameKey(displayName(n.player))));
+        vacant.sort(
+          (a, b) =>
+            Number(roleRows[b].status === "left") - Number(roleRows[a].status === "left") || a - b,
+        );
+        for (const i of vacant) {
+          const n = newcomers.shift();
+          if (!n) break;
+          roleRows[i] = build(role, roleRows[i].prev, n, { quiet: true });
+        }
+        for (const n of newcomers) roleRows.push(build(role, null, n, { quiet: true }));
+        allRows.push(...roleRows);
         const rumorRow = build(role, null, null, {
           skipNames: new Set(slots.map((x) => nameKey(displayName(x.player)))),
         });
         if (rumorRow.rumors.length > 0) allRows.push(rumorRow);
       }
-      // BP 教練與其他教練只在上季或新賽季有人（或有傳言）時列出，免得卡片多出整排「—」（ADR-496）。
+      // BP 教練與其他教練只在上季或新賽季有人（或有傳言）時列出，免得卡片多出整排「–」（ADR-496）。
       const rows = allRows.filter(
         (r) =>
           (r.role !== "strategic" && r.role !== "staff") ||
@@ -453,14 +478,45 @@ export class TransfersService {
     // 教練名單是同步當天才建立（staff-sync），取今天的名單（ADR-366）；長期休假等已不在職的人由 staff-sync 依賽事登錄
     // 排除（ADR-499）。依職稱分成主教練、BP 教練、其他教練
     // （ADR-496）；沒有標主教練職稱的隊伍沿用舊規則，排序最前的教練當主教練，免得主教練那列空掉。
-    const titles = readStaffTitles();
-    const coaches = this.esports
-      .roster(teamId, new Date().toISOString().slice(0, 10))
-      .filter((r) => r.role === "coach" && !newcomers.has(nameKey(r.player.handle)))
+    // 上季的教練取上季最後一場比賽那天的名單與職稱（使用者 2026-11-26：T1 上季主教練是代理總教練 Tom，
+    // 取今天的名單會因為他已離隊而抓成 Easyhoon）；職稱優先用那天的任期職稱，沒有才用職稱檔。
+    const asOf = latest.scheduledAt.slice(0, 10);
+    const current = effectiveStaffTitles();
+    const titles = new Proxy(current, {
+      get: (t, key: string) => {
+        const playerId = key.slice(key.indexOf("|") + 1);
+        return coachRoleOn(playerId, asOf) ?? t[key];
+      },
+    });
+    // 教練名單從同步那天才有紀錄、離隊的人結束日是同步當天，所以收集上季最後一場到今天之間每週出現過的教練，
+    // 再排除休賽季新加入的人與那天沒有在任何隊伍任教的人。
+    const today = new Date().toISOString().slice(0, 10);
+    const days: string[] = [];
+    for (
+      let d = new Date(`${asOf}T00:00:00Z`);
+      d.toISOString().slice(0, 10) <= today;
+      d.setUTCDate(d.getUTCDate() + 7)
+    )
+      days.push(d.toISOString().slice(0, 10));
+    days.push(today);
+    const seen = new Map<string, ReturnType<EsportsRepository["roster"]>[number]>();
+    for (const day of days)
+      for (const r of this.esports.roster(teamId, day))
+        if (r.role === "coach" && !seen.has(r.playerId)) seen.set(r.playerId, r);
+    const interim = (c: { playerId: string }) =>
+      /interim/i.test(titles[staffTitleKey(teamId, c.playerId)] ?? "") ? 1 : 0;
+    const coaches = [...seen.values()]
+      .filter(
+        (r) =>
+          !newcomers.has(nameKey(r.player.handle)) &&
+          (readCoachTenures() === null || coachRoleOn(r.playerId, asOf) !== null),
+      )
       .sort(
         (a, b) =>
           coachRank(titles[staffTitleKey(teamId, a.playerId)]) -
-          coachRank(titles[staffTitleKey(teamId, b.playerId)]),
+            coachRank(titles[staffTitleKey(teamId, b.playerId)]) ||
+          // 同時有總教練與代理總教練時，代理的才是實際帶隊的人（總教練休假，例如 T1 2026 的 kkOma／Tom）。
+          interim(b) - interim(a),
       );
     const kind = (c: (typeof coaches)[number]) =>
       coachRole(titles[staffTitleKey(teamId, c.playerId)]);

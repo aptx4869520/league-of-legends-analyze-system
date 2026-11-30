@@ -1,5 +1,10 @@
 import type Database from "better-sqlite3";
-import { FEATURED_COMPETITION_IDS, SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
+import {
+  FEATURED_COMPETITION_IDS,
+  SUPPORTED_COMPETITIONS,
+  CUP_COMPETITIONS,
+  SHOWMATCH_COMPETITIONS,
+} from "@/lib/config/competitions";
 import { championImageUrl } from "@/lib/catalog/images";
 import type {
   Competition,
@@ -82,6 +87,10 @@ export interface CurrentStandings {
   phases: Array<{ key: string; label: string }>;
   phase: string | null;
   rows: StandingRow[];
+  /** 這個賽事的歷屆（年份＋分段，新到舊；key＝「年份|分段」），標題可切換（使用者 2026-11-25）。 */
+  editions: Array<{ key: string; year: number; split: string | null }>;
+  /** 目前顯示的屆次 key。 */
+  edition: string;
 }
 
 export function computeStandings(series: SeriesView[]): StandingRow[] {
@@ -124,8 +133,34 @@ export class ScheduleService {
       .filter((c): c is Competition => !!c);
   }
 
-  schedule(view: ScheduleView, competitionId: string | null, limit?: number): DayGroup[] {
-    const ids = competitionId ? [competitionId] : [...FEATURED_COMPETITION_IDS];
+  /** 盃賽（KeSPA Cup 等，使用者 2026-11-25）：資料庫已有者，側欄收在「Other」分組，預設賽程也列出。 */
+  cupCompetitions(): Competition[] {
+    const known = new Map(this.esports.competitions().map((c) => [c.id, c]));
+    return CUP_COMPETITIONS.map((c) => known.get(c.id)).filter((c): c is Competition => !!c);
+  }
+
+  /** 表演賽（使用者 2026-11-25：篩選列與側欄另成 Show 一類）。 */
+  showCompetitions(): Competition[] {
+    const known = new Map(this.esports.competitions().map((c) => [c.id, c]));
+    return SHOWMATCH_COMPETITIONS.map((c) => known.get(c.id)).filter((c): c is Competition => !!c);
+  }
+
+  /** competitionId 可傳單一賽事或一組（篩選列的 Main／Other／Show 分組）。 */
+  schedule(
+    view: ScheduleView,
+    competitionId: string | readonly string[] | null,
+    limit?: number,
+  ): DayGroup[] {
+    // 預設範圍：常看賽事＋盃賽＋表演賽（只列賽程、不算統計，但仍是比賽，使用者 2026-11-25）。
+    const ids = competitionId
+      ? typeof competitionId === "string"
+        ? [competitionId]
+        : [...competitionId]
+      : [
+          ...FEATURED_COMPETITION_IDS,
+          ...CUP_COMPETITIONS.map((c) => c.id),
+          ...SHOWMATCH_COMPETITIONS.map((c) => c.id),
+        ];
     const series = this.esports.listSeries({ competitionIds: ids, finished: view === "results" });
     return groupByDay(limit === undefined ? series : series.slice(0, limit));
   }
@@ -134,12 +169,32 @@ export class ScheduleService {
    * 首頁側欄戰績：只算該賽事「當屆」（最近一場系列賽的年份與分段），不是歷年總和。
    * 國際賽依階段分開（入圍賽、小組／瑞士輪、淘汰賽），預設為最近一場已結束系列賽的階段。
    */
-  standings(competitionId: string, phase?: string | null): CurrentStandings | null {
+  standings(
+    competitionId: string,
+    phase?: string | null,
+    editionKey?: string | null,
+  ): CurrentStandings | null {
     const all = this.esports.listSeries({ competitionIds: [competitionId] });
     if (all.length === 0) return null;
     const latest = all.reduce((a, b) => (b.scheduledAt > a.scheduledAt ? b : a));
-    const year = latest.scheduledAt.slice(0, 4);
-    const split = splitOf(latest.stage, latest.competition.kind);
+    // 歷屆（年份＋分段），新到舊；指定的屆次存在就用它，否則用最近一屆。
+    const keyOf = (s: SeriesView) =>
+      `${s.scheduledAt.slice(0, 4)}|${splitOf(s.stage, s.competition.kind) ?? ""}`;
+    const lastAt = new Map<string, string>();
+    for (const s of all) {
+      const k = keyOf(s);
+      if (!lastAt.has(k) || s.scheduledAt > lastAt.get(k)!) lastAt.set(k, s.scheduledAt);
+    }
+    const editions = [...lastAt]
+      .sort((a, b) => b[1].localeCompare(a[1]))
+      .map(([key]) => ({
+        key,
+        year: Number(key.split("|")[0]),
+        split: key.split("|")[1] || null,
+      }));
+    const chosen = editions.find((e) => e.key === editionKey)?.key ?? keyOf(latest);
+    const year = chosen.split("|")[0];
+    const split = chosen.split("|")[1] || null;
     const edition = all.filter(
       (s) => s.scheduledAt.slice(0, 4) === year && splitOf(s.stage, s.competition.kind) === split,
     );
@@ -163,6 +218,8 @@ export class ScheduleService {
       phases: phases.length > 1 ? [...phases] : [],
       phase: current,
       rows: computeStandings(current ? edition.filter((s) => phaseOf(s) === current) : edition),
+      editions,
+      edition: chosen,
     };
   }
 
@@ -171,7 +228,8 @@ export class ScheduleService {
    */
   competitionStatus(): Map<string, "live" | "active" | "finished"> {
     const out = new Map<string, "live" | "active" | "finished">();
-    for (const c of this.competitions()) {
+    // 盃賽也算狀態（Events 的 Other 分組一樣分 Active／Finished，使用者 2026-11-25）。
+    for (const c of [...this.competitions(), ...this.cupCompetitions()]) {
       const all = this.esports.listSeries({ competitionIds: [c.id] });
       if (all.some((s) => s.status === "in_progress")) out.set(c.id, "live");
       else if (all.some((s) => s.status !== "completed")) out.set(c.id, "active");

@@ -3,7 +3,7 @@ import type { SeriesView, Team } from "@/lib/domain/esports";
 import { StatusBadge } from "@/features/common/data-mode-badge";
 import { StartsIn } from "@/features/common/countdown";
 import { formatDateTime, formatTime } from "@/lib/format";
-import { probabilityTone } from "@/features/common/viz";
+import { EdgeLine, probabilityTone } from "@/features/common/viz";
 import { Tip } from "@/features/common/tip";
 import { teamLogoSrc } from "@/server/services/media/media-service";
 import { CompetitionMark } from "./competition-mark";
@@ -14,6 +14,7 @@ import { TeamHalo } from "./team-halo";
 import { Scale } from "@/features/common/icons";
 import { PolymarketMark } from "@/features/live/polymarket-mark";
 import type { FormEntry } from "@/server/services/esports/team-service";
+import { Missing } from "@/features/common/missing";
 
 /** 比賽列（UI_DESIGN §5.1，參考 Sheep Matches）。 */
 export function MatchRow({
@@ -42,11 +43,9 @@ export function MatchRow({
       : null;
   return (
     // 延伸連結：透明連結蓋住整列（到系列賽頁），隊伍 Logo 另外連到隊伍頁（疊在上層）。
-    <div
-      className={`team-card relative block px-4 py-3 ${
-        series.status === "in_progress" ? "border-l border-loss" : "border-l border-transparent"
-      }`}
-    >
+    <div className="team-card relative block px-4 py-3">
+      {/* 進行中：左側紅色細線，同全站戰績列（使用者 2026-11-26，EdgeLine）。 */}
+      {series.status === "in_progress" && <EdgeLine color="var(--loss)" />}
       <Link
         href={`/series/${series.id}`}
         aria-label={`${series.team1?.name ?? "TBD"} 對 ${series.team2?.name ?? "TBD"}：系列賽頁`}
@@ -62,8 +61,11 @@ export function MatchRow({
         {/* 賽事以 Logo 呈現，名稱懸停出現（UI_DESIGN 原則 18）。 */}
         {/* 窄欄時賽段名稱截斷加刪節號（完整名稱懸停看 title），不被卡片裁切。 */}
         <span className="flex min-w-0 items-center gap-1.5">
-          <Tip label={series.competition.name} mode="float" align="right">
-            <CompetitionMark competition={series.competition} size={16} />
+          <Tip label={series.event?.name ?? series.competition.name} mode="float" align="right">
+            <CompetitionMark
+              competition={series.event?.logoId ? { id: series.event.logoId } : series.competition}
+              size={16}
+            />
           </Tip>
           <span
             className="truncate"
@@ -148,7 +150,7 @@ function TeamLine({
         <span
           className={`${wide ? "w-16" : "w-6"} text-right tabular-nums ${won ? "font-semibold" : ""}`}
         >
-          {score ?? "–"}
+          {score ?? <Missing />}
         </span>
       )}
       {probability !== null && (
@@ -226,11 +228,8 @@ export function MatchLine({
   };
   return (
     // 延伸連結：同 MatchRow。
-    <div
-      className={`group/match relative grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-4 px-4 py-4 sm:grid-cols-[5rem_minmax(0,1fr)_17rem] ${
-        series.status === "in_progress" ? "border-l border-loss" : "border-l border-transparent"
-      }`}
-    >
+    <div className="group/match relative grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-4 px-4 py-4 sm:grid-cols-[5rem_minmax(0,1fr)_17rem]">
+      {series.status === "in_progress" && <EdgeLine color="var(--loss)" />}
       <Link
         href={`/series/${series.id}`}
         aria-label={`${series.team1?.name ?? "TBD"} 對 ${series.team2?.name ?? "TBD"}：系列賽頁`}

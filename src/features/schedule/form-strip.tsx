@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Tip } from "@/features/common/tip";
 import type { FormEntry } from "@/server/services/esports/team-service";
+import { Missing } from "@/features/common/missing";
 
 /**
  * 近期系列賽的 W／L 小方塊（16px，中性底、只有字上色，同 ResultChip 的配色）：
@@ -31,7 +32,7 @@ export function FormStrip({
             href={`/series/${f.series.id}`}
             className={`relative z-10 flex size-4 items-center justify-center rounded-[3px] bg-surface-raised text-[0.5625rem] font-semibold hover:brightness-150 ${f.result === "W" ? "text-win" : f.result === "L" ? "text-loss" : "text-muted"}`}
           >
-            <span aria-hidden="true">{f.result ?? "–"}</span>
+            <span aria-hidden="true">{f.result ?? <Missing />}</span>
             <span className="sr-only">
               {f.result === "W" ? "勝" : f.result === "L" ? "敗" : "未定"}
             </span>

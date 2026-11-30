@@ -1,22 +1,23 @@
 "use client";
 import { localImage } from "@/lib/media/lolesports-image";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
-/** 同一頁重複出現的 Logo 只判斷一次（src → 是否為深色單色 Logo）。 */
-const cache = new Map<string, boolean>();
+/** 同一頁重複出現的 Logo 只判斷一次（src → 單色類型：深色單色、淺色單色，或都不是）。 */
+type Mono = "dark" | "light" | null;
+const cache = new Map<string, Mono>();
 
 /**
  * 深色 Logo 判斷：縮成 24×24 畫進 canvas，只看不透明像素；平均亮度近乎全黑，或很暗且幾乎沒有彩度時視為「黑色 Logo」
  * （例如 GIANTX、Vitality、NAVI），在深色頁面上幾乎看不見。Logo 由本站 /media 提供（同來源），canvas 可讀像素。
  */
-function isDarkMono(img: HTMLImageElement): boolean {
+function monoKind(img: HTMLImageElement): Mono {
   const size = 24;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return false;
+  if (!ctx) return null;
   ctx.drawImage(img, 0, 0, size, size);
   const { data } = ctx.getImageData(0, 0, size, size);
   let lum = 0;
@@ -31,15 +32,59 @@ function isDarkMono(img: HTMLImageElement): boolean {
     sat += max === 0 ? 0 : (max - min) / max;
     n++;
   }
-  if (n === 0) return false;
+  if (n === 0) return null;
   // 近乎全黑（例如 GIANTX 的深紫黑）不管彩度都算；稍亮的則要幾乎無彩度才算（避免把深色彩色 Logo 洗掉）。
   const l = lum / n;
-  return l < 0.08 || (l < 0.22 && sat / n < 0.3);
+  if (l < 0.08 || (l < 0.22 && sat / n < 0.3)) return "dark";
+  // 白色或很淺的單色 Logo（DK、iG、DRX…）：淺色主題下看不見（使用者 2026-11-25）。
+  if (l > 0.82 && sat / n < 0.15) return "light";
+  return null;
+}
+
+/**
+ * 目前實際的主題（data-theme 為 system 時看系統設定），主題切換時跟著更新。
+ * 全頁共用一個監聽（Logo 可能上百個，不讓每個 Logo 各掛一個 MutationObserver）。
+ */
+const themeListeners = new Set<() => void>();
+let stopThemeWatch: (() => void) | null = null;
+const isLightNow = () => {
+  const t = document.documentElement.dataset.theme;
+  return (
+    t === "light" || (t === "system" && window.matchMedia("(prefers-color-scheme: light)").matches)
+  );
+};
+function subscribeTheme(onChange: () => void) {
+  themeListeners.add(onChange);
+  if (!stopThemeWatch) {
+    const notify = () => themeListeners.forEach((f) => f());
+    const observer = new MutationObserver(notify);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    const media = window.matchMedia("(prefers-color-scheme: light)");
+    media.addEventListener("change", notify);
+    stopThemeWatch = () => {
+      observer.disconnect();
+      media.removeEventListener("change", notify);
+    };
+  }
+  return () => {
+    themeListeners.delete(onChange);
+    if (themeListeners.size === 0) {
+      stopThemeWatch?.();
+      stopThemeWatch = null;
+    }
+  };
+}
+function useIsLightTheme(): boolean {
+  return useSyncExternalStore(subscribeTheme, isLightNow, () => false);
 }
 
 /**
  * 隊伍 Logo 圖片（使用者 2026-11-05：黑色 Logo 在深色頁面看不見，比照深色模式的處理）：
- * 判斷為深色單色時轉成淺灰剪影（brightness(0) invert(0.82)），其他 Logo 原樣顯示。
+ * 深色主題下深色單色 Logo 轉淺灰剪影（brightness(0) invert(0.82)）；淺色主題下白色單色 Logo 轉深灰剪影
+ * （brightness(0) invert(0.32)，使用者 2026-11-25）；其他 Logo 原樣顯示。
  */
 export function AdaptiveLogo({
   src: rawSrc,
@@ -55,13 +100,17 @@ export function AdaptiveLogo({
   const src = localImage(rawSrc) ?? rawSrc;
   // 判斷結果跟著 src 走，不存在元件狀態裡：同一個位置換隊（BP 頁 Swap）時，才不會沿用上一張 Logo 的結果。
   const [, setChecked] = useState(0);
-  const dark = cache.get(src) ?? false;
+  const mono = cache.get(src) ?? null;
+  const lightTheme = useIsLightTheme();
+  // 單色 Logo 和背景同色時轉成剪影：深色主題下深色 Logo 轉淺灰、淺色主題下白色 Logo 轉深灰（使用者 2026-11-25）。
+  const dark = mono === "dark" && !lightTheme;
+  const pale = mono === "light" && lightTheme;
   useEffect(() => {
     if (cache.has(src)) return;
     let alive = true;
     const img = new Image();
     img.onload = () => {
-      cache.set(src, isDarkMono(img));
+      cache.set(src, monoKind(img));
       if (alive) setChecked((n) => n + 1);
     };
     img.src = src;
@@ -82,7 +131,11 @@ export function AdaptiveLogo({
       style={{
         width: size,
         height: size,
-        filter: dark ? "brightness(0) invert(0.82)" : undefined,
+        filter: dark
+          ? "brightness(0) invert(0.82)"
+          : pale
+            ? "brightness(0) invert(0.32)"
+            : undefined,
       }}
     />
   );
@@ -102,7 +155,7 @@ export function AdaptiveLogo({
     >
       {image}
       {/* 深色單色 Logo 已轉成剪影，同一張圖的亮部疊層會是黑的，不加輝光。 */}
-      {!dark && (
+      {!dark && !pale && (
         // eslint-disable-next-line @next/next/no-img-element -- 同一張圖的亮部疊層，純裝飾
         <img src={src} alt="" aria-hidden="true" className="logo-lit-bloom" />
       )}
