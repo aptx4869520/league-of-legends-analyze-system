@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
-import { Eye, EyeOff, LoaderCircle, Save, Trash2 } from "@/features/common/icons";
+import { Check, Copy, Eye, EyeOff, LoaderCircle, Save, Trash2 } from "@/features/common/icons";
 import { Tip } from "@/features/common/tip";
 
 type Action = (formData: FormData) => void | Promise<void>;
@@ -108,5 +108,34 @@ export function RemoveKey({
         icon={<Trash2 size={16} aria-hidden="true" className={armed ? "text-loss" : ""} />}
       />
     </form>
+  );
+}
+
+/** 複製連結：圖示按鈕，複製後短暫換成勾勾（邀請連結，2026-12-01）。 */
+export function CopyLink({ url, label }: { url: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Tip label={copied ? "已複製" : label} mode="float" align="right" nowrap>
+      <button
+        type="button"
+        aria-label={label}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          } catch {
+            window.prompt("複製這個連結", url);
+          }
+        }}
+        className="flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover-glow hover:text-foreground"
+      >
+        {copied ? (
+          <Check size={16} aria-hidden="true" className="text-win" />
+        ) : (
+          <Copy size={16} aria-hidden="true" />
+        )}
+      </button>
+    </Tip>
   );
 }

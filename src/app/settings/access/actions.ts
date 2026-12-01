@@ -10,6 +10,7 @@ import {
   writeAccess,
   type StoreResult,
 } from "@/server/access/access-store";
+import { createInvite, inviteBaseUrl, revokeInvite } from "@/server/access/invites";
 
 const PAGE = "/settings/access";
 
@@ -61,4 +62,26 @@ export async function resyncAction() {
   if (sync === null) back("error", "這台主機沒有設定 Cloudflare（本機模式不需要同步）");
   if (sync.ok) back("ok", `已同步 Cloudflare（${sync.count} 人）`);
   back("error", `Cloudflare 同步失敗：${sync.error}`);
+}
+
+/** 邀請連結（src/server/access/invites.ts）：產生一條 24 小時有效的連結。 */
+export async function createInviteAction(formData: FormData) {
+  await requireOwner();
+  if (!inviteBaseUrl()) back("error", "這台主機沒有設定 INVITE_BASE_URL，無法產生邀請連結");
+  const label = z.string().max(80).safeParse(formData.get("label"));
+  if (!label.success) back("error", "輸入格式錯誤");
+  const r = createInvite(label.data);
+  if (!r.ok) back("error", r.error);
+  back("ok", `已產生「${r.invite.label}」的邀請連結，24 小時內有效`);
+}
+
+export async function revokeInviteAction(formData: FormData) {
+  await requireOwner();
+  const id = z
+    .string()
+    .regex(/^[0-9a-f]{12}$/)
+    .safeParse(formData.get("name"));
+  if (!id.success) back("error", "輸入格式錯誤");
+  if (!revokeInvite(id.data)) back("error", "找不到這條連結，或已經撤銷");
+  back("ok", "已撤銷邀請連結，用這條連結進來的人會立即失去權限");
 }

@@ -65,6 +65,7 @@
 - **權限**：維持 ADR-267。朋友唯讀；寫入、設定、API 金鑰只有擁有者能用。主機上擁有者一律要登入。
 - **訪客模式**（2026-12-01，給面試官不用等人轉驗證碼）：Cloudflare 另加一條允許任何 email 的政策 `wardlight guests`（登入有效期 24 小時，排在名單政策之後），主機 `.env.local` 設 `ACCESS_GUESTS=1`。名單外但通過 email 驗證的人以訪客進入，權限同朋友（唯讀、不能進 /settings、/admin、不能寫入），在 `/settings/access` 標示為 Guest。關閉：在 Wardlight 應用程式拿掉 `wardlight guests` 政策（立即生效），再拿掉環境變數。名單同步只覆寫 `wardlight allowlist`，不動訪客政策。
 - **登入方式**：One-time PIN＋Google；名單政策登入有效期 1 週。
+- **邀請連結**（2026-12-01，私下寄給特定面試官，點開就能看）：`/settings/access` 的 Invites 區塊產生 24 小時有效的連結 `https://demo.wardlight.dev/i/<token>`，可複製、撤銷（立即生效）。`demo.wardlight.dev` 是同一個 Tunnel 的另一條路由，**不掛 Access**；網站在 Proxy 驗證連結、發簽章 cookie（到期＝連結到期），之後以訪客唯讀。主機 `.env.local` 設 `INVITE_BASE_URL=https://demo.wardlight.dev`；連結存在 `data/cache/invites.json`、簽章金鑰 `data/cache/invite-secret`（皆 600）。關閉：拿掉 Tunnel 的 demo 路由或環境變數。連結本身就是憑證，不放履歷或公開處。
 
 ## 執行步驟
 

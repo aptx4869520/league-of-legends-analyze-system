@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isLocalHost } from "@/server/services/settings/api-key-service";
+import { INVITE_HEADER, parseInviteHeader } from "./invites";
 
 /**
  * 給少數朋友唯讀使用（ADR-267）：網站只聽 127.0.0.1，外部只能經由 `tailscale serve` 進來，
@@ -22,7 +23,7 @@ export interface Identity {
   /** Tailscale 登入帳號；本機直接開的為 null。 */
   login: string | null;
   name: string | null;
-  via: "local" | "tailscale" | "cloudflare" | "unknown";
+  via: "local" | "tailscale" | "cloudflare" | "invite" | "unknown";
 }
 
 interface HeaderSource {
@@ -105,7 +106,13 @@ export function resolveIdentity(
   if (mode === "cloudflare") {
     // 雲端：只認 Proxy 驗簽後放的 email；沒有就是沒登入。沒有「本機開就是擁有者」。
     const email = h.get(VERIFIED_EMAIL_HEADER)?.trim().toLowerCase() || null;
-    if (!email) return { role: "denied", login: null, name: null, via: "unknown" };
+    if (!email) {
+      // 邀請連結（invites.ts）：Proxy 驗過 cookie 才會放這個標頭，以訪客身分唯讀。
+      const invite = parseInviteHeader(h.get(INVITE_HEADER));
+      if (invite)
+        return { role: "guest", login: `invite:${invite.id}`, name: invite.label, via: "invite" };
+      return { role: "denied", login: null, name: null, via: "unknown" };
+    }
     const listed = roleOf(email, config);
     const role = listed === "denied" && guests ? "guest" : listed;
     const name = config.friends.find((f) => f.login === email)?.name ?? null;

@@ -4,6 +4,9 @@
  * 遊戲專屬圖示（位置、物件）仍在 viz.tsx 自繪。圖示一律 aria-hidden，文字或 sr-only 負責語意。
  */
 import {
+  Copy,
+  Check,
+  Link2,
   UserRoundSearch,
   MicVocal,
   Activity,
@@ -159,6 +162,9 @@ import type { NavIconKey } from "@/lib/config/navigation";
 
 export type { LucideIcon };
 export {
+  Copy,
+  Check,
+  Link2,
   ChartBarStacked,
   Columns3,
   ArrowDownUp,
