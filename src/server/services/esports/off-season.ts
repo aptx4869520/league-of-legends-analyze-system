@@ -1,5 +1,5 @@
 /**
- * Live 頁沒有比賽時的資料（使用者 2026-11-25 選 B＋A）：下一場已排定的比賽、最近結束的 5 場，與計算倒數用的當下時間。
+ * Live 頁沒有比賽時的資料（使用者 2026-11-25 選 B＋A）：下一場已排定的比賽與計算倒數用的當下時間。
  * 全部是本機資料，不發外部請求。
  */
 import { showEventOf } from "./show-events";
@@ -16,8 +16,13 @@ export function offSeasonData() {
     now,
     next,
     event: event && { name: event.name, logoId: event.logoId },
-    recent: repo.listSeries({ finished: true, to: nowIso }).slice(0, 5),
   };
+}
+
+/** 最近結束的 5 場（賽程頁 Events 下方，使用者 2026-12-01 從 Live 頁搬過去）。本機資料，不發外部請求。 */
+export function recentResultsData() {
+  const repo = new EsportsRepository(getDatabase());
+  return repo.listSeries({ finished: true, to: new Date().toISOString() }).slice(0, 5);
 }
 
 /**

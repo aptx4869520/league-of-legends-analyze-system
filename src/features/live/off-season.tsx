@@ -2,7 +2,7 @@
  * Live 頁沒有比賽時的畫面（使用者 2026-11-25 選 B＋A，取代只有一行「No Matches Scheduled」）：
  * - 上方（B）：下一場已排定的比賽與倒數；離下一場超過 14 天或還沒有賽程時標示 Off-season。
  *   沒有賽程時只寫 No Matches Scheduled，不自己推測開賽日期。
- * - 下方：最近結束的比賽（本機賽果，點進系列賽頁）；轉會動態已拿掉（使用者 2026-11-25）。
+ * - 最近結束的比賽改放賽程頁 Events 下方（RecentResults，使用者 2026-12-01），Live 頁只留倒數。
  * 伺服器元件；資料都是本機現成的（賽程、賽果、轉會消息快照），不新增外部請求。
  */
 import Link from "next/link";
@@ -12,7 +12,9 @@ import { LogoGlow } from "@/features/common/logo-glow";
 import { teamLogoSrc } from "@/server/services/media/media-service";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { TeamMark } from "@/features/schedule/team-mark";
+import { TeamHalo } from "@/features/schedule/team-halo";
 import { formatDateTime } from "@/lib/format";
+import { Tip } from "@/features/common/tip";
 import type { SeriesView } from "@/lib/domain/esports";
 
 const OFF_SEASON_DAYS = 14;
@@ -25,77 +27,148 @@ function countdown(ms: number): string {
 
 export function OffSeason({
   next,
-  recent,
   now,
   event = null,
 }: {
   next: SeriesView | null;
-  recent: SeriesView[];
   now: number;
   event?: { name: string; logoId: string | null } | null;
 }) {
+  // 只留下一場倒數，畫面正中央（使用者 2026-12-01：最近結束的比賽搬到賽程頁 Events 下方，Live 頁保持乾淨）。
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col">
+    <div className="flex min-h-[calc(100dvh-10rem)] w-full flex-col items-center justify-center">
       <h1 className="sr-only">即時：目前沒有比賽</h1>
-      {/* B：下一場比賽倒數（休賽期加標 Off-season）；賽程頁空狀態共用同一個元件。 */}
-      {/* 上下留白相同（使用者 2026-11-25：日期到 Recent 的距離維持，上方改成同寬，不再撐滿半個畫面置中）。 */}
-      <div className="flex flex-col items-center pt-14 pb-10">
-        <NextMatchHero next={next} now={now} event={event} large />
-      </div>
-
-      {/* 下方只放最近結束的比賽（使用者 2026-11-25：轉會動態拿掉），置中單欄。 */}
-      <div className="mx-auto mb-16 w-full max-w-md">
-        {recent.length > 0 && (
-          <section aria-labelledby="recent-results-heading">
-            <h2
-              id="recent-results-heading"
-              className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
-            >
-              <CircleCheck size={14} aria-hidden="true" />
-              Recent
-              <span className="section-sub">最近結束</span>
-            </h2>
-            <ul className="divide-y divide-border/50 rounded-xl bg-surface">
-              {recent.map((s) => {
-                const w1 = (s.team1Score ?? 0) > (s.team2Score ?? 0);
-                return (
-                  <li key={s.id}>
-                    <Link
-                      href={`/series/${s.id}`}
-                      className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 px-4 py-3 text-base hover-glow"
-                    >
-                      <CompetitionMark competition={s.competition} size={18} />
-                      <span className="flex min-w-0 items-center justify-end gap-1.5">
-                        <span className={`truncate ${w1 ? "font-semibold" : "text-muted"}`}>
-                          {s.team1?.code ?? "TBD"}
-                        </span>
-                        <TeamMark team={s.team1} size={24} />
-                      </span>
-                      {/* 比分左右多留空間，和兩隊分開（使用者 2026-11-25）。 */}
-                      <span className="px-4 text-center text-lg tabular-nums">
-                        <span className={w1 ? "text-foreground" : "text-muted"}>
-                          {s.team1Score}
-                        </span>
-                        <span className="mx-1 text-muted">–</span>
-                        <span className={!w1 ? "text-foreground" : "text-muted"}>
-                          {s.team2Score}
-                        </span>
-                      </span>
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <TeamMark team={s.team2} size={24} />
-                        <span className={`truncate ${!w1 ? "font-semibold" : "text-muted"}`}>
-                          {s.team2?.code ?? "TBD"}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-      </div>
+      <NextMatchHero next={next} now={now} event={event} large />
     </div>
+  );
+}
+
+/** 階段名稱只取最後一段：「Main Event · Finals」→「Finals」。 */
+const stageOf = (stage: string | null) => stage?.split("·").at(-1)?.trim() || null;
+
+/**
+ * 階段縮寫（使用者 2026-12-01 選 B：左欄窄，右欄只放得下 3rem）：用圈內常用簡寫，
+ * 完整名稱放懸停。Finals→Final、Semifinals→SF、Quarterfinals→QF、Week 3→W3、
+ * Group Stage Day 2→GS D2、Play-In Day 1→PI D1、Regular Season→Regular。
+ */
+export function stageShort(stage: string): string {
+  const fixed: Record<string, string> = {
+    Finals: "Final",
+    Semifinals: "SF",
+    Quarterfinals: "QF",
+    "Regular Season": "Regular",
+    Playoffs: "PO",
+    Tiebreakers: "TB",
+    Showmatches: "Show",
+    "Group Stage": "GS",
+    "Qualification Round": "Qual",
+    Qualifiers: "Qual",
+    "Grand Finals": "Final",
+    "FFA Finals": "FFA",
+    "Third-Place Match": "3rd",
+    "Elimination Round": "Elim",
+    "Knockout Stage": "KO",
+    Showmatch: "Show",
+    "Event Match": "Show",
+  };
+  if (fixed[stage]) return fixed[stage];
+  const short = stage
+    .replace(/^(Group Stage|Groups)\b/, "GS")
+    .replace(/^Play-In\b/, "PI")
+    .replace(/^Playoffs Round (\d+)/, "PO R$1")
+    .replace(/^Bracket\s+/, "")
+    .replace(/^Rumble\b/, "RB")
+    .replace(/^Swiss Round (\d+)/, "Swiss $1")
+    .replace(/Last Chance( Qualifier)?$/, "LCQ")
+    .replace(/Round Robin$/, "RR")
+    .replace(/^Group ([A-Z])$/, "Grp $1")
+    .replace(/\bRound (\d+)/, "R$1")
+    .replace(/\bWeek (\d+)/, "W$1")
+    .replace(/\bDay (\d+)/, "D$1");
+  // 其他太長的名稱取各字首（Knight's Road→KR、Regional Merit Match→RMM），完整名稱仍在懸停。
+  return short.length > 8
+    ? short
+        .split(/\s+/)
+        .map((w) => w[0]?.toUpperCase() ?? "")
+        .join("")
+    : short;
+}
+
+/**
+ * 比分顏色：勝方白、敗方灰；滑過整列時勝方加粗並微微放大、敗方再淡一點，勝負一眼可見（使用者 2026-12-01）。
+ * 加粗用 text-shadow 模擬而不改 font-weight，避免字寬改變讓比分左右跳動。
+ */
+const scoreTone = (won: boolean) =>
+  `inline-block transition-[color,transform,text-shadow] duration-200 ${
+    won
+      ? "text-foreground group-hover/match:scale-110 group-hover/match:text-white group-hover/match:[text-shadow:0.4px_0_currentColor,-0.4px_0_currentColor]"
+      : "text-muted group-hover/match:text-muted/50"
+  }`;
+
+/**
+ * 最近結束的比賽（賽程頁左欄 Events 下方）。三欄（使用者 2026-12-01 選 B）：
+ * 最左賽事 Logo，中間兩隊鏡像＋比分，最右日期在下、階段縮寫在上（完整名稱懸停）。
+ * 各格固定寬度讓每列上下對齊；賽事 Logo 18px；左右兩欄往內收（px-4）；滑過整列時兩隊 Logo 暈開隊伍色光
+ * （TeamHalo，同賽事頁對戰列，取代文字微光，使用者 2026-12-01）。
+ */
+export function RecentResults({ recent }: { recent: SeriesView[] }) {
+  if (recent.length === 0) return null;
+  return (
+    <section aria-labelledby="recent-results-heading" className="motion-rise">
+      <h2
+        id="recent-results-heading"
+        className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted"
+      >
+        <CircleCheck size={14} aria-hidden="true" className="shrink-0" />
+        Recent
+        <span className="section-sub">最近結束</span>
+      </h2>
+      <ul className="divide-y divide-border/50 overflow-hidden rounded-xl bg-surface">
+        {recent.map((s) => {
+          const w1 = (s.team1Score ?? 0) > (s.team2Score ?? 0);
+          const stage = stageOf(s.stage);
+          const day = formatDateTime(s.scheduledAt).split(" ")[0];
+          return (
+            <li key={s.id}>
+              <Link
+                href={`/series/${s.id}`}
+                // 每一格固定寬度，五列的隊伍 Logo、比分、橫線上下對齊（使用者 2026-12-01：隊名長短不一時看起來凌亂）。
+                className="group/match relative isolate grid grid-cols-[18px_minmax(0,1fr)_16px_2.75rem_16px_minmax(0,1fr)_2rem] items-center gap-x-1.5 overflow-hidden px-4 py-2.5 text-[13px] focus-visible:bg-foreground/5"
+              >
+                <CompetitionMark competition={s.competition} size={18} />
+                <span className={`truncate text-right ${w1 ? "font-semibold" : "text-muted"}`}>
+                  {s.team1?.code ?? "TBD"}
+                </span>
+                <span className="relative isolate flex">
+                  <TeamHalo src={s.team1 ? teamLogoSrc(s.team1.id) : null} side={1} />
+                  <TeamMark team={s.team1} size={16} />
+                </span>
+                <span className="grid grid-cols-[1fr_auto_1fr] text-sm tabular-nums">
+                  <span className={`text-right ${scoreTone(w1)}`}>{s.team1Score}</span>
+                  <span className="mx-1 text-muted">–</span>
+                  <span className={scoreTone(!w1)}>{s.team2Score}</span>
+                </span>
+                <span className="relative isolate flex">
+                  <TeamHalo src={s.team2 ? teamLogoSrc(s.team2.id) : null} side={2} />
+                  <TeamMark team={s.team2} size={16} />
+                </span>
+                <span className={`truncate ${!w1 ? "font-semibold" : "text-muted"}`}>
+                  {s.team2?.code ?? "TBD"}
+                </span>
+                <span className="flex flex-col items-end text-[11px] leading-tight whitespace-nowrap tabular-nums">
+                  {stage && (
+                    <Tip label={stage} mode="float" nowrap align="right">
+                      <span className="text-foreground/70">{stageShort(stage)}</span>
+                    </Tip>
+                  )}
+                  <span className="text-muted">{day}</span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

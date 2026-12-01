@@ -110,9 +110,9 @@ export function StandingsTable({
             <td className="py-2 pl-3">
               <Link
                 href={`/teams/${r.team.id}`}
-                className="flex items-center gap-2 transition-colors hover:text-warn"
+                className="flex items-center gap-2 text-[13px] transition-colors hover:text-warn"
               >
-                <TeamMark team={r.team} size={20} />
+                <TeamMark team={r.team} size={16} />
                 {r.team.code}
               </Link>
             </td>

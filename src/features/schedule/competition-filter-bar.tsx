@@ -46,7 +46,7 @@ export function CompetitionFilterBar({
           {markId ? (
             <CompetitionMark competition={{ id: markId }} size={22} />
           ) : (
-            <TrophyStar size={20} aria-hidden="true" />
+            <TrophyStar size={18} aria-hidden="true" />
           )}
           <span aria-hidden="true" className="tip-label">
             <span>{c.code}</span>
@@ -62,10 +62,10 @@ export function CompetitionFilterBar({
     groups[0];
   // 分組用獎盃圖示（使用者 2026-11-25 選 M1＋C2＋S2），組名懸停才出現；和其他組一樣灰色，選中才亮（使用者 2026-11-25）。
   const ICONS: Record<string, React.ReactNode> = {
-    All: <TrophyAll size={20} aria-hidden="true" />,
-    Main: <TrophyMain size={20} aria-hidden="true" />,
-    Cups: <TrophyCup size={20} aria-hidden="true" />,
-    Show: <TrophyStar size={20} aria-hidden="true" />,
+    All: <TrophyAll size={18} aria-hidden="true" />,
+    Main: <TrophyMain size={18} aria-hidden="true" />,
+    Cups: <TrophyCup size={18} aria-hidden="true" />,
+    Show: <TrophyStar size={18} aria-hidden="true" />,
   };
   const tab = (label: string, href: string, active: boolean) => (
     <Link
@@ -104,7 +104,7 @@ export function CompetitionFilterBar({
           ),
         )}
       </div>
-      <div className="flex min-w-0 items-center rounded-full bg-surface px-1.5 py-0.5 whitespace-nowrap [--logo:clamp(14px,1.5vw,22px)] [&_.logo-lit]:!size-[var(--logo)] [&_img]:!size-[var(--logo)] [&_svg]:!size-[var(--logo)]">
+      <div className="flex min-w-0 items-center rounded-full bg-surface px-1.5 py-0.5 whitespace-nowrap [--logo:clamp(14px,1.25vw,18px)] [&_.logo-lit]:!size-[var(--logo)] [&_img]:!size-[var(--logo)] [&_svg]:!size-[var(--logo)]">
         {allActive
           ? groups
               // All 時 Show 只列還沒結束的活動，避免整排都是往年表演賽（使用者 2026-11-25）。

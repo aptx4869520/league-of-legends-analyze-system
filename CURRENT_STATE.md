@@ -5,6 +5,7 @@
 建立個人自用《英雄聯盟（League of Legends）觀賽分析系統》的可查證文件基線；先確認資料、授權與限制，再進入正式應用程式開發。
 
 ## 目前狀態
+- 2026-12-01 Recent 搬到賽程頁（已驗證、已部署本機正式版；決策見 DECISIONS.md 最後一條）：Live 頁沒有比賽時只剩置中的 Next match 倒數；最近結束 5 場改在賽程頁左欄 Events 下方（`RecentResults`，固定欄寬讓每列對齊：賽事 Logo／兩隊比分／階段縮寫＋日期，完整階段名稱懸停，滑過整列兩隊 Logo 暈開隊伍色光）；同日縮小 Recent、戰績表、篩選列的 Logo 與隊名（戰績表共用於賽事頁、隊伍頁），桌面與手機已無頭截圖確認。
 - 2026-11-30 雲端部署（進行中，分支 `feat/cloud-deploy`）：OVHcloud 雪梨 VPS-2（新加坡缺貨）＋Cloudflare（網域 `wardlight.dev`、Zero Trust team `powehi-c`、R2 bucket `wardlight`）。階段 1～4 完成：程式、主機設定、資料搬移（經 R2 中轉，筆數一致）、主機上正式版已在 127.0.0.1:3200 運作（外部連不到，尚未開 Tunnel）。排程計時器已安裝但停用。階段 5 測完資料來源：只有 PTT 擋機房 IP，改由 Mac 中轉（launchd `com.lol-as.ptt-relay` 已裝、主機 `.env.local` 已設 `PTT_RELAY=1`；程式未提交，主機尚未拉取）。詳細進度與操作速查在 `docs/CLOUD_DEPLOY_PLAN.md`。下一步：階段 5 從雪梨主機逐一測資料來源；階段 6 開 Tunnel 與 Access（需 `CF_ACCESS_AUD`、名單同步用的 API token），把主機 `ACCESS_MODE` 改成 `cloudflare`。AWS 上為 EC2 建的 S3 桶、IAM 角色、安全群組仍待使用者確認刪除。
 - 2026-11-30 快取失效修正（已驗證，未提交；決策見 DECISIONS.md 最後一條）：`src/server/db/change-stamp.ts` 外部寫入節流 5 分鐘＋腳本結束標記 `data/cache/db-flush.json`（`client.ts` 的 `openDatabase` 掛上）。
 - 2026-11-30 本機正式版＋藍綠切換（已驗證，未提交；見 DECISIONS.md 最後一條、AGENTS.md 第 12 條）：3200＝大門（`npm run front`），正式版 3201／3202 輪流（`npm run deploy:local`，目前上線 b／3202），開發伺服器改 3210。三個由 launchd 管理（`npm run autostart -- install` 已安裝，`-- status` 查看）：開機自動啟動、大門當掉自動重開、正式版沿用上次建置恢復。Tailscale 目前是停止狀態（朋友連不進來，與此改動無關）。部署規劃剩下：重頁面在排程後預先算好存快照。

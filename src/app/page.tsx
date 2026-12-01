@@ -33,9 +33,9 @@ import {
 } from "@/features/common/icons";
 import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
 import { NavPending } from "@/features/common/nav-pending";
-import { NextMatchHero } from "@/features/live/off-season";
+import { NextMatchHero, RecentResults } from "@/features/live/off-season";
 import { CompetitionFilterBar } from "@/features/schedule/competition-filter-bar";
-import { nextMatchData } from "@/server/services/esports/off-season";
+import { nextMatchData, recentResultsData } from "@/server/services/esports/off-season";
 import {
   recentShowEvents,
   showEventOf,
@@ -254,181 +254,185 @@ async function Schedule({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
   return (
     <PageShell
       left={
-        // 賽事分「進行中」與「已結束」（當屆已全部打完）；進行中的排前面，正在比賽的亮紅點。
-        <Panel label="Events" sub="賽事" id="events-heading" icon={EventLaurel} iconSize={18}>
-          {competitions.length === 0 ? (
-            <NoteTip label="尚無賽事資料" />
-          ) : (
-            <div className="space-y-3">
-              {/* 主賽區也有分區表頭、可收合（使用者 2026-11-25），預設展開。 */}
-              <SectionFold
-                label="Main"
-                icon={TrophyMain}
-                info="主要賽事：國際賽與各賽區聯賽，算進所有統計"
-                open
-              >
-                <div className="mt-4 space-y-3">
-                  {(
-                    [
-                      {
-                        key: "on",
-                        label: "Active",
-                        icon: Activity,
-                        list: byStatus.filter((c) => status.get(c.id) !== "finished"),
-                      },
-                      {
-                        key: "done",
-                        label: "Finished",
-                        icon: CircleCheck,
-                        list: byStatus.filter((c) => status.get(c.id) === "finished"),
-                      },
-                    ] as const
-                  )
-                    .filter((grp) => grp.list.length > 0)
-                    .map((grp, _i, shown) => {
-                      // 這一區沒有進行中的賽事時，Finished 自動展開（使用者 2026-11-25：休賽期卡片才不會只剩收合列）。
-                      const noActive = shown.length === 1;
-                      return (
-                        <StatusGroup
-                          key={grp.key}
-                          done={grp.key === "done"}
-                          label={grp.label}
-                          ariaLabel={grp.label}
-                          icon={grp.icon}
-                          count={grp.list.length}
-                          live={grp.list.some((c) => status.get(c.id) === "live")}
-                          open={grp.list.some((c) => c.id === competitionId) || noActive}
-                        >
-                          <ul className="space-y-0.5">
-                            {grp.list.map((c) => (
-                              <li key={c.id}>
-                                <Link
-                                  href={href({ competition: c.id })}
-                                  aria-current={competitionId === c.id ? "page" : undefined}
-                                  className={`flex items-center justify-between rounded-lg px-2 py-1.5 text-sm hover-glow ${competitionId === c.id ? "bg-surface-raised" : ""} ${grp.key === "done" ? "text-muted" : ""}`}
-                                >
-                                  <span className="inline-flex items-center gap-2">
-                                    <CompetitionMark competition={c} size={16} />
-                                    {c.code}
-                                  </span>
-                                  {status.get(c.id) === "live" ? (
-                                    <Tip
-                                      label="比賽進行中"
-                                      mode="float"
-                                      align="right"
-                                      className="text-loss"
-                                    >
-                                      <Radio size={14} className="glow-live" />
-                                    </Tip>
-                                  ) : (
-                                    <span className="text-xs text-muted tabular-nums">
-                                      {c.season}
+        <>
+          {/* 賽事分「進行中」與「已結束」（當屆已全部打完）；進行中的排前面，正在比賽的亮紅點。 */}
+          <Panel label="Events" sub="賽事" id="events-heading" icon={EventLaurel} iconSize={18}>
+            {competitions.length === 0 ? (
+              <NoteTip label="尚無賽事資料" />
+            ) : (
+              <div className="space-y-3">
+                {/* 主賽區也有分區表頭、可收合（使用者 2026-11-25），預設展開。 */}
+                <SectionFold
+                  label="Main"
+                  icon={TrophyMain}
+                  info="主要賽事：國際賽與各賽區聯賽，算進所有統計"
+                  open
+                >
+                  <div className="mt-4 space-y-3">
+                    {(
+                      [
+                        {
+                          key: "on",
+                          label: "Active",
+                          icon: Activity,
+                          list: byStatus.filter((c) => status.get(c.id) !== "finished"),
+                        },
+                        {
+                          key: "done",
+                          label: "Finished",
+                          icon: CircleCheck,
+                          list: byStatus.filter((c) => status.get(c.id) === "finished"),
+                        },
+                      ] as const
+                    )
+                      .filter((grp) => grp.list.length > 0)
+                      .map((grp, _i, shown) => {
+                        // 這一區沒有進行中的賽事時，Finished 自動展開（使用者 2026-11-25：休賽期卡片才不會只剩收合列）。
+                        const noActive = shown.length === 1;
+                        return (
+                          <StatusGroup
+                            key={grp.key}
+                            done={grp.key === "done"}
+                            label={grp.label}
+                            ariaLabel={grp.label}
+                            icon={grp.icon}
+                            count={grp.list.length}
+                            live={grp.list.some((c) => status.get(c.id) === "live")}
+                            open={grp.list.some((c) => c.id === competitionId) || noActive}
+                          >
+                            <ul className="space-y-0.5">
+                              {grp.list.map((c) => (
+                                <li key={c.id}>
+                                  <Link
+                                    href={href({ competition: c.id })}
+                                    aria-current={competitionId === c.id ? "page" : undefined}
+                                    className={`flex items-center justify-between rounded-lg px-2 py-1.5 text-sm hover-glow ${competitionId === c.id ? "bg-surface-raised" : ""} ${grp.key === "done" ? "text-muted" : ""}`}
+                                  >
+                                    <span className="inline-flex items-center gap-2">
+                                      <CompetitionMark competition={c} size={16} />
+                                      {c.code}
                                     </span>
-                                  )}
-                                </Link>
-                              </li>
-                            ))}
-                          </ul>
-                        </StatusGroup>
-                      );
-                    })}
-                </div>
-              </SectionFold>
-              {/* 盃賽（使用者 2026-11-25：併回同一張卡片）：第三組 Other，預設收合，右側＋／－；
-                    說明懸停、名稱用短名（全名懸停）。只列賽程與名次、不算統計。 */}
-              {[
-                {
-                  key: "cups",
-                  label: "Cups",
-                  icon: TrophyCup,
-                  list: cups,
-                  info: "盃賽：KeSPA Cup、德瑪西亞盃、亞運、LCK Season Opening，只列賽程與名次，不算任何統計",
-                },
-                {
-                  key: "show",
-                  label: "Show",
-                  icon: TrophyStar,
-                  list: shows,
-                  info: "表演賽：全明星、Showmatch、亞運國家隊評估賽、Red Bull 活動、傳奇選手賽，只列賽程，不算任何統計",
-                },
-              ]
-                .filter((sec) => sec.list.length > 0)
-                .map((sec) => (
-                  // 和主賽區之間一條細線分隔；展開後一樣分 Active／Finished，小標和 Other 標題拉開距離（使用者 2026-11-25）。
-                  <SectionFold
-                    key={sec.key}
-                    label={sec.label}
-                    icon={sec.icon}
-                    info={sec.info}
-                    open={sec.list.some((c) => c.id === competitionId)}
-                  >
-                    <div className="mt-4 space-y-3">
-                      {(
-                        [
-                          {
-                            key: "on",
-                            label: "Active",
-                            icon: Activity,
-                            list: sec.list.filter((c) => status.get(c.id) !== "finished"),
-                          },
-                          {
-                            key: "done",
-                            label: "Finished",
-                            icon: CircleCheck,
-                            list: sec.list.filter((c) => status.get(c.id) === "finished"),
-                          },
-                        ] as const
-                      )
-                        .filter((grp) => grp.list.length > 0)
-                        .map((grp, _i, shown) => {
-                          // 這一區沒有進行中的賽事時，Finished 自動展開（使用者 2026-11-25：休賽期卡片才不會只剩收合列）。
-                          const noActive = shown.length === 1;
-                          return (
-                            <StatusGroup
-                              key={grp.key}
-                              done={grp.key === "done"}
-                              label={grp.label}
-                              ariaLabel={`${sec.label} ${grp.label}`}
-                              icon={grp.icon}
-                              count={grp.list.length}
-                              live={grp.list.some((c) => status.get(c.id) === "live")}
-                              open={grp.list.some((c) => c.id === competitionId) || noActive}
-                            >
-                              <ul className="space-y-0.5">
-                                {grp.list.map((c) => (
-                                  <li key={c.id}>
-                                    <Link
-                                      href={href({ competition: c.id })}
-                                      aria-current={competitionId === c.id ? "page" : undefined}
-                                      className={`flex items-center justify-between rounded-lg px-2 py-1.5 text-sm hover-glow ${competitionId === c.id ? "bg-surface-raised" : ""} ${grp.key === "done" ? "text-muted" : ""}`}
-                                    >
-                                      <span className="inline-flex items-center gap-2">
-                                        <CompetitionMark
-                                          competition={{ id: ("logo" in c && c.logo) || c.id }}
-                                          size={16}
-                                        />
-                                        <Tip label={c.name} mode="float" nowrap>
-                                          <span className="inline-block text-balance">
-                                            {c.code}
-                                          </span>
-                                        </Tip>
-                                      </span>
+                                    {status.get(c.id) === "live" ? (
+                                      <Tip
+                                        label="比賽進行中"
+                                        mode="float"
+                                        align="right"
+                                        className="text-loss"
+                                      >
+                                        <Radio size={14} className="glow-live" />
+                                      </Tip>
+                                    ) : (
                                       <span className="text-xs text-muted tabular-nums">
                                         {c.season}
                                       </span>
-                                    </Link>
-                                  </li>
-                                ))}
-                              </ul>
-                            </StatusGroup>
-                          );
-                        })}
-                    </div>
-                  </SectionFold>
-                ))}
-            </div>
-          )}
-        </Panel>
+                                    )}
+                                  </Link>
+                                </li>
+                              ))}
+                            </ul>
+                          </StatusGroup>
+                        );
+                      })}
+                  </div>
+                </SectionFold>
+                {/* 盃賽（使用者 2026-11-25：併回同一張卡片）：第三組 Other，預設收合，右側＋／－；
+                    說明懸停、名稱用短名（全名懸停）。只列賽程與名次、不算統計。 */}
+                {[
+                  {
+                    key: "cups",
+                    label: "Cups",
+                    icon: TrophyCup,
+                    list: cups,
+                    info: "盃賽：KeSPA Cup、德瑪西亞盃、亞運、LCK Season Opening，只列賽程與名次，不算任何統計",
+                  },
+                  {
+                    key: "show",
+                    label: "Show",
+                    icon: TrophyStar,
+                    list: shows,
+                    info: "表演賽：全明星、Showmatch、亞運國家隊評估賽、Red Bull 活動、傳奇選手賽，只列賽程，不算任何統計",
+                  },
+                ]
+                  .filter((sec) => sec.list.length > 0)
+                  .map((sec) => (
+                    // 和主賽區之間一條細線分隔；展開後一樣分 Active／Finished，小標和 Other 標題拉開距離（使用者 2026-11-25）。
+                    <SectionFold
+                      key={sec.key}
+                      label={sec.label}
+                      icon={sec.icon}
+                      info={sec.info}
+                      open={sec.list.some((c) => c.id === competitionId)}
+                    >
+                      <div className="mt-4 space-y-3">
+                        {(
+                          [
+                            {
+                              key: "on",
+                              label: "Active",
+                              icon: Activity,
+                              list: sec.list.filter((c) => status.get(c.id) !== "finished"),
+                            },
+                            {
+                              key: "done",
+                              label: "Finished",
+                              icon: CircleCheck,
+                              list: sec.list.filter((c) => status.get(c.id) === "finished"),
+                            },
+                          ] as const
+                        )
+                          .filter((grp) => grp.list.length > 0)
+                          .map((grp, _i, shown) => {
+                            // 這一區沒有進行中的賽事時，Finished 自動展開（使用者 2026-11-25：休賽期卡片才不會只剩收合列）。
+                            const noActive = shown.length === 1;
+                            return (
+                              <StatusGroup
+                                key={grp.key}
+                                done={grp.key === "done"}
+                                label={grp.label}
+                                ariaLabel={`${sec.label} ${grp.label}`}
+                                icon={grp.icon}
+                                count={grp.list.length}
+                                live={grp.list.some((c) => status.get(c.id) === "live")}
+                                open={grp.list.some((c) => c.id === competitionId) || noActive}
+                              >
+                                <ul className="space-y-0.5">
+                                  {grp.list.map((c) => (
+                                    <li key={c.id}>
+                                      <Link
+                                        href={href({ competition: c.id })}
+                                        aria-current={competitionId === c.id ? "page" : undefined}
+                                        className={`flex items-center justify-between rounded-lg px-2 py-1.5 text-sm hover-glow ${competitionId === c.id ? "bg-surface-raised" : ""} ${grp.key === "done" ? "text-muted" : ""}`}
+                                      >
+                                        <span className="inline-flex items-center gap-2">
+                                          <CompetitionMark
+                                            competition={{ id: ("logo" in c && c.logo) || c.id }}
+                                            size={16}
+                                          />
+                                          <Tip label={c.name} mode="float" nowrap>
+                                            <span className="inline-block text-balance">
+                                              {c.code}
+                                            </span>
+                                          </Tip>
+                                        </span>
+                                        <span className="text-xs text-muted tabular-nums">
+                                          {c.season}
+                                        </span>
+                                      </Link>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </StatusGroup>
+                            );
+                          })}
+                      </div>
+                    </SectionFold>
+                  ))}
+              </div>
+            )}
+          </Panel>
+          {/* 最近結束的比賽（使用者 2026-12-01：從 Live 頁搬來，B 版標日期與階段）。 */}
+          <RecentResults recent={recentResultsData()} />
+        </>
       }
       right={
         standings && (
