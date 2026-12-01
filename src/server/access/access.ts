@@ -194,8 +194,12 @@ export interface SeenEntry {
   role: Role;
   lastSeen: number;
   lastPage: string | null;
+  /** 上線次數：距離上次活動超過 VISIT_GAP_MS 再回來算新的一次（2026-12-01 前的舊紀錄從 1 起算）。 */
+  visits?: number;
 }
 
+/** 間隔多久算新的一次上線（使用者 2026-12-01「新增上線次數」）。 */
+export const VISIT_GAP_MS = 30 * 60_000;
 const FLUSH_MS = 15_000;
 let seen: Record<string, SeenEntry> | null = null;
 let lastFlush = 0;
@@ -214,6 +218,7 @@ export function recordSeen(identity: Identity, page: string | null, now = Date.n
   seen ??= readSeen();
   const key = identity.login ?? "local";
   const prev = seen[key];
+  const newVisit = !prev || now - prev.lastSeen > VISIT_GAP_MS;
   seen[key] = {
     key,
     login: identity.login,
@@ -221,9 +226,10 @@ export function recordSeen(identity: Identity, page: string | null, now = Date.n
     role: identity.role,
     lastSeen: now,
     lastPage: page ?? prev?.lastPage ?? null,
+    visits: (prev?.visits ?? (prev ? 1 : 0)) + (newVisit ? 1 : 0),
   };
   const pageChanged = !!page && prev?.lastPage !== page;
-  if (now - lastFlush < FLUSH_MS && !pageChanged) return;
+  if (now - lastFlush < FLUSH_MS && !pageChanged && !newVisit) return;
   lastFlush = now;
   try {
     mkdirSync(path.dirname(SEEN_FILE), { recursive: true });

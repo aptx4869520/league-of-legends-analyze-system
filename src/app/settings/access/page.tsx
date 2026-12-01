@@ -215,7 +215,13 @@ async function Access({ searchParams }: PageProps<"/settings/access">) {
               <tr className="border-b border-border/50">
                 <th className="px-4 py-2 text-left font-normal">User</th>
                 <th className="px-4 py-2 text-left font-normal">Role</th>
-                <th className="px-4 py-2 text-left font-normal">Last seen</th>
+                <th
+                  className="px-4 py-2 text-right font-normal"
+                  title="上線次數：隔 30 分鐘以上再回來算新的一次"
+                >
+                  Used
+                </th>
+                <th className="px-4 py-2 text-left font-normal whitespace-nowrap">Last seen</th>
                 <th className="px-4 py-2 text-left font-normal">Page</th>
                 <th className="w-12 px-2 py-2" aria-label="移除" />
               </tr>
@@ -245,8 +251,11 @@ async function Access({ searchParams }: PageProps<"/settings/access">) {
                             ? "Guest"
                             : "Removed"}
                     </td>
+                    <td className="px-4 py-2 text-right text-muted tabular-nums">
+                      {entry ? (entry.visits ?? 1) : <Missing />}
+                    </td>
                     <td
-                      className="px-4 py-2 tabular-nums"
+                      className="px-4 py-2 whitespace-nowrap tabular-nums"
                       title={
                         entry ? formatDateTime(new Date(entry.lastSeen).toISOString()) : undefined
                       }
