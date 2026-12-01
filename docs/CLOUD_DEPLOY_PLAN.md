@@ -63,6 +63,8 @@
 - **網站端再確認一次**：每個請求都驗證 Access 附上的 JWT（`Cf-Access-Jwt-Assertion`），再依 `data/access.json` 判斷是擁有者、朋友或拒絕。沒有有效 JWT 的請求一律拒絕。
 - **誰在用**：`data/cache/access-seen.json` 和 `/settings/access`，身分是 email。
 - **權限**：維持 ADR-267。朋友唯讀；寫入、設定、API 金鑰只有擁有者能用。主機上擁有者一律要登入。
+- **訪客模式**（2026-12-01，給面試官不用等人轉驗證碼）：Cloudflare 另加一條允許任何 email 的政策 `wardlight guests`（登入有效期 24 小時，排在名單政策之後），主機 `.env.local` 設 `ACCESS_GUESTS=1`。名單外但通過 email 驗證的人以訪客進入，權限同朋友（唯讀、不能進 /settings、/admin、不能寫入），在 `/settings/access` 標示為 Guest。關閉：在 Wardlight 應用程式拿掉 `wardlight guests` 政策（立即生效），再拿掉環境變數。名單同步只覆寫 `wardlight allowlist`，不動訪客政策。
+- **登入方式**：One-time PIN＋Google；名單政策登入有效期 1 週。
 
 ## 執行步驟
 

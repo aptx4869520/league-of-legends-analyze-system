@@ -8,7 +8,8 @@ import { isLocalHost } from "@/server/services/settings/api-key-service";
  * 雲端主機（ACCESS_MODE=cloudflare）改由 Cloudflare Access 登入，見 cf-access.ts 與 src/proxy.ts。
  */
 
-export type Role = "owner" | "friend" | "denied";
+/** guest：雲端模式下已通過 Cloudflare 登入（email 驗證）但不在名單上的訪客，權限同朋友（唯讀）。 */
+export type Role = "owner" | "friend" | "guest" | "denied";
 
 export interface AccessConfig {
   /** 擁有者的 Tailscale 登入帳號（小寫）。直接在本機開的不需要列。 */
@@ -77,6 +78,15 @@ export function accessMode(env: NodeJS.ProcessEnv = process.env): AccessMode {
 /** Proxy 驗簽通過後設定的內部標頭；外部送進來的同名標頭一律先刪掉，所以不能偽造。 */
 export const VERIFIED_EMAIL_HEADER = "x-lolas-verified-email";
 
+/**
+ * 訪客模式（使用者 2026-12-01，給面試官不用等人轉驗證碼）：雲端模式且 `ACCESS_GUESTS=1` 時，
+ * 通過 Cloudflare 登入但不在名單上的 email 以訪客（唯讀）進入；Cloudflare 那邊要另外有一條允許任何 email 的政策。
+ * 關閉：拿掉那條政策（立即生效）或拿掉這個環境變數。
+ */
+export function guestsAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.ACCESS_GUESTS?.trim() === "1";
+}
+
 function roleOf(login: string, config: AccessConfig): Role {
   if (config.owners.includes(login)) return "owner";
   return config.friends.some((f) => f.login === login) ? "friend" : "denied";
@@ -90,12 +100,14 @@ export function resolveIdentity(
   h: HeaderSource,
   config: AccessConfig = loadAccess(),
   mode: AccessMode = accessMode(),
+  guests: boolean = guestsAllowed(),
 ): Identity {
   if (mode === "cloudflare") {
     // 雲端：只認 Proxy 驗簽後放的 email；沒有就是沒登入。沒有「本機開就是擁有者」。
     const email = h.get(VERIFIED_EMAIL_HEADER)?.trim().toLowerCase() || null;
     if (!email) return { role: "denied", login: null, name: null, via: "unknown" };
-    const role = roleOf(email, config);
+    const listed = roleOf(email, config);
+    const role = listed === "denied" && guests ? "guest" : listed;
     const name = config.friends.find((f) => f.login === email)?.name ?? null;
     return { role, login: email, name, via: "cloudflare" };
   }
@@ -114,7 +126,7 @@ export function resolveIdentity(
     : { role: "denied", login: null, name: null, via: "unknown" };
 }
 
-/** 朋友不能進的分頁（ADR-267：只有擁有者能看 API key 與管理頁）。 */
+/** 朋友與訪客不能進的分頁（ADR-267：只有擁有者能看 API key 與管理頁）。 */
 const OWNER_ONLY_PAGES = ["/settings", "/admin"];
 /** 朋友不能呼叫的 API（會寫入你電腦的）。其他 POST 是唯讀計算（分析、預測、Comps）。 */
 const OWNER_ONLY_API = ["/api/v1/draft/captures"];

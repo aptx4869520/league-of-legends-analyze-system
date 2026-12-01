@@ -74,7 +74,7 @@ async function Access({ searchParams }: PageProps<"/settings/access">) {
   const rows: Array<{
     key: string;
     label: string;
-    role: "owner" | "friend" | "removed";
+    role: "owner" | "friend" | "guest" | "removed";
     entry: SeenEntry | undefined;
     removable: boolean;
   }> = [
@@ -105,7 +105,7 @@ async function Access({ searchParams }: PageProps<"/settings/access">) {
       entry: seen[f.login],
       removable: true,
     })),
-    // 曾經用過、但已從名單拿掉的：留著看最後一次。
+    // 不在名單上的：訪客（訪客模式，ACCESS_GUESTS）或曾經用過、已從名單拿掉的，留著看最後一次。
     ...Object.values(seen)
       .filter(
         (e) =>
@@ -116,7 +116,7 @@ async function Access({ searchParams }: PageProps<"/settings/access">) {
       .map((e) => ({
         key: e.key,
         label: e.name ?? e.key,
-        role: "removed" as const,
+        role: e.role === "guest" ? ("guest" as const) : ("removed" as const),
         entry: e,
         removable: false,
       })),
@@ -223,7 +223,13 @@ async function Access({ searchParams }: PageProps<"/settings/access">) {
                     </span>
                   </td>
                   <td className="px-4 py-2 text-muted">
-                    {role === "owner" ? "Owner" : role === "friend" ? "Viewer" : "Removed"}
+                    {role === "owner"
+                      ? "Owner"
+                      : role === "friend"
+                        ? "Viewer"
+                        : role === "guest"
+                          ? "Guest"
+                          : "Removed"}
                   </td>
                   <td
                     className="px-4 py-2 tabular-nums"

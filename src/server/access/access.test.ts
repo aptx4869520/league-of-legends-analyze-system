@@ -123,6 +123,44 @@ describe("resolveIdentity（雲端 Cloudflare Access 模式，2026-11-30）", ()
     ).toBe("denied");
   });
 
+  it("訪客模式：名單外但已登入的 email 是訪客，權限同朋友；沒登入仍拒絕；關閉時照舊拒絕", () => {
+    const guest = resolveIdentity(cf("stranger@example.com"), config, "cloudflare", true);
+    expect(guest).toMatchObject({ role: "guest", login: "stranger@example.com" });
+    expect(resolveIdentity(cf("me@example.com"), config, "cloudflare", true).role).toBe("owner");
+    expect(resolveIdentity(cf("friend@example.com"), config, "cloudflare", true).role).toBe(
+      "friend",
+    );
+    expect(resolveIdentity(cf(), config, "cloudflare", true).role).toBe("denied");
+    expect(resolveIdentity(cf("stranger@example.com"), config, "cloudflare", false).role).toBe(
+      "denied",
+    );
+    // Tailscale 模式不受訪客開關影響。
+    expect(resolveIdentity(h(viaTs("stranger@example.com")), config, "tailscale", true).role).toBe(
+      "denied",
+    );
+  });
+
+  it("訪客不能進管理頁、不能做寫入", () => {
+    process.env.ACCESS_MODE = "cloudflare";
+    process.env.ACCESS_GUESTS = "1";
+    try {
+      const headers = cf("stranger@example.com");
+      const ask = (path: string, method = "GET", extra: Record<string, string> = {}) => {
+        const hh = new Headers(headers);
+        for (const [k, v] of Object.entries(extra)) hh.set(k, v);
+        return decideAccess({ path, method, headers: hh }, config);
+      };
+      expect(ask("/").allowed).toBe(true);
+      expect(ask("/settings/access").allowed).toBe(false);
+      expect(ask("/admin").allowed).toBe(false);
+      expect(ask("/tier", "POST", { "next-action": "abc" }).allowed).toBe(false);
+      expect(ask("/api/v1/draft/captures", "POST").allowed).toBe(false);
+    } finally {
+      delete process.env.ACCESS_MODE;
+      delete process.env.ACCESS_GUESTS;
+    }
+  });
+
   it("Tailscale 模式不看雲端的內部標頭", () => {
     expect(resolveIdentity(cf("me@example.com"), config, "tailscale").role).toBe("denied");
   });

@@ -5,7 +5,7 @@
 # 做的事：
 #   1. 系統更新、自動安全更新（unattended-upgrades）
 #   2. 時區 Asia/Taipei（排程時間照原本的台灣時間）
-#   3. 2GB swap（建置與排程同時跑時的緩衝）
+#   3. 8GB swap（正式版約 2.5～4.3GB＋建置約 5GB 同時存在；2GB 時建置曾被 OOM 終止）
 #   4. 防火牆 ufw：只開 SSH；網站經 Cloudflare Tunnel 進來，不對外開埠
 #   5. SSH：只允許金鑰登入、禁止 root 與密碼登入（確認目前是用金鑰登入才改，避免把自己鎖在外面）
 #   6. 執行環境：Node 22（NodeSource）、建置工具（better-sqlite3 原生模組）、git、lsof、sqlite3、AWS CLI v2（R2 用）、cloudflared
@@ -25,9 +25,9 @@ say "2. 時區 Asia/Taipei"
 sudo timedatectl set-timezone Asia/Taipei
 timedatectl | grep "Time zone"
 
-say "3. 2GB swap"
+say "3. 8GB swap"
 if ! swapon --show | grep -q /swapfile; then
-  sudo fallocate -l 2G /swapfile
+  sudo fallocate -l 8G /swapfile
   sudo chmod 600 /swapfile
   sudo mkswap /swapfile
   sudo swapon /swapfile
