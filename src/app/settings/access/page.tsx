@@ -1,3 +1,4 @@
+import { SelectBox } from "@/features/common/select-box";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -195,15 +196,15 @@ async function Access({ searchParams }: PageProps<"/settings/access">) {
             placeholder="名稱（選填）"
             className={`${INPUT} min-w-0 flex-[1_1_8rem]`}
           />
-          <select
+          <SelectBox
             name="role"
             defaultValue="friend"
             aria-label="角色"
-            className={`${INPUT} px-2 text-xs`}
+            className={`${INPUT} pl-3 text-xs`}
           >
             <option value="friend">Viewer</option>
             <option value="owner">Owner</option>
-          </select>
+          </SelectBox>
           <SubmitIcon label="Add / update" icon={<UserPlus size={16} aria-hidden="true" />} />
         </form>
 

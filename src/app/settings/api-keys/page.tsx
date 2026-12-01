@@ -1,3 +1,4 @@
+import { SelectBox } from "@/features/common/select-box";
 import type { Metadata } from "next";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import { headers } from "next/headers";
@@ -202,18 +203,18 @@ function KeyRow({ status: s, label }: { status: SecretStatus; label: string }) {
         )}
         {s.name === "RIOT_API_KEY" && s.source !== "none" && (
           <form action={testRiotKeyAction} className="flex items-center gap-1">
-            <select
+            <SelectBox
               name="platform"
               defaultValue="kr"
               aria-label="測試伺服器"
-              className="h-9 rounded-md bg-surface-raised/60 px-2 text-xs text-foreground outline-none"
+              className="h-9 rounded-md bg-surface-raised/60 pl-3 text-xs text-foreground outline-none"
             >
               {RIOT_PLATFORMS.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.id.toUpperCase()}
                 </option>
               ))}
-            </select>
+            </SelectBox>
             <SubmitIcon label="Test" icon={<PlugZap size={16} aria-hidden="true" />} />
           </form>
         )}
