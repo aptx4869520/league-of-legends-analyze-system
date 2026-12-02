@@ -96,7 +96,7 @@ import { RankMovement } from "@/features/rankings/rank-movement";
 import { gprYears, pairGprTeams, readGpr } from "@/server/services/rankings/gpr-service";
 import { Missing, orMissing } from "@/features/common/missing";
 
-export const metadata: Metadata = { title: "Rankings · LOL A.S" };
+export const metadata: Metadata = { title: "Rankings · Wardlight" };
 
 /**
  * 全球排行（LoL Esports Global Power Rankings，ADR-029）：名次、升降、分數、勝負、國際賽、近期走勢，

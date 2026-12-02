@@ -32,7 +32,7 @@ const VIEWS = { system: "Auto", custom: "Custom" } as const;
 /** 分頁圖示（UI_DESIGN 原則 12：圖示優先、名稱懸停才出現）：系統＝數據分級、自訂＝自己手排。 */
 const VIEW_ICONS = { system: ChartColumn, custom: Hand } as const;
 
-export const metadata: Metadata = { title: "Tier 表 · LOL A.S" };
+export const metadata: Metadata = { title: "Tier 表 · Wardlight" };
 
 export default function TierPage({ searchParams }: PageProps<"/tier">) {
   return (

@@ -12,7 +12,7 @@ import { PageShell } from "@/features/shell/page-shell";
 import { consistentWikiItems } from "@/server/services/catalog/wiki-items";
 import { riftShopItems } from "@/lib/catalog/item-groups";
 
-export const metadata: Metadata = { title: "裝備 · LOL A.S" };
+export const metadata: Metadata = { title: "裝備 · Wardlight" };
 
 export default function ItemsPage({ searchParams }: PageProps<"/items">) {
   return (

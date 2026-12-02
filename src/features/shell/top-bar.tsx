@@ -19,7 +19,7 @@ export function TopBar() {
   return (
     <header className="sticky top-0 z-30 bg-background">
       <div className="mx-auto flex h-14 max-w-[1600px] items-center gap-2 px-4 sm:gap-4 sm:px-6">
-        <Link href="/" className="shrink-0" aria-label="LOL A.S 首頁">
+        <Link href="/" className="shrink-0" aria-label="Wardlight 首頁">
           <Logo />
         </Link>
         <TopNav items={items} />

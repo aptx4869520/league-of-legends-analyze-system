@@ -175,7 +175,7 @@ export async function fetchGprSnapshot(
   fetchImpl: typeof fetch = fetch,
 ): Promise<GprSnapshot> {
   const res = await fetchImpl(gprPageUrl(year), {
-    headers: { "user-agent": "Mozilla/5.0 (personal non-commercial; LOL A.S)" },
+    headers: { "user-agent": "Mozilla/5.0 (personal non-commercial; Wardlight)" },
     signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) throw new GprError(`HTTP ${res.status}`);
@@ -216,7 +216,7 @@ export async function fetchLolesportsLeagues(
   fetchImpl: typeof fetch = fetch,
 ): Promise<LolesportsLeague[]> {
   const res = await fetchImpl(LOLESPORTS_HOME_URL, {
-    headers: { "user-agent": "Mozilla/5.0 (personal non-commercial; LOL A.S)" },
+    headers: { "user-agent": "Mozilla/5.0 (personal non-commercial; Wardlight)" },
     signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) throw new GprError(`HTTP ${res.status}`);

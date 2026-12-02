@@ -20,7 +20,7 @@ import { PageShell } from "@/features/shell/page-shell";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
 import { getTeamService, type PlayerLeagueEntry } from "@/server/services/esports/team-service";
 
-export const metadata: Metadata = { title: "選手 · LOL A.S" };
+export const metadata: Metadata = { title: "選手 · Wardlight" };
 
 /**
  * 選手列表：沿用隊伍頁的版面（賽區 Logo 跳轉列、右側搜尋圖示、賽區分組、過往收合）。

@@ -20,7 +20,7 @@ import {
 } from "@/server/services/compare/compare-service";
 import { Missing } from "@/features/common/missing";
 
-export const metadata: Metadata = { title: "Compare Champions · LOL A.S" };
+export const metadata: Metadata = { title: "Compare Champions · Wardlight" };
 
 /** 兩隻英雄比對（ADR-200）：/compare/champions?a=Ahri&b=Syndra&y=2026 */
 export default function CompareChampionsPage(props: PageProps<"/compare/champions">) {

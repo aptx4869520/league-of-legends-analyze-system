@@ -101,7 +101,7 @@ async function Footer({ params }: { params: PublicTransfersParams }) {
         posts; titles stay in their original language.
       </p>
       <p>
-        LOL A.S was created under Riot Games&apos; &quot;Legal Jibber Jabber&quot; policy using
+        Wardlight was created under Riot Games&apos; &quot;Legal Jibber Jabber&quot; policy using
         assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
       </p>
     </footer>

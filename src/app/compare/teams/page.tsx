@@ -29,7 +29,7 @@ import { PageShell } from "@/features/shell/page-shell";
 import { compareTeams, type TeamCompareSide } from "@/server/services/compare/compare-service";
 import { Missing } from "@/features/common/missing";
 
-export const metadata: Metadata = { title: "Compare Teams · LOL A.S" };
+export const metadata: Metadata = { title: "Compare Teams · Wardlight" };
 
 /** 兩隊比對（ADR-188）：/compare/teams?a=…&b=…&y=… */
 export default function CompareTeamsPage(props: PageProps<"/compare/teams">) {

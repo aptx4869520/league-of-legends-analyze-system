@@ -5,6 +5,7 @@
 建立個人自用《英雄聯盟（League of Legends）觀賽分析系統》的可查證文件基線；先確認資料、授權與限制，再進入正式應用程式開發。
 
 ## 目前狀態
+- 2026-12-02 導覽列 Logo 改舉燈的普羅（只露手掌握守衛）＋字標 WL（已驗證、已部署；決策見 DECISIONS.md 最後一條）：`src/features/shell/logo.tsx`，公開轉會頁頁首共用同一元件。網站名稱同日全面改為「Wardlight」（頁面標題、法律聲明、User-Agent）。
 - 2026-12-01 Recent 搬到賽程頁（已驗證、已部署本機正式版；決策見 DECISIONS.md 最後一條）：Live 頁沒有比賽時只剩置中的 Next match 倒數；最近結束 5 場改在賽程頁左欄 Events 下方（`RecentResults`，固定欄寬讓每列對齊：賽事 Logo／兩隊比分／階段縮寫＋日期，完整階段名稱懸停，滑過整列兩隊 Logo 暈開隊伍色光）；同日縮小 Recent、戰績表、篩選列的 Logo 與隊名（戰績表共用於賽事頁、隊伍頁），桌面與手機已無頭截圖確認。
 - 2026-11-30 雲端部署（進行中，分支 `feat/cloud-deploy`）：OVHcloud 雪梨 VPS-2＋Cloudflare（`wardlight.dev`、Zero Trust team `powehi-c`、R2 `wardlight`）。階段 1～6 完成：資料已搬、主機正式版運作中、Tunnel `wardlight-sydney` 與 Access 已上線（One-time PIN＋Google、登入頁用 Powehi.C A4 白金）、PTT 由 Mac 中轉、部署腳本用本機通行證通過登入檢查、swap 加到 8GB（`bootstrap.sh` 未提交）。2026-12-01 訪客模式已上線並實測（名單外 email 收碼後唯讀）；名單已同步 Cloudflare。一天有效的邀請連結（`demo.wardlight.dev`，不掛 Access）已部署，主機 curl 實測產生／開啟／訪客擋設定頁／撤銷皆正常，名單頁 UI 尚未在瀏覽器看過。Logo D 在 `docs/brand/`（SVG＋512px PNG）；公開圖檔 bucket `powehi-public` 需使用者在後台建立並開 r2.dev（現有 R2 與 CF 金鑰權限不足），再於 Access 登入頁設 Logo。下一步：階段 7 開其餘 10 個排程觀察 3 天。詳見 `docs/CLOUD_DEPLOY_PLAN.md`。AWS 上的 S3 桶、IAM 角色、安全群組仍待確認刪除。
 - 2026-11-30 快取失效修正（已驗證，未提交；決策見 DECISIONS.md 最後一條）：`src/server/db/change-stamp.ts` 外部寫入節流 5 分鐘＋腳本結束標記 `data/cache/db-flush.json`（`client.ts` 的 `openDatabase` 掛上）。

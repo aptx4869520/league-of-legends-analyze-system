@@ -9,7 +9,7 @@ import { TopBar } from "@/features/shell/top-bar";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "LOL A.S",
+  title: "Wardlight",
   description: "個人自用的英雄聯盟職業賽第二螢幕分析工具。",
 };
 

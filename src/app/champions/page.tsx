@@ -42,7 +42,7 @@ import { CHAMPION_ROLE_LABELS, POSITION_ROLES } from "@/lib/catalog/champion-wik
 import { RoleIcon, roleName } from "@/features/common/viz";
 import { Crosshair, Flame, Shapes } from "lucide-react";
 
-export const metadata: Metadata = { title: "英雄 · LOL A.S" };
+export const metadata: Metadata = { title: "英雄 · Wardlight" };
 
 // 檢視切換標籤用英文（UI_DESIGN 第 36 條，使用者 2026-11-06）。
 const VIEW_LABELS = {

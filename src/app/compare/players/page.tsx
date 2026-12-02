@@ -34,7 +34,7 @@ import { RankEmblem } from "@/features/rankings/rank-emblem";
 import { comparePlayers, type PlayerCompareSide } from "@/server/services/compare/compare-service";
 import { getCatalogService } from "@/server/services/catalog/catalog-service";
 
-export const metadata: Metadata = { title: "Compare Players · LOL A.S" };
+export const metadata: Metadata = { title: "Compare Players · Wardlight" };
 
 /** 兩名選手比對（ADR-188）：/compare/players?a=…&b=…&y=… */
 export default function ComparePlayersPage(props: PageProps<"/compare/players">) {

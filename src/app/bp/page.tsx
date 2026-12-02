@@ -10,7 +10,7 @@ import { bpChampions, bpTeams, bpPlayedPatch, bpVersion } from "@/server/service
 import { bpRecords, recordOptions } from "@/server/services/draft/bp-records";
 import { teamLogoSrc } from "@/server/services/media/media-service";
 
-export const metadata: Metadata = { title: "BP · LOL A.S" };
+export const metadata: Metadata = { title: "BP · Wardlight" };
 
 export default function BpPage({ searchParams }: PageProps<"/bp">) {
   return (

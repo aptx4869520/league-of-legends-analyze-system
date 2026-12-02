@@ -68,7 +68,7 @@ import { OffSeason } from "@/features/live/off-season";
 import { offSeasonData } from "@/server/services/esports/off-season";
 import { findTeamSeed, teamSeeds, type TeamSeed } from "@/server/services/esports/team-seeds";
 
-export const metadata: Metadata = { title: "即時 · LOL A.S" };
+export const metadata: Metadata = { title: "即時 · Wardlight" };
 
 export default function LivePage(props: PageProps<"/live">) {
   return (

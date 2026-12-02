@@ -21,7 +21,7 @@ import { formatDateTime } from "@/lib/format";
 import { getCatalogService } from "@/server/services/catalog/catalog-service";
 import { readPatchNotes, type PatchEntity } from "@/server/services/catalog/patch-notes-service";
 
-export const metadata: Metadata = { title: "改版 · LOL A.S" };
+export const metadata: Metadata = { title: "改版 · Wardlight" };
 
 /**
  * 改版頁（ADR-056）：官方台服 patch notes 的英雄與道具改動（近 12 個版本，`npm run sync:patches`）。

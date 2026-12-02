@@ -8,7 +8,7 @@ import { loadPerkData, loadRuneCatalog } from "@/server/services/catalog/rune-ca
 import { readApexCutoffs } from "@/server/services/rankings/apex-cutoffs-service";
 import { readRankDistribution } from "@/server/services/rankings/rank-distribution-service";
 
-export const metadata: Metadata = { title: "地圖 · LOL A.S" };
+export const metadata: Metadata = { title: "地圖 · Wardlight" };
 
 const TABS: readonly RiftTab[] = ["runes", "spells", "objectives", "rank"];
 const LOCALE = "zh_TW";

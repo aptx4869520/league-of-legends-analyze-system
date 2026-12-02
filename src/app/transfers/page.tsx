@@ -5,7 +5,7 @@ import { PageShell } from "@/features/shell/page-shell";
 import { TransferBoard } from "@/features/transfers/transfer-board";
 import { TRANSFER_LEAGUES } from "@/server/services/esports/transfers-service";
 
-export const metadata: Metadata = { title: "轉會 · LOL A.S" };
+export const metadata: Metadata = { title: "轉會 · Wardlight" };
 
 /**
  * 轉會頁（ADR-055）：賽區 Logo 分頁，每隊一張卡片列出各位置「上季 → 新賽季」。

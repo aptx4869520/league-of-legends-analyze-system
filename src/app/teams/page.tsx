@@ -16,7 +16,7 @@ import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
 import { TeamSearch } from "@/features/schedule/team-search";
 
-export const metadata: Metadata = { title: "隊伍 · LOL A.S" };
+export const metadata: Metadata = { title: "隊伍 · Wardlight" };
 
 export default function TeamsPage({ searchParams }: PageProps<"/teams">) {
   return (

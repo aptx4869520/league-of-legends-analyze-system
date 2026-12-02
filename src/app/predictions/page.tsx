@@ -25,7 +25,7 @@ import {
 } from "@/server/services/predict/prediction-service";
 import { Missing, orMissing } from "@/features/common/missing";
 
-export const metadata: Metadata = { title: "Analysis · LOL A.S" };
+export const metadata: Metadata = { title: "Analysis · Wardlight" };
 
 const LEAGUES = SUPPORTED_COMPETITIONS.filter((c) => c.kind === "league");
 

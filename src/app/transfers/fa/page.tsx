@@ -16,7 +16,7 @@ import {
 } from "@/server/services/esports/transfer-insights";
 import { TRANSFER_LEAGUES, getTransfersService } from "@/server/services/esports/transfers-service";
 
-export const metadata: Metadata = { title: "自由球員 · LOL A.S" };
+export const metadata: Metadata = { title: "自由球員 · Wardlight" };
 
 /**
  * 自由球員分頁（ADR-512 階段 4）：所有支援賽區本季轉會期的 FA，依位置分五欄、轉會評分高到低。
