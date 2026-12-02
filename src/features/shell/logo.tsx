@@ -3,7 +3,7 @@
  * - 圖示：分頁圖示同一隻 45 度 Poro（魄羅，src/app/icon.svg 的造型縮小、拿掉細節線），右側插一根飾品守衛，
  *   頂端菱形寶石發出黃光；Ward（守衛）＋Light（光）對應 Wardlight。守衛靠在身體旁，手臂藏在毛裡，
  *   只露一隻小手掌握住桿子（同日四種接法選 C，避免手臂和身體的接縫）。自繪簡化，非 Riot 素材。
- * - 字標：League of Graphs 式排法——大寫 L 跨兩行，右側疊「EAGUE OF」／「LEGENDS」，接金色「WL」。
+ * - 字標：League of Graphs 式排法——大寫 L 跨兩行，右側疊「EAGUE OF」／「LEGENDS」，接金色「W.L」（使用者 2026-12-03 加點）。
  * 漸層 id 以 `idPrefix` 開頭（預設 `las`）；同一頁放第二個 Logo 時要給不同前綴，否則瀏覽器會用第一組
  * （例如被隱藏的導覽列裡那組）而讓漸層失效（ADR-485，公開轉會頁頁首用 `lasp`）。
  */
@@ -106,12 +106,12 @@ export function Logo({ idPrefix = "las" }: { idPrefix?: string } = {}) {
           <span>
             LEGENDS {/* 字標的 WL 用金屬金漸層，與守衛寶石的金色同一套 */}
             <span className="bg-[linear-gradient(180deg,#fff0bd,var(--accent)_55%,#8a5a12)] bg-clip-text font-normal text-transparent [text-shadow:none]">
-              WL
+              W.L
             </span>
           </span>
         </span>
       </span>
-      <span className="sr-only">League of Legends WL（Wardlight）</span>
+      <span className="sr-only">League of Legends W.L（Wardlight）</span>
     </span>
   );
 }
