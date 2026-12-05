@@ -15,15 +15,10 @@ import { TeamMark } from "@/features/schedule/team-mark";
 import { TeamHalo } from "@/features/schedule/team-halo";
 import { formatDateTime } from "@/lib/format";
 import { Tip } from "@/features/common/tip";
+import { Countdown } from "@/features/common/countdown";
 import type { SeriesView } from "@/lib/domain/esports";
 
 const OFF_SEASON_DAYS = 14;
-
-function countdown(ms: number): string {
-  const d = Math.floor(ms / 86_400_000);
-  const h = Math.floor((ms % 86_400_000) / 3_600_000);
-  return d > 0 ? `${d}d ${String(h).padStart(2, "0")}h` : `${h}h`;
-}
 
 export function OffSeason({
   next,
@@ -236,7 +231,9 @@ export function NextMatchHero({
           <span
             className={`mt-8 font-bold tracking-tight tabular-nums ${large ? "text-4xl sm:text-5xl" : "text-3xl"}`}
           >
-            {countdown(until!)}
+            {/* 每秒更新的倒數（使用者 2026-12-05：原本伺服器端只算到小時，不到一小時變成「0h」且不會跳動）；
+                時間到了顯示 Starting soon。 */}
+            <Countdown at={next.scheduledAt} />
           </span>
           <span className="mt-6 text-sm text-muted tabular-nums">
             {formatDateTime(next.scheduledAt)} · Bo{next.bestOf}
