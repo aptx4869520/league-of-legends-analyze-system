@@ -3017,6 +3017,21 @@ body:has(details.team-details[open]) .team-layer-cutouts {
     inset 0 0 36px color-mix(in oklab, var(--team) 9%, transparent);
   animation: pane-glow-flicker 6s ease-in-out infinite paused;
 }
+/* 轉會卡的陣容列（使用者 2026-12-10：名字塞得下卻被截斷）：整張卡共用欄寬，每列用 subgrid 繼承。
+   左欄 fit-content(42%)：依最長的上季名字決定寬度，最多 42%；右欄拿剩下的空間；箭頭各列對齊。
+   不支援 subgrid 時退回原本每列固定 0.9：1.6 的比例。 */
+.transfer-rows {
+  display: grid;
+  /* 第一欄含列的左內距（px-4）：subgrid 的內距會佔掉邊緣欄的空間，不加的話路線圖示只剩 4px。 */
+  grid-template-columns: calc(1.25rem + 1rem) fit-content(42%) 0.75rem minmax(0, 1fr);
+  column-gap: 0.5rem;
+}
+.transfer-rows > li {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 0.9fr) 0.75rem minmax(0, 1.6fr);
+  grid-template-columns: subgrid;
+}
 @media (hover: hover) {
   .transfer-grid > li {
     transition:

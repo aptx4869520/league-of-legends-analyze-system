@@ -333,7 +333,8 @@ function TeamCard({
           {header}
         </div>
       )}
-      <ul className="divide-y divide-border/40">
+      {/* 欄寬由整張卡共用（transfer-rows，subgrid）：左欄依最長的上季名字決定、最多 42%，各列箭頭仍對齊（使用者 2026-12-10）。 */}
+      <ul className="transfer-rows divide-y divide-border/40">
         {/* 「去哪」只看上季的人：沒有上季人員的 BP／其他教練列（新加入、傳言）在這裡只會是「— → —」，不顯示（ADR-499）。 */}
         {t.rows
           .map((r, i) => ({ r, i }))
@@ -436,18 +437,18 @@ function Row({
   historical: boolean;
 }) {
   return (
-    // 欄寬都設最小 0，傳言或長隊名只會截斷、不會溢出到左欄；新賽季欄稍寬（使用者 2026-11-06）。
+    // 欄寬由外層 transfer-rows 決定（subgrid），欄最小都是 0，傳言或長隊名只會截斷、不會溢出到左欄。
     // data-find：選手搜尋用的名字清單（上季、新賽季、傳言人選，ADR-495）。
     <li
       data-find={rowFindKey([r.prev?.name, r.next?.name, r.rumors[0]?.name])}
       data-team={normName(team)}
       data-cat={insights?.categories[rowKey]?.join(" ")}
-      className="transition-[opacity,filter] duration-200 grid grid-cols-[1.25rem_minmax(0,0.9fr)_0.75rem_minmax(0,1.6fr)] items-center gap-2 px-4 py-2 text-sm"
+      className="transition-[opacity,filter] duration-200 items-center gap-y-2 px-4 py-2 text-sm"
     >
       <Tip label={zhTip(transferRoleName(r.role, lang), lang)} mode="float">
         <TransferRoleIcon role={r.role} />
       </Tip>
-      {/* 左欄選手名通常短，右欄去向（隊名、傳言）較長，比例 0.9：1.6（使用者 2026-11-12：Nongshim RedForce 放不下）。 */}
+      {/* 左欄寬度跟著整張卡最長的上季名字，上限 42%，其餘給右欄的去向（隊名、傳言較長，使用者 2026-11-12：Nongshim RedForce 放不下）。 */}
       {/* 合約內離隊（ADR-495）：上季選手名字後加撕開的合約圖示。 */}
       <span className="flex min-w-0 items-center gap-1.5">
         {r.prev && insights?.rowCards[rowKey] ? (

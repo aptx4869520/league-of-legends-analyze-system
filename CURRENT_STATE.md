@@ -5,6 +5,7 @@
 建立個人自用《英雄聯盟（League of Legends）觀賽分析系統》的可查證文件基線；先確認資料、授權與限制，再進入正式應用程式開發。
 
 ## 目前狀態
+- 2026-12-10 轉會卡左欄名字不再過早截斷（已驗證，未提交、未部署；決策見 DECISIONS.md 最後一條）：`transfer-board.tsx` 的列改用 `globals.css` 的 `.transfer-rows`（subgrid，左欄依最長名字、上限 42%）。
 - 2026-12-05 下一場倒數改每秒更新（已驗證，未提交、未部署）：`src/features/live/off-season.tsx` 改用共用 `Countdown`。已知：Red Bull League of Its Own 等只來自 Leaguepedia 的表演賽沒有即時來源，開打後要等 Leaguepedia 同步才有賽果。
 - 2026-12-02 導覽列 Logo 改舉燈的普羅（只露手掌握守衛）＋字標 W.L（Logo 已部署；2026-12-03 分頁圖示改同一隻舉燈普羅、WL 加點，已驗證未部署；決策見 DECISIONS.md 最後一條）：`src/features/shell/logo.tsx`，公開轉會頁頁首共用同一元件。網站名稱同日全面改為「Wardlight」（頁面標題、法律聲明、User-Agent）。
 - 2026-12-01 Recent 搬到賽程頁（已驗證、已部署本機正式版；決策見 DECISIONS.md 最後一條）：Live 頁沒有比賽時只剩置中的 Next match 倒數；最近結束 5 場改在賽程頁左欄 Events 下方（`RecentResults`，固定欄寬讓每列對齊：賽事 Logo／兩隊比分／階段縮寫＋日期，完整階段名稱懸停，滑過整列兩隊 Logo 暈開隊伍色光）；同日縮小 Recent、戰績表、篩選列的 Logo 與隊名（戰績表共用於賽事頁、隊伍頁），桌面與手機已無頭截圖確認。
