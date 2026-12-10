@@ -39,9 +39,10 @@ function NavList({ items, pathname }: { items: NavItem[]; pathname: string | nul
     return () => observer.disconnect();
   }, [pathname]);
   return (
+    // 連結之間不留 gap，間距放在連結的內距裡：空隙不屬於連結，滑過時游標會在手指與箭頭間跳動（使用者 2026-12-10）。
     <ul
       ref={listRef}
-      className="flex items-center overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:gap-1"
+      className="flex items-center overflow-x-auto whitespace-nowrap [scrollbar-width:none]"
     >
       {items.map((item) => {
         const active = pathname !== null && isActiveNav(item.href, pathname);
@@ -52,7 +53,7 @@ function NavList({ items, pathname }: { items: NavItem[]; pathname: string | nul
               ref={active ? activeRef : undefined}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex h-14 items-center px-1.5 transition-colors sm:px-3 ${
+              className={`inline-flex h-14 items-center px-1.5 transition-colors sm:px-3.5 ${
                 active ? "glow-on" : "text-muted hover:text-foreground"
               }`}
             >
