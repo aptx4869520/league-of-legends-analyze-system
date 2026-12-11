@@ -13,6 +13,7 @@ import { getDatabase } from "@/server/db/client";
 import { RiotApiClient, RiotApiError, type RiotTier } from "@/server/providers/riot/client";
 import { SecretStore } from "@/server/secrets/secret-store";
 import { crawlSoloq, SOLOQ_WINDOWS, type SoloqWindow } from "@/server/services/soloq/soloq-crawl";
+import { refreshOffMeta } from "./lib/off-meta";
 
 const { values } = parseArgs({
   options: {
@@ -59,6 +60,8 @@ try {
   console.log(
     `完成：${r.players} 位玩家、${r.matchIds} 場（已存在 ${r.skipped}），新寫入 ${r.saved}，失敗 ${r.failed}；${r.requests} 次請求，${minutes} 分鐘`,
   );
+  // 英雄列表的 Off-meta 檢視讀快照（ADR-518），有新對局就重算。
+  if (r.saved > 0) refreshOffMeta(getDatabase());
 } catch (e) {
   if (e instanceof RiotApiError) {
     console.error(`爬取中止：${e.message}`);

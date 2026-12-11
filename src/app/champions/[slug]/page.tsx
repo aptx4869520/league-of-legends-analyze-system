@@ -27,6 +27,9 @@ import { CompetitionTabs } from "@/features/stats/competition-tabs";
 import { YearTabs } from "@/features/stats/year-tabs";
 import { isDefaultYear, resolveYear } from "@/lib/stats/years";
 import { InsightChips, SoloqBuilds, TierBadge } from "@/features/catalog/champion-insights-view";
+import { BuildPathTabs } from "@/features/catalog/build-path-tabs";
+import { BuildPathSummary } from "@/features/catalog/build-path-summary";
+import { itemCounts, itemPath, pathCore, roleShares, splitPaths } from "@/lib/stats/build-paths";
 import { itemTier } from "@/lib/catalog/item-groups";
 import {
   coreBuilds,
@@ -142,8 +145,37 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
     const t = itemTier(item);
     return t === "legendary" || (t === "boots" && item.from.length > 0);
   };
+  // 流派的核心出裝只看傳說裝備，不讓升級鞋佔掉一格。
+  const isLegendary = (id: string) => {
+    const item = itemCatalog.get(id);
+    return !!item && itemTier(item) === "legendary";
+  };
   const buildRows = source === "soloq" ? soloqStats.championBuildRows(champion.id, win) : [];
   const runeCatalog = source === "soloq" ? await loadRuneCatalog(v, champion.locale) : null;
+  // 出裝流派（ADR-518）：?path=AP 由英雄列表的 Off-meta 圖帶入，直接停在該流派。
+  const buildPaths = splitPaths(buildRows, (id) => itemPath(itemCatalog.get(id)));
+  const initialPath = buildPaths.find((g) => g.path === sp.path)?.path;
+  const commonItems = (usage: typeof itemUsage) => (
+    <div>
+      <h3 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
+        Common Items<span className="section-sub">常用裝備</span>
+        <InfoTip label="上方數字：出現比例 · 下方數字：勝率" />
+      </h3>
+      <CommonItems result={usage} catalog={itemCatalog} />
+    </div>
+  );
+  const soloqBuilds = (rows: typeof buildRows, core: ReturnType<typeof pathCore>) => (
+    <SoloqBuilds
+      core={core}
+      runes={runePages(rows)}
+      spells={spellPairs(rows)}
+      skills={skillOrders(rows)}
+      slots={itemSlots(rows, isCompleted)}
+      items={itemCatalog}
+      runeCatalog={runeCatalog}
+      versionQuery={versionQuery}
+    />
+  );
   const tabExtra: Record<string, string> = {
     ...(versionQuery ? { version: v } : {}),
     ...(year !== null && !isDefaultYear(year, statYears, new Date()) ? { year: String(year) } : {}),
@@ -325,25 +357,35 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
         <div className="space-y-5 rounded-xl bg-surface p-4">
           <InsightChips insights={insights} />
           {/* 出裝順序、符文、技能加點需要對局時間軸，只有單排有；職業賽時整塊隱藏。 */}
-          {source === "soloq" && (
-            <SoloqBuilds
-              core={coreBuilds(buildRows, isCompleted)}
-              runes={runePages(buildRows)}
-              spells={spellPairs(buildRows)}
-              skills={skillOrders(buildRows)}
-              slots={itemSlots(buildRows, isCompleted)}
-              items={itemCatalog}
-              runeCatalog={runeCatalog}
-              versionQuery={versionQuery}
-            />
-          )}
-          <div>
-            <h3 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
-              Common Items<span className="section-sub">常用裝備</span>
-              <InfoTip label="上方數字：出現比例 · 下方數字：勝率" />
-            </h3>
-            <CommonItems result={itemUsage} catalog={itemCatalog} />
-          </div>
+          {/* 有兩種以上流派才分頁；只有一種（或場數太少分不出來）時照舊顯示全部場次。 */}
+          {source === "soloq" &&
+            (buildPaths.length > 1 ? (
+              <BuildPathTabs
+                key={`${champion.id}-${win}-${initialPath ?? ""}`}
+                initial={initialPath}
+                tabs={buildPaths.map((g) => ({
+                  path: g.path,
+                  share: pct(g.share),
+                  summary: (
+                    <BuildPathSummary
+                      games={g.rows.length}
+                      wins={g.rows.filter((r) => r.win).length}
+                      roles={roleShares(g.rows)}
+                    />
+                  ),
+                  panel: (
+                    <div className="space-y-5">
+                      {soloqBuilds(g.rows, pathCore(g.rows, isLegendary))}
+                      {commonItems({ games: g.rows.length, items: itemCounts(g.rows) })}
+                    </div>
+                  ),
+                }))}
+              />
+            ) : (
+              soloqBuilds(buildRows, coreBuilds(buildRows, isCompleted))
+            ))}
+          {/* 有流派分頁時，常用裝備放在分頁內、只算該流派的場次。 */}
+          {buildPaths.length <= 1 && commonItems(itemUsage)}
           <Matchups
             matchups={matchups}
             baseline={stat?.winRate.rate ?? null}

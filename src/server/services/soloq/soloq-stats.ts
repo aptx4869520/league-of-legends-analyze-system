@@ -3,7 +3,7 @@
  * 範圍以 soloq_match.game_start 篩選（windowRange：昨天＝台北時間前一日，3d／7d 往回推）。
  */
 import type Database from "better-sqlite3";
-import type { BuildRow } from "@/lib/stats/champion-builds";
+import type { PathRow } from "@/lib/stats/build-paths";
 import type { ChampionGameRow } from "@/lib/stats/champion-insights";
 import type { ItemUseRow } from "@/lib/stats/item-usage";
 import { rateWithInterval } from "@/lib/stats/rates";
@@ -94,12 +94,13 @@ export class SoloqStatsService {
     }));
   }
 
-  /** 出裝順序、符文、召喚師技能、技能加點用的資料（只有細節版本 2 的對局有值）。 */
-  championBuildRows(championId: string, window: SoloqWindow): BuildRow[] {
+  /** 出裝順序、符文、召喚師技能、技能加點與流派用的資料（只有細節版本 2 的對局有值）。 */
+  championBuildRows(championId: string, window: SoloqWindow): PathRow[] {
     const rows = this.db
       .prepare(
         `SELECT p.win AS win, p.runes_json AS runes, p.spells_json AS spells,
-           p.purchases_json AS purchases, p.skills AS skills
+           p.purchases_json AS purchases, p.skills AS skills, p.items_json AS items,
+           p.position AS position
          FROM soloq_participant p JOIN soloq_match m ON m.id = p.match_id
          WHERE m.game_start >= @start AND m.game_start < @end AND p.champion_id = @champion
            AND m.detail_version >= 2`,
@@ -110,6 +111,8 @@ export class SoloqStatsService {
       spells: string | null;
       purchases: string | null;
       skills: string | null;
+      items: string;
+      position: string | null;
     }>;
     const parse = <T>(v: string | null): T | null => (v ? (JSON.parse(v) as T) : null);
     return rows.map((r) => ({
@@ -118,6 +121,8 @@ export class SoloqStatsService {
       spells: parse(r.spells),
       purchases: parse(r.purchases),
       skills: r.skills,
+      items: JSON.parse(r.items) as string[],
+      role: r.position ? (POSITION_ROLE[r.position] ?? null) : null,
     }));
   }
 

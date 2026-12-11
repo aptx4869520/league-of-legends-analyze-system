@@ -32,15 +32,17 @@ import { resolveYear } from "@/lib/stats/years";
 import { resolveCompetitionFilter } from "@/lib/config/competitions";
 import Link from "next/link";
 import { getStatsService } from "@/server/services/stats/stats-service";
+import { readOffMeta } from "@/server/services/soloq/off-meta";
 import { PageShell } from "@/features/shell/page-shell";
 import { Tip } from "@/features/common/tip";
 import { ChartColumn, IconText, LayoutGrid, Swords, Table2, Crown } from "@/features/common/icons";
 import { ChampionTable } from "@/features/catalog/champion-table";
+import { OffMetaView } from "@/features/catalog/off-meta-view";
 import { loadWikiChampions } from "@/server/services/catalog/wiki-champions";
 import { FilterMenu } from "@/features/common/filter-menu";
 import { CHAMPION_ROLE_LABELS, POSITION_ROLES } from "@/lib/catalog/champion-wiki";
 import { RoleIcon, roleName } from "@/features/common/viz";
-import { Crosshair, Flame, Shapes } from "lucide-react";
+import { Crosshair, Flame, FlaskConical, Shapes } from "lucide-react";
 
 export const metadata: Metadata = { title: "英雄 · Wardlight" };
 
@@ -50,6 +52,7 @@ const VIEW_LABELS = {
   table: "Table",
   stats: "Pro Stats",
   matchups: "Matchups",
+  offmeta: "Off-meta",
 } as const;
 type View = keyof typeof VIEW_LABELS;
 /** Matchups 沒指定英雄時要多幾局才有參考價值；指定英雄時全部列出。 */
@@ -87,7 +90,9 @@ async function ChampionList({ searchParams }: Pick<PageProps<"/champions">, "sea
   const version = resolution.version;
   const sp = await searchParams;
   const view: View =
-    sp.view === "stats" || sp.view === "table" || sp.view === "matchups" ? sp.view : "grid";
+    sp.view === "stats" || sp.view === "table" || sp.view === "matchups" || sp.view === "offmeta"
+      ? sp.view
+      : "grid";
   const isPro = view === "stats" || view === "matchups";
   const pro = parseProFilters(sp);
   const filter = resolveCompetitionFilter(sp.comp);
@@ -260,6 +265,7 @@ async function ChampionList({ searchParams }: Pick<PageProps<"/champions">, "sea
       {viewLink("table", <Table2 size={16} />)}
       {viewLink("stats", <ChartColumn size={16} />)}
       {viewLink("matchups", <Swords size={16} />)}
+      {viewLink("offmeta", <FlaskConical size={16} aria-hidden="true" />)}
     </div>
   );
   return (
@@ -273,6 +279,14 @@ async function ChampionList({ searchParams }: Pick<PageProps<"/champions">, "sea
           champions={champions}
           versionQuery={versionQuery}
           version={versionSwitch}
+          actions={viewSwitch}
+        />
+      ) : view === "offmeta" ? (
+        <OffMetaView
+          snapshot={readOffMeta()}
+          champions={allChampions}
+          items={service.items(version)}
+          versionQuery={versionQuery}
           actions={viewSwitch}
         />
       ) : (
