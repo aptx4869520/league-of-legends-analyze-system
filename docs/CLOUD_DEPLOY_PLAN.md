@@ -97,7 +97,7 @@
 | 看今天的排程記錄 | `journalctl -u 'lol-as-cron@*' --since today` |
 | 手動跑某個排程 | `sudo systemctl start lol-as-cron@import-daily` |
 | 公開轉會頁要跟著更新 | `.env.local` 加 `TRANSFERS_PUBLIC_DEPLOY=1` 與 `CLOUDFLARE_API_TOKEN` |
-| 補抓單排並送上主機 | 在 Mac 執行 `npm run update:soloq`（只重送：`npm run push:soloq`；`.env.local` 要有 `LOLAS_HOST`，ADR-519） |
+| 補抓單排並送上主機 | Mac 每天 01:00 自動執行（`npm run autostart -- install soloq`，ADR-520）；手動：`npm run update:soloq`（只重送：`npm run push:soloq`；`.env.local` 要有 `LOLAS_HOST`，ADR-519） |
 | Mac 拿主機最新資料 | `npm run pull:db`（確認後停掉 3210 與正式版，再 `npm run pull:db -- --apply`） |
 | Mac 產生教練去背照給主機 | `npm run sync:coach-cutouts && npm run push:media` |
 | PTT 中轉（Mac 每小時自動） | Mac：`npm run ptt:relay`；主機：`npm run ptt:pull`；主機看待抓：`data/cache/ptt-relay/wanted.json` |

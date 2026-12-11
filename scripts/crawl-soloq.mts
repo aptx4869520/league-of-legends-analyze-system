@@ -8,6 +8,7 @@
  * 金鑰在設定頁或 .env 的 RIOT_API_KEY；本程式不印出金鑰。
  * 同時只能有一個在跑：兩個會互搶請求額度，後啟動的還會把前一個的紀錄標成中斷。
  */
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -50,13 +51,9 @@ if (!key) {
 const lock = path.join(process.cwd(), "data", "cache", "cron", "crawl-soloq.pid");
 if (existsSync(lock)) {
   const pid = Number(readFileSync(lock, "utf8"));
-  let alive = false;
-  try {
-    alive = pid > 0 && process.kill(pid, 0);
-  } catch {
-    // 行程已不在，鎖檔是上次中斷留下的。
-  }
-  if (alive) {
+  // 看指令而不只看 PID：中斷留下的鎖檔，PID 可能已被別的程式使用。
+  const { stdout } = spawnSync("ps", ["-p", String(pid), "-o", "command="], { encoding: "utf8" });
+  if (pid > 0 && stdout?.includes("crawl-soloq")) {
     console.error(`已有單排爬取在執行（PID ${pid}），這次不啟動`);
     process.exit(3);
   }

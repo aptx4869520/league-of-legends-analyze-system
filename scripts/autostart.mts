@@ -4,7 +4,7 @@
  *   npm run autostart -- install     # 寫入 ~/Library/LaunchAgents 並載入（會先停掉手動啟動的 3200／3210）
  *   npm run autostart -- install ptt-relay   # 只安裝某一個（不動大門與開發伺服器）
  *   npm run autostart -- uninstall   # 卸載並刪除
- *   npm run autostart -- status      # 看三個服務的狀態
+ *   npm run autostart -- status      # 看各服務的狀態
  *
  * 三個使用者層級的 LaunchAgent（登入後執行，不需要管理員權限）：
  * - com.lol-as.front：大門 3200（scripts/front-proxy.mjs），當掉自動重開（KeepAlive）。
@@ -12,6 +12,7 @@
  * - com.lol-as.prod：開機時執行 `deploy:local --resume`，沿用上次上線的建置啟動正式版（不重建）；
  *   AbandonProcessGroup 讓啟動的 next start 在這個工作結束後繼續執行。
  * - com.lol-as.ptt-relay：每小時 5 分執行 `ptt:relay`，抓 PTT 經 R2 交給雲端主機（PTT 擋機房 IP；沒設 R2 時直接結束）。
+ * - com.lol-as.soloq：每天 01:00 執行 `update:soloq -- 3d`，補抓單排並送上雲端（ADR-520；已有更新在跑時略過）。
  * 記錄檔在 data/cache/deploy/launchd-*.log。
  */
 import { spawnSync } from "node:child_process";
@@ -55,6 +56,13 @@ const JOBS: Job[] = [
     args: [`${BIN}/npm`, "run", "ptt:relay"],
     keepAlive: false,
     calendar: { Minute: 5 },
+  },
+  {
+    label: "com.lol-as.soloq",
+    // caffeinate：執行的數小時內不讓 Mac 閒置睡眠。
+    args: ["/usr/bin/caffeinate", "-i", "/bin/bash", "scripts/update-soloq.sh", "3d"],
+    keepAlive: false,
+    calendar: { Hour: 1, Minute: 0 },
   },
 ];
 
