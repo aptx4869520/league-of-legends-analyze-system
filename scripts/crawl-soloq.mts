@@ -6,7 +6,10 @@
  * 每場抓對局＋時間軸（2 次請求）；個人金鑰每 2 分鐘 100 次請求，大師以上數千人需數小時，
  * 可中斷後重跑續爬（已完整的對局不重抓）。
  * 金鑰在設定頁或 .env 的 RIOT_API_KEY；本程式不印出金鑰。
+ * 同時只能有一個在跑：兩個會互搶請求額度，後啟動的還會把前一個的紀錄標成中斷。
  */
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { parseArgs } from "node:util";
 import { RIOT_PLATFORMS, type RiotPlatform } from "@/lib/config/riot";
 import { getDatabase } from "@/server/db/client";
@@ -44,6 +47,23 @@ if (!key) {
   console.error("尚未設定 RIOT_API_KEY（設定頁 /settings/api-keys 或 .env）");
   process.exit(2);
 }
+const lock = path.join(process.cwd(), "data", "cache", "cron", "crawl-soloq.pid");
+if (existsSync(lock)) {
+  const pid = Number(readFileSync(lock, "utf8"));
+  let alive = false;
+  try {
+    alive = pid > 0 && process.kill(pid, 0);
+  } catch {
+    // 行程已不在，鎖檔是上次中斷留下的。
+  }
+  if (alive) {
+    console.error(`已有單排爬取在執行（PID ${pid}），這次不啟動`);
+    process.exit(3);
+  }
+}
+mkdirSync(path.dirname(lock), { recursive: true });
+writeFileSync(lock, String(process.pid));
+process.once("exit", () => rmSync(lock, { force: true }));
 const started = Date.now();
 try {
   const r = await crawlSoloq({

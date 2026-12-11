@@ -5,8 +5,9 @@
 建立個人自用《英雄聯盟（League of Legends）觀賽分析系統》的可查證文件基線；先確認資料、授權與限制，再進入正式應用程式開發。
 
 ## 目前狀態
-- 2026-12-11 單排出裝流派分頁＋Off-meta 探索圖（已驗證，提交後部署本機與雲端；ADR-518）：`src/lib/stats/build-paths.ts`（分類）、`src/server/services/soloq/off-meta.ts`（快照）、`src/features/catalog/build-path-*.tsx`、`off-meta-*.tsx`；英雄列表 `?view=offmeta`、英雄頁 `?src=soloq&win=14d&path=AP`。
-- 2026-12-11 起 Mac 背景補抓單排 14 天（`crawl:soloq -- --window 14d`，log `data/cache/cron/crawl-soloq-14d.log`，估計 2～3 天，中斷後重跑可續；執行中的是舊版腳本，跑完要手動執行一次 `npm run build:off-meta`）。寫進的是 Mac 的資料庫，雲端主機的單排仍停在 11-15，如何搬上去待決定；搬之前不要執行 `pull:db -- --apply`，會蓋掉新資料。
+- 2026-12-11 單排近期沒資料時先顯示最近一段（11/1–11/14）並自動更新到雲端（已驗證，提交後部署本機與雲端；ADR-519）：`src/server/services/soloq/soloq-range.ts`、`scripts/{push,import}-soloq.mts`、`scripts/update-soloq.sh`。
+- 2026-12-11 單排出裝流派分頁＋Off-meta 探索圖（已驗證，已提交 6e30773、已部署本機與雲端；ADR-518）：`src/lib/stats/build-paths.ts`（分類）、`src/server/services/soloq/off-meta.ts`（快照）、`src/features/catalog/build-path-*.tsx`、`off-meta-*.tsx`；英雄列表 `?view=offmeta`、英雄頁 `?src=soloq&win=14d&path=AP`。
+- 2026-12-11 起 Mac 背景補抓單排 14 天（PID 44196，log `data/cache/cron/crawl-soloq-14d.log`，估計 2～3 天）；`update-soloq.sh 14d --wait 44196` 在後面等，抓完自動重算並上傳雲端（log `data/cache/cron/update-soloq.log`）。Mac 重開機會中斷，重跑 `npm run update:soloq` 即可續抓。在上傳完成前不要執行 `pull:db -- --apply`（會蓋掉新資料）。
 - 2026-12-10 導覽列滑過時游標不再跳動（已驗證、已部署本機與雲端；決策見 DECISIONS.md 最後一條）：`top-nav.tsx` 的間距由清單 gap 改放連結內距。
 - 2026-12-10 轉會卡左欄名字不再過早截斷（已驗證、已部署本機與雲端；決策見 DECISIONS.md「轉會卡陣容列」）：`transfer-board.tsx` 的列改用 `globals.css` 的 `.transfer-rows`（subgrid，左欄依最長名字、上限 42%）。
 - 2026-12-05 下一場倒數改每秒更新（已驗證，未提交、未部署）：`src/features/live/off-season.tsx` 改用共用 `Countdown`。已知：Red Bull League of Its Own 等只來自 Leaguepedia 的表演賽沒有即時來源，開打後要等 Leaguepedia 同步才有賽果。

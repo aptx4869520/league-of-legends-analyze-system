@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { OlderRange } from "@/features/catalog/stats-source-tabs";
+import { olderRangeLabel } from "@/server/services/soloq/soloq-range";
+import { getSoloqStatsService } from "@/server/services/soloq/soloq-stats";
 import { PeriodTabs } from "@/features/common/period-tabs";
 import { PageSkeleton } from "@/features/common/page-skeleton";
 import Link from "next/link";
@@ -188,16 +191,20 @@ function SystemTier({
       : "7d";
     result = autoTiers({ kind: "soloq", window: win });
     scope = `單排（KR）· ${SOLOQ_WINDOW_LABELS[win]}`;
+    const olderRange = olderRangeLabel(getSoloqStatsService().range(win));
     refine = (
-      <PeriodTabs
-        icon={<CalendarRange size={14} aria-hidden="true" />}
-        items={SOLOQ_WINDOWS.map((w) => ({
-          key: w,
-          label: SOLOQ_WINDOW_LABELS_EN[w],
-          href: `/tier?view=system&src=soloq&win=${w}`,
-          active: w === win,
-        }))}
-      />
+      <>
+        <PeriodTabs
+          icon={<CalendarRange size={14} aria-hidden="true" />}
+          items={SOLOQ_WINDOWS.map((w) => ({
+            key: w,
+            label: SOLOQ_WINDOW_LABELS_EN[w],
+            href: `/tier?view=system&src=soloq&win=${w}`,
+            active: w === win,
+          }))}
+        />
+        {olderRange && <OlderRange range={olderRange} />}
+      </>
     );
     copy = (
       <AutoTierCopyButton source="soloq" window={win} name={`系統 Tier · ${scope}`.slice(0, 40)} />

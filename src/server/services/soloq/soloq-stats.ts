@@ -1,6 +1,6 @@
 /**
  * 單排英雄統計（ADR-026）：回傳與職業賽 StatsService 相同的格式，英雄頁共用同一組元件。
- * 範圍以 soloq_match.game_start 篩選（windowRange：昨天＝台北時間前一日，3d／7d 往回推）。
+ * 範圍以 soloq_match.game_start 篩選；近期沒有資料時退回最近一段（soloq-range.ts，ADR-519）。
  */
 import type Database from "better-sqlite3";
 import type { PathRow } from "@/lib/stats/build-paths";
@@ -14,7 +14,8 @@ import type {
   StatsResult,
   ChampionRoleStat,
 } from "@/server/services/stats/stats-service";
-import { windowRange, type SoloqWindow } from "./soloq-crawl";
+import type { SoloqWindow } from "./soloq-crawl";
+import { resolveSoloqRange, type SoloqRange } from "./soloq-range";
 
 /** Riot teamPosition → 專案路線代碼。 */
 const POSITION_ROLE: Record<string, string> = {
@@ -26,19 +27,28 @@ const POSITION_ROLE: Record<string, string> = {
 };
 
 export class SoloqStatsService {
+  private readonly ranges = new Map<SoloqWindow, SoloqRange>();
+
   constructor(
     private readonly db: Database.Database,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
+  /** 實際使用的範圍（頁面標示日期用）；同一個實例只查一次。 */
+  range(window: SoloqWindow): SoloqRange {
+    let r = this.ranges.get(window);
+    if (!r) this.ranges.set(window, (r = resolveSoloqRange(this.db, window, this.now())));
+    return r;
+  }
+
   private scope(window: SoloqWindow) {
-    const { start, end } = windowRange(window, this.now());
+    const { start, end } = this.range(window);
     return { start: start.toISOString(), end: end.toISOString() };
   }
 
   /** 本英雄每一場（offset＝1 時為前一段等長時間，用於勝率趨勢）。 */
   championGames(championId: string, window: SoloqWindow, offset = 0): ChampionGameRow[] {
-    const { start, end } = windowRange(window, this.now());
+    const { start, end } = this.range(window);
     const span = end.getTime() - start.getTime();
     const range = {
       start: new Date(start.getTime() - span * offset).toISOString(),

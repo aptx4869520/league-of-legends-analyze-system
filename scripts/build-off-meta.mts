@@ -1,6 +1,6 @@
 /**
  * 產生英雄列表「Off-meta」檢視的快照（ADR-518），寫到 data/cache/off-meta.json。
- *   npm run build:off-meta                       # 資料庫最新一場往回 14 天
+ *   npm run build:off-meta                       # 與英雄頁相同的 14 天範圍
  *   npm run build:off-meta -- --until 2026-11-15 # 指定結束日（台北時間當天 00:00，不含）
  * `crawl:soloq` 完成後會自動執行；區間內對局太少時不覆寫上一份。
  */

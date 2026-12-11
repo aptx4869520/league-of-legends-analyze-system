@@ -17,6 +17,7 @@ import {
   type OffMetaEntry,
   type OffMetaSnapshot,
 } from "@/lib/stats/build-paths";
+import { resolveSoloqRange } from "./soloq-range";
 
 const DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -24,16 +25,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const OFF_META_MIN_MATCHES = 5000;
 const SNAPSHOT = path.join(process.cwd(), "data", "cache", "off-meta.json");
 
-/** 計算快照；區間內對局不足時回傳 null。until 預設為資料庫最新一場。 */
+/** 計算快照；區間內對局不足時回傳 null。until 預設與英雄頁的 14 天範圍一致（ADR-519）。 */
 export function computeOffMeta(
   db: Database.Database,
   items: Map<string, Item>,
-  { until, minMatches = OFF_META_MIN_MATCHES }: { until?: Date; minMatches?: number } = {},
+  {
+    until,
+    minMatches = OFF_META_MIN_MATCHES,
+    now = new Date(),
+  }: { until?: Date; minMatches?: number; now?: Date } = {},
 ): { matches: number; snapshot: OffMetaSnapshot | null } {
-  const latest = db.prepare("SELECT MAX(game_start) AS at FROM soloq_match").get() as {
-    at: string | null;
-  };
-  const endMs = until?.getTime() ?? (latest.at ? Date.parse(latest.at) + 1 : 0);
+  const endMs = (until ?? resolveSoloqRange(db, "14d", now).end).getTime();
   const range = {
     start: new Date(endMs - DAYS * DAY_MS).toISOString(),
     end: new Date(endMs).toISOString(),

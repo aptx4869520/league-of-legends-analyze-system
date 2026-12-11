@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Tip } from "@/features/common/tip";
+import { NoteTip, Tip } from "@/features/common/tip";
 import { type LucideIcon, CalendarRange, Gamepad2, User } from "@/features/common/icons";
 import { PeriodTabs } from "@/features/common/period-tabs";
 
@@ -48,6 +48,16 @@ function Tabs({
   );
 }
 
+/** 目前看的是較早一段期間：日期加提醒。 */
+export function OlderRange({ range }: { range: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 text-xs text-muted tabular-nums">
+      {range}
+      <NoteTip align="right" label="近期的單排對局還沒更新，先顯示最近一段有資料的期間" />
+    </span>
+  );
+}
+
 /**
  * 英雄頁數據來源：職業賽（Leaguepedia 匯入）或單排（Riot API 爬取，ADR-026）；
  * 單排時另列時間範圍。按鈕文字用英文 Pro／SoloQ（使用者 2026-11-12）。
@@ -57,12 +67,15 @@ export function StatsSourceTabs({
   source,
   window,
   windows,
+  olderRange = null,
   extra = {},
 }: {
   basePath: string;
   source: "pro" | "soloq";
   window: string;
   windows: Array<{ key: string; label: string }>;
+  /** 近期沒有單排資料、改看較早一段時的日期（例如「11/1–11/14」，ADR-519）。 */
+  olderRange?: string | null;
   extra?: Record<string, string>;
 }) {
   const href = (params: Record<string, string>) => {
@@ -98,6 +111,7 @@ export function StatsSourceTabs({
           }))}
         />
       )}
+      {source === "soloq" && olderRange && <OlderRange range={olderRange} />}
     </div>
   );
 }

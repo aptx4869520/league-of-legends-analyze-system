@@ -47,6 +47,7 @@ import {
   SOLOQ_WINDOWS,
   type SoloqWindow,
 } from "@/server/services/soloq/soloq-crawl";
+import { olderRangeLabel } from "@/server/services/soloq/soloq-range";
 import { getSoloqStatsService } from "@/server/services/soloq/soloq-stats";
 import { competitionLabel, resolveCompetitionFilter } from "@/lib/config/competitions";
 import { getStatsService } from "@/server/services/stats/stats-service";
@@ -189,6 +190,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
         source={source}
         window={win}
         windows={SOLOQ_WINDOWS.map((k) => ({ key: k, label: SOLOQ_WINDOW_LABELS_EN[k] }))}
+        olderRange={source === "soloq" ? olderRangeLabel(soloqStats.range(win)) : null}
         extra={tabExtra}
       />
       {source === "pro" && (
