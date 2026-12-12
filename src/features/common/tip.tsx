@@ -2,9 +2,7 @@
 
 /**
  * 圖示的懸停名稱（UI_DESIGN 原則 11）。平常只顯示圖示，滑鼠移上或鍵盤聚焦時顯示名稱，兩種模式：
- * - expand（預設，用於按鈕）：名稱在圖示右側「彈開」，按鈕本身變寬並推開旁邊的元素；
- *   由所在的按鈕／連結整體觸發（globals.css 的 .tip-label 規則）。
- * - float（用於表格等資料中的圖示）：在元素上方、左側對齊浮出純文字說明（最寬 18rem 可換行，靠頁面左緣也不被切掉），
+ * - float（預設）：在元素上方、左側對齊浮出純文字說明（最寬 18rem 可換行，靠頁面左緣也不被切掉），
  *   不改變版面、不複製內容
  *   （舊版在原位浮出「圖示＋名稱」膠囊，會與原內容疊影，2026-11-03 使用者回報後改為上方說明）。
  *   未懸停時 display:none（不用 opacity 隱藏），否則靠右的說明仍會撐出整頁橫向捲軸。
@@ -13,9 +11,13 @@
  *   點擊（pointerdown）後立刻隱藏，直到滑鼠離開再進入才會再出現：點了之後版面常會變動，
  *   滑鼠沒移動時 :hover 不會更新，說明會一直掛著（使用者 2026-11-05 再次回報）。
  *   說明掛在 body 並固定定位，不會被捲動區或 overflow-hidden 的容器切掉。
+ *   滑鼠停留 OPEN_DELAY 才出現；出現過一次後 COOL_DOWN 內滑到別顆立即切換（暖機），
+ *   整列路過不會一路閃（使用者 2026-12-12）。鍵盤聚焦不等。
+ * - expand（要明確指定）：名稱在圖示右側「彈開」，按鈕變寬並推開旁邊的元素（globals.css 的 .tip-label）。
+ *   只給單獨一顆、在一列最尾端往空白處展開的按鈕用；並排的圖示一律用 float（UI_DESIGN 原則 11，2026-12-12）。
  * 名稱同時以 sr-only 提供給螢幕閱讀器；預設不加入 Tab 順序，需要單獨聚焦時傳 focusable。
  */
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HighlightNumbers, tipNumberTone } from "@/features/common/highlight-numbers";
 import { Info, TriangleAlert } from "@/features/common/icons";
@@ -90,10 +92,47 @@ function TipLine({ text }: { text: string }) {
   );
 }
 
+/** 第一次停留多久才出現（毫秒）。 */
+const OPEN_DELAY = 300;
+/** 說明收起後多久內滑到別顆仍立即出現（毫秒）。 */
+const COOL_DOWN = 400;
+/** 全站共用的暖機狀態：有說明開著時為 Infinity，收起後為收起時間＋COOL_DOWN。 */
+let warmUntil = 0;
+
+/**
+ * 懸停意圖：停留 OPEN_DELAY 才顯示，暖機中立即顯示；鍵盤聚焦立即顯示；離開或按下就收起並取消等待。
+ * 回傳目前要顯示的位置（null 表示收起）與事件處理。
+ */
+function useHoverIntent() {
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const show = useCallback((el: Element) => {
+    warmUntil = Infinity;
+    setAnchor(el.getBoundingClientRect());
+  }, []);
+  const enter = useCallback(
+    (el: Element) => {
+      window.clearTimeout(timer.current);
+      if (Date.now() < warmUntil) show(el);
+      else timer.current = window.setTimeout(() => show(el), OPEN_DELAY);
+    },
+    [show],
+  );
+  const hide = useCallback(() => {
+    window.clearTimeout(timer.current);
+    setAnchor((open) => {
+      if (open) warmUntil = Date.now() + COOL_DOWN;
+      return null;
+    });
+  }, []);
+  return { anchor, enter, show, hide };
+}
+
 export function Tip({
   label,
   children,
-  mode = "expand",
+  mode = "float",
   focusable = false,
   nowrap = false,
   align = "left",
@@ -122,15 +161,15 @@ export function Tip({
 }) {
   // float 說明掛在 body（portal）、固定定位：放在會裁切的捲動區（overflow-auto）裡也不會被切掉（使用者 2026-11-05）。
   // 懸停或鍵盤聚焦（:focus-visible）時記下元素位置並顯示；移開、失焦或按下（pointerdown）就關閉，點擊後不殘留。
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const open = (el: Element) => mode === "float" && setAnchor(el.getBoundingClientRect());
+  const { anchor, enter, show, hide } = useHoverIntent();
+  const float = mode === "float";
   return (
     <span
-      onPointerEnter={(e) => open(e.currentTarget)}
-      onPointerLeave={() => setAnchor(null)}
-      onPointerDown={() => setAnchor(null)}
-      onFocus={(e) => e.target.matches(":focus-visible") && open(e.currentTarget)}
-      onBlur={() => setAnchor(null)}
+      onPointerEnter={(e) => float && enter(e.currentTarget)}
+      onPointerLeave={hide}
+      onPointerDown={hide}
+      onFocus={(e) => float && e.target.matches(":focus-visible") && show(e.currentTarget)}
+      onBlur={hide}
       // 懸停展開的內容不出現文字游標（I 形）；內部連結仍是手指游標。
       // 放在連結、按鈕、label 裡時維持手指游標（否則 cursor-default 會蓋掉外層的手指，例如導覽列）。
       className={`tip-root group/tip relative inline-flex cursor-default items-center [a_&]:cursor-pointer [button_&]:cursor-pointer [label_&]:cursor-pointer [&:has(>*>[data-missing-block])]:flex ${className}`}
@@ -161,6 +200,54 @@ export function Tip({
             wide={wide}
           />
         )
+      )}
+    </span>
+  );
+}
+
+/**
+ * 連結或按鈕裡的懸停名稱：放在 <a>／<button> 裡、圖示後面，名稱以浮出說明顯示在整個連結下方或上方，
+ * 不改變按鈕寬度（取代原本手寫的 .tip-label 展開，使用者 2026-12-12）。
+ * 父元素要有 aria-label；這裡只負責畫面上的說明。
+ * 觸控裝置沒有懸停：標了 data-current-label 的列，目前所在的那一個直接顯示名稱（globals.css .tip-touch-label）。
+ */
+export function HoverName({
+  label,
+  card,
+  side = "top",
+  align = "left",
+}: {
+  label: string;
+  card?: React.ReactNode;
+  side?: "top" | "bottom" | "auto" | "above";
+  align?: "left" | "right";
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const { anchor, enter, show, hide } = useHoverIntent();
+  useEffect(() => {
+    const host = ref.current?.parentElement;
+    if (!host) return;
+    const onEnter = () => enter(host);
+    const onLeave = () => hide();
+    const onFocus = () => host.matches(":focus-visible") && show(host);
+    host.addEventListener("pointerenter", onEnter);
+    host.addEventListener("pointerleave", onLeave);
+    host.addEventListener("pointerdown", onLeave);
+    host.addEventListener("focus", onFocus);
+    host.addEventListener("blur", onLeave);
+    return () => {
+      host.removeEventListener("pointerenter", onEnter);
+      host.removeEventListener("pointerleave", onLeave);
+      host.removeEventListener("pointerdown", onLeave);
+      host.removeEventListener("focus", onFocus);
+      host.removeEventListener("blur", onLeave);
+    };
+  }, [enter, show, hide]);
+  return (
+    <span ref={ref} aria-hidden="true" className="tip-touch-label">
+      {label}
+      {anchor && (
+        <FloatTip label={label} anchor={anchor} nowrap align={align} side={side} card={card} />
       )}
     </span>
   );

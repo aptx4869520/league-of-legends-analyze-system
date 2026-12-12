@@ -26,10 +26,10 @@ export interface NewsListView {
 const DEFAULT_SHOWN = 5;
 /** 分頁（使用者 2026-11-24：EN、中、PTT、X 分成四類）；PTT、X 只有選手頁有，沒有資料的分頁不顯示。 */
 const LANGS = [
-  { key: "en", label: "EN", title: "英文新聞（Sheep Esports）", empty: "近期沒有相關的英文新聞" },
-  { key: "zh", label: "中", title: "中文新聞（虎撲）", empty: "近期沒有提到這裡的虎撲新聞" },
+  { key: "en", label: "EN", title: "英文新聞", empty: "近期沒有相關的英文新聞" },
+  { key: "zh", label: "中", title: "中文新聞", empty: "近期沒有相關的中文新聞" },
   { key: "ptt", label: "PTT", title: "PTT LoL 板", empty: "近期沒有提到這裡的 PTT 文章" },
-  { key: "x", label: "X", title: "X（Sheep Esports）", empty: "近期沒有提到這裡的 X 貼文" },
+  { key: "x", label: "X", title: "X 貼文", empty: "近期沒有提到這裡的 X 貼文" },
 ] as const;
 type NewsKey = (typeof LANGS)[number]["key"];
 

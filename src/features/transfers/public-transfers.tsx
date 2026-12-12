@@ -75,7 +75,8 @@ async function Footer({ params }: { params: PublicTransfersParams }) {
   const fetchedAt = getTransfersService().board(league)?.fetchedAt ?? null;
   return (
     <footer className="mt-10 space-y-1.5 border-t border-border/50 pt-4 text-xs leading-relaxed text-muted">
-      {/* 頁尾只留資料來源與 Riot 要求的英文聲明（使用者 2026-11-20，ADR-488）；資料來源也改英文（ADR-490）。 */}
+      {/* 頁尾只留資料來源與 Riot 要求的英文聲明（使用者 2026-11-20，ADR-488）；資料來源也改英文（ADR-490）。
+          只留 CC BY-SA 與 Riot 政策要求的署名，其餘來源說明收進 docs/MANUAL.md（ADR-517）。 */}
       <p>
         Data:{" "}
         <a
@@ -94,11 +95,6 @@ async function Footer({ params }: { params: PublicTransfersParams }) {
           CC BY-SA 3.0
         </a>
         . Fetched {formatDateTime(fetchedAt)} (Taiwan time), updated daily. Rumors are unconfirmed.
-      </p>
-      <p>
-        Ratings, roster comparison and free agents are computed by this site from professional match
-        data. News: titles from the PTT LoL board, Sheep Esports and X, linking to the original
-        posts; titles stay in their original language.
       </p>
       <p>
         Wardlight was created under Riot Games&apos; &quot;Legal Jibber Jabber&quot; policy using

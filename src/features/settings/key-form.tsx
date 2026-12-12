@@ -12,17 +12,16 @@ export function SubmitIcon({
   label,
   icon,
   className = "",
-  float = false,
 }: {
   label: string;
   icon: React.ReactNode;
   className?: string;
-  /** 放在會裁切的捲動區（例如表格最右欄）時，名稱改成浮出說明，不在右側展開（使用者名單頁，2026-11-30）。 */
+  /** 舊參數：名稱一律浮出（使用者 2026-12-12），保留以免呼叫端報錯。 */
   float?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
-    <Tip label={label} mode={float ? "float" : "expand"} align="right" nowrap>
+    <Tip label={label} mode="float" align="right" nowrap>
       <button
         type="submit"
         disabled={pending}

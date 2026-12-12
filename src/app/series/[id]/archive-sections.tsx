@@ -7,7 +7,7 @@ import {
   Microscope,
   Scale,
 } from "@/features/common/icons";
-import { Tip, InfoTip } from "@/features/common/tip";
+import { Tip, InfoTip, HoverName } from "@/features/common/tip";
 import { LiveGamePanel } from "@/features/live/live-game-panel";
 import { SeriesKills } from "@/features/live/series-kills";
 import { formatDateTime } from "@/lib/format";
@@ -91,9 +91,7 @@ export function SeriesTabs({
             className={`inline-flex h-8 items-center rounded-full px-2.5 ${on ? "glow-on text-foreground" : "text-muted hover-glow hover:text-foreground"}`}
           >
             <Icon size={16} />
-            <span aria-hidden="true" className="tip-label">
-              <span>{t.label}</span>
-            </span>
+            <HoverName label={t.label} />
           </Link>
         ) : (
           // 沒有資料的分類只留圖示，說明改用浮出卡片（使用者 2026-11-10），不在列中展開文字。
@@ -110,9 +108,7 @@ export function SeriesTabs({
       })}
       {archive && (
         <span className="ml-2 flex items-center gap-1 text-xs text-muted">
-          <InfoTip
-            label={`賽後存檔（ADR-072）：即時分析頁看比賽時自動存，也可用 npm run archive:match 補存。最後存檔 ${formatDateTime(archive.savedAt)}。資料模式：延遲（LoL Esports 網站）；盤口、B 站、虎撲為存檔時的快照。`}
-          />
+          <InfoTip label={`盤口與社群評分是 ${formatDateTime(archive.savedAt)} 存檔時的快照。`} />
         </span>
       )}
     </nav>

@@ -217,7 +217,7 @@ export function ChampionStatsTable({
   if (result.games === 0) {
     return (
       <div className="rounded-xl bg-surface p-6">
-        <NoteTip label="此範圍尚無已匯入的比賽資料。" />
+        <NoteTip label="此範圍尚無比賽資料。" />
       </div>
     );
   }
@@ -395,7 +395,7 @@ export function ChampionStatsTable({
         {gamesLabel(result.games)}
         <InfoTip
           align="right"
-          label={`禁用只來自 BP 看板紀錄與匯入資料（${result.gamesWithBans} 局）。少於 ${MIN_GRADED_PICKS} 場的英雄不分級。WR 用完整色階，Score 用單色明暗；KDA、KP%、CSM、GPM、DPM、DMG%、VSPM 只標同主要位置前後 10%；Lane WR 超過 50%±8%、GD@15 超過 ±${GD_STRONG}、CSD@15 超過 ±${CSD_STRONG} 才上色；BP%、Ban%、Games、CP%、DTPM 沒有好壞，越亮表示越多。`}
+          label={`有禁用紀錄的共 ${result.gamesWithBans} 局。少於 ${MIN_GRADED_PICKS} 場的英雄不分級。WR 用完整色階，Score 用單色明暗；KDA、KP%、CSM、GPM、DPM、DMG%、VSPM 只標同主要位置前後 10%；Lane WR 超過 50%±8%、GD@15 超過 ±${GD_STRONG}、CSD@15 超過 ±${CSD_STRONG} 才上色；BP%、Ban%、Games、CP%、DTPM 沒有好壞，越亮表示越多。`}
         />
       </p>
     </div>

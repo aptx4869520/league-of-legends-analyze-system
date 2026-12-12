@@ -47,7 +47,7 @@ export function SearchToggle({
 
   if (!expanded) {
     return (
-      // 懸停時「Search」從圖示右側展開，與篩選列其他圖示一致（使用者 2026-11-06：只有搜尋是浮出很怪）；
+      // 懸停時「Search」浮出，與篩選列其他圖示一致（使用者 2026-12-12 起全站並排圖示改浮出，不推擠）；
       // 要搜尋什麼由展開後輸入框的範例字說明。
       <Tip label="Search">
         <button

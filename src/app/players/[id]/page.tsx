@@ -1246,7 +1246,7 @@ function ContractCard({
         <FileSignature size={14} aria-hidden="true" />
         Current Contract
         <SubTip
-          label={`來源：Leaguepedia 選手頁登記的合約到期日（個人非商用）。${fetchedAt ? `取得時間 ${formatDateTime(fetchedAt)}；` : ""}npm run sync:birthdates 更新。`}
+          label={fetchedAt ? `合約到期日，更新於 ${formatDateTime(fetchedAt)}。` : "合約到期日。"}
         >
           合約
         </SubTip>
@@ -1283,7 +1283,7 @@ function ContractCard({
             </div>
           </div>
         ) : (
-          <p className="text-sm text-muted">No contract end date on Leaguepedia</p>
+          <p className="text-sm text-muted">No contract end date</p>
         )}
       </div>
     </section>
@@ -1329,7 +1329,7 @@ function TenureCard({
       >
         <History size={14} aria-hidden="true" />
         Tenure
-        <SubTip label="起點是在這隊連續效力的開始（依出賽紀錄，2015 年前以出道日補正）；Leaguepedia 沒有簽約日，所以時間軸畫到合約到期日。右上是本季轉會期的狀態，與轉會頁相同。">
+        <SubTip label="起點是在這隊連續效力的開始（依出賽紀錄，2015 年前以出道日補正）；時間軸畫到合約到期日。右上是本季轉會期的狀態，與轉會頁相同。">
           在隊
         </SubTip>
       </h2>
@@ -1659,7 +1659,7 @@ function Highlights({
             label="POM"
             value={pom}
             sub={`${pomYear}`}
-            note="Player of the Match：單場最佳選手次數（Leaguepedia），整年合計，不跟範圍篩選"
+            note="Player of the Match：單場最佳選手次數，整年合計，不跟範圍篩選"
           />
         )}
       </dl>
@@ -2008,7 +2008,7 @@ function Averages({
       </h2>
       {p.averages.csPerMin.games === 0 && p.averages.goldDiff15.games === 0 ? (
         <p className="rounded-xl bg-surface p-6 text-sm text-muted">
-          需匯入賽後統計（補刀、經濟、傷害、15 分鐘差距）後才會顯示。
+          有賽後統計（補刀、經濟、傷害、15 分鐘差距）後才會顯示。
         </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -2169,9 +2169,7 @@ function ChampionPool({ p }: { p: PlayerProfile }) {
       >
         <Crown size={14} aria-hidden="true" />
         Champion Pool
-        <SubTip label="底色長度代表使用場數；KDA 只計入有賽後統計的局。單排資料待 Riot key（ADR-015）。">
-          英雄池
-        </SubTip>
+        <SubTip label="底色長度代表使用場數；KDA 只計入有賽後統計的局。">英雄池</SubTip>
       </h2>
       {p.champions.length === 0 ? (
         <div className="rounded-xl bg-surface p-6">

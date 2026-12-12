@@ -22,10 +22,10 @@ import { Missing } from "@/features/common/missing";
 const ROLES = ["top", "jungle", "mid", "bot", "support"] as const;
 
 export const FA_NOTE =
-  "自由球員：上季的先發選手還沒有新隊伍。紅點＝已確定離開原隊（官方離隊，或位置已由別人補上）、沒有官方加入他隊；灰點＝還沒有任何官方消息、合約也沒有延到下季之後（到期或 Leaguepedia 查不到），去留未定。依選手評分＋成就（淡金色小字）高到低排列；省略號圖示＝有去向傳言。";
+  "自由球員：上季的先發選手還沒有新隊伍。紅點＝已確定離開原隊（官方離隊，或位置已由別人補上）、沒有官方加入他隊；灰點＝還沒有任何官方消息、合約也沒有延到下季之後（到期或查不到），去留未定。依選手評分＋成就（淡金色小字）高到低排列；省略號圖示＝有去向傳言。";
 
 export const FA_NOTE_EN =
-  "Free agents: last season's starters who don't have a new team yet. Red dot = confirmed to have left (officially left, or the role was filled by someone else) without officially joining another team; gray dot = no official news and no contract beyond next season (expired or not found on Leaguepedia). Sorted by player rating + honors (small light-gold number); the ellipsis icon means there are rumors about where they are going.";
+  "Free agents: last season's starters who don't have a new team yet. Red dot = confirmed to have left (officially left, or the role was filled by someone else) without officially joining another team; gray dot = no official news and no contract beyond next season (expired or unknown). Sorted by player rating + honors (small light-gold number); the ellipsis icon means there are rumors about where they are going.";
 
 export function FreeAgentColumns({
   agents,

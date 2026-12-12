@@ -78,9 +78,6 @@ export function DraftBoardView({
               Fearless：本系列賽已選過 {locked.size} 位英雄，不可再選
             </p>
           )}
-          <p className="mt-2 text-xs text-muted">
-            選角評分與禁用預測需匯入歷史統計後提供（AI_ANALYSIS §6）。
-          </p>
         </section>
         <section aria-label="最近一手" className="rounded-xl bg-surface p-4">
           <p className="text-xs text-muted">最近一手</p>
@@ -103,7 +100,7 @@ export function DraftBoardView({
                   {byId.get(board.latestPick.championId)?.name ?? board.latestPick.championId}
                 </p>
                 {board.latestPick.players.length === 0 ? (
-                  <p className="text-sm text-muted">本隊選手在已匯入比賽中未用過</p>
+                  <p className="text-sm text-muted">本隊選手沒有用過</p>
                 ) : (
                   board.latestPick.players.map((p) => (
                     <p key={p.handle} className="text-sm text-muted">
@@ -257,7 +254,7 @@ export function DraftBoardView({
               />{" "}
               只有他會用
             </span>
-            <span>右下數字＝已匯入比賽選用數</span>
+            <span>右下數字＝選用數</span>
             <span>刪除線＝本局已禁用或選走</span>
           </p>
         </div>

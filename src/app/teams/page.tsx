@@ -10,7 +10,7 @@ import { teamArt } from "@/server/services/media/team-art";
 import { PageShell } from "@/features/shell/page-shell";
 import { getTeamService, type TeamLeagueEntry } from "@/server/services/esports/team-service";
 import { ChevronDown, CircleEllipsis, History } from "@/features/common/icons";
-import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
+import { NoteTip, Tip, InfoTip, HoverName } from "@/features/common/tip";
 import { ScrollArea } from "@/features/common/scroll-area";
 import { CompetitionMark } from "@/features/schedule/competition-mark";
 import { SUPPORTED_COMPETITIONS } from "@/lib/config/competitions";
@@ -50,7 +50,7 @@ async function TeamList() {
   if (groups.length === 0) {
     return (
       <div className="mt-6">
-        <NoteTip label="尚無隊伍資料。可執行 npm run demo:seed 載入示範資料。" />
+        <NoteTip label="尚無隊伍資料。" />
       </div>
     );
   }
@@ -185,12 +185,15 @@ function TeamGrid({
               <span className="inline-flex [filter:drop-shadow(0_0_1px_rgb(255_255_255/0.3))_drop-shadow(0_0_4px_rgb(255_255_255/0.07))]">
                 <TeamMark team={t} size={compact ? 28 : 40} />
               </span>
-              <span aria-hidden="true" className="tip-label">
-                <span className="flex flex-col pr-1 leading-tight">
-                  <span className={compact ? "text-sm" : "font-semibold"}>{t.name}</span>
-                  <span className="text-xs text-muted">{t.code}</span>
-                </span>
-              </span>
+              <HoverName
+                label={t.name}
+                card={
+                  <span className="flex flex-col leading-tight">
+                    <span className="font-semibold">{t.name}</span>
+                    <span className="text-muted">{t.code}</span>
+                  </span>
+                }
+              />
             </Link>
           </TeamBackdropTrigger>
         </li>

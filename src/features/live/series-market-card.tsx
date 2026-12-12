@@ -104,7 +104,7 @@ export function SeriesMarketCard({
         kalshi={kalshi}
         bookmaker={bookmaker}
         bilibili={bilibili}
-        point={{ label: "Snapshot", tip: `Game ${game} 沒有盤口歷史，這裡是其他來源的單次快照` }}
+        point={{ label: "Snapshot", tip: `Game ${game} 沒有盤口歷史，這裡是其他市場的單次快照` }}
       />
     );
   return (
@@ -117,7 +117,7 @@ export function SeriesMarketCard({
       bilibili={bilibili}
       point={{
         label: "Snapshot",
-        tip: "存檔時的單次快照，不一定是賽前價格；取得時間在各來源的說明裡",
+        tip: "存檔時的單次快照，不一定是賽前價格",
       }}
     />
   );

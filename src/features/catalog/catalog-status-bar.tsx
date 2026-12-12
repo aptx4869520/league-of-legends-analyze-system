@@ -79,8 +79,7 @@ export function CatalogStatusNotices({
     <div className="space-y-2">
       {status.stale && (
         <p role="status" className="rounded-md border border-warn/40 px-3 py-2 text-sm text-warn">
-          最近一次同步失敗（{formatDateTime(status.lastAttempt?.at)}）：{status.lastAttempt?.error}
-          。目前顯示的是較早成功的版本。
+          最近一次更新失敗（{formatDateTime(status.lastAttempt?.at)}），目前顯示較早的版本。
         </p>
       )}
       {resolution.fallback && (
@@ -95,12 +94,7 @@ export function CatalogStatusNotices({
 export function CatalogEmptyState() {
   return (
     <div className="rounded-xl bg-surface p-8 text-center">
-      <p className="font-medium">尚未同步英雄與道具資料</p>
-      <p className="mt-2 text-sm text-muted">在專案資料夾執行以下其中一個指令：</p>
-      <pre className="mx-auto mt-3 w-fit rounded-md bg-surface-raised px-4 py-2 text-left text-sm">
-        npm run sync:catalog{"\n"}npm run sync:catalog -- --source fixture
-      </pre>
-      <p className="mt-2 text-xs text-muted">第二行使用離線示範資料。</p>
+      <p className="font-medium">尚無英雄與道具資料</p>
     </div>
   );
 }

@@ -53,7 +53,7 @@ async function PlayerList() {
   if (groups.length === 0) {
     return (
       <div className="mt-6">
-        <NoteTip label="尚無選手資料。先匯入賽事（npm run import:leaguepedia）。" />
+        <NoteTip label="尚無選手資料。" />
       </div>
     );
   }

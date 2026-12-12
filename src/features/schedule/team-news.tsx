@@ -72,7 +72,7 @@ export async function TeamNews({
           at: i.publishedAt ?? undefined,
         })),
         stale: en.stale,
-        note: `來源：${en.source}（經 Google News 搜尋，個人非商用）。${en.stale ? "目前連不上，顯示較早取得的資料；" : ""}取得時間 ${formatDateTime(en.fetchedAt)}。只列標題提到${subject}的文章；點標題在新分頁開原文。`,
+        note: `${en.stale ? "目前連不上，顯示較早取得的資料；" : ""}更新於 ${formatDateTime(en.fetchedAt)}。只列標題提到${subject}的文章。`,
       }
     : null;
   let chinese: NewsListView | null = zh
@@ -86,7 +86,7 @@ export async function TeamNews({
           at: i.publishedAt ?? undefined,
         })),
         stale: zh.stale,
-        note: `來源：虎撲英雄聯盟新聞（個人非商用）。虎撲一次只給最新 35 則，本站持續累積${zh.since ? `（目前從 ${formatDateTime(zh.since).slice(0, 5)} 起）` : ""}，所以較早的新聞可能沒有。${zh.stale ? "目前連不上，顯示較早取得的資料；" : ""}取得時間 ${formatDateTime(zh.fetchedAt)}。只列標題提到${subject}的文章；點標題在新分頁開虎撲原帖。`,
+        note: `${zh.since ? `收錄 ${formatDateTime(zh.since).slice(0, 5)} 以後的新聞。` : ""}${zh.stale ? "目前連不上，顯示較早取得的資料；" : ""}更新於 ${formatDateTime(zh.fetchedAt)}。只列標題提到${subject}的文章。`,
       }
     : null;
   // PTT 與 X（轉會消息管線，`sync:transfer-news`）：各自一個分頁（使用者 2026-11-24：分成四類）。
@@ -127,16 +127,16 @@ export async function TeamNews({
               at: i.at,
             })),
             stale: pttHits.stale,
-            note: `來源：PTT LoL 板站內搜尋「${pttQuery}」（個人非商用，最近約 40 篇）。只列標題提到${playerId ? subject : "隊名或代號"}的原文，分類限 [賽後] [情報] [外絮] [新聞] [討論] [閒聊]，不含回文與 [問題] [Live] [心得] [影片]。${pttHits.stale ? "目前連不上，顯示較早取得的資料；" : ""}取得時間 ${formatDateTime(pttHits.fetchedAt)}；點標題在新分頁開原文。`,
+            note: `只列標題提到${playerId ? subject : "隊名或代號"}的原文，不含回文。${pttHits.stale ? "目前連不上，顯示較早取得的資料；" : ""}更新於 ${formatDateTime(pttHits.fetchedAt)}。`,
           }
         : null
       : view(
           extra.filter((i) => i.source === "ptt").map(toItem),
-          `來源：PTT LoL 板（轉會消息管線，npm run sync:transfer-news），只列標題提到${playerId ? subject : "隊名或代號"}的文章；點標題在新分頁開原文。`,
+          `只列標題提到${playerId ? subject : "隊名或代號"}的文章。`,
         );
     x = view(
       extra.filter((i) => i.source === "x").map(toItem),
-      `來源：Sheep Esports 在 X 上的貼文（轉會消息管線），只列提到${playerId ? subject : "隊名或代號"}的貼文；點標題在新分頁開原文。`,
+      `只列提到${playerId ? subject : "隊名或代號"}的貼文。`,
     );
   }
   if (exclude) {

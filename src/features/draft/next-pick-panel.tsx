@@ -291,7 +291,7 @@ export function NextPickPanel({
     >
       {/* 說明放在標題懸停，不另放資訊圖示（使用者 2026-11-09）。 */}
       <Tip
-        label={`${sideName} ${PHASE_LABELS[phase]}機率（第 ${next.seq} 手，模型估計，ADR-065）：前 ${candidates.length} 名以外合計 ${pct(others)}。同時考慮版本熱門、近期勝率、隊伍習慣、雙方選手英雄池、位置需求、對線克制、搭配已選、最強搭配、隊伍固定組合、回應對手，權重由歷史禁選擬合。${
+        label={`${sideName} ${PHASE_LABELS[phase]}機率（第 ${next.seq} 手，模型估計）：前 ${candidates.length} 名以外合計 ${pct(others)}。同時考慮版本熱門、近期勝率、隊伍習慣、雙方選手英雄池、位置需求、對線克制、搭配已選、最強搭配、隊伍固定組合、回應對手，權重由歷史禁選擬合。${
           model.top5 !== null
             ? `2026-09 之後的比賽回測：實際結果落在前 5 名 ${Math.round(model.top5 * 100)}%。`
             : ""

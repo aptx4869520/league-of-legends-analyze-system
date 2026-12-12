@@ -126,7 +126,7 @@ function Drafts({
     return (
       <p className="mt-4 flex items-center gap-2 rounded-xl bg-surface p-6 text-sm text-muted">
         No saved BP
-        <NoteTip label="這個系列賽還沒有 BP 資料。比賽在 LIVE 頁讀取轉播，或匯入賽後資料後就會出現。" />
+        <NoteTip label="這個系列賽還沒有 BP 資料。比賽在 LIVE 頁讀取轉播，或賽後資料更新後就會出現。" />
       </p>
     );
 

@@ -14,6 +14,7 @@ import {
 } from "./display-settings-store";
 import { popIn } from "@/features/common/pop-motion";
 import { Monitor, Moon, Settings, Sun } from "lucide-react";
+import { HoverName } from "@/features/common/tip";
 
 const THEME_ICONS = { dark: Moon, light: Sun, system: Monitor } as const;
 
@@ -86,9 +87,7 @@ export function SettingsMenu({ owner = false }: { owner?: boolean }) {
                   >
                     <span className="inline-flex items-center justify-center">
                       <Icon size={14} aria-hidden="true" />
-                      <span aria-hidden="true" className="tip-label">
-                        <span>{THEME_LABELS[t]}</span>
-                      </span>
+                      <HoverName label={THEME_LABELS[t]} />
                     </span>
                   </OptionButton>
                 );

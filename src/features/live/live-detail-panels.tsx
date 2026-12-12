@@ -205,19 +205,14 @@ export function DamageTaken({
   if (!rows)
     return (
       <LiveSection title="Damage Taken" sub="承受傷害" className="p-4">
-        <p className="flex items-center gap-1.5 text-xs text-muted">
-          <NoteTip label="即時來源與 Leaguepedia 都沒有承受傷害；Oracle's Elixir 通常在賽後隔天更新，同步（npm run sync:oracles，每日排程）後才會出現。" />
-          {view.state === "finished"
-            ? "Oracle's Elixir 尚未收錄這一局，賽後資料更新後顯示。"
-            : "比賽進行中沒有承受傷害資料，賽後隔天由 Oracle's Elixir 補上。"}
-        </p>
+        <p className="flex items-center gap-1.5 text-xs text-muted">承受傷害通常在賽後隔天更新。</p>
       </LiveSection>
     );
   return (
     <LiveSection title="Damage Taken" sub="承受傷害" className="p-4">
       <div className="mb-3 flex items-center justify-end gap-1.5 text-xs text-muted">
         Total
-        <InfoTip label="承受傷害總量：Oracle's Elixir 的每分鐘承傷 × 局內時間，所以是推算值；比例條相對全場最高，同隊最高暗黃色。" />
+        <InfoTip label="承受傷害總量由每分鐘承傷 × 局內時間推算；比例條相對全場最高，同隊最高暗黃色。" />
       </div>
       <ul className="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:gap-x-12">
         {rows.map((row) => (
@@ -233,9 +228,9 @@ export function DamageTaken({
 
 function NoteOrInfo({ share }: { share: boolean }) {
   return share ? (
-    <NoteTip label="即時來源只有隊內傷害佔比，每隊各自加總 100%，所以只適合比同隊，兩隊的數字不能直接比。匯入賽後資料後會改成絕對傷害。" />
+    <NoteTip label="目前是隊內傷害佔比，每隊各自加總 100%，兩隊的數字不能直接比。賽後改成絕對傷害。" />
   ) : (
-    <InfoTip label="賽後匯入的對英雄傷害總量；比例條相對全場最高，同隊最高暗黃色。" />
+    <InfoTip label="對英雄傷害總量；比例條相對全場最高，同隊最高暗黃色。" />
   );
 }
 
@@ -815,7 +810,7 @@ function LoadoutIcons({
           ) : (
             <Tip
               key={i}
-              label="召喚師技能：即時來源沒有這項資料，匯入 Leaguepedia 賽後資料後補上"
+              label="召喚師技能：賽後補上"
               mode="float"
               align={mirror ? "right" : "left"}
             >
@@ -1097,9 +1092,7 @@ export function PostGamePanel({
             open={fold.open}
             onToggle={fold.toggle}
           />
-          {missing && (
-            <NoteTip label="預示者、虛空幼蟲、禁用與傷害總量要等本機匯入這一局的 Leaguepedia 賽後資料（npm run import:leaguepedia）後才會出現" />
-          )}
+          {missing && <NoteTip label="預示者、虛空幼蟲、禁用與傷害總量會在賽後補上" />}
         </span>
         <span className="tabular-nums">
           {Math.floor(view.elapsedMs / 60_000)}:
@@ -1528,7 +1521,7 @@ function TeamTable({
                 label={
                   hasDamage
                     ? "傷轉率：對英雄傷害 ÷ 經濟"
-                    : "隊內傷轉比：隊內傷害佔比 ÷ 隊內經濟佔比（匯入賽後資料後改為傷害 ÷ 經濟）"
+                    : "隊內傷轉比：隊內傷害佔比 ÷ 隊內經濟佔比（賽後改為傷害 ÷ 經濟）"
                 }
                 mode="float"
               >
@@ -1541,7 +1534,7 @@ function TeamTable({
                 label={
                   flags.gd15
                     ? "終局對位經濟差；下方小字是 15 分鐘對位經濟差（對線結果）"
-                    : "終局對位經濟差（15 分鐘經濟差要等 Oracle's Elixir 隔天更新）"
+                    : "終局對位經濟差（15 分鐘經濟差隔天更新）"
                 }
                 mode="float"
               >
@@ -1563,11 +1556,7 @@ function TeamTable({
             {has("vspm") && head("vision", late, "right")}
             {has("wards") && (
               <th className="font-normal">
-                <Tip
-                  label="插眼／排眼（匯入賽後資料後改成每分鐘視野分）"
-                  mode="float"
-                  align="right"
-                >
+                <Tip label="插眼／排眼（賽後改成每分鐘視野分）" mode="float" align="right">
                   Wards
                 </Tip>
               </th>
@@ -1752,12 +1741,7 @@ export function BanSlots({
         const b = bans[i];
         if (!b)
           return (
-            <Tip
-              key={i}
-              label="禁用：即時來源沒有這項資料，匯入 Leaguepedia 賽後資料後補上"
-              mode="float"
-              align={reverse ? "right" : "left"}
-            >
+            <Tip key={i} label="禁用：賽後補上" mode="float" align={reverse ? "right" : "left"}>
               <span className="block rounded bg-surface-raised/60" style={style} />
             </Tip>
           );

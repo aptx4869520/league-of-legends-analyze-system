@@ -448,7 +448,7 @@ async function Schedule({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
                 Record<span className="section-sub">戰績</span>
                 <InfoTip
                   align="right"
-                  label={`${standings.year} ${standings.competition.name}${standings.split ? ` ${standings.split}` : ""}（當屆，非歷年總和）。依已匯入的系列賽勝敗計算，非官方積分榜；左側或上方選擇賽事時跟著切換，右側可切換歷屆。`}
+                  label={`${standings.year} ${standings.competition.name}${standings.split ? ` ${standings.split}` : ""}（當屆，非歷年總和）。依系列賽勝敗計算，非官方積分榜；左側或上方選擇賽事時跟著切換，右側可切換歷屆。`}
                 />
                 {/* 賽事標題靠右（排在分隔線之後），點開切換歷屆（使用者 2026-11-25）。 */}
                 <details
@@ -573,7 +573,7 @@ async function Schedule({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
           <div className="mt-6 rounded-xl bg-surface p-8 text-center">
             <CalendarDays size={32} aria-hidden="true" className="mx-auto mb-3 text-muted" />
             <NoteTip
-              label={`${view === "results" ? "尚無比賽結果" : "目前沒有已排定的比賽"}${competitions.length === 0 ? "。匯入賽程資料，或執行 npm run demo:seed 載入示範資料。" : ""}`}
+              label={`${view === "results" ? "尚無比賽結果" : "目前沒有已排定的比賽"}${competitions.length === 0 ? "。" : ""}`}
             />
           </div>
         )

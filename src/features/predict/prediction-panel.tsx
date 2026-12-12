@@ -53,7 +53,7 @@ export function PredictionPanel({
   }
   const p1 = prediction.team1SeriesProbability;
   const lead1 = p1 >= 0.5;
-  const modelNote = `模型估計，非預言。${prediction.modelVersion}，只用比賽前的已匯入對局（${team1} ${prediction.gamesBefore.team1} 局、${team2} ${prediction.gamesBefore.team2} 局）。單局估計 ${team1} ${pct(prediction.team1GameProbability)}；Elo ${Math.round(prediction.ratings.team1)} vs ${Math.round(prediction.ratings.team2)}。`;
+  const modelNote = `模型估計，非預言。${prediction.modelVersion}，只用比賽前的對局（${team1} ${prediction.gamesBefore.team1} 局、${team2} ${prediction.gamesBefore.team2} 局）。單局估計 ${team1} ${pct(prediction.team1GameProbability)}；Elo ${Math.round(prediction.ratings.team1)} vs ${Math.round(prediction.ratings.team2)}。`;
   return (
     // 區塊之間多留呼吸空間（使用者 2026-11-10，ADR-318：太擠）。
     <div className="space-y-8 text-sm">

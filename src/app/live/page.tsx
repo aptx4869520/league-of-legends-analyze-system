@@ -103,9 +103,7 @@ function NoMatches({ unavailable }: { unavailable: boolean }) {
           {unavailable ? "Schedule Unavailable" : "No Matches Scheduled"}
         </p>
         <p className="text-sm text-muted">
-          {unavailable
-            ? "LoL Esports 網站暫時無法取得，稍後重新整理"
-            : "前 3 天到後 10 天沒有支援賽事的比賽"}
+          {unavailable ? "目前連不上，稍後重新整理" : "前 3 天到後 10 天沒有支援賽事的比賽"}
         </p>
       </div>
     </PageShell>
@@ -287,7 +285,7 @@ async function LiveContent({ searchParams }: PageProps<"/live">) {
         left={
           <Panel label="Schedule" sub="賽程" id="live-schedule-heading" icon={CalendarDays}>
             {!schedule ? (
-              <NoteTip label="LoL Esports 網站暫時無法取得，稍後重新整理" />
+              <NoteTip label="目前連不上，稍後重新整理" />
             ) : items.length === 0 ? (
               <NoteTip label="前後幾天沒有支援賽事的比賽" />
             ) : (
@@ -378,7 +376,7 @@ async function LiveContent({ searchParams }: PageProps<"/live">) {
         <div className="flex h-5 items-center justify-end">
           <ScheduleToggle />
           <Tip
-            label={`資料來源：LoL Esports 網站 · 模式：延遲 · 延遲：賽程約 2 分鐘、局內約 1 分鐘 · 賽程取得：${formatDateTime(schedule?.fetchedAt ?? null)}`}
+            label={`比轉播慢：賽程約 2 分鐘、局內約 1 分鐘 · 更新於 ${formatDateTime(schedule?.fetchedAt ?? null)}`}
             mode="float"
             focusable
             className="text-base font-normal"
@@ -568,7 +566,7 @@ function SeriesHeader({
         <span className="flex max-w-full flex-col items-center gap-0.5">
           {/* 賽區種子序（例如 LPL #3），取自 Leaguepedia 參賽名單。 */}
           {seed && (
-            <Tip label="賽區種子序（Leaguepedia 參賽名單）" mode="float">
+            <Tip label="賽區種子序" mode="float">
               <span className="text-xs text-muted tabular-nums">
                 {seed.league} #{seed.seed}
               </span>

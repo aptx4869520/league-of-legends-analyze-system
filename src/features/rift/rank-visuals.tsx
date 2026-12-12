@@ -185,8 +185,8 @@ export function DistributionChart({
   const live = !!file && file.regions.length > 0;
   const times = live ? [...new Set(file.regions.map((r) => dateTime(r.fetchedAt)))] : [];
   const tip = live
-    ? `來源：OP.GG 段位統計（公開網頁，個人非商用），各伺服器取得時間 ${times.join("、")}（台北）。Riot 沒有公開段位分布；All 是本站 ${file.regions.length} 個伺服器加總，共 ${int(summary.total)} 名有段位的單雙排玩家。懸停直條看各分級占比。`
-    : `目前沒有 OP.GG 快取（npm run sync:rank-distribution），改用 ${DISTRIBUTION_SOURCE.name} ${DISTRIBUTION_SOURCE.asOf} 的快照，只有段位層級。`;
+    ? `更新於 ${times.join("、")}（台北）。All 是 ${file.regions.length} 個伺服器加總，共 ${int(summary.total)} 名有段位的單雙排玩家。懸停直條看各分級占比。`
+    : `目前顯示 ${DISTRIBUTION_SOURCE.asOf} 的資料，只有段位層級。`;
   const max = Math.max(...summary.tiers.map((t) => t.share), 1);
   // 刻度每 5%，頂端取比最高值大的下一個 5 的倍數（參考官方分布圖）。
   const scale = Math.ceil(max / 5) * 5;

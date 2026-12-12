@@ -152,7 +152,7 @@ export function MarketTimelineView({
         <section aria-label="盤口時間軸" className="space-y-4 rounded-xl bg-surface p-4">
           <p className="flex items-center gap-2 text-xs text-muted">
             <span className="bp-label">Polymarket</span>
-            <InfoTip label="系列賽勝負盤的價格歷史，每 10 分鐘一點。每局開始與結束由局內資料推算（最後畫面時間 − 已進行時間，暫停不計），是近似值。開始前取該時間之前最後一筆，結束後取之後第一筆。資料模式：歷史；不納入模型。" />
+            <InfoTip label="系列賽勝負盤的價格歷史，每 10 分鐘一點。每局開始與結束由局內資料推算（最後畫面時間 − 已進行時間，暫停不計），是近似值。" />
           </p>
           <Chart item={item} history={history} windows={windows} scheduledMs={scheduledMs} />
           <div>
@@ -225,7 +225,7 @@ export function MarketTimelineView({
       ) : (
         <p className="flex items-center gap-2 rounded-xl bg-surface p-6 text-sm text-muted">
           No market history
-          <NoteTip label="這場的存檔沒有 Polymarket 價格歷史，無法回推各時間點。" />
+          <NoteTip label="這場沒有價格歷史，無法回推各時間點。" />
         </p>
       )}
       {hasSnapshots && (
@@ -238,7 +238,7 @@ export function MarketTimelineView({
             bilibili={bilibili}
             point={{
               label: "Snapshot",
-              tip: "這些來源只有存檔時的單次快照，不是某個固定時間點；取得時間在各來源的說明裡（滑到來源圖示）",
+              tip: "這些市場只有存檔時的單次快照，不是某個固定時間點",
             }}
           />
         </div>

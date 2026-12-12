@@ -108,7 +108,7 @@ export function PredictionCard({
       mark: <PolymarketMark size={16} />,
       href: `https://polymarket.com/sports/league-of-legends/${encodeURIComponent(market.slug)}`,
       linkLabel: "在 Polymarket 開啟",
-      label: `Polymarket · Who will win?（系列賽勝負盤價格，每 60 秒更新），交易量 $${Math.round(market.volume).toLocaleString("en-US")}${market.lowVolume ? "，交易量低、參考價值有限" : ""}${
+      label: `Polymarket · Who will win?（系列賽勝負盤價格），交易量 $${Math.round(market.volume).toLocaleString("en-US")}${market.lowVolume ? "，交易量低、參考價值有限" : ""}${
         market.closed
           ? `；市場已收盤，顯示 ${formatDateTime(market.fetchedAt)} 最後看到的價格`
           : market.stale
@@ -125,7 +125,7 @@ export function PredictionCard({
       mark: <KalshiMark size={16} />,
       href: "https://kalshi.com/category/sports/esports",
       linkLabel: "在 Kalshi 開啟",
-      label: `Kalshi · ${kalshi.title}（美國 CFTC 監管的預測市場，系列賽勝負合約買賣中價），成交量 ${Math.round(kalshi.volume).toLocaleString("en-US")} 份${kalshi.lowVolume ? "，成交量低、參考價值有限" : ""}${
+      label: `Kalshi · ${kalshi.title}（系列賽勝負合約買賣中價），成交量 ${Math.round(kalshi.volume).toLocaleString("en-US")} 份${kalshi.lowVolume ? "，成交量低、參考價值有限" : ""}${
         kalshi.closed
           ? `；市場已收盤，顯示 ${formatDateTime(kalshi.fetchedAt)} 最後看到的價格`
           : kalshi.stale
@@ -142,7 +142,7 @@ export function PredictionCard({
       mark: <PinnacleMark size={16} />,
       href: bookmaker.url ?? "https://www.pinnacle.com/",
       linkLabel: "在 Pinnacle 開啟",
-      label: `Pinnacle（經 OddsPapi）系列賽勝負盤十進位賠率；勝率為賠率倒數扣除莊家抽成 ${(bookmaker.margin * 100).toFixed(1)}% 後換算${bookmaker.changedAt ? `，莊家更新 ${formatDateTime(bookmaker.changedAt)}` : ""}${bookmaker.stale ? `；顯示 ${formatDateTime(bookmaker.fetchedAt)} 取得的資料（每月請求額度有限，約每小時更新一次）` : ""}`,
+      label: `Pinnacle 系列賽勝負盤十進位賠率；勝率為賠率倒數扣除莊家抽成 ${(bookmaker.margin * 100).toFixed(1)}% 後換算${bookmaker.changedAt ? `，莊家更新 ${formatDateTime(bookmaker.changedAt)}` : ""}${bookmaker.stale ? `；顯示 ${formatDateTime(bookmaker.fetchedAt)} 取得的資料` : ""}`,
       probabilities: bookmaker.probabilities,
       payouts: bookmaker.payouts,
       dim: bookmaker.stale,

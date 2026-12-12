@@ -45,9 +45,8 @@ export const CATEGORY_META: Record<
   },
   rumor: {
     label: "Rumor",
-    tip: "傳聞：Leaguepedia 收錄的傳言，或 PTT／Sheep Esports／X 的消息提到這位選手",
-    tipEn:
-      "Rumor: a rumor recorded by Leaguepedia, or news from PTT / Sheep Esports / X mentions the player",
+    tip: "傳聞：有未經官方證實的消息提到這位選手",
+    tipEn: "Rumor: unconfirmed news mentions the player",
     dot: "bg-warn",
   },
   maybe: {

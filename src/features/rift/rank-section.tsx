@@ -16,7 +16,6 @@ import {
   DECAY_NOTE,
   DECAY_RULES,
   LADDER_RULES,
-  RULES_SOURCE,
   SEASON_NOTE,
   SEASON_RULES,
   type RankedTier,
@@ -92,7 +91,6 @@ export function RankSection({
   cutoffs: ApexCutoffsFile | null;
   distribution: RankDistributionFile | null;
 }) {
-  const rulesTip = `來源：${RULES_SOURCE.name}（${RULES_SOURCE.verifiedAt} 查證，個人非商用）`;
   const { region, setRegion, summary } = useRankDistribution(distribution);
   // hovered：目前指著的段位（段位卡與分布直條連動）；pinned：手機點按選中的段位（再點一次取消）。
   // 整頁外框、中央大徽章與詳情跟著目前的段位，桌機移開就恢復預設，不停在最後一個（ADR-397）。
@@ -115,7 +113,7 @@ export function RankSection({
             sub="段位"
             spacing="mb-7"
             tip={
-              <InfoTip label="懸停段位卡（手機點按）：整頁外框、中央徽章與下方詳情換成該段位，分布圖的同一段位也會亮起。Top 是該段位以上的累計比例。卡片說明依 boostroyal.cn 段位介紹改寫（實力描述為該頁經驗說法），規則數字對照 Riot 官方支援頁，2026-11-11 查證。" />
+              <InfoTip label="懸停段位卡（手機點按）：整頁外框、中央徽章與下方詳情換成該段位，分布圖的同一段位也會亮起。Top 是該段位以上的累計比例。" />
             }
           />
           <TierCards
@@ -151,12 +149,7 @@ export function RankSection({
             />
           </div>
           <section aria-label="晉降級" className="min-w-0">
-            <Heading
-              title="Ladder"
-              sub="晉級與降級"
-              spacing="mb-7"
-              tip={<InfoTip label={rulesTip} />}
-            />
+            <Heading title="Ladder" sub="晉級與降級" spacing="mb-7" />
             <RuleList rules={LADDER_RULES} />
           </section>
           <div className="min-w-0">
@@ -240,7 +233,7 @@ function ApexTable({
   });
   const label = (id: string) => RIOT_PLATFORMS.find((p) => p.id === id)?.label ?? id;
   const times = [...new Set(rows.map((r) => dateTime(r.fetchedAt)))];
-  const tip = `${APEX_NOTE}來源：Riot API league-v4（個人非商用），取得時間 ${times.join("、") || "–"}（台北）。門檻是榜上最低 LP；名額上限依 Riot 官方表，表上沒列的伺服器只顯示人數。Chall % 是菁英人數除以該伺服器有段位的單雙排人數（OP.GG），越小越難擠進菁英。點表頭可換排序。`;
+  const tip = `${APEX_NOTE}更新於 ${times.join("、") || "–"}（台北）。門檻是榜上最低 LP；沒有名額上限的伺服器只顯示人數。Chall % 是菁英人數除以該伺服器有段位的單雙排人數，越小越難擠進菁英。點表頭可換排序。`;
   const value = (r: (typeof rows)[number], key: ApexSortKey) =>
     key === "share" ? r.share : key === "master" ? r.master.players : r[key].minLp;
   const sorted = [...rows].sort((a, b) => {
@@ -305,10 +298,7 @@ function ApexTable({
     <section aria-label="頂尖段位門檻">
       <Heading title="Apex Cutoffs" sub="頂尖段位門檻" tip={<InfoTip label={tip} />} />
       {rows.length === 0 ? (
-        <p className="flex items-center gap-1.5 text-sm text-muted">
-          還沒有門檻資料
-          <NoteTip label="執行 npm run sync:apex-cutoffs 從 Riot API 抓取（需要 RIOT_API_KEY）。" />
-        </p>
+        <p className="flex items-center gap-1.5 text-sm text-muted">還沒有門檻資料</p>
       ) : (
         <div className="overflow-x-auto">
           {/* 最後一欄右側留箭頭空間（同站內可排序表格）。 */}

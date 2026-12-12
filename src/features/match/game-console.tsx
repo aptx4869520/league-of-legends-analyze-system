@@ -223,7 +223,6 @@ function ManualConsole({
     <div className="space-y-4">
       <ProvenanceBar
         mode={DATA_MODE_LABELS[state.meta.dataMode]}
-        source={state.meta.source === "local-operator" ? "本機手動輸入" : "匯入資料"}
         updated={
           stale ? `資料已過期（最後成功 ${ageSec} 秒前）：${fetchInfo.error}` : `${ageSec} 秒前`
         }
@@ -423,13 +422,7 @@ function ReplayConsole({
 
   return (
     <div className="space-y-4">
-      <ProvenanceBar
-        mode="模擬"
-        source="自製示範時間軸"
-        updated="–"
-        stale={false}
-        lastEvent={null}
-      />
+      <ProvenanceBar mode="模擬" updated="–" stale={false} lastEvent={null} />
       <ScoreboardView
         board={board}
         blueName={blueName}
@@ -480,13 +473,11 @@ function ReplayConsole({
 
 function ProvenanceBar({
   mode,
-  source,
   updated,
   stale,
   lastEvent,
 }: {
   mode: string;
-  source: string;
   updated: string;
   stale: boolean;
   lastEvent: string | null;
@@ -501,10 +492,8 @@ function ProvenanceBar({
       <span>
         模式：<span className={stale ? "" : "text-foreground"}>{mode}</span>
       </span>
-      <span>來源：{source}</span>
       <span>更新：{updated}</span>
       <span>最後事件：{lastEvent ? formatDateTime(lastEvent) : <Missing inline />}</span>
-      <span>Delay: unknown</span>
     </div>
   );
 }

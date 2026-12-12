@@ -374,7 +374,7 @@ export function LiveGamePanel({
           // 不用卡片，文字呼吸（使用者 2026-11-09）：等待時不佔一塊版面。
           <p className="flex items-center gap-2 py-2 text-sm text-muted">
             <span className="live-wait">Waiting for live stats…</span>
-            <NoteTip label="剛開局時 LoL Esports 的局內數據還沒準備好，通常 1～2 分鐘內出現，這裡每 5 秒重試一次。" />
+            <NoteTip label="局內數據通常在開局後 1～2 分鐘內出現。" />
           </p>
         ) : !view || view.state === "unstarted" || !view.blue || !view.red ? (
           // 第一次載入才顯示；已查過但還沒有局內資料時不佔版面（使用者 2026-11-07：等待訊息拿掉）。
@@ -507,7 +507,7 @@ function GameBody({
             </span>
             <span className="flex justify-end">
               <Tip
-                label={`LoL Esports 網站，約 1 分鐘延遲；資料時間 ${view.frameAt ? new Date(view.frameAt).toLocaleTimeString("zh-TW", { hour12: false }) : "–"}${stale(view) ? "；目前連不上，顯示上次取得的畫面" : ""}`}
+                label={`比轉播約慢 1 分鐘；資料時間 ${view.frameAt ? new Date(view.frameAt).toLocaleTimeString("zh-TW", { hour12: false }) : "–"}${stale(view) ? "；目前連不上，顯示上次取得的畫面" : ""}`}
                 mode="float"
                 align="right"
               >
@@ -594,15 +594,13 @@ function GameBody({
                 // 即時來源沒有虛空幼蟲與預示者：只在本機匯入這一局的賽後資料後顯示數字。
                 [
                   "grubs",
-                  extra
-                    ? "虛空幼蟲"
-                    : "虛空幼蟲（即時來源沒有這項資料，賽後匯入 Leaguepedia 後顯示）",
+                  extra ? "虛空幼蟲" : "虛空幼蟲（賽後顯示）",
                   extra?.blue.grubs ?? null,
                   extra?.red.grubs ?? null,
                 ],
                 [
                   "herald",
-                  extra ? "預示者" : "預示者（即時來源沒有這項資料，賽後匯入 Leaguepedia 後顯示）",
+                  extra ? "預示者" : "預示者（賽後顯示）",
                   extra?.blue.heralds ?? null,
                   extra?.red.heralds ?? null,
                 ],
@@ -845,7 +843,7 @@ function DraftStrip({
         <div className="flex items-center gap-1">
           {blue.map((p, i) => cell(p, `b${i}`, "blue"))}
         </div>
-        <Tip label="帶進 BP（禁用需自行補上：來源沒有禁用資料）" mode="float" align="right">
+        <Tip label="帶進 BP（禁用需自行補上）" mode="float" align="right">
           <button
             type="button"
             onClick={toBp}

@@ -29,13 +29,11 @@ export function dataModeLabel(mode: DataMode, status: string): string {
 export function dataModeDescription(mode: DataMode, status: string): string {
   const detail: Record<DataMode, string> = {
     live: "即時資料。",
-    delayed: "比分來自 lolesports 網站，會比轉播慢一些；不是比賽延期。",
+    delayed: "比分會比轉播慢一些；不是比賽延期。",
     manual: "手動輸入的資料。",
     simulated: "模擬資料，不是真實比賽結果。",
     historical:
-      status === "completed"
-        ? "賽後的最終結果。"
-        : "從賽程匯入，比賽還沒結束，比分以之後的更新為準。",
+      status === "completed" ? "賽後的最終結果。" : "比賽還沒結束，比分以之後的更新為準。",
   };
   return `${dataModeLabel(mode, status)}：${detail[mode]}`;
 }

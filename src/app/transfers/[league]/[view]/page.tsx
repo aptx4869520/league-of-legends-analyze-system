@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   // 分頁標題只放英文名稱（使用者 2026-11-20，ADR-491）。
   title: "LoL Transfers",
   description:
-    "英雄聯盟各大賽區的休賽季轉會：每個位置上季選手、新賽季人選、續約、合約與傳言。資料來自 Leaguepedia，每天更新。",
+    "英雄聯盟各大賽區的休賽季轉會：每個位置上季選手、新賽季人選、續約、合約與傳言。每天更新。",
 };
 
 export default function PublicTransfersPage(props: PageProps<"/transfers/[league]/[view]">) {

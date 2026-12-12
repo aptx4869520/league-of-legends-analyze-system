@@ -33,7 +33,7 @@ export const metadata: Metadata = { title: "使用者", robots: { index: false }
 const ONLINE_MS = 2 * 60_000;
 
 const HELP =
-  "在這裡新增或移除可以使用網站的人（email）。Viewer 只能瀏覽，不能修改資料、不能進這一頁與 API 金鑰頁；Owner 可以管理一切（ADR-267）。同一個 email 再存一次可以改名稱或角色。雲端主機上存檔時會同步到 Cloudflare Access，名單外的人在登入頁就被擋下；本機模式只寫入 data/access.json（不進 git）。";
+  "在這裡新增或移除可以使用網站的人（email）。Viewer 只能瀏覽，不能修改資料、不能進這一頁與 API 金鑰頁；Owner 可以管理一切。同一個 email 再存一次可以改名稱或角色。存檔後，名單外的人在登入頁就被擋下。";
 
 export default function AccessPage(props: PageProps<"/settings/access">) {
   return (

@@ -147,7 +147,6 @@ export async function TransferBoard({
             fetchedAt={insights.newsFetchedAt}
             sources={insights.newsSources}
             lang={lang}
-            linked={linked}
           />
         )}
       </div>
@@ -164,7 +163,6 @@ export async function TransferBoard({
           fetchedAt={insights.newsFetchedAt}
           sources={insights.newsSources}
           lang={lang}
-          linked={linked}
         />
       </div>
     ) : null;
@@ -212,8 +210,8 @@ export async function TransferBoard({
           <InfoTip
             align="right"
             label={t$(
-              `歷年轉會期：左欄為 ${board.previous.year} ${board.previous.split ?? ""} 實際上場最多的選手，右欄為 ${board.next?.year} ${board.next?.split ?? ""} 同一隊實際上場最多的選手（本機比賽資料）。Outgoing 顯示上季選手在下一季開打後 150 天內出場最多的隊伍，查不到為「–」（退休、替補或資料沒收錄的聯賽）。隊名是目前的名稱；教練、合約與傳言只有本季轉會期才有。`,
-              `Past transfer window: the left column is the player who played the most for each team in ${board.previous.year} ${board.previous.split ?? ""}, the right column the one who played the most for the same team in ${board.next?.year} ${board.next?.split ?? ""} (match data). Outgoing shows the team a player appeared for most within 150 days after the next season started; "–" if not found (retired, substitute, or a league not covered). Team names are current names; coaches, contracts and rumors exist only for the current window.`,
+              `歷年轉會期：左欄為 ${board.previous.year} ${board.previous.split ?? ""} 實際上場最多的選手，右欄為 ${board.next?.year} ${board.next?.split ?? ""} 同一隊實際上場最多的選手。Outgoing 顯示上季選手在下一季開打後 150 天內出場最多的隊伍，查不到為「–」（退休、替補或資料沒收錄的聯賽）。隊名是目前的名稱；教練、合約與傳言只有本季轉會期才有。`,
+              `Past transfer window: the left column is the player who played the most for each team in ${board.previous.year} ${board.previous.split ?? ""}, the right column the one who played the most for the same team in ${board.next?.year} ${board.next?.split ?? ""}. Outgoing shows the team a player appeared for most within 150 days after the next season started; "–" if not found (retired, substitute, or a league not covered). Team names are current names; coaches, contracts and rumors exist only for the current window.`,
             )}
           />
         ) : (
@@ -222,8 +220,8 @@ export async function TransferBoard({
               align="right"
               label={
                 lang === "en"
-                  ? `Left column: the player who played the most last season (${board.previous.year} ${board.previous.split ?? ""}). Right column: official roster changes recorded by Leaguepedia since ${board.since} (leaving and rejoining on the same day = re-signed). The small year after a name is when the contract ends (Leaguepedia Contracts); a player with no change whose contract runs more than 60 days longer is treated as staying. For roles without an official pick, a rumor recorded by Leaguepedia is shown in faded italics (not officially confirmed; hover for date and source); otherwise "–". Hover a player for ratings and news, hover a team for the roster comparison.${board.fetchedAt ? ` Data fetched ${formatDateTime(board.fetchedAt)}, updated daily.` : " Not synced yet."}`
-                  : `左欄為上季（${board.previous.year} ${board.previous.split ?? ""}）實際上場最多的選手，右欄為 ${board.since} 之後 Leaguepedia 記錄的官方異動（同一天離隊又加入＝續約，綠色循環圖示）。名字後的小字年份為合約到期年（Leaguepedia Contracts）；沒有異動但合約在 60 天後才到期的選手視為留隊。還沒有官方人選的位置（沒有消息，或上季選手已離隊但還沒補人），若 Leaguepedia 收錄了傳言，以暗黃色省略號圖示＋淡色斜體顯示（未經官方證實，懸停看日期與消息來源）；都沒有顯示「–」。懸停選手看評分與消息，懸停隊伍看陣容對照。${board.fetchedAt ? `資料取得時間 ${formatDateTime(board.fetchedAt)}${linked ? "（npm run sync:transfers 更新）" : "，每天更新"}。` : linked ? "尚未同步，請執行 npm run sync:transfers。" : "尚未同步。"}`
+                  ? `Left column: the player who played the most last season (${board.previous.year} ${board.previous.split ?? ""}). Right column: official roster changes since ${board.since} (leaving and rejoining on the same day = re-signed). The small year after a name is when the contract ends; a player with no change whose contract runs more than 60 days longer is treated as staying. For roles without an official pick, a rumor is shown in faded italics (not officially confirmed; hover for details); otherwise "–". Hover a player for ratings and news, hover a team for the roster comparison.${board.fetchedAt ? ` Updated ${formatDateTime(board.fetchedAt)}.` : ""}`
+                  : `左欄為上季（${board.previous.year} ${board.previous.split ?? ""}）實際上場最多的選手，右欄為 ${board.since} 之後的官方異動（同一天離隊又加入＝續約，綠色循環圖示）。名字後的小字年份為合約到期年；沒有異動但合約在 60 天後才到期的選手視為留隊。還沒有官方人選的位置（沒有消息，或上季選手已離隊但還沒補人），若有傳言，以暗黃色省略號圖示＋淡色斜體顯示（未經官方證實，懸停看細節）；都沒有顯示「–」。懸停選手看評分與消息，懸停隊伍看陣容對照。${board.fetchedAt ? `更新於 ${formatDateTime(board.fetchedAt)}。` : ""}`
               }
             />
           )
@@ -467,8 +465,8 @@ function Row({
           <Tip
             label={zhTip(
               lang === "en"
-                ? `Released: left before the contract ended. Left on ${r.released.date.slice(5).replace("-", "/")}, contract was until ${r.released.contractEnd}. The data cannot tell a termination, mutual release or buyout apart (Leaguepedia)`
-                : `Released：合約內離隊。${r.released.date.slice(5).replace("-", "/")} 離隊，原合約至 ${r.released.contractEnd}。資料分不出是解約、合意解約或被買斷（Leaguepedia）`,
+                ? `Released: left before the contract ended. Left on ${r.released.date.slice(5).replace("-", "/")}, contract was until ${r.released.contractEnd}. The data cannot tell a termination, mutual release or buyout apart`
+                : `Released：合約內離隊。${r.released.date.slice(5).replace("-", "/")} 離隊，原合約至 ${r.released.contractEnd}。資料分不出是解約、合意解約或被買斷`,
               lang,
             )}
             mode="float"
@@ -617,8 +615,8 @@ function StatusIcon({
       <Tip
         label={zhTip(
           lang === "en"
-            ? `Under contract until ${r.contractEnd} (Leaguepedia)`
-            : `Under contract：合約中，至 ${r.contractEnd}（Leaguepedia）`,
+            ? `Under contract until ${r.contractEnd}`
+            : `Under contract：合約中，至 ${r.contractEnd}`,
           lang,
         )}
         mode="float"
@@ -667,12 +665,7 @@ function Suffix({ r, view, lang }: { r: TransferRow; view: "in" | "out"; lang: L
   if (contract)
     return (
       <Tip
-        label={zhTip(
-          lang === "en"
-            ? `Contract until ${contract} (Leaguepedia)`
-            : `合約至 ${contract}（Leaguepedia）`,
-          lang,
-        )}
+        label={zhTip(lang === "en" ? `Contract until ${contract}` : `合約至 ${contract}`, lang)}
         mode="float"
         align="right"
       >
@@ -725,8 +718,8 @@ function OutCell({
   if (o.kind === "rumor") {
     const lines = o.rumors.map((x) =>
       lang === "en"
-        ? `${x.date.slice(5).replace("-", "/")} → ${x.self ? "stays" : shortTeam(x.team)}${LEAGUE_CODES[x.team] ? " (team undecided)" : ""}${x.site ? `, source: ${x.site}` : ""}`
-        : `${x.date.slice(5).replace("-", "/")} → ${x.self ? "續留" : shortTeam(x.team)}${LEAGUE_CODES[x.team] ? "（隊伍未定）" : ""}${x.site ? `，消息來源：${x.site}` : ""}`,
+        ? `${x.date.slice(5).replace("-", "/")} → ${x.self ? "stays" : shortTeam(x.team)}${LEAGUE_CODES[x.team] ? " (team undecided)" : ""}${x.site ? ` (${x.site})` : ""}`
+        : `${x.date.slice(5).replace("-", "/")} → ${x.self ? "續留" : shortTeam(x.team)}${LEAGUE_CODES[x.team] ? "（隊伍未定）" : ""}${x.site ? `（${x.site}）` : ""}`,
     );
     // 最新一筆是續留本隊的傳言（ADR-500）：顯示淡色斜體 Stays，不重複本隊隊名與 Logo。
     const self = o.rumors[0]?.self ?? false;
@@ -734,8 +727,8 @@ function OutCell({
       <Tip
         label={zhTip(
           lang === "en"
-            ? `Rumor: not officially confirmed. ${lines.join(". ")}.${o.contractEnd ? ` Current contract until ${o.contractEnd}.` : ""} Source: rumors recorded by Leaguepedia`
-            : `Rumor：傳言，未經官方證實。${lines.join("。")}。${o.contractEnd ? `目前合約至 ${o.contractEnd}。` : ""}來源：Leaguepedia 收錄的傳聞`,
+            ? `Rumor: not officially confirmed. ${lines.join(". ")}.${o.contractEnd ? ` Current contract until ${o.contractEnd}.` : ""}`
+            : `Rumor：傳言，未經官方證實。${lines.join("。")}。${o.contractEnd ? `目前合約至 ${o.contractEnd}。` : ""}`,
           lang,
         )}
         mode="float"
@@ -788,15 +781,15 @@ function RumorCell({
   const top = r.rumors[0]!;
   const lines = r.rumors.map((x) =>
     lang === "en"
-      ? `${x.date.slice(5).replace("-", "/")} ${x.name} (from ${shortTeam(x.team)})${x.site ? `, source: ${x.site}` : ""}`
-      : `${x.date.slice(5).replace("-", "/")} ${x.name}（自 ${shortTeam(x.team)}）${x.site ? `，消息來源：${x.site}` : ""}`,
+      ? `${x.date.slice(5).replace("-", "/")} ${x.name} (from ${shortTeam(x.team)})${x.site ? ` (${x.site})` : ""}`
+      : `${x.date.slice(5).replace("-", "/")} ${x.name}（自 ${shortTeam(x.team)}）${x.site ? `（${x.site}）` : ""}`,
   );
   return (
     <Tip
       label={zhTip(
         lang === "en"
-          ? `Rumor: not officially confirmed. ${r.status === "left" && r.prev ? `Last season's ${r.prev.name} has left. ` : ""}${lines.join(". ")}. Source: rumors recorded by Leaguepedia`
-          : `Rumor：傳言，未經官方證實。${r.status === "left" && r.prev ? `上季的 ${r.prev.name} 已確定離隊。` : ""}${lines.join("。")}。來源：Leaguepedia 收錄的傳聞`,
+          ? `Rumor: not officially confirmed. ${r.status === "left" && r.prev ? `Last season's ${r.prev.name} has left. ` : ""}${lines.join(". ")}.`
+          : `Rumor：傳言，未經官方證實。${r.status === "left" && r.prev ? `上季的 ${r.prev.name} 已確定離隊。` : ""}${lines.join("。")}。`,
         lang,
       )}
       mode="float"

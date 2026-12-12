@@ -102,7 +102,7 @@ export function MatchRow({
 }
 
 const marketTip = (m: { fetchedAt: string; lowVolume: boolean }) =>
-  `Polymarket 盤口勝率（取得於 ${formatDateTime(m.fetchedAt)}）${m.lowVolume ? "；交易量低，參考價值有限" : ""}`;
+  `Polymarket 盤口勝率（更新於 ${formatDateTime(m.fetchedAt)}）${m.lowVolume ? "；交易量低，參考價值有限" : ""}`;
 
 function TeamLine({
   team,

@@ -341,7 +341,7 @@ export function TeamStatsTable({
     {
       label: "FP After L",
       value: (r) => r.firstPickAfterLoss,
-      tip: "輸掉上一局後，下一局拿先手的比例，下方是局數。來源沒有誰決定選邊或選序，這是實際結果。",
+      tip: "輸掉上一局後，下一局拿先手的比例，下方是局數。這是實際結果，不代表由誰決定選序。",
       cell: (r) =>
         r.firstPickAfterLoss === null
           ? dash
@@ -509,7 +509,7 @@ export function TeamStatsTable({
         Math.min(list.length, ENTITY_ROW_LIMIT),
         total,
         "支隊伍",
-        `只列至少 3 局的隊伍，最多 ${ENTITY_ROW_LIMIT} 支。ATK、DEF 是和同範圍隊伍比較的百分位。主動權（誰決定選邊或選序）來源沒有紀錄，所以只列實際先手與藍方比例。`,
+        `只列至少 3 局的隊伍，最多 ${ENTITY_ROW_LIMIT} 支。ATK、DEF 是和同範圍隊伍比較的百分位。先手與藍方比例是實際結果，不代表由誰決定。`,
       )}
     />
   );
@@ -749,7 +749,7 @@ export function PlayerStatsTable({
         Math.min(list.length, ENTITY_ROW_LIMIT),
         total,
         "位選手",
-        `只列至少 3 局的選手，最多 ${ENTITY_ROW_LIMIT} 位。隊伍是範圍內最後一場的隊伍，路線是最常打的路線。ATK、DEF 和同路比較。沒有 POG／POM 的資料來源，所以沒有這欄。`,
+        `只列至少 3 局的選手，最多 ${ENTITY_ROW_LIMIT} 位。隊伍是範圍內最後一場的隊伍，路線是最常打的路線。ATK、DEF 和同路比較。`,
       )}
     />
   );

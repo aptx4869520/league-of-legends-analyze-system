@@ -14,6 +14,8 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/v1/hupu/rep
       { headers: { "cache-control": "no-store" } },
     );
   } catch (err) {
-    return Response.json({ error: `來源暫時無法取得：${(err as Error).message}` }, { status: 502 });
+    // 畫面不顯示來源與錯誤細節（ADR-517）；細節留在伺服器記錄。
+    console.error("[api] 外部資料取得失敗：", (err as Error).message);
+    return Response.json({ error: "暫時無法取得資料" }, { status: 502 });
   }
 }

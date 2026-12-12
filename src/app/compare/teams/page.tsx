@@ -94,7 +94,7 @@ async function CompareTeams({ searchParams }: PageProps<"/compare/teams">) {
   const overview: CompareMetric[] = both
     ? [
         metric("GPR", (s) => val(s.gpr?.team.score ?? null, s.gpr ? `${s.gpr.team.score}` : "–"), {
-          hint: "LoL Esports Global Power Rankings 分數（最新一期）",
+          hint: "Global Power Rankings 分數（最新一期）",
         }),
         metric(
           "World Rank",

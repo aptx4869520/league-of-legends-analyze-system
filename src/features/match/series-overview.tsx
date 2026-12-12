@@ -53,7 +53,7 @@ export function HeadToHeadSummary({
   core: CoreTally | null;
 }) {
   if (h2h.meetings.length === 0) {
-    return <p className="text-sm text-muted">已匯入的資料中兩隊尚未交手。</p>;
+    return <p className="text-sm text-muted">兩隊尚未交手。</p>;
   }
   // 主數字只算目前陣容（雙方各 3 名以上本場先發）的交手局，歷年放副行；
   // 目前陣容沒交手過時主數字退回歷年（使用者 2026-11-10，ADR-328）。

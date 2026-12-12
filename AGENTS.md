@@ -8,7 +8,7 @@
 2. 先讀 `CURRENT_STATE.md`、`DECISIONS.md`、`docs/PRD.md`、`docs/DATA_SOURCES.md`，再提出或執行變更。
 3. 不得把 Riot 玩家／一般對局 API、未公開 LoL Esports 網站端點或第三方頁面，描述成已獲授權的官方職業賽即時 API。
 4. 資料層的比賽狀態仍要帶 `dataMode`：`live`、`delayed`、`manual`、`simulated`、`historical`（保留來源類型，供程式判斷與除錯）；UI 不必顯示此標示（使用者 2026-11-25，取代原本「UI 不得隱藏」）。
-5. 新資料來源必須透過 provider adapter 接入，保留來源、取得時間、更新時間、使用依據（`personal-noncommercial` 等）與可信度，不把來源格式洩漏到 UI。本專案為個人非商用（ADR-020），公開資料來源不需事先做授權審查；但須控制請求頻率並快取、在 UI 標示來源，且日後若公開部署須重新評估。
+5. 新資料來源必須透過 provider adapter 接入，保留來源、取得時間、更新時間、使用依據（`personal-noncommercial` 等）與可信度，不把來源格式洩漏到 UI。本專案為個人非商用（ADR-020），公開資料來源不需事先做授權審查；但須控制請求頻率並快取，且日後若公開部署須重新評估。來源、取得方式、使用依據、決策編號與指令不寫在畫面上（不分語言，含懸停說明與頁面描述），一律收進 `docs/MANUAL.md`（說明書）與 `docs/DATA_SOURCES.md`，換來源時同一次修改就更新；只有授權要求的署名例外（ADR-517，取代原本「在 UI 標示來源」）。
 6. 來源無法取得或被拒（403、限流、人機驗證）時，改用 fixture、手動輸入、匯入檔、官方 API（含登入後的較高額度）或其他來源。專案規則不再禁止繞過反爬蟲（ADR-021）；AI 代理也可以依使用者指示調整請求方式來處理限流與封鎖，例如改用瀏覽器 User-Agent、拉長請求間隔、改用同一份資料的其他公開端點（使用者 2026-11-25，取代原本「由使用者自行執行、AI 代理不代為繞過」）。AI 代理仍不代為完成或破解人機驗證（CAPTCHA、Cloudflare 挑戰頁等）。不得擷取需登入的他人私人資料、提交 API key，或聲稱未做過的實測。
 7. 正式開發前先完成 `docs/TASKS.md` 的 Gate 0；大型框架、資料庫、部署平台、schema 變更與長期費用須先更新 `DECISIONS.md` 並取得使用者確認。
 8. 修改採最小範圍；變更後執行與風險相符的測試，重新讀回文件並更新 `CURRENT_STATE.md`。
@@ -29,6 +29,7 @@
 - `docs/PRD.md`：產品需求與驗收邊界。
 - `docs/ARCHITECTURE.md`：模組、資料模型、資料流與內部 API 契約。
 - `docs/DATA_SOURCES.md`：資料來源、授權、頻率、限制與 fallback。
+- `docs/MANUAL.md`：網站說明書，依頁面記錄數字的來源、算法、更新指令與限制；畫面上不寫的說明都放這裡。
 - `DECISIONS.md`：只新增的決策紀錄，不改寫歷史決策。
 - `CURRENT_STATE.md`：約 60 行內的最新交接狀態，不寫流水帳。
 - `docs/HANDOFF.md`：跨代理操作 SOP，不重複專案現況。

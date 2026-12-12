@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { Scale, X } from "@/features/common/icons";
-import { Tip } from "@/features/common/tip";
+import { Tip, HoverName } from "@/features/common/tip";
 
 /**
  * 排行頁勾選兩列進比對頁（ADR-188）。選擇存在這個分頁的記憶體裡，切換賽區、路線、分類時保留；
@@ -116,9 +116,7 @@ export function CompareLink({ href }: { href: string }) {
       className="hover-glow inline-flex h-8 shrink-0 items-center rounded-full px-2 text-muted hover:text-foreground"
     >
       <Scale size={15} aria-hidden="true" />
-      <span aria-hidden="true" className="tip-label">
-        <span>Compare</span>
-      </span>
+      <HoverName label="Compare" />
     </Link>
   );
 }
@@ -135,9 +133,7 @@ export function CompareJumpLink({ href }: { href: string }) {
       className="inline-flex h-7 items-center rounded-full px-1.5 text-muted hover-glow hover:text-foreground"
     >
       <Scale size={16} aria-hidden="true" />
-      <span aria-hidden="true" className="tip-label">
-        <span>Compare</span>
-      </span>
+      <HoverName label="Compare" />
     </Link>
   );
 }

@@ -69,7 +69,7 @@ export function ProStatTiles({
   result: StatsResult;
   trend?: WinRateTrend | null;
 }) {
-  if (result.games === 0) return <NoteTip label="此範圍尚無已匯入的比賽資料。" />;
+  if (result.games === 0) return <NoteTip label="此範圍尚無比賽資料。" />;
   const picks = stat?.picks ?? 0;
   const rate = stat?.winRate.rate ?? null;
   return (
@@ -197,8 +197,7 @@ export function CommonItems({
         !!u.item && ["legendary", "boots"].includes(itemTier(u.item)),
     )
     .slice(0, 8);
-  if (result.games === 0)
-    return <p className="text-xs text-muted">此範圍沒有出裝資料（需重新匯入含出裝的比賽）。</p>;
+  if (result.games === 0) return <p className="text-xs text-muted">此範圍沒有出裝資料。</p>;
   return (
     <ul className="flex flex-wrap gap-3">
       {rows.map((u) => {

@@ -255,7 +255,7 @@ async function Analysis({ searchParams }: PageProps<"/predictions">) {
               sub="賽區評分"
               mark={<AllRegionsMark size={14} />}
             />
-            <InfoTip label="加在隊伍評分上的相對值，只在跨賽區對局更新。「其他」是本機未匯入的小賽區。" />
+            <InfoTip label="加在隊伍評分上的相對值，只在跨賽區對局更新。「其他」是未收錄的小賽區。" />
           </div>
           <RegionBars regions={card.regions} />
         </section>

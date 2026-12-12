@@ -12,7 +12,7 @@ const signed = (v: number | null, d = 1) =>
 const skillTone = (v: number | null) =>
   v === null ? "text-muted" : v > 0 ? "text-win" : v < 0 ? "text-loss" : "";
 const SKILL_NOTE =
-  "Skill vs Meta：系統給「實際選出的英雄」的機率，跟只看版本熱門（同一模型不給隊伍與選手資訊）相比準多少，用 log loss 算（ADR-238）。正值＝比只看版本熱門準；跟基準比可以抵銷不同賽事、版本本身好不好猜的差異，跨時期才能比。";
+  "Skill vs Meta：系統給「實際選出的英雄」的機率，跟只看版本熱門（同一模型不給隊伍與選手資訊）相比準多少，用 log loss 算。正值＝比只看版本熱門準；跟基準比可以抵銷不同賽事、版本本身好不好猜的差異，跨時期才能比。";
 const LINES = [
   { key: "pick", label: "Pick", color: "var(--win)" },
   { key: "ban", label: "Ban", color: "var(--accent)" },
@@ -48,12 +48,12 @@ export function SelfEvalSection() {
               <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
                 Rolling {gamesLabel(window)} · By Game · Historical
                 <InfoTip
-                  label={`資料模式：歷史回測。${backtest.overall.games} 局（${backtest.testFrom} 起），模型 ${backtest.modelVersion}。每個點是往前 ${window} 局的比例，橫軸依局數排列，比賽多的時期佔得比較寬。取得時間：${formatDateTime(backtest.generatedAt)}。`}
+                  label={`歷史回測。${backtest.overall.games} 局（${backtest.testFrom} 起），模型 ${backtest.modelVersion}。每個點是往前 ${window} 局的比例，橫軸依局數排列，比賽多的時期佔得比較寬。更新於 ${formatDateTime(backtest.generatedAt)}。`}
                 />
               </p>
             </>
           ) : (
-            <NoteTip label="還沒有回測資料：執行 npm run backtest:draft-hits 後重新整理。比賽紀錄與擬合紀錄不受影響。" />
+            <NoteTip label="還沒有回測資料。" />
           )}
         </div>
         <div className="min-w-0 space-y-6">
@@ -101,10 +101,7 @@ function Legend({ report }: { report: SelfEvalReport }) {
  */
 function TrendChart({ series }: { series: NonNullable<SelfEvalReport["backtest"]>["series"] }) {
   const values = series.map((s) => s.skill).filter((v): v is number => v !== null);
-  if (values.length < 2)
-    return (
-      <NoteTip label="局數還不夠畫走勢（或回測檔是舊版、沒有機率紀錄，重跑 npm run backtest:draft-hits）。" />
-    );
+  if (values.length < 2) return <NoteTip label="局數還不夠畫走勢。" />;
   const W = 720;
   const H = 180;
   const PAD = { l: 38, r: 8, t: 8, b: 20 };
@@ -219,7 +216,7 @@ function LiveBlock({ live }: { live: SelfEvalReport["live"] }) {
     <div>
       <h3 className="mb-1 flex items-center gap-1.5 text-xs text-muted">
         Live<span className="section-sub">實戰自評</span>
-        <InfoTip label="實際分享轉播時，選完角存下的自評（data/captures 的 summary.json）。資料模式：手動（畫面辨識），讀錯的格子也會算進來，所以和回測不完全能比。" />
+        <InfoTip label="實際分享轉播時，選完角存下的自評。讀錯的格子也會算進來，所以和回測不完全能比。" />
       </h3>
       {games.length === 0 ? (
         <p className="text-sm text-muted tabular-nums">0 Games</p>

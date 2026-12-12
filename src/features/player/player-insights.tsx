@@ -198,7 +198,7 @@ function Honors({
       label="Honors"
       sub="生涯榮譽"
       icon={Award}
-      note="Leaguepedia 賽事最終名次（npm run import:results），只算本人在該賽事有上場的；歷年合計。"
+      note="只算本人在該賽事有上場的；歷年合計。"
     >
       {pom && pom.total > 0 && (
         // POM：每場系列賽一位（Leaguepedia），2025 年起各賽區較完整，更早的年份多半只有部分賽事。
@@ -233,7 +233,7 @@ function Honors({
         </div>
       )}
       {honors.length === 0 ? (
-        <Empty text="尚無冠亞季軍紀錄（或名次資料尚未匯入）。" />
+        <Empty text="尚無冠亞季軍紀錄。" />
       ) : (
         <ul className="divide-y divide-border/60 text-sm">
           {[...byCompetition.values()].map((list) => (
@@ -274,7 +274,7 @@ function Timeline({ stints }: { stints: PlayerInsights["timeline"] }) {
       label="Team History"
       sub="隊伍生涯"
       icon={History}
-      note="依出賽紀錄整理；歷年合計。本機比賽資料從 2015 年開始，2015 年前的隊伍與場數來自 Leaguepedia（沒有勝負紀錄，不算進勝率）。"
+      note="依出賽紀錄整理；歷年合計。2015 年前的比賽沒有勝負紀錄，不算進勝率。"
     >
       {stints.length === 0 ? (
         <Empty text="尚無出賽紀錄。" />
@@ -302,8 +302,8 @@ function Timeline({ stints }: { stints: PlayerInsights["timeline"] }) {
                 <Tip
                   label={
                     s.games > 0
-                      ? `其中 ${s.earlyGames} 場在 2015 年前（Leaguepedia，沒有勝負紀錄，勝率只算 2015 年起的 ${s.games} 場）`
-                      : "2015 年前的一級賽事場數（Leaguepedia，沒有勝負紀錄）"
+                      ? `其中 ${s.earlyGames} 場在 2015 年前（沒有勝負紀錄，勝率只算 2015 年起的 ${s.games} 場）`
+                      : "2015 年前的一級賽事場數（沒有勝負紀錄）"
                   }
                   mode="float"
                 >

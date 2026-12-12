@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { TrophyAll, TrophyCup, TrophyMain, TrophyStar } from "@/features/common/icons";
 import { CompetitionMark } from "./competition-mark";
+import { HoverName } from "@/features/common/tip";
 
 type Item = { id: string; code: string; logo?: string | null; finished?: boolean };
 type Group = { key: string; label: string; list: ReadonlyArray<Item> };
@@ -48,9 +49,7 @@ export function CompetitionFilterBar({
           ) : (
             <TrophyStar size={18} aria-hidden="true" />
           )}
-          <span aria-hidden="true" className="tip-label">
-            <span>{c.code}</span>
-          </span>
+          <HoverName label={c.code} />
         </Link>
       );
     });
@@ -78,11 +77,7 @@ export function CompetitionFilterBar({
       }`}
     >
       {ICONS[label] ?? label}
-      {ICONS[label] && (
-        <span aria-hidden="true" className="tip-label">
-          <span>{label}</span>
-        </span>
-      )}
+      {ICONS[label] && <HoverName label={label} />}
     </Link>
   );
   return (

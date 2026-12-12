@@ -31,8 +31,8 @@ export function ItemChanges({
         <SubTip
           label={
             changes
-              ? "Data Dragon 價格、屬性、合成材料與效果說明比對；官方 patch notes 文字不在比對範圍。"
-              : "需要先同步前一個版本才能比較（例如 npm run sync:catalog -- --version 前一版）。"
+              ? "和前一版比較價格、屬性、合成材料與效果，可能少於官方公告的改動。"
+              : "沒有前一版的資料，無法比較。"
           }
         >
           改版差異

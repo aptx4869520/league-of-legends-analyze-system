@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { HoverName } from "@/features/common/tip";
 
 /** icon 傳已畫好的元素：伺服器元件不能把圖示函式傳給客戶端元件。 */
 export interface JumpSection {
@@ -67,9 +68,7 @@ export function SectionJump({
           className="inline-flex h-7 items-center rounded-full px-1.5 text-muted hover-glow hover:text-foreground"
         >
           {icon}
-          <span aria-hidden="true" className="tip-label">
-            <span>{label}</span>
-          </span>
+          <HoverName label={label} />
         </button>
       ))}
       {trailing}

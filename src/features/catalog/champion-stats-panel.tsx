@@ -188,11 +188,7 @@ export function ChampionStatsPanel({
               <dd className="text-right tabular-nums">
                 {fixed(value)}
                 {patched && (
-                  <InfoTip
-                    align="right"
-                    className="ml-1"
-                    label="成長值取自 LoL Wiki（Data Dragon 16.x 此欄為 0）"
-                  />
+                  <InfoTip align="right" className="ml-1" label="成長值可能落後目前版本" />
                 )}
                 {row.growth && (stats[row.growth] ?? 0) !== 0 && (
                   <span className="ml-1.5 text-[0.625rem] text-muted">

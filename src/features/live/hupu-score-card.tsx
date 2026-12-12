@@ -297,9 +297,7 @@ function PlayerDialog({
         >
           {!current && <p className="py-6 text-center text-xs text-muted">載入回覆中…</p>}
           {current?.error && (
-            <p className="py-6 text-center text-xs text-muted">
-              回覆暫時無法取得（{current.error}）
-            </p>
+            <p className="py-6 text-center text-xs text-muted">回覆暫時無法取得</p>
           )}
           {current?.stale && (
             <p className="mb-2 text-[11px] text-muted">
@@ -395,7 +393,7 @@ export function HupuScoreCard({
       {/* 小標放卡片外，和右欄其他區塊同格式（使用者 2026-11-06）；標誌可點開虎撲評分頁。 */}
       <h2 className="section-label mb-2 min-h-9 flex items-center gap-1.5 text-sm text-muted">
         <Tip
-          label={`虎撲評分 · ${scores.title}（社群評分，滿分 10；點選手名稱看各局與熱門回覆；不納入模型）${status}`}
+          label={`虎撲評分 · ${scores.title}（社群評分，滿分 10；點選手名稱看各局與熱門回覆）${status}`}
           mode="float"
           className="shrink-0"
         >

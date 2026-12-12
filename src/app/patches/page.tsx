@@ -114,14 +114,14 @@ async function Patches({ searchParams }: Pick<PageProps<"/patches">, "searchPara
             </a>
             <InfoTip
               align="right"
-              label={`來源：英雄聯盟台服官網 ${note.version} 版本更新說明（個人非商用，ADR-056）。只整理「英雄」「道具」「符文」「召喚師技能」「系統」段落，其他模式與造型請看官方原文。顏色依數值前後平均判斷（冷卻、消耗、價格變大算削弱），僅供快速瀏覽。取得時間 ${formatDateTime(note.fetchedAt)}；npm run sync:patches 更新。`}
+              label={`只整理「英雄」「道具」「符文」「召喚師技能」「系統」段落，其他模式與造型請看官方原文。顏色依數值前後平均判斷（冷卻、消耗、價格變大算削弱），僅供快速瀏覽。更新於 ${formatDateTime(note.fetchedAt)}。`}
             />
           </span>
         )}
       </div>
       {!note ? (
         <div className="mt-6">
-          <NoteTip label="尚未同步改版說明。執行 npm run sync:patches 取得近 12 個版本（約半年）。" />
+          <NoteTip label="尚無改版資料。" />
         </div>
       ) : (
         <div className="mt-5">

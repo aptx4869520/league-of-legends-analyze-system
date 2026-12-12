@@ -21,13 +21,13 @@ export const SECRET_INFO: Record<
   },
   ANTHROPIC_API_KEY: {
     label: "Anthropic API key（AI 分析師用）",
-    hint: "到 Anthropic Console 建立。AI 分析師（H-08）完成後才會使用，呼叫會產生費用。",
+    hint: "到 Anthropic Console 建立。AI 分析師完成後才會使用，呼叫會產生費用。",
     pattern: ANTHROPIC_KEY_PATTERN,
     example: "sk-ant-…",
   },
   LEAGUEPEDIA_BOT_USER: {
     label: "Leaguepedia Bot Password 名稱",
-    hint: "在 lol.fandom.com 登入後到 Special:BotPasswords 建立（只需勾選基本讀取權限）。匿名查詢常被限流，登入後額度較高（F-03、ADR-020）。",
+    hint: "在 lol.fandom.com 登入後到 Special:BotPasswords 建立（只需勾選基本讀取權限）。匿名查詢常被限流，登入後額度較高。",
     pattern: /^[^@\s]{1,85}@[A-Za-z0-9_ .-]{1,40}$/,
     example: "你的帳號@lolas",
   },

@@ -95,7 +95,7 @@ import { championLoadingUrl } from "@/lib/catalog/images";
 import centeredFocus from "@/lib/catalog/champion-centered-focus.json";
 import { ColumnDist } from "@/features/stats/column-dist";
 import { draftSlotHeat } from "@/server/services/draft/draft-slots";
-import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
+import { NoteTip, Tip, InfoTip, HoverName } from "@/features/common/tip";
 import { RankRow } from "@/features/rankings/rank-row";
 import { teamLogoSrc } from "@/server/services/media/media-service";
 import { Missing } from "@/features/common/missing";
@@ -261,7 +261,7 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
           />
           {/* 表格的說明圖示一律放右下角（使用者 2026-11-08）。 */}
           <div className="mt-3 flex justify-end">
-            <InfoTip label="依已匯入的系列賽勝敗計算，非官方積分榜。" align="right" />
+            <InfoTip label="依系列賽勝敗計算，非官方積分榜。" align="right" />
           </div>
         </Panel>
       }
@@ -293,9 +293,7 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
               {c.ongoing && (
                 <Radio size={12} aria-hidden="true" className="glow-live ml-1 text-loss" />
               )}
-              <span aria-hidden="true" className="tip-label">
-                <span>{name}</span>
-              </span>
+              <HoverName label={name} />
             </Link>
           );
         })}
@@ -381,9 +379,7 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
               }`}
             >
               <Icon size={16} aria-hidden="true" />
-              <span aria-hidden="true" className="tip-label">
-                <span>{label}</span>
-              </span>
+              <HoverName label={label} />
             </Link>
           ))}
         </nav>
@@ -421,7 +417,7 @@ async function CompetitionView({ params, searchParams }: PageProps<"/competition
       <div className="mt-4">
         {d.year === null ? (
           <p className="rounded-xl bg-surface p-8 text-center text-sm text-muted">
-            這個賽事尚未匯入任何比賽。
+            這個賽事還沒有比賽資料。
           </p>
         ) : q.tab === "overview" ? (
           <Overview d={d} phases={phases} q={q} href={href} />
@@ -586,10 +582,7 @@ function Overview({
       <section aria-labelledby="participants-heading">
         <SectionTitle id="participants-heading" label="Teams" sub="參賽隊伍" icon={Users} />
         {d.stages.every((s) => s.stage === "其他") && d.competition.kind === "international" && (
-          <NoteTip
-            className="mb-2"
-            label="這一屆的資料來源沒有階段名稱，無法分成入圍賽、小組賽與淘汰賽。"
-          />
+          <NoteTip className="mb-2" label="這一屆沒有階段名稱，無法分成入圍賽、小組賽與淘汰賽。" />
         )}
         <ul>
           {teamRows.map((s) => (

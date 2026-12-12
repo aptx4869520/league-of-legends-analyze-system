@@ -13,18 +13,16 @@ const ORDER: Status[] = ["official", "confirmed", "rumor", "denied"];
 const PAGE = 24;
 
 const STATUS_TIP_EN: Record<Status, string> = {
-  official:
-    "Official: announced by the team or league (Leaguepedia roster changes, Sheep's official news, PTT titles marked as official)",
-  confirmed:
-    "Confirmed: first a rumor, then the player officially joined the team in the news; or a PTT title marked as confirmed",
-  rumor: "Rumor: not officially confirmed (Sheep's Sources, PTT rumors and foreign reports)",
+  official: "Official: announced by the team or league",
+  confirmed: "Confirmed: first a rumor, then the player officially joined the team in the news",
+  rumor: "Rumor: not officially confirmed",
   denied: "Denied: denied by the player or team",
 };
 
 const STATUS_TIP: Record<Status, string> = {
-  official: "官方：隊伍或聯盟正式公布（Leaguepedia 官方異動、Sheep 的官方消息、PTT 標題寫官宣）",
-  confirmed: "證實：先是傳聞，之後官方記錄這位選手加入消息提到的隊伍；或 PTT 標題寫證實、敲定",
-  rumor: "傳聞：未經官方證實（Sheep 的 Sources、PTT 乳摸與外電）",
+  official: "官方：隊伍或聯盟正式公布",
+  confirmed: "證實：先是傳聞，之後官方記錄這位選手加入消息提到的隊伍",
+  rumor: "傳聞：未經官方證實",
   denied: "謠言：當事人或隊伍否認、闢謠",
 };
 
@@ -37,11 +35,8 @@ export function TransferNewsList({
   fetchedAt,
   sources,
   lang = "zh",
-  linked = true,
 }: {
   lang?: Lang;
-  /** 站內版說明附同步指令；公開版不提站內指令。 */
-  linked?: boolean;
   items: TransferNewsLite[];
   fetchedAt: string | null;
   sources: Array<{ source: string; ok: boolean; at: string | null; error?: string }>;
@@ -53,6 +48,7 @@ export function TransferNewsList({
   const limit = expanded ? Infinity : PAGE;
   const shown = on.size === 0 ? items : items.filter((i) => on.has(i.status));
   const failed = sources.filter((s) => !s.ok);
+  const oldest = failed.flatMap((s) => (s.at ? [s.at] : [])).sort()[0] ?? null;
   const count = (s: Status) => items.filter((i) => i.status === s).length;
   const toggle = (s: Status) => {
     const next = new Set(on);
@@ -75,16 +71,16 @@ export function TransferNewsList({
           <NoteTip
             label={
               en
-                ? `Not fetched this time: ${failed.map((f) => `${f.source} (${f.error ?? "failed"}${f.at ? `, showing data from ${stamp(f.at)}` : ""})`).join(", ")}`
-                : `這次沒抓到：${failed.map((f) => `${f.source}（${f.error ?? "失敗"}${f.at ? `，沿用 ${stamp(f.at)} 的資料` : ""}）`).join("、")}`
+                ? `Some news could not be updated${oldest ? `; showing data from ${stamp(oldest)}` : ""}`
+                : `部分消息目前連不上${oldest ? `，顯示 ${stamp(oldest)} 的資料` : ""}`
             }
           />
         )}
         <InfoTip
           label={
             en
-              ? `Sources: PTT LoL board, Sheep Esports (articles and X) and Leaguepedia roster changes; only news mentioning teams in this league. Titles link to the original posts.${fetchedAt ? ` Fetched ${stamp(fetchedAt)}, updated hourly during the transfer window.` : " Not synced yet."}`
-              : `來源：PTT LoL 板、Sheep Esports（文章與 X）、Leaguepedia 官方異動，只列提到這個賽區隊伍的消息，標題連到原文。${fetchedAt ? `取得時間 ${stamp(fetchedAt)}${linked ? "（npm run sync:transfer-news 更新）" : "，轉會期每小時更新"}。` : linked ? "尚未同步，請執行 npm run sync:transfer-news。" : "尚未同步。"}`
+              ? `Only news mentioning teams in this league.${fetchedAt ? ` Updated ${stamp(fetchedAt)}.` : ""}`
+              : `只列提到這個賽區隊伍的消息。${fetchedAt ? `更新於 ${stamp(fetchedAt)}。` : ""}`
           }
         />
       </h2>

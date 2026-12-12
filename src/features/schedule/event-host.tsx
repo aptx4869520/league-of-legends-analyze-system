@@ -22,11 +22,10 @@ export function EventHost({
   stacked?: boolean;
 }) {
   if (!info || (info.countries.length === 0 && info.prizeUsd === null)) return null;
-  const source = info.source === "liquipedia" ? "Liquipedia" : "Leaguepedia";
   const tip = [
     info.cities.length > 0 ? `城市：${[...new Set(info.cities)].join("、")}` : null,
     info.prizeUsd !== null ? `總獎金：${usd(info.prizeUsd)}（美元）` : null,
-    `來源：${source}（${info.fetchedAt.slice(0, 10)} 取得）`,
+    `更新於 ${info.fetchedAt.slice(0, 10)}`,
   ]
     .filter(Boolean)
     .join("；");

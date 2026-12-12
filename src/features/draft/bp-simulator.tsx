@@ -14,7 +14,7 @@ import {
 import { ScrollArea } from "@/features/common/scroll-area";
 import { DraftProgress, StepBadge } from "./step-badge";
 import { ChampionHover } from "@/features/catalog/champion-icon";
-import { Tip, InfoTip } from "@/features/common/tip";
+import { Tip, InfoTip, HoverName } from "@/features/common/tip";
 import { probabilityTone, RoleIcon } from "@/features/common/viz";
 import {
   clear,
@@ -767,7 +767,7 @@ function Simulator({
       wins: c.wins,
       losses: c.losses,
       ratio: c.presence / games,
-      note: `${competition.name} ${competition.to.slice(0, 4)}，已匯入 ${games} 局。Fearless PB：被選、被禁或被 Fearless 鎖定 ${c.presence} 局；Pick：選用 ${c.wins + c.losses} 局`,
+      note: `${competition.name} ${competition.to.slice(0, 4)}，共 ${games} 局。Fearless PB：被選、被禁或被 Fearless 鎖定 ${c.presence} 局；Pick：選用 ${c.wins + c.losses} 局`,
     };
   };
   // 開賽後自動校正（ADR-126）：來源開賽才有陣容，BP 期間只回空，所以輪詢很便宜（伺服器也有快取）。
@@ -1386,9 +1386,7 @@ function Simulator({
                         ) : (
                           <RoleIcon role="all" size={16} />
                         )}
-                        <span aria-hidden="true" className="tip-label">
-                          <span>{p.label}</span>
-                        </span>
+                        <HoverName label={p.label} />
                       </button>
                     );
                   })}
@@ -1703,7 +1701,7 @@ function LiveMatches({
         <Tip
           key={m.eventId}
           mode="float"
-          label={`套用隊名：藍方 ${m.blue.name}、紅方 ${m.red.name}${m.gameNumber ? `（第 ${m.gameNumber} 局）` : ""}。${m.sidesKnown ? "藍紅方取自這一局的即時資料。" : "這一局還沒有即時資料，藍紅方依賽程順序，可能相反；相反時按 Swap 對調。"}${m.blue.linked && m.red.linked ? "" : "有隊伍對不到資料庫，預測與英雄池只會用版本資料。"}`}
+          label={`套用隊名：藍方 ${m.blue.name}、紅方 ${m.red.name}${m.gameNumber ? `（第 ${m.gameNumber} 局）` : ""}。${m.sidesKnown ? "藍紅方已依這一局確認。" : "這一局還沒有即時資料，藍紅方依賽程順序，可能相反；相反時按 Swap 對調。"}${m.blue.linked && m.red.linked ? "" : "有隊伍對不到資料庫，預測與英雄池只會用版本資料。"}`}
         >
           <button
             type="button"

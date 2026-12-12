@@ -50,7 +50,7 @@ export function ItemTextView({
   const note = wiki ? (
     <NoteTip
       className="ml-1.5"
-      label={`係數：LoL Wiki（Meraki${wikiDate ? ` · ${wikiDate}` : ""}），可能落後目前版本`}
+      label={`係數可能落後目前版本${wikiDate ? `（更新於 ${wikiDate}）` : ""}`}
     />
   ) : null;
   const noteAt = text.flavor ? "flavor" : unmatched.length > 0 ? "unmatched" : "effect";

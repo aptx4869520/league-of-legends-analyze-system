@@ -18,9 +18,9 @@ export const SYNC_INTERVAL_MS = {
 export type TransferPeriod = keyof typeof SYNC_INTERVAL_MS;
 
 export const TRANSFER_PERIOD_LABEL: Record<TransferPeriod, string> = {
-  offseason: "休賽季轉會期（每天同步）",
-  midseason: "年中轉會期（每週同步）",
-  season: "非轉會期（每 30 天同步）",
+  offseason: "休賽季轉會期（每天更新）",
+  midseason: "年中轉會期（每週更新）",
+  season: "非轉會期（每 30 天更新）",
 };
 
 const TAIPEI_OFFSET_MS = 8 * HOUR;

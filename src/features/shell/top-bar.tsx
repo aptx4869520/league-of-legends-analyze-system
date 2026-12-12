@@ -28,7 +28,7 @@ export function TopBar() {
         </Suspense>
         <p
           className="hidden shrink-0 items-center gap-1.5 text-xs text-muted md:flex"
-          title="最後一次成功同步時間"
+          title="資料更新時間"
         >
           <Clock size={12} aria-hidden="true" />
           <span className="sr-only">資料時間：</span>
@@ -47,9 +47,7 @@ export function TopBar() {
 async function DataTime() {
   await connection();
   const at = getLastDataTime();
-  return (
-    <span className="text-foreground tabular-nums">{at ? formatDateTime(at) : "尚未同步"}</span>
-  );
+  return <span className="text-foreground tabular-nums">{at ? formatDateTime(at) : "–"}</span>;
 }
 
 /** 目前遊戲資料版本（縮寫，例如 v16.21）；懸停顯示完整版本與語系。各頁不再重複顯示。 */

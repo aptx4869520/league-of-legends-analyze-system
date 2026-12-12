@@ -12,7 +12,7 @@ import {
   LayoutGrid,
   Table2,
 } from "@/features/common/icons";
-import { Tip } from "@/features/common/tip";
+import { Tip, HoverName } from "@/features/common/tip";
 import { TransferSearch, highlightPlayer, type TransferSearchEntry } from "./transfer-search";
 import { lab, publicBase, zhTip, type Lang } from "./transfer-i18n";
 
@@ -165,9 +165,7 @@ export function TransferViews({
               className={cls}
             >
               {mark}
-              <span aria-hidden="true" className="tip-label">
-                <span>{code}</span>
-              </span>
+              <HoverName label={code} />
             </a>
           ) : (
             <Link
@@ -178,9 +176,7 @@ export function TransferViews({
               className={cls}
             >
               {mark}
-              <span aria-hidden="true" className="tip-label">
-                <span>{code}</span>
-              </span>
+              <HoverName label={code} />
             </Link>
           );
         })}
@@ -236,7 +232,7 @@ export function TransferViews({
                   en
                     ? "Historical: a past transfer window, compared from the players who played the most in each season (match data), not the official roster changes at the time"
                     : zhTip(
-                        "Historical：歷年轉會期，依本機比賽資料比對兩季實際上場最多的選手，不是當時的官方異動紀錄",
+                        "Historical：歷年轉會期，比對兩季實際上場最多的選手，不是當時的官方異動紀錄",
                         lang,
                       )
                 }

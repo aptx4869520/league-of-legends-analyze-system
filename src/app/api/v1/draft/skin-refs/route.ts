@@ -12,8 +12,7 @@ export async function GET(request: Request) {
     return Response.json({ error: "aspect 參數錯誤" }, { status: 400 });
   }
   const refs = skinReferences(aspect);
-  if (!refs)
-    return Response.json({ error: "尚未同步造型頭像（npm run sync:skins）" }, { status: 404 });
+  if (!refs) return Response.json({ error: "尚未同步造型頭像" }, { status: 404 });
   // Node 的 Buffer 底層型別是 ArrayBufferLike，Response 只接受 ArrayBuffer。
   const body = new Uint8Array(
     refs.data.buffer as ArrayBuffer,

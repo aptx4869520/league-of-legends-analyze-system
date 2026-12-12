@@ -57,9 +57,9 @@ async function DraftContent({ params, searchParams }: PageProps<"/series/[id]/ga
           單局控制台 →
         </Link>
       </div>
-      <p className="mb-4 text-xs text-muted">資料模式：手動 · 英雄資料版本 {version ?? "未同步"}</p>
+      <p className="mb-4 text-xs text-muted">英雄資料版本 {version ?? "–"}</p>
       {champions.length === 0 ? (
-        <p className="text-sm text-muted">尚未同步英雄資料，請先執行 npm run sync:catalog。</p>
+        <p className="text-sm text-muted">尚無英雄資料。</p>
       ) : (
         <DraftBoardView board={board} champions={champions} rulesetQuery={rulesetQuery} />
       )}

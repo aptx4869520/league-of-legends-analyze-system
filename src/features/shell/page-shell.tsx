@@ -23,7 +23,8 @@ export function PageShell({
       ? "lg:grid-cols-[17.5rem_minmax(0,1fr)] xl:grid-cols-[17.5rem_minmax(0,1fr)_18rem]"
       : "lg:grid-cols-[17.5rem_minmax(0,1fr)]"
     : right
-      ? "xl:grid-cols-[minmax(0,1fr)_18rem]"
+      ? // 右欄內容可能全部沒有資料（例如系列賽頁）：空的右欄不佔欄寬，主內容撐滿。
+        "xl:grid-cols-[minmax(0,1fr)_18rem] xl:has-[>[data-shell-side]:empty]:grid-cols-1"
       : "";
 
   return (
@@ -51,7 +52,7 @@ export function PageShell({
         <aside
           data-shell-side
           aria-label="參照資訊"
-          className={`min-w-0 space-y-6 ${left ? "lg:col-start-2 xl:col-start-3 xl:row-start-1" : ""}`}
+          className={`min-w-0 space-y-6 empty:hidden ${left ? "lg:col-start-2 xl:col-start-3 xl:row-start-1" : ""}`}
         >
           {right}
         </aside>

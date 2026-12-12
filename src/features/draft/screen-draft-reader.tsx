@@ -18,7 +18,7 @@ import {
   SquareDashed,
   X,
 } from "@/features/common/icons";
-import { Tip } from "@/features/common/tip";
+import { Tip, HoverName } from "@/features/common/tip";
 import { CLOSED_DRAFT_GATE, nextDraftGate } from "@/lib/draft/draft-gate";
 import broadcastReferences from "@/lib/draft/broadcast-references.json";
 import broadcastBanReferences from "@/lib/draft/broadcast-ban-references.json";
@@ -71,7 +71,7 @@ import type { MatchJob, MatchWorkerRequest, MatchWorkerResponse } from "./match-
 
 /** 讀轉播的說明，放在工具列的標題旁（使用者 2026-11-07：讀取列只留圖示）。 */
 export const READ_BROADCAST_INFO =
-  "分享轉播分頁，或把截圖拖到讀取列。畫面只在這個瀏覽器處理，不會上傳。禁用格用英雄頭像比對；選用格用全部造型的頭像比對（本機需先執行 npm run sync:skins；沒有時只認得預設造型），認不出的格子留空，請手動補，開賽後即時資料也會補上；同一格連續 3 次（約 1.5 秒）相同才採用；看得到計時條時，換邊的瞬間就確認上一手（禁用、選用都是）。比對在背景執行緒進行，不會讓畫面卡頓。選用階段滑鼠停留的英雄也可能先被讀到，選定後會自動更正；認不出的格子可以手動補。轉播版面換了就按框選重來。資料模式：手動。";
+  "分享轉播分頁，或把截圖拖到讀取列。畫面只在這個瀏覽器處理，不會上傳。禁用格用英雄頭像比對；選用格用全部造型的頭像比對，認不出的格子留空，請手動補，開賽後即時資料也會補上；同一格連續 3 次（約 1.5 秒）相同才採用；看得到計時條時，換邊的瞬間就確認上一手（禁用、選用都是）。比對在背景執行緒進行，不會讓畫面卡頓。選用階段滑鼠停留的英雄也可能先被讀到，選定後會自動更正；認不出的格子可以手動補。轉播版面換了就按框選重來。";
 
 export interface ReaderChampion {
   id: string;
@@ -291,7 +291,7 @@ function ReadProgress({ bans, picks, splashOnly }: ReadProgressValue) {
         {group("Bans", bans)}
         <span className="h-3 v-rule" />
         {group("Picks", picks)}
-        {splashOnly && <span className="text-muted">Default skins only (npm run sync:skins)</span>}
+        {splashOnly && <span className="text-muted">Default skins only</span>}
       </span>
     </>
   );
@@ -1328,7 +1328,7 @@ export function ScreenDraftReader({
         <div className="bp-reader-controls shrink-0">
           <div className="flex items-center gap-1 text-muted">
             {!active ? (
-              // 文字懸停往左展開，圖示不動，滑鼠才不會對不到（使用者 2026-11-06）。
+              // 名稱懸停浮出、不推動按鈕（使用者 2026-12-12，取代 2026-11-06 的往左展開）。
               // 平常白色，懸停或正在開啟分享（選畫面、載入畫面）時才變黃（使用者 2026-11-09）。
               <button
                 type="button"
@@ -1337,11 +1337,7 @@ export function ScreenDraftReader({
                 className={`inline-flex flex-row-reverse items-center p-1.5 transition-colors ${starting ? "text-accent" : "text-foreground hover:text-accent"}`}
               >
                 <Play size={16} aria-hidden="true" />
-                <span aria-hidden="true" className="tip-label">
-                  <span>
-                    <span className="inline-block pr-1.5">Start Sharing</span>
-                  </span>
-                </span>
+                <HoverName label="Start Sharing" align="right" />
               </button>
             ) : (
               <>
@@ -1381,7 +1377,7 @@ export function ScreenDraftReader({
                         }
                       }}
                       aria-pressed={autoSave}
-                      aria-label={`自動存畫面到本機 data/captures（已存 ${saved} 張）`}
+                      aria-label={`自動存畫面（已存 ${saved} 張）`}
                       className={`p-1.5 hover:text-foreground ${saveError ? "text-warn" : autoSave ? "glow-on" : ""}`}
                     >
                       <Save size={16} />

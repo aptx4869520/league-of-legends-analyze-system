@@ -268,7 +268,7 @@ export function SoloqBuilds({
     return (
       <p className="section-label flex items-center gap-1.5 text-sm text-muted">
         Builds<span className="section-sub">出裝・符文</span>
-        <NoteTip label="此範圍尚無含時間軸的單排對局（執行 npm run crawl:soloq）。" />
+        <NoteTip label="此範圍尚無含時間軸的單排對局。" />
       </p>
     );
   const page = runes.items[0];

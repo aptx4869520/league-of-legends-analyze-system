@@ -65,7 +65,7 @@ import { Activity } from "lucide-react";
 import { DEFAULT_LOCALE, getCatalogService } from "@/server/services/catalog/catalog-service";
 import { championImageUrl } from "@/lib/catalog/images";
 import { proSoloqTable } from "@/server/services/soloq/pro-soloq-service";
-import { NoteTip, Tip, InfoTip, SubTip } from "@/features/common/tip";
+import { NoteTip, Tip, InfoTip, SubTip, HoverName } from "@/features/common/tip";
 import { MiniBar, RoleIcon, roleName } from "@/features/common/viz";
 import { AllRegionsMark } from "@/features/schedule/all-regions-mark";
 import {
@@ -148,7 +148,7 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
       <PageShell>
         <h1 className="sr-only">Rankings</h1>
         <div className="mt-6 rounded-xl bg-surface p-6">
-          <NoteTip label="尚未下載全球排行。執行 npm run sync:gpr（可加 -- --year 2025）。" />
+          <NoteTip label="尚無全球排行資料。" />
         </div>
       </PageShell>
     );
@@ -524,7 +524,7 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
                   Podiums
                   <SubTip
                     align="right"
-                    label="各賽區戰隊在 Worlds、MSI、First Stand、EWC 拿過幾次冠、亞、季軍（Leaguepedia 最終名次，3-4 並列算季軍；改名前的隊名併入現在的隊伍，例如 SK Telecom T1 → T1）。上方用賽區 Logo 切換；每格依序為冠、亞、季次數。"
+                    label="各賽區戰隊在 Worlds、MSI、First Stand、EWC 拿過幾次冠、亞、季軍（3-4 並列算季軍；改名前的隊名併入現在的隊伍，例如 SK Telecom T1 → T1）。上方用賽區 Logo 切換；每格依序為冠、亞、季次數。"
                   >
                     國際賽獎盃
                   </SubTip>
@@ -679,9 +679,7 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
                   className={`${regionLink} ${view === v ? "glow-on" : "hover-glow"}`}
                 >
                   {icon}
-                  <span aria-hidden="true" className="tip-label">
-                    <span>{label}</span>
-                  </span>
+                  <HoverName label={label} />
                 </Link>
               </Fragment>
             ))}
@@ -735,15 +733,15 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
           )}
           {view === "daily" ? (
             <InfoTip
-              label={`近期單排戰況：職業選手近 ${days === 1 ? "1 天" : `${days} 天`}的單排（本地與海外帳號都算），依隊伍分組；英雄依場數、勝場排序，圖示右下是場數、下方是勝敗，懸停看 KDA、GD@15、常遇對位與基石。範圍：各一級聯賽全部隊伍、GPR 前段與國際賽隊伍。LP 變化和${board?.lpBaseDate ? ` ${board.lpBaseDate} ` : "當天"}的快照比${board?.lpBaseDate ? "" : "（快照還沒累積到這麼多天，先不顯示）"}；GD@15、對位與基石只有 2026-11-08 之後同步的對局才有。${board?.syncedAt ? `最後同步 ${formatDateTime(board.syncedAt)}。` : "尚未同步。"}`}
+              label={`近期單排戰況：職業選手近 ${days === 1 ? "1 天" : `${days} 天`}的單排（本地與海外帳號都算），依隊伍分組；英雄依場數、勝場排序，圖示右下是場數、下方是勝敗，懸停看 KDA、GD@15、常遇對位與基石。範圍：各一級聯賽全部隊伍、GPR 前段與國際賽隊伍。LP 變化和${board?.lpBaseDate ? ` ${board.lpBaseDate} ` : "當天"}的快照比${board?.lpBaseDate ? "" : "（快照還沒累積到這麼多天，先不顯示）"}；GD@15、對位與基石只有 2026-11-08 之後的對局才有。${board?.syncedAt ? `更新於 ${formatDateTime(board.syncedAt)}。` : ""}`}
             />
           ) : view === "soloq" ? (
             <InfoTip
-              label={`帳號對應：OP.GG 職業選手清單（公開網頁擷取，非官方 API），只列今年有替該隊出賽的選手。牌位與對局：Riot API（本機個人金鑰）。範圍：各一級聯賽全部隊伍、GPR 前段與今年參加過國際賽的隊伍（與每日戰況同一份名單）。點近期場數可跳到該選手的每日戰況。本地＝選手所屬賽區的伺服器（LPL 的國服不在 Riot API 範圍內，以韓服為本地）；International＝國際賽期間在當地用的帳號：其他伺服器的對局，時間在賽程前 10 天到結束後 2 天、在推定的主辦伺服器（參賽選手海外對局最集中的伺服器）、隊伍有參賽；其他伺服器上沒對到賽事的帳號放在 Event 選單的 Other。這些帳號只在國際賽期間同步，其他時間沿用上次的資料。每位選手取牌位最高的帳號，其他帳號懸停在牌位上可看。${soloq?.syncedAt ? `最後同步 ${formatDateTime(soloq.syncedAt)}。` : "尚未同步。"}`}
+              label={`只列今年有替該隊出賽的選手。範圍：各一級聯賽全部隊伍、GPR 前段與今年參加過國際賽的隊伍（與每日戰況同一份名單）。點近期場數可跳到該選手的每日戰況。本地＝選手所屬賽區的伺服器（LPL 沒有國服資料，以韓服為本地）；International＝國際賽期間在當地用的帳號：其他伺服器的對局，時間在賽程前 10 天到結束後 2 天、在推定的主辦伺服器（參賽選手海外對局最集中的伺服器）、隊伍有參賽；其他伺服器上沒對到賽事的帳號放在 Event 選單的 Other。這些帳號只在國際賽期間更新。每位選手取牌位最高的帳號，其他帳號懸停在牌位上可看。${soloq?.syncedAt ? `更新於 ${formatDateTime(soloq.syncedAt)}。` : ""}`}
             />
           ) : (
             <InfoTip
-              label={`來源：LoL Esports Global Power Rankings（公開網頁擷取，非官方 API）。計算時間 ${s.calculatedAt ? formatDateTime(s.calculatedAt) : "未知"}，取得時間 ${formatDateTime(data.meta.fetchedAt)}。分數綜合對戰強度、近期表現、遊戲內表現與對手強度，公式未公開。FS＝First Stand、WLD＝Worlds；國際賽欄位為最終名次，進行中顯示目前戰績。`}
+              label={`更新於 ${formatDateTime(s.calculatedAt ?? data.meta.fetchedAt)}。分數綜合對戰強度、近期表現、遊戲內表現與對手強度，公式未公開。FS＝First Stand、WLD＝Worlds；國際賽欄位為最終名次，進行中顯示目前戰績。`}
             />
           )}
           <span className="ml-auto flex items-center gap-1">
@@ -801,9 +799,7 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
                     className={`${regionLink} ${scope === sc ? "glow-on" : "hover-glow"}`}
                   >
                     {icon}
-                    <span aria-hidden="true" className="tip-label">
-                      <span>{label}</span>
-                    </span>
+                    <HoverName label={label} />
                   </Link>
                 ))}
                 {/* International 依國際賽篩選（ADR-184）；Other 只在有沒對到賽事的選手時出現。 */}
@@ -994,9 +990,7 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
                     className={`${regionLink} ${tv === v ? "glow-on" : "hover-glow"}`}
                   >
                     {icon}
-                    <span aria-hidden="true" className="tip-label">
-                      <span>{label}</span>
-                    </span>
+                    <HoverName label={label} />
                   </Link>
                 ))}
               </span>
@@ -1075,9 +1069,7 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
             <div className="rounded-xl bg-surface p-6">
               <NoteTip
                 label={
-                  board?.syncedAt
-                    ? "這段期間、這個篩選沒有單排紀錄。"
-                    : "尚未同步職業選手單排。執行 npm run sync:pro-soloq（需要 Riot 金鑰）。"
+                  board?.syncedAt ? "這段期間、這個篩選沒有單排紀錄。" : "尚無職業選手單排資料。"
                 }
               />
             </div>
@@ -1111,7 +1103,7 @@ async function Rankings({ searchParams }: PageProps<"/rankings">) {
                 label={
                   soloq?.syncedAt
                     ? "這一類目前沒有資料（例如目前沒有對到國際賽的單排）。"
-                    : "尚未同步職業選手單排。執行 npm run sync:pro-soloq（需要 Riot 金鑰）。"
+                    : "尚無職業選手單排資料。"
                 }
               />
             </div>

@@ -32,8 +32,8 @@ export function ChampionChanges({
         <SubTip
           label={
             changes
-              ? "Data Dragon 數值與技能資料比對；官方 patch notes 文字不在比對範圍。"
-              : "需要先同步前一個版本才能比較（例如 npm run sync:catalog -- --version 前一版）。"
+              ? "和前一版比較數值與技能，可能少於官方公告的改動。"
+              : "沒有前一版的資料，無法比較。"
           }
         >
           改版差異

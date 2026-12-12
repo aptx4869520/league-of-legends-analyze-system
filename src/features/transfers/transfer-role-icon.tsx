@@ -13,7 +13,7 @@ export const TRANSFER_ROLE_NAMES: Record<string, string> = {
   bot: "Bot",
   support: "Support",
   coach: "Head Coach：主教練",
-  strategic: "BP Coach：戰術（BP）教練（Leaguepedia 職稱 Strategic Coach）",
+  strategic: "BP Coach：戰術（BP）教練",
   staff: "Coach：其他教練（一般、助理、定位等）",
 };
 
@@ -21,7 +21,7 @@ export const TRANSFER_ROLE_NAMES: Record<string, string> = {
 export const TRANSFER_ROLE_NAMES_EN: Record<string, string> = {
   ...TRANSFER_ROLE_NAMES,
   coach: "Head Coach",
-  strategic: "BP Coach (Strategic Coach on Leaguepedia)",
+  strategic: "BP Coach (Strategic Coach)",
   staff: "Coach (assistant, positional and other coaches)",
 };
 
@@ -34,7 +34,7 @@ export const TRANSFER_ROLE_NAMES_ZH: Record<string, string> = {
   bot: "下路",
   support: "輔助",
   coach: "主教練",
-  strategic: "BP 教練（Leaguepedia 職稱 Strategic Coach）",
+  strategic: "BP 教練",
   staff: "其他教練（一般、助理、定位等）",
 };
 

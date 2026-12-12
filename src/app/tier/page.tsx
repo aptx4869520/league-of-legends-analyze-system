@@ -11,7 +11,7 @@ import { Suspense } from "react";
 import { CatalogEmptyState } from "@/features/catalog/catalog-status-bar";
 import { FilterMenu } from "@/features/common/filter-menu";
 import { ChartColumn, Hand, CalendarRange, Tag, Gamepad2, User } from "@/features/common/icons";
-import { NoteTip, Tip, InfoTip } from "@/features/common/tip";
+import { NoteTip, Tip, InfoTip, HoverName } from "@/features/common/tip";
 import { CompetitionTabs } from "@/features/stats/competition-tabs";
 import { YearTabs } from "@/features/stats/year-tabs";
 import { AutoTierBoard, type BoardChampion } from "@/features/tier/auto-tier-board";
@@ -78,9 +78,7 @@ async function TierContent({ searchParams }: Pick<PageProps<"/tier">, "searchPar
             const Icon = VIEW_ICONS[v];
             return <Icon size={16} aria-hidden="true" />;
           })()}
-          <span aria-hidden="true" className="tip-label">
-            <span>{VIEWS[v]}</span>
-          </span>
+          <HoverName label={VIEWS[v]} />
         </Link>
       ))}
     </nav>
@@ -156,7 +154,7 @@ function SystemTier({
   );
   // 來源切換：比賽＝職業賽、積分＝單排（圖示為主，名稱懸停時展開；英文標籤，使用者 2026-11-06）。
   const sourceTabs = (
-    <ul className="flex gap-1" aria-label="資料來源">
+    <ul className="flex gap-1" aria-label="資料範圍">
       {(
         [
           ["pro", "Pro", <Gamepad2 key="pro" size={15} aria-hidden="true" />],
@@ -267,8 +265,7 @@ function SystemTier({
       />
     );
   }
-  const mode =
-    source === "soloq" ? "單排積分（Riot API 爬取的高分段對局）" : "歷史（本機匯入的職業賽）";
+  const mode = source === "soloq" ? "高分段單排" : "職業賽";
   // 樣本少才算「可能不準」，其他時候只是說明（UI_DESIGN 第 19 條）。
   const SampleTip = result.games < 30 ? NoteTip : InfoTip;
   return (
@@ -292,7 +289,7 @@ function SystemTier({
           {copy}
           <SampleTip
             align="right"
-            label={`樣本 ${result.games} 局${result.games < 30 ? "（樣本少，分級僅供參考）" : ""}\n資料模式：${mode} · ${scope} · 同一路線內以 BP%（60%）與調整後勝率（40%）的百分位分級（ADR-052）`}
+            label={`樣本 ${result.games} 局${result.games < 30 ? "（樣本少，分級僅供參考）" : ""}\n${mode} · ${scope} · 同一路線內以 BP%（60%）與調整後勝率（40%）的百分位分級`}
           />
         </span>
       </div>

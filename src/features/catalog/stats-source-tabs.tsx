@@ -85,7 +85,7 @@ export function StatsSourceTabs({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <Tabs
-        label="數據來源"
+        label="資料範圍"
         items={[
           { key: "pro", text: "Pro", href: href({}), current: source === "pro", icon: Gamepad2 },
           {

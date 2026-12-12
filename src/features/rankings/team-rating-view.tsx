@@ -61,7 +61,7 @@ function Delta({
 }) {
   if (!available)
     return (
-      <Tip label="尚未計算去年的戰隊評分（npm run sync:team-ratings）" mode="float" align="right">
+      <Tip label="尚無去年的戰隊評分" mode="float" align="right">
         <Missing />
       </Tip>
     );
@@ -539,8 +539,7 @@ function ChangeView({
   if (!data.prevAvailable)
     return (
       <div data-region className="rounded-xl bg-surface p-6 text-sm text-muted">
-        尚未計算 {data.prevYear} 年的戰隊評分，執行 npm run sync:team-ratings
-        後才有去年→今年的比較。
+        尚無 {data.prevYear} 年的戰隊評分，無法比較去年→今年。
       </div>
     );
   const withPrev = rows

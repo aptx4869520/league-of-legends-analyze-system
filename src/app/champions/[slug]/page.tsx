@@ -246,7 +246,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
             <Panel
               label="Champion Info"
               sub="英雄資訊"
-              subTip={`來源：LoL Wiki（Meraki${wikiDate ? ` · ${wikiDate}` : ""}），價格與定位可能已變動。`}
+              subTip={`價格與定位可能已變動${wikiDate ? `（更新於 ${wikiDate}）` : ""}。`}
               id="info-heading"
               icon={Info}
             >
@@ -407,7 +407,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
           <div className="flex justify-end">
             <InfoTip
               align="right"
-              label={`${source === "soloq" ? "單排來自 Riot API 爬取的韓服菁英對局（npm run crawl:soloq）。" : "只計已匯入且已結束的對局。"}對位為同一路線的對方英雄，數字為對位勝率減本英雄整體勝率（百分點），至少 3 場才列入克制／被克制；英雄與裝備勝率少於 10 場以灰色顯示。Tier 只比較同位置且至少 10 場的英雄。`}
+              label={`${source === "soloq" ? "單排只計韓服菁英對局。" : "只計已結束的對局。"}對位為同一路線的對方英雄，數字為對位勝率減本英雄整體勝率（百分點），至少 3 場才列入克制／被克制；英雄與裝備勝率少於 10 場以灰色顯示。Tier 只比較同位置且至少 10 場的英雄。`}
             />
           </div>
         </div>
@@ -424,7 +424,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
           Abilities
           {w ? (
             <SubTip
-              label={`技能數值：LoL Wiki（Meraki${wikiDate ? ` · ${wikiDate}` : ""}），只顯示冷卻與消耗和目前版本相同的技能；只調整傷害的改動無法偵測。`}
+              label={`技能數值可能落後目前版本${wikiDate ? `（更新於 ${wikiDate}）` : ""}，只顯示冷卻與消耗和目前版本相同的技能。`}
             >
               技能
             </SubTip>
@@ -456,7 +456,7 @@ async function ChampionDetail({ params, searchParams }: PageProps<"/champions/[s
                   {w?.abilities[a.key] &&
                   a.key !== "P" &&
                   !abilityConsistent(a, w.abilities[a.key]!) ? (
-                    <Tip mode="float" label="Wiki 數值與目前版本的冷卻／消耗不同，未顯示分級數值。">
+                    <Tip mode="float" label="分級數值落後目前版本，暫不顯示。">
                       {a.name}
                     </Tip>
                   ) : (

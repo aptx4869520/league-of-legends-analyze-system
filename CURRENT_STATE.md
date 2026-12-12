@@ -5,10 +5,12 @@
 建立個人自用《英雄聯盟（League of Legends）觀賽分析系統》的可查證文件基線；先確認資料、授權與限制，再進入正式應用程式開發。
 
 ## 目前狀態
+- 懸停文字不再推擠（2026-12-12，UI_DESIGN 原則 11 修訂）：`Tip` 預設浮出並有延遲與暖機，手寫 `.tip-label` 改 `HoverName`；未提交、未部署。
 - 2026-12-11 單排每天 01:00 自動補抓並送上雲端（launchd `com.lol-as.soloq`，已安裝並觸發測試；ADR-520）：log `data/cache/deploy/launchd-soloq.log`，停用 `npm run autostart -- uninstall soloq`。第一輪 14 天補抓完成前會自動略過。資料庫每天約多 37MB，未定清理規則。
 - 2026-12-11 單排近期沒資料時先顯示最近一段（11/1–11/14）並自動更新到雲端（已驗證，已提交 9e59498、已部署本機與雲端；ADR-519）：`src/server/services/soloq/soloq-range.ts`、`scripts/{push,import}-soloq.mts`、`scripts/update-soloq.sh`。
 - 2026-12-11 單排出裝流派分頁＋Off-meta 探索圖（已驗證，已提交 6e30773、已部署本機與雲端；ADR-518）：`src/lib/stats/build-paths.ts`（分類）、`src/server/services/soloq/off-meta.ts`（快照）、`src/features/catalog/build-path-*.tsx`、`off-meta-*.tsx`；英雄列表 `?view=offmeta`、英雄頁 `?src=soloq&win=14d&path=AP`。
 - 2026-12-11 起 Mac 背景補抓單排 14 天（PID 44196，log `data/cache/cron/crawl-soloq-14d.log`，估計 2～3 天）；`update-soloq.sh 14d --wait 44196` 在後面等，抓完自動重算並上傳雲端（log `data/cache/cron/update-soloq.log`）。Mac 重開機會中斷，重跑 `npm run update:soloq` 即可續抓。在上傳完成前不要執行 `pull:db -- --apply`（會蓋掉新資料）。
+- 2026-12-11 來源與開發註記移出畫面（已通過型別、lint、測試，未提交、未部署；ADR-517）：約 240 處文字，原內容收進 `docs/MANUAL.md`。Credits 頁（CC BY-SA 署名）使用者決定暫不加，擴大對外開放前再評估。
 - 2026-12-10 導覽列滑過時游標不再跳動（已驗證、已部署本機與雲端；決策見 DECISIONS.md 最後一條）：`top-nav.tsx` 的間距由清單 gap 改放連結內距。
 - 2026-12-10 轉會卡左欄名字不再過早截斷（已驗證、已部署本機與雲端；決策見 DECISIONS.md「轉會卡陣容列」）：`transfer-board.tsx` 的列改用 `globals.css` 的 `.transfer-rows`（subgrid，左欄依最長名字、上限 42%）。
 - 2026-12-05 下一場倒數改每秒更新（已驗證，未提交、未部署）：`src/features/live/off-season.tsx` 改用共用 `Countdown`。已知：Red Bull League of Its Own 等只來自 Leaguepedia 的表演賽沒有即時來源，開打後要等 Leaguepedia 同步才有賽果。

@@ -380,7 +380,7 @@ export function ChampionTable({
       <div className="mt-3 flex justify-end">
         <NoteTip
           align="right"
-          label={`職業、路線、近戰／遠程、傷害類型、評分、上市日期與價格：LoL Wiki（Meraki${wikiDate ? ` · ${wikiDate}` : ""}），可能已變動。`}
+          label={`職業、路線、評分與價格可能已變動${wikiDate ? `（更新於 ${wikiDate}）` : ""}。`}
         />
       </div>
     </div>

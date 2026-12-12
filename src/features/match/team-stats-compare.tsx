@@ -77,7 +77,7 @@ const GROUPS: ReadonlyArray<{ title: string; sub: string; rows: Metric[] }> = [
       },
       {
         label: "FP After L",
-        hint: "輸掉上一局後，下一局拿先手的比例。來源沒有誰決定選邊或選序，這是實際結果。",
+        hint: "輸掉上一局後，下一局拿先手的比例。這是實際結果，不代表由誰決定選序。",
         pick: (r) =>
           r.firstPickAfterLoss === null
             ? v(null, "–")

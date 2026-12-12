@@ -11,7 +11,6 @@ import { RIFT_MAP_ICON } from "@/features/common/game-icons";
 import { SummonerSpell } from "@/features/common/icons";
 import { SearchToggle } from "@/features/common/search-toggle";
 import { Tip, InfoTip } from "@/features/common/tip";
-import { OBJECTIVES_SOURCE } from "@/lib/map/objectives";
 import type { PerkData } from "@/lib/map/perks";
 import type { SpellRef } from "@/server/services/catalog/rune-catalog";
 import { ObjectiveList, SpellList } from "./rift-sections";
@@ -32,12 +31,11 @@ const TAB_LABELS: Record<RiftTab, string> = {
 };
 
 const NOTES: Record<RiftTab, string> = {
-  runes:
-    "來源：遊戲用戶端符文資料（CommunityDragon perkstyles／perks，台服文字，個人非商用），背景影片與雕塑為用戶端符文頁素材；背景故事引言不列。搜尋會跨所有符文系。配置會寫進網址，可複製分享。",
-  spells:
-    "來源：Data Dragon summoner.json＋CommunityDragon 遊戲數值與技能圖示（個人非商用）；升級版名稱取自遊戲用戶端台服字串表，升級條件依 LoL Wiki（2026-11-05 查證）。只列召喚峽谷（CLASSIC）可用的技能；隨等級變化算到 18 級（上路角色任務的 19–20 級未列）。",
-  objectives: `來源：${OBJECTIVES_SOURCE.name}（個人非商用），${OBJECTIVES_SOURCE.verifiedAt} 查證；只列關鍵數字，隨時間或等級變化的細節請點各卡片的 Wiki 連結。元素龍 Buff 每層數值依序為 1／2／3／4 層；龍魂由第一個拿到第 4 條元素龍的隊伍取得。阿塔坎已於 26.01 移除。`,
-  rank: "段位規則以 Riot 官方支援頁為準（2026-11-11 查證）；段位分布為 OP.GG 段位統計（各伺服器每日抓取，npm run sync:rank-distribution）；頂尖段位門檻由 Riot API 每日抓取（npm run sync:apex-cutoffs）。來源與時間見各區塊的 i 圖示。",
+  runes: "搜尋會跨所有符文系。配置會寫進網址，可複製分享。",
+  spells: "只列召喚峽谷可用的技能；隨等級變化算到 18 級（上路角色任務的 19–20 級未列）。",
+  objectives:
+    "只列關鍵數字，隨時間或等級變化的細節點各卡片的 Details。元素龍 Buff 每層數值依序為 1／2／3／4 層；龍魂由第一個拿到第 4 條元素龍的隊伍取得。阿塔坎已於 26.01 移除。",
+  rank: "段位分布與頂尖段位門檻每日更新。",
 };
 
 const PLACEHOLDERS: Record<RiftTab, string> = {
@@ -147,8 +145,6 @@ export function RiftView({
 
 function Unavailable({ what }: { what: string }) {
   return (
-    <p className="rounded-xl bg-surface p-6 text-sm text-muted">
-      目前取不到{what}資料（Data Dragon 連不上且本機沒有快取），稍後再試。
-    </p>
+    <p className="rounded-xl bg-surface p-6 text-sm text-muted">目前取不到{what}資料，稍後再試。</p>
   );
 }

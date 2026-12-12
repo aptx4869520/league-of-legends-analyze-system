@@ -699,7 +699,7 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
                     year: offseason.previousYear + 1,
                     Icon: UserPlus,
                     on: viewNext,
-                    tip: `${offseason.previousYear + 1} 新賽季陣容：官方確認的陣容（新簽、續約、合約中留隊；不含傳言），戰隊評分也是新賽季陣容。卡片數據是 ${offseason.previousYear} 的成績，新加入的人是在原隊的成績；新賽季第一場比賽匯入後改為實際上場名單。`,
+                    tip: `${offseason.previousYear + 1} 新賽季陣容：官方確認的陣容（新簽、續約、合約中留隊；不含傳言），戰隊評分也是新賽季陣容。卡片數據是 ${offseason.previousYear} 的成績，新加入的人是在原隊的成績；新賽季第一場比賽後改為實際上場名單。`,
                   },
                   {
                     year: offseason.previousYear,
@@ -874,7 +874,7 @@ async function TeamProfileView({ params, searchParams }: PageProps<"/teams/[id]"
               >
                 Tournament Results<span className="section-sub">賽事歷程</span>
                 {history.label && <span className="text-foreground">· {history.label}</span>}
-                <InfoTip label="依賽事分段（盃賽、例行賽各輪、季後賽、國際賽）計算單局勝率；點一列篩選整頁數據。賽事名稱後為最終名次（Leaguepedia，npm run import:results），前三名以金銀銅獎盃標示；「例行」為例行賽排名。右側依序為勝–敗、總局數與勝率。列表跟著上方範圍：選年份列該年賽事，選賽事分段列同一賽事的歷年分段。右側圖示可切換成折線，由舊到新看各分段勝率起伏（點的大小＝局數）。" />
+                <InfoTip label="依賽事分段（盃賽、例行賽各輪、季後賽、國際賽）計算單局勝率；點一列篩選整頁數據。賽事名稱後為最終名次，前三名以金銀銅獎盃標示；「例行」為例行賽排名。右側依序為勝–敗、總局數與勝率。列表跟著上方範圍：選年份列該年賽事，選賽事分段列同一賽事的歷年分段。右側圖示可切換成折線，由舊到新看各分段勝率起伏（點的大小＝局數）。" />
                 {/* 表格／折線切換（使用者 2026-11-23，ADR-505，UI 原則 42）：放標題列最右側。 */}
                 {history.rows.length > 1 && (
                   <span className="order-last ml-2">
@@ -1155,7 +1155,7 @@ function TeamStats({ p }: { p: TeamProfile }) {
         Team Stats<span className="section-sub">隊伍數據</span>
         {o.games > 0 && (
           <InfoTip
-            label={`物件數據來自 ${o.games} 局有賽後統計的對局；首龍／首巴龍／首塔勝率＝拿到該物件那幾局的勝率（首物件來自 Oracle's Elixir，npm run enrich:oracles）。首殺率 ${o.firstBlood.rate === null ? "無資料" : `${formatPct(o.firstBlood.rate)}（${o.firstBlood.wins}/${o.firstBlood.games} 局）`}；15 分鐘平均經濟差 ${o.goldDiff15.value === null ? "無資料" : formatSigned(o.goldDiff15.value)}。`}
+            label={`物件數據來自 ${o.games} 局有賽後統計的對局；首龍／首巴龍／首塔勝率＝拿到該物件那幾局的勝率。首殺率 ${o.firstBlood.rate === null ? "無資料" : `${formatPct(o.firstBlood.rate)}（${o.firstBlood.wins}/${o.firstBlood.games} 局）`}；15 分鐘平均經濟差 ${o.goldDiff15.value === null ? "無資料" : formatSigned(o.goldDiff15.value)}。`}
           />
         )}
       </h2>
@@ -1185,7 +1185,7 @@ function TeamStats({ p }: { p: TeamProfile }) {
             <SideStat key={label} label={label} value={v} kind={kind} />
           ) : (
             <Stat key={label} label={label}>
-              <NoteTip label="目前匯入的 Leaguepedia 資料沒有首龍／首巴龍／首塔紀錄；下載 Oracle's Elixir CSV 後執行 npm run import:oracles 即可顯示。" />
+              <NoteTip label="尚無首龍／首巴龍／首塔紀錄。" />
             </Stat>
           ),
         )}
@@ -1507,7 +1507,7 @@ function UpcomingCard({ s }: { s: SeriesView }) {
         {scored ? (
           <span className="mr-2 ml-auto">
             <Tip
-              label={`LoL Esports 網站，約 2 分鐘延遲 · ${formatDateTime(s.live!.fetchedAt)} 取得`}
+              label={`更新於 ${formatDateTime(s.live!.fetchedAt)}，比轉播約慢 2 分鐘`}
               mode="float"
               align="right"
             >
@@ -1808,7 +1808,7 @@ function StandingsPanel({
         )}
         <InfoTip
           align="right"
-          label={`顯示${why}（${st.year} ${st.label}）；依已匯入的系列賽勝敗計算，非官方積分榜。可用下拉選單改看其他賽事，預設為最近的賽事；上方切換賽事分段時也跟著變。`}
+          label={`顯示${why}（${st.year} ${st.label}）；依系列賽勝敗計算，非官方積分榜。可用下拉選單改看其他賽事，預設為最近的賽事；上方切換賽事分段時也跟著變。`}
         />
       </h2>
       <div className="rounded-xl bg-surface p-4">

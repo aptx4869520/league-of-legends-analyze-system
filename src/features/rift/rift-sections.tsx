@@ -566,7 +566,7 @@ function ObjectiveDetail({ o }: { o: (typeof MAP_OBJECTIVES)[number] }) {
         rel="noopener noreferrer"
         className="inline-block text-xs text-muted hover:text-foreground"
       >
-        Wiki ↗
+        Details ↗
       </a>
     </GlowPanel>
   );

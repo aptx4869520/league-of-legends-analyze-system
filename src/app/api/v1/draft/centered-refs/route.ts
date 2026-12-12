@@ -13,8 +13,7 @@ export async function GET(request: Request) {
     return Response.json({ error: "aspect 參數錯誤" }, { status: 400 });
   }
   const refs = await centeredReferences(aspect);
-  if (!refs)
-    return Response.json({ error: "尚未下載置中版原畫（npm run sync:images）" }, { status: 404 });
+  if (!refs) return Response.json({ error: "尚未下載置中版原畫" }, { status: 404 });
   const body = new Uint8Array(
     refs.data.buffer as ArrayBuffer,
     refs.data.byteOffset,

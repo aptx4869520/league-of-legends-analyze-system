@@ -47,7 +47,7 @@ async function CompetitionList() {
     return (
       <div className="mt-6 rounded-xl bg-surface p-8 text-center text-sm text-muted">
         <Trophy size={32} aria-hidden="true" className="mx-auto mb-3" />
-        <NoteTip label="尚無賽事資料。匯入賽程或執行 npm run demo:seed 載入示範資料。" />
+        <NoteTip label="尚無賽事資料。" />
       </div>
     );
   }

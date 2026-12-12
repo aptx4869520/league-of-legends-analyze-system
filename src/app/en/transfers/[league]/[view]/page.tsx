@@ -8,7 +8,7 @@ import { PublicTransfers } from "@/features/transfers/public-transfers";
 export const metadata: Metadata = {
   title: "LoL Transfers",
   description:
-    "League of Legends off-season transfers for every major league: last season's player, next season's pick, re-signings, contracts, rumors, ratings and news. Data from Leaguepedia, updated daily.",
+    "League of Legends off-season transfers for every major league: last season's player, next season's pick, re-signings, contracts, rumors, ratings and news. Updated daily.",
 };
 
 export default function PublicTransfersEnPage(props: PageProps<"/en/transfers/[league]/[view]">) {

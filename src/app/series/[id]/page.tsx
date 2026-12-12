@@ -8,7 +8,6 @@ import { CollapsingHero } from "@/features/player/collapsing-hero";
 import { LiveRefresh } from "@/features/common/live-refresh";
 import { TeamMark } from "@/features/schedule/team-mark";
 import { PageShell, Panel } from "@/features/shell/page-shell";
-import { dataModeLabel } from "@/lib/domain/data-mode";
 import { ROLES, type Role, type Team } from "@/lib/domain/esports";
 import { formatDateTime } from "@/lib/format";
 import { ScheduledFor } from "@/features/schedule/scheduled-for";
@@ -28,7 +27,7 @@ import { getPredictionService } from "@/server/services/predict/prediction-servi
 import { formatPct } from "@/features/common/viz";
 import { SubTip, Tip } from "@/features/common/tip";
 import { getTeamService } from "@/server/services/esports/team-service";
-import { ChartLine, Database, Percent } from "@/features/common/icons";
+import { ChartLine, Clock, Percent } from "@/features/common/icons";
 import { findTeamSeed, teamSeeds, type TeamSeed } from "@/server/services/esports/team-seeds";
 import { archiveForSeries } from "@/server/services/esports/match-archive-store";
 import { readPreGame } from "@/server/services/esports/pregame-odds";
@@ -92,7 +91,7 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
   const cancellable = getMatchService().cancellableGame(id);
   const detail = getScheduleService().seriesDetail(id, { english: true });
   if (!detail) notFound();
-  const { games, updatedAt } = detail;
+  const { games } = detail;
   // 進行中的比分以 LoL Esports 網站的延遲資料覆蓋（ADR-034），不寫入資料庫。
   const [s] = await getLiveScoreService().overlay([detail.series]);
   const teams = new Map([s.team1, s.team2].filter((t): t is Team => !!t).map((t) => [t.id, t]));
@@ -271,25 +270,9 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
             <Suspense fallback={null}>
               <SeriesOdds seriesId={s.id} team1Code={s.team1?.code ?? null} />
             </Suspense>
-            <Panel label="Sources" sub="資料來源" id="provenance-heading" icon={Database}>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-                <dt className="text-muted">Mode</dt>
-                <dd>{dataModeLabel(s.dataMode, s.status)}</dd>
-                {s.live && (
-                  <>
-                    <dt className="text-muted">Score</dt>
-                    <dd>LoL Esports site</dd>
-                  </>
-                )}
-                <dt className="text-muted">Updated</dt>
-                <dd className="tabular-nums">{formatDateTime(s.live?.fetchedAt ?? updatedAt)}</dd>
-                <dt className="text-muted">Delay</dt>
-                <dd>{s.live ? "~2 min" : "Unknown"}</dd>
-              </dl>
-              {s.dataMode === "simulated" && (
-                <p className="mt-3 text-xs text-muted">此為模擬資料，不代表真實比賽。</p>
-              )}
-            </Panel>
+            {s.dataMode === "simulated" && (
+              <p className="text-xs text-muted">此為模擬資料，不代表真實比賽。</p>
+            )}
             {/* 盤口顯示賽前的時間點（跟著 BP 的局數，使用者 2026-11-06）；沒有盤口資料時卡片不顯示。 */}
             {archive && (
               <SeriesMarketCard
@@ -389,6 +372,15 @@ async function SeriesDetail({ params, searchParams }: PageProps<"/series/[id]">)
                   </span>
                   <span className="flex shrink-0 items-center gap-3">
                     <span className="tabular-nums">{formatDateTime(s.scheduledAt)}</span>
+                    {s.live && (
+                      <Tip
+                        label={`更新於 ${formatDateTime(s.live.fetchedAt)}，比轉播約慢 2 分鐘`}
+                        mode="float"
+                        align="right"
+                      >
+                        <Clock size={13} aria-hidden="true" />
+                      </Tip>
+                    )}
                     <StatusBadge status={s.status} dataMode={s.dataMode} />
                   </span>
                 </div>
@@ -672,7 +664,7 @@ function TeamColumn({ team, seed }: { team: Team | null; seed: TeamSeed | null }
     <div className="flex min-w-0 flex-col items-center gap-2">
       <TeamHeader team={team} />
       {seed && (
-        <Tip label="賽區種子序（Leaguepedia 參賽名單）" mode="float">
+        <Tip label="賽區種子序" mode="float">
           <span className="text-xs text-muted tabular-nums">
             {seed.league} #{seed.seed}
           </span>

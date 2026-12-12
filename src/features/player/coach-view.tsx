@@ -293,7 +293,7 @@ export function CoachLeft({ profile }: { profile: CoachProfileView }) {
           label="Role"
           tip={
             profile.current
-              ? `目前職稱（Leaguepedia 名單異動，${ym(profile.current.from)} 起）`
+              ? `目前職稱（${ym(profile.current.from)} 起）`
               : "目前沒有在任的教練職位"
           }
         >
@@ -424,7 +424,7 @@ export function CoachMain({ profile }: { profile: CoachProfileView }) {
       <Panel
         label="Coaching Career"
         sub="執教經歷"
-        subTip="Leaguepedia 名單異動的教練任期；同隊同職稱、間隔不到四個月的任期合併成一段。戰績是任期內那支隊伍在本站收錄比賽的單局勝負"
+        subTip="同隊同職稱、間隔不到四個月的任期合併成一段。戰績是任期內那支隊伍在本站收錄比賽的單局勝負"
         id="coach-career-heading"
         icon={History}
       >
