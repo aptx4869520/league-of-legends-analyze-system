@@ -13,6 +13,8 @@
  *   說明掛在 body 並固定定位，不會被捲動區或 overflow-hidden 的容器切掉。
  *   滑鼠停留 OPEN_DELAY 才出現；出現過一次後 COOL_DOWN 內滑到別顆立即切換（暖機），
  *   整列路過不會一路閃（使用者 2026-12-12）。鍵盤聚焦不等。
+ *   所在的連結或按鈕被選中（aria-current／aria-pressed／aria-selected）時，名稱改為常駐顯示在圖示右側，
+ *   切換時以彈開動畫展開與收合（使用者 2026-12-12 選 B），選中項目不再浮出說明。
  * - expand（要明確指定）：名稱在圖示右側「彈開」，按鈕變寬並推開旁邊的元素（globals.css 的 .tip-label）。
  *   只給單獨一顆、在一列最尾端往空白處展開的按鈕用；並排的圖示一律用 float（UI_DESIGN 原則 11，2026-12-12）。
  * 名稱同時以 sr-only 提供給螢幕閱讀器；預設不加入 Tab 順序，需要單獨聚焦時傳 focusable。
@@ -99,6 +101,26 @@ const COOL_DOWN = 400;
 /** 全站共用的暖機狀態：有說明開著時為 Infinity，收起後為收起時間＋COOL_DOWN。 */
 let warmUntil = 0;
 
+/** 選中狀態的標記；元素本身或上一層是選中項目時，名稱已常駐顯示，不再浮出。 */
+const CURRENT = '[aria-current="page"], [aria-pressed="true"], [aria-selected="true"]';
+function isCurrent(el: Element): boolean {
+  // Tip 包在按鈕外面時（Tip > 按鈕），看 Tip 裡的那顆按鈕。
+  return (
+    el.matches(CURRENT) ||
+    !!el.parentElement?.matches(CURRENT) ||
+    !!el.querySelector(`:scope > * > :is(${CURRENT})`)
+  );
+}
+
+/** 收起的名稱：所在項目被選中時由 globals.css 的 .tip-current 展開。 */
+function CurrentName({ label }: { label: string }) {
+  return (
+    <span aria-hidden="true" className="tip-current">
+      <span>{label}</span>
+    </span>
+  );
+}
+
 /**
  * 懸停意圖：停留 OPEN_DELAY 才顯示，暖機中立即顯示；鍵盤聚焦立即顯示；離開或按下就收起並取消等待。
  * 回傳目前要顯示的位置（null 表示收起）與事件處理。
@@ -108,6 +130,7 @@ function useHoverIntent() {
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const show = useCallback((el: Element) => {
+    if (isCurrent(el)) return;
     warmUntil = Infinity;
     setAnchor(el.getBoundingClientRect());
   }, []);
@@ -189,17 +212,20 @@ export function Tip({
           <span>{label}</span>
         </span>
       ) : (
-        anchor && (
-          <FloatTip
-            label={label}
-            anchor={anchor}
-            nowrap={nowrap}
-            align={align}
-            side={side}
-            card={card}
-            wide={wide}
-          />
-        )
+        <>
+          {!card && <CurrentName label={label} />}
+          {anchor && (
+            <FloatTip
+              label={label}
+              anchor={anchor}
+              nowrap={nowrap}
+              align={align}
+              side={side}
+              card={card}
+              wide={wide}
+            />
+          )}
+        </>
       )}
     </span>
   );
@@ -209,7 +235,7 @@ export function Tip({
  * 連結或按鈕裡的懸停名稱：放在 <a>／<button> 裡、圖示後面，名稱以浮出說明顯示在整個連結下方或上方，
  * 不改變按鈕寬度（取代原本手寫的 .tip-label 展開，使用者 2026-12-12）。
  * 父元素要有 aria-label；這裡只負責畫面上的說明。
- * 觸控裝置沒有懸停：標了 data-current-label 的列，目前所在的那一個直接顯示名稱（globals.css .tip-touch-label）。
+ * 所在的連結或按鈕被選中時，名稱常駐顯示在圖示右側（globals.css .tip-current），不再浮出。
  */
 export function HoverName({
   label,
@@ -244,8 +270,8 @@ export function HoverName({
     };
   }, [enter, show, hide]);
   return (
-    <span ref={ref} aria-hidden="true" className="tip-touch-label">
-      {label}
+    <span ref={ref} aria-hidden="true" className="tip-current">
+      <span>{label}</span>
       {anchor && (
         <FloatTip label={label} anchor={anchor} nowrap align={align} side={side} card={card} />
       )}

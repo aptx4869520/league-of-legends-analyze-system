@@ -5,6 +5,7 @@
 建立個人自用《英雄聯盟（League of Legends）觀賽分析系統》的可查證文件基線；先確認資料、授權與限制，再進入正式應用程式開發。
 
 ## 目前狀態
+- 選中項目常駐顯示名稱（2026-12-12，使用者選 B 展開動畫）：`tip.tsx` 的 `CurrentName`＋`globals.css` `.tip-current`，依 aria-current／aria-pressed／aria-selected 判斷；已驗證、已部署本機與雲端。
 - 懸停文字不再推擠（2026-12-12，UI_DESIGN 原則 11 修訂）：`Tip` 預設浮出並有延遲與暖機，手寫 `.tip-label` 改 `HoverName`；已提交 635ed1d、已部署本機與雲端。
 - 2026-12-11 單排每天 01:00 自動補抓並送上雲端（launchd `com.lol-as.soloq`，已安裝並觸發測試；ADR-520）：log `data/cache/deploy/launchd-soloq.log`，停用 `npm run autostart -- uninstall soloq`。第一輪 14 天補抓完成前會自動略過。資料庫每天約多 37MB，未定清理規則。
 - 2026-12-11 單排近期沒資料時先顯示最近一段（11/1–11/14）並自動更新到雲端（已驗證，已提交 9e59498、已部署本機與雲端；ADR-519）：`src/server/services/soloq/soloq-range.ts`、`scripts/{push,import}-soloq.mts`、`scripts/update-soloq.sh`。

@@ -1547,9 +1547,33 @@ html:not([data-hero-collapsed]) .hero-overflow > * {
   overflow: hidden;
   white-space: nowrap;
 }
-/* HoverName 的名稱平常不佔版面（說明以浮出顯示）；觸控裝置上標了 data-current-label 的目前項目才直接顯示（使用者 2026-12-12）。 */
-.tip-touch-label {
-  display: none;
+/*
+ * 選中的項目常駐顯示名稱（使用者 2026-12-12，選 B 展開動畫）：Tip（float）與 HoverName 都帶一個收起的名稱，
+ * 所在的連結或按鈕是目前項目（aria-current="page"／aria-pressed／aria-selected）時展開，切換時舊的收合、新的展開。
+ * 只看往上一兩層，資料表選中列裡的數據說明不會跟著展開。滑過不改變版面，只有點擊切換時變一次。
+ */
+.tip-current {
+  display: grid;
+  grid-template-columns: 0fr;
+  margin-left: 0;
+  opacity: 0;
+  transition:
+    grid-template-columns 380ms cubic-bezier(0.3, 1.35, 0.5, 1),
+    margin-left 380ms cubic-bezier(0.3, 1.35, 0.5, 1),
+    opacity 260ms ease;
+}
+.tip-current > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+:is([aria-current="page"], [aria-pressed="true"], [aria-selected="true"]) > .tip-current,
+:is([aria-current="page"], [aria-pressed="true"], [aria-selected="true"]) > * > .tip-current,
+.tip-root:has(> * > :is([aria-current="page"], [aria-pressed="true"], [aria-selected="true"]))
+  > .tip-current {
+  grid-template-columns: 1fr;
+  margin-left: 0.375rem;
+  opacity: 1;
 }
 /* 展開的名稱可以點（轉給同一個 Tip 裡的連結或按鈕，使用者 2026-11-06），游標同按鈕；停用時同停用游標。 */
 .tip-root:has(:is(a, button:not(:disabled))) > .tip-label {
@@ -1575,10 +1599,6 @@ html:not([data-hero-collapsed]) .hero-overflow > * {
   a:not([aria-current="page"]) .tip-label,
   .tip-root:has(a:not([aria-current="page"])) > .tip-label {
     display: none;
-  }
-  [data-current-label] a[aria-current="page"] .tip-touch-label {
-    display: inline;
-    margin-left: 0.375rem;
   }
   [data-current-label] a[aria-current="page"] .tip-label {
     grid-template-columns: 1fr;
